@@ -44,7 +44,7 @@ cp -- "${files[@]}" "${job}/unsigned/"
 cp -- "$sums" "${job}/unsigned/SHA256SUMS"
 cp -- "$tool" "${runner_temp}/update-tools/cargo-tauri"
 
-node "${here}/extract-run-scripts.mjs" "$workflow" sign-update "$scripts" >/dev/null
+node "${here}/extract-run-scripts.mjs" --job "$workflow" sign-update "$scripts" >/dev/null
 steps="${scripts}/steps.json"
 
 # the download steps must put their files where this script put them, and the
