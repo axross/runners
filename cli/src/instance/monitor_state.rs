@@ -11,6 +11,7 @@ use crate::macos::network::PrimaryNetwork;
 use crate::macos::signals::SignalSource;
 use crate::runtime::log::Log;
 
+/// the hold and the network last recorded, kept by a signal monitor between ticks.
 #[derive(Debug, Default)]
 pub struct MonitorState<'a> {
     /// the settings in effect, which the hold follows; without them it always holds.

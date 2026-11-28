@@ -6,6 +6,7 @@ use marshal_session::{LoginItemError, LoginItemService, LoginStatus};
 use objc2_foundation::NSAppleEventManager;
 use smappservice_rs::{AppService, ServiceManagementError, ServiceStatus, ServiceType};
 
+/// the `LoginItemService` for the app's own bundle, through `SMAppService`'s main-app item.
 pub struct MainApp;
 
 fn main_app() -> AppService {
