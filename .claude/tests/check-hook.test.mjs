@@ -26,7 +26,10 @@ function find(tool) {
 
 // the hook finds every tool through the PATH built here, so a mise installed
 // on the machine running the test is never visible to it.
-function setup(t, { withMise = true, checkStatus = 0 } = {}) {
+function setup(
+  t,
+  { withMise = true, checkStatus = 0, setHead = true, base = "main" } = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), "claude-check-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -74,12 +77,12 @@ function setup(t, { withMise = true, checkStatus = 0 } = {}) {
   }
 
   mkdirSync(work);
-  git("init", "-q", "--bare", "-b", "main", remote);
-  git("init", "-q", "-b", "main");
+  git("init", "-q", "--bare", "-b", base, remote);
+  git("init", "-q", "-b", base);
   git("remote", "add", "origin", remote);
   commit("base");
-  git("push", "-q", "-u", "origin", "main");
-  git("remote", "set-head", "origin", "main");
+  git("push", "-q", "-u", "origin", base);
+  if (setHead) git("remote", "set-head", "origin", base);
 
   function run() {
     const result = spawnSync(hook, [], {
@@ -160,6 +163,24 @@ test("a failing check blocks the stop without the reminder", (t) => {
     /^Pre-completion checks failed \(mise run check\)\./,
   );
   assert.ok(fixture.ran());
+});
+
+test("without origin/HEAD, the reminder falls back to origin/main", (t) => {
+  const fixture = setup(t, { setHead: false });
+  pushedBranch(fixture);
+  assertReminder(fixture.run());
+});
+
+test("without origin/HEAD, the reminder falls back to origin/master", (t) => {
+  const fixture = setup(t, { setHead: false, base: "master" });
+  pushedBranch(fixture);
+  assertReminder(fixture.run());
+});
+
+test("with no resolvable default branch the hook is silent", (t) => {
+  const fixture = setup(t, { setHead: false, base: "trunk" });
+  pushedBranch(fixture);
+  assertSilent(fixture.run());
 });
 
 test("the default branch is silent", (t) => {

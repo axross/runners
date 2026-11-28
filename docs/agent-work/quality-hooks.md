@@ -97,7 +97,9 @@ unverified. The What Catches a Loop Stopped Mid-Flight section of
 [Development Workflow](./change-delivery.md#what-catches-a-loop-stopped-mid-flight) states what that leaves
 uncovered. [`check-hook.test.mjs`](../../.claude/tests/check-hook.test.mjs) runs
 under `mise run check:claude` against a stand-in `mise`. It covers the reminder
-after a skipped check, after a passing check, and with `mise` absent, and the
-cases where the hook prints no reminder: the default branch, a branch with no
-upstream, a branch with no commits beyond the default branch, a branch with an
-unpushed commit, and a failing check.
+after a skipped check, after a passing check, with `mise` absent, and with no
+`origin/HEAD` where the default branch falls back to `origin/main` or
+`origin/master`, and the cases where the hook prints no reminder: the default
+branch, a branch with no upstream, a branch with no commits beyond the default
+branch, a branch with an unpushed commit, a failing check, and no resolvable
+default branch.
