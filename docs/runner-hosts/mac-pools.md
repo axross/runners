@@ -60,6 +60,74 @@ first Mac check on #80
 booted a Linux VM beside two macOS VMs, so Linux VMs do not count against macOS's
 limit.
 
+### On-Demand Pools in the Resident Agent
+
+A Linux pool can be on-demand, with each runner in a Tart Linux VM started for a
+job instead of idle between jobs. A native macOS pool cannot: `validate` rejects
+`scale_set` on an `os = "macos"` pool. On-demand pools run in the resident agent
+of a Marshal that contains them, from its TOML configuration. No published release
+does yet: the last command-line release's program tree predates on-demand pools
+([The Last Command-Line Release](../marshal-cli/release-artifacts.md#the-last-command-line-release)),
+and it reads only the JSON form, so these pools need a Marshal release that
+includes them.
+
+In `~/Library/Application Support/marshal/config.toml`, add `scale_set` to the
+intended Linux pool and leave `labels` absent or empty. The scale-set name starts
+with the host's `routing_label` and a hyphen. With `routing_label = "axmc"`, a Linux
+pool is written:
+
+```toml
+[[pool]]
+name = "example-linux"
+repository = "<owner>/<repo>"
+runners = 1
+cpus = 4
+memory_gb = 8
+disk_gb = 40
+scale_set = "axmc-example-linux"
+```
+
+Replace the repository placeholder. This pool is not a complete configuration: keep
+the file's `schema_version`, `routing_label` and `[budget]`.
+
+`runners` is the concurrency cap, not an idle runner count, and `name` remains the
+pool's logical identity; the pool's VMs are named from it, not from `scale_set`.
+The rest of the entry, including its VM's CPUs, memory and disk, keeps its meaning.
+The Mac budget still counts the pool's full `runners` capacity, whether or not it is
+idle, so an on-demand pool needs the same room in `budget` as an always-on one.
+[TOML configuration](../marshal-cli/toml-configuration.md#schema-version-1) owns the
+rules for the key.
+
+1. Enter the repository-scoped fine-grained token in the Mac app's **Tokens** tab,
+   created as [The Fine-Grained Token](./registration.md#the-fine-grained-token)
+   describes, with Administration: Read and write; Actions: read is optional for
+   job names.
+2. Save the configuration and use the app's **Start All Runners** to reread it, or use a
+   client's `config_edit` or `config_reload` method, which applies the change to only
+   the affected pool as
+   [the configuration editing protocol](../marshal-cli/config-protocol.md#editing-the-configuration)
+   describes; changing `scale_set` stops that pool's jobs. Invalid settings leave
+   the last valid configuration in use.
+3. Check the pool card for its scale-set name and listener state. A listening pool
+   with no demand has no registered runner and no job VM after successful cleanup;
+   an incomplete-cleanup report is not a healthy zero-runner result. With no job
+   running, `tart list --source local` shows only the golden VM.
+4. In the target repository's workflow, use `runs-on: axmc-example-linux` for this
+   example, not `[axmc, linux]`. The scale-set name is the only label.
+
+A job's VM boots after GitHub reports the demand, so the first step of a job starts
+later than on an always-on pool, whose runner is already waiting. Switching an
+existing pool to `scale_set` deletes that pool's always-on job VMs when the agent
+next starts it, and switching back leaves the pool's on-demand VMs to the same
+cleanup. [On-demand pools](../marshal-cli/on-demand-pools.md#pool-local-failures)
+explains listener errors and recovery. Stopping the pool closes the listener and
+deletes its job VMs without deleting the scale set, so a job queued meanwhile can
+wait for **Start All Runners**.
+
+For `another_listener`, leave Marshal to retry with back-off; a crashed session can
+take time to expire. For `scale-set label mismatch`, follow
+[Retained Scale Sets and Label Mismatch](../marshal-cli/on-demand-pools.md#retained-scale-sets-and-label-mismatch).
+
 ### Organisation Pools
 
 For a pool configured with `organization`, create its token using the [organisation pool token procedure](./registration.md#organisation-pools). The GitHub steps
@@ -138,6 +206,10 @@ describes; the steps are on GitHub and the same on both hosts, and the token's v
 does not change, so nothing changes in the login keychain.
 
 ## Removing the VMs of a Pool No Longer Configured
+
+A pool's scale set is not a VM. Removing an on-demand pool, or changing its
+`scale_set`, leaves the set on GitHub; [Removing an Unwanted Scale Set](./windows-pools.md#removing-an-unwanted-scale-set)
+gives the steps in the repository's settings, which are the same on both hosts.
 
 The runtime deletes leftover job VMs only for pools that are configured, so a VM of a
 pool that was removed from the configuration stays. Cleanup at `start` matches a job
