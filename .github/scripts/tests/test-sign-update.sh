@@ -22,11 +22,10 @@ msi="marshal-${version}-windows-x64.msi"
 key="KEY-6c1f0e93a7"
 password="PASSWORD-2b9d44e0"
 
-# the stand-in signer writes a signature next to the file it is given and
-# records its arguments and the two variables. it learns where to record from
-# the stand-in unshare, so a signer called without unshare fails. it drains its
-# standard input, as a signer that prompts would, so a signer left holding the
-# loop's file list consumes the names after the first.
+# the stand-in signer writes a signature beside its file argument and records its
+# arguments and the two variables where the stand-in unshare tells it, so a signer
+# called without unshare fails. it drains standard input, so a signer left holding
+# the loop's file list loses the names after the first.
 cat >"${work}/cargo-tauri" <<'SIGNER'
 #!/usr/bin/env bash
 set -euo pipefail

@@ -6,11 +6,10 @@
 # update-feed jobs extract its marked `run:` steps and run them.
 
 jobs:
-  # builds the two programs sign-update and assemble-signed run, with no
-  # Environment, no secret and no cache: cargo-tauri from the crate archive whose
-  # SHA-256 is committed, and the feed check from this repository. their hashes
-  # are handed over as outputs, apart from the artifact, so a program that changed
-  # on the way is refused where it runs.
+  # builds cargo-tauri from the crate archive whose SHA-256 is committed, and the
+  # feed check from this repository, with no Environment, no secret and no cache.
+  # their hashes are handed over as outputs, apart from the artifact, so a changed
+  # program is refused where it runs.
   update-tool:
     name: Build The Update Tools
     needs: plan
@@ -71,12 +70,10 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-  # signs the build's MSI for the update feed, under the `release` Environment.
-  # it has no checkout and runs only the hash-checked cargo-tauri and system
-  # tools; every script starts with a `# sign-update: <name>` marker, which
-  # merge-checks.yaml's update-feed job extracts and runs with a throwaway key.
-  # the two secrets reach only the sign step, through its env, and it uploads
-  # only the detached signature.
+  # signs the build's MSI for the update feed, under the `release` Environment,
+  # with only the hash-checked cargo-tauri and system tools and no checkout. the
+  # two secrets reach only the sign step, through its env, and only the detached
+  # signature is uploaded. merge-checks.yaml extracts the marked scripts.
   sign-update:
     name: Sign The Update
     needs: [plan, build, update-tool]

@@ -318,15 +318,10 @@ jobs:
     with:
       version: 0.0.0-dryrun.${{ github.run_number }}
 
-  # the feed round trip: the update-tool job's script, build-update-tools.sh,
-  # builds the signer and the feed check, the scripts of sign-update in
-  # .github/staged/release-feed.yaml sign the dry run's MSI with a throwaway key
-  # made for this run, and the feed check passes the feed write-update-feed.sh
-  # writes and refuses the altered ones. no Environment, no secret and no cache.
-  # it builds only on a push to main and on pull requests that change the
-  # release workflows, the staged file, their scripts, the pin or the app's
-  # updater; on others it reports success without building, so a required check
-  # never waits.
+  # the feed round trip: the staged sign-update scripts sign the dry run's MSI and
+  # the feed check passes its feed and refuses altered ones. it builds only on a
+  # push to main or a pull request that changes what it covers; on others it
+  # reports success without building, so a required check never waits.
   update-feed:
     name: Update Feed Round Trip
     needs: release-build
