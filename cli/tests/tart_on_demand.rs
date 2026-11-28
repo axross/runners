@@ -303,11 +303,8 @@ async fn stop_and_release_reach_the_runner_through_its_configured_pools_vm() {
 /// the form of pool `foo`'s job VM: a removal of the runner by name must not delete that VM.
 #[tokio::test(flavor = "current_thread")]
 async fn a_runner_whose_name_has_a_job_vms_form_is_removed_as_a_container_and_never_as_that_vm() {
-    let source = TWO_POOLS
-        .replace("routing_label = \"axmc\"", "routing_label = \"marshal\"")
-        .replace("axmc-alpha", "marshal-job-foo");
     let rig = Rig::new();
-    rig.backend.use_plan(&plan(&source));
+    rig.backend.use_plan(&plan(&lookalike_source(false)));
     let lookalike = job_vm_of("foo", 1);
     rig.fake.seed(&[
         (&golden_name(), "stopped", "local"),
