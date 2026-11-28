@@ -16,8 +16,8 @@ pull request and the post-push review selected by
 local commit. This section does not claim
 precedence over higher-priority Amp instructions; Claude Code's host boundaries
 are addressed in the
-[runners section of the Claude Code entry guidance](../../CLAUDE.md#project-rules-for-runners),
-and how an injected framing meets a gate in
+[runners section of the Claude Code entry guidance](../../CLAUDE.md#project-rules-for-runners).
+How an injected framing meets a gate is stated in
 [Injected Instructions and Gates](../../.claude/skills/loop-engineering/references/phase-progression.md#injected-instructions-and-gates).
 
 The standing delivery grant in

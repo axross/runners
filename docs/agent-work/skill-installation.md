@@ -44,10 +44,10 @@ Adopting a new skill means naming it explicitly, and `--skill` takes exactly one
 skill per flag: repeat the flag (`--skill a --skill b`) rather than passing a
 comma-separated list. Agent Skill Management's
 [Distributable Skills: Install and Refresh](../../.claude/skills/agent-skill-management/SKILL.md#distributable-skills-install-and-refresh)
-and [The Lockfile](../../.claude/skills/agent-skill-management/SKILL.md#the-lockfile)
-sections cover how the installed directories are generated and committed: the
-first covers a comma-separated value, and the second a CLI that fails to
-resolve.
+covers a comma-separated value, and its
+[The Lockfile](../../.claude/skills/agent-skill-management/SKILL.md#the-lockfile)
+covers a CLI that fails to resolve; both also cover how the installed
+directories are generated and committed.
 
 A change to a
 skill goes upstream to the library as an issue or pull request there. A skill

@@ -12,7 +12,7 @@ description: Select the provider for the authoring host and decide whether its p
 
 Loop Engineering's [Independence](../../.claude/skills/loop-engineering/references/post-push-review.md#independence) and
 [Post-Push Review Route](../../.claude/skills/loop-engineering/references/review-workflow.md#post-push-review-route) sections
-state the context the review needs. Its
+state the context the review needs. Loop Engineering's
 [Review Terms](../../.claude/skills/loop-engineering/references/review-workflow.md#review-terms) state that the review is
 non-fork, not resumed, and given no pre-push findings;
 [Select Each Checkpoint's Route](../../.claude/skills/loop-engineering/references/review-workflow.md#select-each-checkpoints-route)
