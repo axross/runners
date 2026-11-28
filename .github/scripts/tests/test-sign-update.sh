@@ -241,11 +241,12 @@ run_case empty-password "${work}/SHA256SUMS" SIGN_PASSWORD= -- "${work}/${msi}"
 expect_refusal "an empty password" "must both be set"
 
 # expect_extractor_refusal <name> <status> <text> <argument>...: extract-run-scripts.mjs
-# --job exits with <status> printing <text>. the output directory is the last
-# argument of the cases that name one, and a refusal must leave it without steps.json.
+# --job exits with <status> printing <text>. each call starts from an empty
+# ${work}/extractor-out, so a refusal that wrote steps.json fails only its own case.
 expect_extractor_refusal() {
   local name="$1" want_status="$2" text="$3"
   shift 3
+  rm -rf "${work}/extractor-out"
   status=0
   output="$(node "${here}/extract-run-scripts.mjs" --job "$@" 2>&1)" || status=$?
   if [[ $status -ne $want_status ]]; then
