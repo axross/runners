@@ -148,6 +148,7 @@ jobs:
         env:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
+          set -euo pipefail
           windows="marshal-${VERSION}-windows-x64.exe"
           windows_msi="marshal-${VERSION}-windows-x64.msi"
           attested="$(printf '%s\n' "$windows" "$windows_msi" | LC_ALL=C sort)"
