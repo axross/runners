@@ -167,6 +167,14 @@ test("the default branch is silent", (t) => {
   assertSilent(fixture.run());
 });
 
+test("the default branch is silent even with pushed commits beyond origin/main", (t) => {
+  const fixture = setup(t);
+  fixture.commit("change");
+  fixture.git("push", "-q", "origin", "main:topic");
+  fixture.git("branch", "-q", "-u", "origin/topic");
+  assertSilent(fixture.run());
+});
+
 test("a branch with no commits beyond the default branch is silent", (t) => {
   const fixture = setup(t);
   fixture.git("switch", "-q", "-c", "topic");

@@ -148,7 +148,11 @@ test("every hook command in the example quotes its $CLAUDE_PROJECT_DIR path", ()
   const commands = Object.values(example.hooks).flatMap((groups) =>
     groups.flatMap((group) => group.hooks.map(({ command }) => command)),
   );
-  assert.equal(commands.length, 4);
+  assert.equal(
+    commands.length,
+    4,
+    "two SessionStart, one PostToolUse, one Stop",
+  );
   for (const command of commands) {
     assert.match(command, /^"\$CLAUDE_PROJECT_DIR\/[^"]+"$/);
   }
