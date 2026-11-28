@@ -50,6 +50,10 @@ covers a CLI that fails to resolve; the first also covers how the installed
 directories are generated and committed, and the second how the lockfile is
 regenerated and committed.
 
+Agent Skill Management's
+[Route the finding, not an immediate edit](../../.claude/skills/agent-skill-management/references/installed-rule-changes.md#route-the-finding-not-an-immediate-edit)
+section treats each installed copy as generated.
+
 A change to a
 skill goes upstream to the library as an issue or pull request there. A skill
 MUST NOT be added to `.claude/skills/` while it is absent from

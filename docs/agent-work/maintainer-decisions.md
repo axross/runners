@@ -47,8 +47,8 @@ confirmation.
 ### Judge eligibility from the session
 
 The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route) section states that
-eligibility is judged from the actual tool contract, not from the host's name or
-the tool's presence alone, and that a submission's acceptance, the maintainer's
+eligibility is judged from the actual tool contract, whose usage conditions
+govern, not from the host's name or the tool's presence alone, and that a submission's acceptance, the maintainer's
 report of seeing or missing a question, and an answer matched to that question
 are distinct.
 

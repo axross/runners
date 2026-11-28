@@ -109,9 +109,17 @@ what a worker ran; report declared settings separately from evidence of it under
 [Loop Engineering's delegation contract](../../.claude/skills/loop-engineering/references/subagent-delegation.md) states how a
 configured actor qualifies and when delegating to it is the default. Parent
 implementation is valid only when delegation is unavailable or disallowed.
+Loop Engineering's [Phase Progression](../../.claude/skills/loop-engineering/SKILL.md#phase-progression),
+[Execute and Verify](../../.claude/skills/loop-engineering/references/phase-progression.md#execute-and-verify),
+and [Independence](../../.claude/skills/loop-engineering/references/post-push-review.md#independence)
+sections state that neither parent implementation nor an unavailable role, such
+as one whose definition was deleted, weakens a gate, verification and the
+post-push review included.
 Without the implementer, the loop delegates to a generic agent or runs
 single-agent. Without the reviewer, the pre-push review stage is skipped rather
-than performed by the main actor.
+than performed by the main actor:
+[Loop Engineering](../../.claude/skills/loop-engineering/SKILL.md) never makes
+the driver its own reviewer.
 Without the investigator, the main actor reads the payload itself.
 
 [Loop Engineering's pre-push review contract](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
