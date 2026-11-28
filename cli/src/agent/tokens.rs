@@ -148,11 +148,7 @@ impl StoreTokens {
                 self.errors.borrow_mut().remove(key);
                 token.ok_or_else(|| NO_TOKEN.to_string())
             }
-            Err(error) => {
-                let reason = format!("{STORE_FAILED}: {}", error.describe());
-                self.errors.borrow_mut().insert(key.clone(), error);
-                Err(reason)
-            }
+            Err(error) => Err(self.record_failure(key, error)),
         }
     }
 
@@ -164,18 +160,23 @@ impl StoreTokens {
             return Err(NO_TOKEN_STORE.to_string());
         };
         let settled = self.read_settled(store.as_ref(), key, log);
-        // the typed failure is kept as a registration's read keeps it
-        if let Settled::Failed(error) = &settled {
-            self.errors.borrow_mut().insert(key.clone(), error.clone());
-        } else {
+        if !matches!(settled, Settled::Failed(_)) {
             self.errors.borrow_mut().remove(key);
         }
         match settled {
             Settled::Found(token) => Ok(token),
             Settled::StoredButMissing => Err(STORED_UNREADABLE.to_string()),
             Settled::Missing => Err(NO_TOKEN.to_string()),
-            Settled::Failed(error) => Err(format!("{STORE_FAILED}: {}", error.describe())),
+            Settled::Failed(error) => Err(self.record_failure(key, error)),
         }
+    }
+
+    /// keeps the typed failure for the scale-set view and returns the reason a pool
+    /// shows for it.
+    fn record_failure(&self, key: &TokenKey, error: StoreError) -> String {
+        let reason = format!("{STORE_FAILED}: {}", error.describe());
+        self.errors.borrow_mut().insert(key.clone(), error);
+        reason
     }
 
     /// reads the key, and while it misses and this process has no reason to expect it
@@ -482,6 +483,32 @@ mod tests {
         store.fail_with(None);
         assert_eq!(admission(&fresh, &key()).0.unwrap_err(), NO_TOKEN);
         assert_eq!(store.reads_of(&key()), 4);
+    }
+
+    #[test]
+    fn a_store_error_on_a_re_read_ends_the_read_and_leaves_what_the_process_learned_unchanged() {
+        let store = Arc::new(MemoryTokenStore::default());
+        let mut tokens = StoreTokens::new(Some(store.clone()), REREAD_PAUSE);
+        let failing = Arc::clone(&store);
+        tokens.wait = Box::new(move |_| failing.fail_with(Some("the vault is locked")));
+        tokens.set(&key(), &secret()).unwrap();
+        store.script_reads(&key(), &[MISS]);
+        let before = store.reads_of(&key());
+        let (result, log) = admission(&tokens, &key());
+        let error = result.unwrap_err();
+        assert!(error.starts_with(STORE_FAILED), "{error}");
+        // the read that missed and the first re-read, which failed, and no more
+        assert_eq!(store.reads_of(&key()) - before, 2);
+        assert!(log.lines().is_empty());
+        assert_eq!(
+            tokens.error(&key()).unwrap().to_string(),
+            "the vault is locked"
+        );
+        tokens.wait = Box::new(|_| {});
+        store.fail_with(None);
+        store.script_reads(&key(), &[MISS, MISS, MISS]);
+        assert_eq!(admission(&tokens, &key()).0.unwrap_err(), STORED_UNREADABLE);
+        assert!(tokens.error(&key()).is_none());
     }
 
     #[test]
