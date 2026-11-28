@@ -166,7 +166,9 @@ owns the listener and recovery contract,
 [TOML configuration](../marshal-cli/toml-configuration.md#schema-version-1) owns the
 configuration, and
 [Configure Windows runner pools](../runner-hosts/windows-pools.md#on-demand-pools-in-the-resident-agent)
-owns the operator procedure.
+and
+[Configure Mac runner pools](../runner-hosts/mac-pools.md#on-demand-pools-in-the-resident-agent)
+own the operator procedure.
 
 - An on-demand pool MUST use only its repository's fine-grained token with
   Administration: Read and write; Actions: read remains optional under the token

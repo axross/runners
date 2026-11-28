@@ -33,8 +33,9 @@ app's added states still need their product verification, which the final
 integrated verification of the overhaul records. The earlier protocol probe is
 feasibility evidence only; WSL is not native-Windows evidence. A Mac on-demand pool
 runs each runner in a Tart Linux VM of its configured pool and slot; its VM boots
-more slowly than a container, so the requeue window the
-[Pool-Local Failures](#pool-local-failures) table leaves open matters more there.
+more slowly than a container, so the requeue window that
+[Listening and Admission](#listening-and-admission) describes for assigned work
+beyond the cap matters more there.
 
 ## Listening and Admission
 

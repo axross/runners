@@ -1,7 +1,7 @@
 ---
 type: Procedure
 title: "Run pools on the Mac"
-description: "Configure repository or organisation pools, check workflow labels, start the host and remove VMs left by a retired pool."
+description: "Configure repository or organisation pools, set up an on-demand Linux pool, check workflow labels, start the host and remove VMs left by a retired pool."
 ---
 
 # Run pools on the Mac
@@ -63,8 +63,9 @@ limit.
 ### On-Demand Pools in the Resident Agent
 
 A Linux pool can be on-demand, with each runner in a Tart Linux VM started for a
-job instead of idle between jobs. A native macOS pool cannot: `validate` rejects
-`scale_set` on an `os = "macos"` pool. On-demand pools run in the resident agent
+job instead of idle between jobs. A native macOS pool cannot: the agent's
+configuration check rejects `scale_set` on an `os = "macos"` pool and reports it at
+`pool[<i>].scale_set`. On-demand pools run in the resident agent
 of a Marshal that contains them, from its TOML configuration. No published release
 does yet: the last command-line release's program tree predates on-demand pools
 ([The Last Command-Line Release](../marshal-cli/release-artifacts.md#the-last-command-line-release)),
@@ -102,8 +103,9 @@ rules for the key.
    created as [The Fine-Grained Token](./registration.md#the-fine-grained-token)
    describes, with Administration: Read and write; Actions: read is optional for
    job names.
-2. Save the configuration and use the app's **Start All Runners** to reread it, or use a
-   client's `config_edit` or `config_reload` method, which applies the change to only
+2. Arrange a quiet window and use **Stop All Runners** before editing a running agent's
+   file, since Marshal does not watch the file. Save the configuration and use
+   **Start All Runners** to reread it, or use a client's `config_edit` or `config_reload` method, which applies the change to only
    the affected pool as
    [the configuration editing protocol](../marshal-cli/config-protocol.md#editing-the-configuration)
    describes; changing `scale_set` stops that pool's jobs. Invalid settings leave
