@@ -352,6 +352,102 @@ async fn a_runner_whose_name_has_a_job_vms_form_is_removed_as_a_container_and_ne
     );
 }
 
+/// `TWO_POOLS` under a routing label of `marshal`, with `alpha`'s scale set `marshal-job-foo`
+/// and, when `with_foo`, an always-on pool `foo` beside them.
+fn lookalike_source(with_foo: bool) -> String {
+    let source = TWO_POOLS
+        .replace("routing_label = \"axmc\"", "routing_label = \"marshal\"")
+        .replace("axmc-alpha", "marshal-job-foo");
+    if !with_foo {
+        return source;
+    }
+    format!(
+        "{source}\n[[pool]]\nname = \"foo\"\nrepository = \"o/f\"\nrunners = 1\nos = \"linux\"\ncpus = 3\nmemory_gb = 6\ndisk_gb = 30\n"
+    )
+}
+
+fn deleted_vms(rig: &Rig) -> Vec<String> {
+    rig.tart_calls_of("delete")
+        .iter()
+        .map(|call| call.arguments[1].clone())
+        .collect()
+}
+
+/// a removal that comes before the runner started, as after a launch that failed first, or
+/// after the slot's VM was released, reaches no VM by the runner's name.
+#[tokio::test(flavor = "current_thread")]
+async fn a_runner_named_like_a_job_vm_is_never_torn_down_as_that_vm_before_or_after_its_run() {
+    let rig = Rig::new();
+    rig.backend.use_plan(&plan(&lookalike_source(false)));
+    let lookalike = job_vm_of("foo", 1);
+    rig.fake.seed(&[
+        (&golden_name(), "stopped", "local"),
+        (&lookalike, "stopped", "local"),
+    ]);
+    let name = runner_name("marshal-job-foo", 1);
+    assert_eq!(name, lookalike, "the runner's name is the VM's name");
+    let remove = || {
+        rig.backend
+            .remove_containers(std::slice::from_ref(&name), Duration::from_secs(6))
+    };
+
+    // the runner never started
+    prepared(&rig, "alpha", 1).await;
+    remove().await.unwrap();
+    assert!(rig.fake.vm_names().contains(&lookalike));
+
+    // the slot's own VM is released, and the removal comes after it
+    rig.backend
+        .release_job_host(&host("alpha", 1), Duration::from_secs(10))
+        .await
+        .unwrap();
+    remove().await.unwrap();
+    assert!(rig.fake.vm_names().contains(&lookalike));
+    assert!(
+        !deleted_vms(&rig).contains(&lookalike),
+        "{:?}",
+        rig.tart_calls()
+    );
+}
+
+/// when a configured pool `foo` is the one the name's VM form names, a VM of this run that a
+/// slot holds is still never deleted by the removal of that name.
+#[tokio::test(flavor = "current_thread")]
+async fn a_removal_by_a_runners_name_spares_the_live_vm_of_the_pool_its_form_names() {
+    let rig = Rig::new();
+    rig.backend.use_plan(&plan(&lookalike_source(true)));
+    rig.fake.seed(&[(&golden_name(), "stopped", "local")]);
+    prepared(&rig, "foo", 1).await;
+    let live = rig.backend.host_vm(&host("foo", 1)).unwrap();
+    let name = runner_name("marshal-job-foo", 1);
+    assert_eq!(name, live, "the runner's name is the live VM's name");
+    rig.backend
+        .remove_containers(std::slice::from_ref(&name), Duration::from_secs(6))
+        .await
+        .unwrap();
+    assert!(rig.fake.vm_names().contains(&live));
+    assert!(!deleted_vms(&rig).contains(&live), "{:?}", rig.tart_calls());
+}
+
+/// the control: with the same name, a VM of the configured pool `foo` that no slot of this
+/// run holds is a leftover and is deleted, so a scale set's name hides no pool's leftover.
+#[tokio::test(flavor = "current_thread")]
+async fn a_leftover_vm_of_a_configured_pool_is_still_deleted_beside_a_lookalike_scale_set() {
+    let rig = Rig::new();
+    rig.backend.use_plan(&plan(&lookalike_source(true)));
+    let leftover = job_vm_of("foo", 1);
+    rig.fake.seed(&[
+        (&golden_name(), "stopped", "local"),
+        (&leftover, "stopped", "local"),
+    ]);
+    rig.backend
+        .remove_containers(std::slice::from_ref(&leftover), Duration::from_secs(6))
+        .await
+        .unwrap();
+    assert!(!rig.fake.vm_names().contains(&leftover));
+    assert_eq!(rig.fake.vm_names(), [golden_name()]);
+}
+
 fn pools_with_tokens(scratch: &TempDir, plan: &Plan) -> Vec<PoolSpec> {
     let mut pools = pools_from_plan(plan).unwrap();
     for pool in &mut pools {

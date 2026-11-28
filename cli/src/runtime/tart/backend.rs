@@ -314,6 +314,28 @@ impl<C: Clock> TartBackend<C> {
         Some((pool.to_string(), slot))
     }
 
+    /// whether `name` is a job VM left by an earlier run, which `remove_containers` deletes
+    /// at once. A name that a runner of this run can carry is not one: it is the name of a
+    /// container this backend started, of a VM a slot of this run holds, or of a runner of
+    /// a scale set of the plan whose job-VM form names no configured pool.
+    fn is_leftover_vm(&self, name: &str) -> bool {
+        let Some(vm) = parse_job_vm_name(name) else {
+            return false;
+        };
+        if self.vm_of_container(name).is_some()
+            || self
+                .hosts
+                .borrow()
+                .values()
+                .any(|host| host.vm().as_deref() == Some(name))
+        {
+            return false;
+        }
+        let runner_of_scale_set = slot_of_container_name(name)
+            .is_some_and(|(named, _)| self.scale_sets.borrow().contains_key(named));
+        !runner_of_scale_set || self.pools.borrow().iter().any(|pool| pool.name == vm.pool)
+    }
+
     fn vm_of_container(&self, name: &str) -> Option<String> {
         self.containers.borrow().get(name).cloned()
     }
@@ -887,11 +909,11 @@ impl<C: Clock> TartBackend<C> {
         Some(command)
     }
 
-    /// removes one name `remove_containers` was given: a leftover job VM, which no
-    /// container this backend started carries the name of, deleted at once, a retained
-    /// diagnostic container, whose VM is deleted, or a container, removed in its VM.
+    /// removes one name `remove_containers` was given: a leftover job VM, deleted at
+    /// once, a retained diagnostic container, whose VM is deleted, or a container,
+    /// removed in its VM.
     async fn remove_one(&self, name: &str, budget: Duration) -> Result<(), BackendError> {
-        if self.vm_of_container(name).is_none() && parse_job_vm_name(name).is_some() {
+        if self.is_leftover_vm(name) {
             return tear_down(&self.client, name, Stop::Forced, budget).await;
         }
         if self.retained.contains(name) {

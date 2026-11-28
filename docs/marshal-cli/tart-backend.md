@@ -151,10 +151,13 @@ cancelled. A command therefore runs as `admin`. The golden VM adds `admin` to th
 **Stop and release.** `stop_containers` and `kill_containers` run one `docker stop
 --time <n>` or `docker kill` per VM through the guest agent, all in parallel, and
 `remove_containers` runs `docker rm -f` in the container's VM. A name that is a job
-VM and that no container this backend started carries, which only a leftover from
-an earlier run is, is stopped forcibly and deleted. A runner whose scale-set name
-has the form of a job VM's name is therefore removed as a container and never as
-that VM.
+VM, which only a leftover from an earlier run is, is stopped forcibly and deleted.
+A name a runner of this run can carry is not one: that of a container this backend
+started, of a VM a slot of this run holds, or of a runner of a scale set of the plan
+when its job-VM form names no configured pool. A runner whose scale-set name has the
+form of a job VM's name is therefore removed as a container and never as that VM,
+whether the removal comes before the runner started or after its VM was released,
+while a leftover VM of a configured pool is still deleted.
 `release_job_host` gets rid of the slot's VM within the budget it is given:
 
 - with a VM that is running, it asks for a graceful stop, stops it forcibly when that
