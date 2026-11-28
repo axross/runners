@@ -11,6 +11,7 @@ mod library;
 mod location;
 mod log;
 mod login_item;
+mod marker;
 mod record;
 mod seam;
 mod session;
@@ -22,8 +23,9 @@ pub use launcher::OwnExecutable;
 pub use library::{Agent, Library, dial_error, failure};
 pub use location::{ANY_LOCATION_VARIABLE, in_applications, may_control_agent};
 pub use log::{AppLog, KEPT_FILES, MAX_FILE_BYTES};
-pub use login_item::{LOGIN_ITEM_RECORD_FILE, LoginItem, LoginItemRecordFile};
-pub use record::{MOVED_FILE, MovedFile, RECORD_APPLIES_FOR, RECORD_FILE, RecordFile};
+pub use login_item::{LOGIN_ITEM_RECORD_FILE, LoginItem};
+pub use marker::MarkerFile;
+pub use record::{MOVED_FILE, RECORD_APPLIES_FOR, RECORD_FILE, RecordFile};
 pub use seam::{
     AgentInfo, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Failure, Later, Launcher,
     Link, Log, LoginItemError, LoginItemRecord, LoginItemService, LoginStatus, Method, NoUpdates,

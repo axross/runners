@@ -7,7 +7,7 @@
 //! registered itself exists counts as. showing the window only reads the state again.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use marshal_cli::agent::snapshot::{LifecycleInfo, SettingInfo};
@@ -15,6 +15,7 @@ use marshal_cli::lifecycle_settings::Setting;
 use marshal_view::LoginItemState;
 
 use crate::location::in_applications;
+use crate::marker::MarkerFile;
 use crate::seam::{Log, LoginItemRecord, LoginItemService, LoginStatus};
 
 /// the record's file name, in Marshal's configuration folder.
@@ -194,33 +195,16 @@ impl LoginItem {
     }
 }
 
-/// the record as a file, whose presence is the record.
-pub struct LoginItemRecordFile {
-    path: PathBuf,
-}
-
-impl LoginItemRecordFile {
-    #[must_use]
-    pub fn new(path: PathBuf) -> Self {
-        Self { path }
-    }
-}
-
-impl LoginItemRecord for LoginItemRecordFile {
+impl LoginItemRecord for MarkerFile {
     fn exists(&self) -> bool {
-        self.path.is_file()
+        Self::exists(self)
     }
 
     fn write(&self) -> Result<(), String> {
-        std::fs::write(&self.path, b"").map_err(|error| format!("{}: {error}", self.path.display()))
+        Self::write(self)
     }
 
     fn remove(&self) -> Result<(), String> {
-        match std::fs::remove_file(&self.path) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                Err(format!("{}: {error}", self.path.display()))
-            }
-            _ => Ok(()),
-        }
+        Self::remove(self)
     }
 }

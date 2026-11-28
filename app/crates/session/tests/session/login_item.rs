@@ -4,7 +4,7 @@
 //! after a failure, and how showing the window reads its state again.
 
 use marshal_cli::agent::snapshot::Snapshot;
-use marshal_session::{Act, LoginItemRecord, LoginItemRecordFile, LoginStatus};
+use marshal_session::{Act, LoginItemRecord, LoginStatus, MarkerFile};
 use marshal_view::SettingRow;
 use serde_json::json;
 
@@ -364,9 +364,10 @@ async fn a_failed_unregistration_is_logged_with_its_code_and_shown_as_not_remove
 }
 
 #[test]
-fn the_record_file_is_the_record_and_removing_it_twice_succeeds() {
+fn a_marker_file_is_the_record_and_removing_it_twice_succeeds() {
     let directory = temp_dir("login-item-record");
-    let record = LoginItemRecordFile::new(directory.join("login-item-registered-by-marshal"));
+    let record: &dyn LoginItemRecord =
+        &MarkerFile::new(directory.join("login-item-registered-by-marshal"));
     assert!(!record.exists());
     record.write().unwrap();
     assert!(record.exists());

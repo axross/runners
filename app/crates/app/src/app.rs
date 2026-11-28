@@ -7,7 +7,7 @@ use marshal_cli::instance::roots::Roots;
 use marshal_modes::{LaunchEvent, describe_launch_event};
 use marshal_modes::{Overrides, is_sign_in};
 use marshal_session::{
-    AppLog, Ended, Library, Log, LoginItem, MAX_FILE_BYTES, MOVED_FILE, MovedFile, OwnExecutable,
+    AppLog, Ended, Library, Log, LoginItem, MAX_FILE_BYTES, MOVED_FILE, MarkerFile, OwnExecutable,
     Processes, RECORD_FILE, RecordFile, Seams, Session, TimeSource, Updater, WallClock,
     may_control_agent,
 };
@@ -144,7 +144,7 @@ fn login_item(
     executable: &std::path::Path,
     home: Option<&std::path::Path>,
 ) -> Option<LoginItem> {
-    let record = marshal_session::LoginItemRecordFile::new(
+    let record = marshal_session::MarkerFile::new(
         roots
             .config_directory()
             .join(marshal_session::LOGIN_ITEM_RECORD_FILE),
@@ -215,7 +215,7 @@ fn start(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     // the marker the last copy left if its agent ended because Marshal was moved, on the
     // Mac only; only a copy that may control an agent takes it, so one opened elsewhere
     // leaves it for that copy
-    let moved = MovedFile::new(roots.config_directory().join(MOVED_FILE));
+    let moved = MarkerFile::new(roots.config_directory().join(MOVED_FILE));
     let after_moved = cfg!(target_os = "macos") && in_place && moved.take();
     let (updater, processes) = update_seams(app);
     let watch = Arc::new(Mutex::new(Watch::new()));
