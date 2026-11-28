@@ -448,6 +448,30 @@ async fn a_leftover_vm_of_a_configured_pool_is_still_deleted_beside_a_lookalike_
     assert_eq!(rig.fake.vm_names(), [golden_name()]);
 }
 
+/// the control for an ordinary name: a job VM that a slot still holds, as after a release
+/// that failed, is deleted when it is listed for cleanup, as it is on a host with no
+/// on-demand pool.
+#[tokio::test(flavor = "current_thread")]
+async fn a_held_vm_with_an_ordinary_name_is_still_deleted_when_it_is_removed_by_name() {
+    let rig = Rig::new();
+    rig.backend.use_plan(&plan(TWO_POOLS));
+    rig.fake.seed(&[(&golden_name(), "stopped", "local")]);
+    prepared(&rig, "bravo", 1).await;
+    let held = rig.backend.host_vm(&host("bravo", 1)).unwrap();
+    assert_eq!(held, job_vm_of("bravo", 1));
+    assert!(rig.fake.vm_names().contains(&held));
+    rig.backend
+        .remove_containers(std::slice::from_ref(&held), Duration::from_secs(6))
+        .await
+        .unwrap();
+    assert!(
+        !rig.fake.vm_names().contains(&held),
+        "{:?}",
+        rig.tart_calls()
+    );
+    assert!(deleted_vms(&rig).contains(&held));
+}
+
 fn pools_with_tokens(scratch: &TempDir, plan: &Plan) -> Vec<PoolSpec> {
     let mut pools = pools_from_plan(plan).unwrap();
     for pool in &mut pools {
