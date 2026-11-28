@@ -123,7 +123,6 @@ async function mount({ editor = true } = {}) {
     holdSetting: null,
     holdRead: null,
     holdCheck: null,
-    checkError: null,
     settingError: null,
     calls: [],
     settingCalls: 0,
@@ -143,9 +142,7 @@ async function mount({ editor = true } = {}) {
           }
           if (command !== "configuration") return undefined;
           const { request } = args;
-          agent.calls.push(
-            request.kind === "read" ? "read" : `${request.kind}`,
-          );
+          agent.calls.push(request.kind);
           if (request.kind === "read") {
             await agent.holdRead;
             if (agent.readError) throw agent.readError;
@@ -156,7 +153,6 @@ async function mount({ editor = true } = {}) {
           }
           agent.requests = [...(agent.requests ?? []), request];
           await agent.holdCheck;
-          if (agent.checkError) throw agent.checkError;
           return { kind: "change", value: CHANGE };
         },
       },

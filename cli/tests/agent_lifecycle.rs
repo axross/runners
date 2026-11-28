@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use marshal_cli::agent::CallError;
 use marshal_cli::agent::machine::{Launch, NOT_STARTED_AT_LAUNCH};
+use marshal_cli::agent::snapshot::ApplyInfo;
 use marshal_cli::profile::Profile;
 use marshal_cli::runtime::fake::Call;
 use serde_json::{Value, json};
@@ -358,14 +359,18 @@ async fn running(conn: &Conn, rig: &Rig) {
     rig.mark_running();
 }
 
+/// waits until `settled` holds for the snapshot's last apply, which is `None` before any.
+async fn until_last_apply(conn: &Conn, what: &str, settled: impl Fn(Option<&ApplyInfo>) -> bool) {
+    conn.until(what, |snapshot| {
+        settled(snapshot.configuration.last_apply.as_ref())
+    })
+    .await;
+}
+
 /// waits until the snapshot's last apply ended as applied.
 async fn until_applied(conn: &Conn) {
-    conn.until("the apply done", |snapshot| {
-        snapshot
-            .configuration
-            .last_apply
-            .as_ref()
-            .is_some_and(|apply| apply.outcome == "applied")
+    until_last_apply(conn, "the apply done", |apply| {
+        apply.is_some_and(|apply| apply.outcome == "applied")
     })
     .await;
 }
@@ -655,12 +660,8 @@ async fn a_setting_is_refused_as_busy_while_an_edit_waits_for_its_image_check() 
 
 /// waits until no apply is under way, so a setting is not refused as busy for it.
 async fn until_applied_or_written(conn: &Conn) {
-    conn.until("no apply under way", |snapshot| {
-        snapshot
-            .configuration
-            .last_apply
-            .as_ref()
-            .is_none_or(|apply| apply.outcome != "applying")
+    until_last_apply(conn, "no apply under way", |apply| {
+        apply.is_none_or(|apply| apply.outcome != "applying")
     })
     .await;
 }
