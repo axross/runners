@@ -111,10 +111,7 @@ configured actor qualifies and when delegating to it is the default. Parent
 implementation is valid only when delegation is unavailable or disallowed.
 Without the implementer, the loop delegates to a generic agent or runs
 single-agent. Without the reviewer, the pre-push review stage is skipped rather
-than performed by the main actor; [Loop Engineering's Checkpoint Qualification](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
-states what to record, and
-[the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable)
-what delivery that permits.
+than performed by the main actor.
 Without the investigator, the main actor reads the payload itself.
 
 [Loop Engineering's pre-push review contract](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
