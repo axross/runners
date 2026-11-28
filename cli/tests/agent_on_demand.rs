@@ -3539,19 +3539,36 @@ scale_set = "axmc-jobs"
                     let started = std::time::Instant::now();
                     while vms.tart_calls_of("clone").len() < 2 || vms.containers().is_empty() {
                         assert!(
-                            job_vms(vms).len() <= 1,
-                            "two job VMs at once: {:?}",
-                            vms.fake.vm_names()
-                        );
-                        assert!(
                             started.elapsed() < Duration::from_secs(20),
                             "no second job: {:?}",
                             vms.tart_calls()
                         );
                         tokio::time::sleep(Duration::from_millis(20)).await;
                     }
-                    assert_eq!(job_vms(vms), [job_vm("logical", 1)]);
-                    assert_eq!(vms.tart_calls_of("clone").len(), 2);
+                    // both VMs have one name, so the order of the calls shows the first was
+                    // deleted before the second was cloned
+                    let vm = job_vm("logical", 1);
+                    let calls = vms.tart_calls();
+                    let at = |subcommand: &str, argument: usize| -> Vec<usize> {
+                        calls
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, call)| {
+                                call.first().map(String::as_str) == Some(subcommand)
+                                    && call.get(argument) == Some(&vm)
+                            })
+                            .map(|(index, _)| index)
+                            .collect()
+                    };
+                    let (clones, deletes) = (at("clone", 2), at("delete", 1));
+                    assert_eq!(clones.len(), 2, "{calls:?}");
+                    assert!(
+                        deletes
+                            .iter()
+                            .any(|delete| clones[0] < *delete && *delete < clones[1]),
+                        "the first job VM was not deleted before the second was cloned: {calls:?}"
+                    );
+                    assert_eq!(job_vms(vms), [vm]);
                     {
                         let state = service.state.lock().unwrap();
                         assert_eq!(state.jit_names.len(), 2, "{:?}", state.jit_names);
