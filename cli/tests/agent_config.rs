@@ -1551,7 +1551,6 @@ async fn a_fixed_file_ends_its_stop(file: Option<&str>, stopped_for: &str, edit:
     rig.drive(Launch::Running, |conn| async move {
         conn.until_state("stopped").await;
         assert_eq!(stop_of(&conn).await.0, stopped_for);
-        // the file is not fixed yet, so the change is refused and the stop is as it was
         let (code, _) = refused(
             &conn,
             "config_reload",
@@ -1636,7 +1635,6 @@ async fn a_stop_for_a_config_json_rejected_at_its_migration_is_not_ended() {
 
 #[tokio::test(flavor = "current_thread")]
 async fn a_written_change_keeps_every_other_stop_reason() {
-    // stopped by you at launch, and for an image that is not usable
     let rig = without_a_usable_file(Some(ONE_POOL_TOML));
     let rig = &rig;
     rig.drive(Launch::Stopped, |conn| async move {

@@ -335,7 +335,6 @@ async fn a_check_a_refusal_a_failure_and_a_timeout_leave_the_notes() {
         session.settle().await;
         assert_eq!(notes(&session), before);
     }
-    // a refusal and a failure
     for failure in [
         Failure::Config {
             code: "config_changed".into(),
@@ -350,7 +349,6 @@ async fn a_check_a_refusal_a_failure_and_a_timeout_leave_the_notes() {
         session.settle().await;
         assert_eq!(notes(&session), before);
     }
-    // an answer that does not come in time
     let gate = agent.hold("config");
     let handle = session.handle.clone();
     let call = tokio::spawn(async move { handle.config(reload(false)).await });

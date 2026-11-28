@@ -415,7 +415,6 @@ async fn a_hand_edit_applied(launch: Launch, via: Via) {
                 .await;
         }
 
-        // a setting changed next keeps the file's values of the others
         let answer = conn
             .call(
                 "lifecycle_set",
@@ -476,13 +475,11 @@ async fn a_check_a_refusal_and_a_stale_revision_leave_the_settings_in_effect() {
                 assert!(rig.sign_in.command.borrow().is_none());
             }
 
-            // a revision the file has left is refused
             let stale = conn.config_revision().await;
             rig.write_toml(&format!("# edited again\n{hand_edited_file}"));
             let code = conn.code("config_reload", json!({"revision": stale})).await;
             assert_eq!(code, "config_changed");
 
-            // a file that breaks the rules is refused, and keeps what is in effect
             rig.write_toml(&hand_edited(&format!("{HAND_EDIT}keep_awake = 3\n")));
             let code = conn
                 .code(
@@ -629,8 +626,6 @@ async fn a_setting_waits_for_the_image_check_of(via: Via) {
         assert_eq!(code, "busy", "{via:?}");
         changed.unwrap();
 
-        // the settings in effect and the file agree: nothing was saved meanwhile,
-        // and a setting changed once the change is applied is written
         until_applied_or_written(&conn).await;
         let lifecycle = conn.status().await.lifecycle.unwrap();
         assert!(lifecycle.settings["keep_awake"].defaulted, "{via:?}");
@@ -683,7 +678,6 @@ async fn a_setting_is_accepted_again_when_a_stop_ends_the_change_that_waited() {
         let (changed, ()) = tokio::join!(change, meanwhile);
         assert!(changed.is_err(), "the edit was answered as written");
         conn.until_state("stopped").await;
-        // the dropped edit left nothing that holds a setting back
         conn.call(
             "lifecycle_set",
             json!({ "key": "keep_awake", "value": false }),
