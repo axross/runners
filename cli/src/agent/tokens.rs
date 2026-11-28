@@ -125,9 +125,7 @@ impl StoreTokens {
             return Err(error);
         }
         self.known.borrow_mut().insert(key.clone(), true);
-        self.learned
-            .borrow_mut()
-            .insert(key.clone(), Learned::Stored);
+        self.learn(key, Learned::Stored);
         self.changed.send_modify(|count| *count += 1);
         Ok(())
     }
@@ -136,9 +134,7 @@ impl StoreTokens {
         let store = self.store.as_ref().ok_or_else(no_store)?;
         store.remove(key)?;
         self.known.borrow_mut().insert(key.clone(), false);
-        self.learned
-            .borrow_mut()
-            .insert(key.clone(), Learned::Absent);
+        self.learn(key, Learned::Absent);
         Ok(())
     }
 
@@ -215,17 +211,19 @@ impl StoreTokens {
         if before == Some(Learned::Stored) {
             return Settled::StoredButMissing;
         }
-        self.learned
-            .borrow_mut()
-            .insert(key.clone(), Learned::Absent);
+        self.learn(key, Learned::Absent);
         Settled::Missing
     }
 
     fn found(&self, key: &TokenKey, token: Secret) -> Settled {
-        self.learned
-            .borrow_mut()
-            .insert(key.clone(), Learned::Stored);
+        self.learn(key, Learned::Stored);
         Settled::Found(token)
+    }
+
+    /// the record changes only by a read that ends in an answer, or by the agent's own
+    /// save or removal.
+    fn learn(&self, key: &TokenKey, what: Learned) {
+        self.learned.borrow_mut().insert(key.clone(), what);
     }
 
     /// the typed failure from the latest registration read, without another store access.
