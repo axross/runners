@@ -84,10 +84,12 @@ effect at the next registration and check, and a `token_remove` makes the next
 registration fail and its slot back off with "no token". A running job container keeps
 the JIT configuration it was started with.
 
-`has_token` in the snapshot is the store's answer as of the last configuration read,
-not a live reading: it refreshes only on a configuration read, a `token_set` or a
-`token_remove`. The presence check makes that read at each configuration load and
-committed edit, and Start all loads the configuration again.
+`has_token` in the snapshot is the agent's answer as of the last configuration read, not
+a live reading. It is the store's answer, except that a token this process knows is
+stored stays stored when its reads miss (see [Re-reading a Miss](#re-reading-a-miss)).
+It refreshes only on a configuration read, a `token_set` or a `token_remove`. The
+presence check makes that read at each configuration load and committed edit, and Start
+all loads the configuration again.
 
 ### Re-reading a Miss
 
