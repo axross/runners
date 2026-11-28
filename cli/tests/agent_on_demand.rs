@@ -98,6 +98,8 @@ struct ServiceState {
     /// the request IDs of each acquire, and the ones an acquire has already taken.
     acquires: Vec<Vec<u64>>,
     taken: BTreeSet<u64>,
+    /// the scale-set name the service holds, `axpc-jobs` unless a test names another.
+    scale_set: Option<String>,
 }
 
 struct Service {
@@ -108,10 +110,16 @@ struct Service {
 
 impl Service {
     async fn start(assigned: u64) -> Self {
+        Self::start_named(assigned, None).await
+    }
+
+    /// a service whose scale set is `name`, or `axpc-jobs`.
+    async fn start_named(assigned: u64, name: Option<&str>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let state = Arc::new(Mutex::new(ServiceState {
             assigned,
+            scale_set: name.map(str::to_string),
             ..ServiceState::default()
         }));
         let (own, shared) = (base.clone(), state.clone());
@@ -173,21 +181,25 @@ fn answer(
             json!({"url": state.service_url.clone().unwrap_or_else(|| format!("{base}/tenant")), "token": "fake.eyJleHAiOjQxMDI0NDQ4MDB9.signature"}),
         );
     }
+    let scale_set = state
+        .scale_set
+        .clone()
+        .unwrap_or_else(|| "axpc-jobs".to_string());
     if path.ends_with("runnerscalesets/23") {
         return (
             200,
-            json!({"id": 23, "name": "axpc-jobs", "runnerGroupId": 1, "labels": [{"name": "axpc-jobs"}]}),
+            json!({"id": 23, "name": scale_set, "runnerGroupId": 1, "labels": [{"name": scale_set}]}),
         );
     }
     if path.ends_with("runnerscalesets") {
         let labels = if state.reject_labels {
-            json!([{"name": "axpc-jobs"}, {"name": "self-hosted"}])
+            json!([{"name": scale_set}, {"name": "self-hosted"}])
         } else {
-            json!([{"name": "axpc-jobs"}])
+            json!([{"name": scale_set}])
         };
         return (
             200,
-            json!({"count": 1, "value": [{"id": 23, "name": "axpc-jobs", "runnerGroupId": 1, "labels": labels}]}),
+            json!({"count": 1, "value": [{"id": 23, "name": scale_set, "runnerGroupId": 1, "labels": labels}]}),
         );
     }
     if path.ends_with("sessions") {
@@ -532,27 +544,36 @@ async fn hidden_window_demand_respects_capacity_and_stop_cleans_exact_registrati
         .await;
 }
 
-#[tokio::test(flavor = "current_thread")]
-async fn a_scale_set_on_a_mac_reload_is_invalid_and_the_service_sees_nothing() {
-    const MAC: &str = "schema_version = 1\nrouting_label = \"axmc\"\n\n[budget]\ncpus = 8\n\
-         memory_gb = 32\ndisk_gb = 180\n\n[[pool]]\nname = \"logical\"\nrepository = \"o/r\"\n\
-         runners = 1\nos = \"linux\"\ndisk_gb = 40\n";
-    let service = Service::start(1).await;
+const MAC_HEAD: &str = "schema_version = 1\nrouting_label = \"axmc\"\n\n[budget]\ncpus = 8\n\
+     memory_gb = 32\ndisk_gb = 240\n\n";
+
+/// a Mac rig that runs `config`, its pool `logical` holding one job.
+fn mac_rig(service: &Service, config: &str) -> Rig {
     let mut rig = Rig::new(ONE_POOL);
     rig.remove("config.json");
     rig.profile.set(marshal_cli::profile::Profile::Axmc);
-    rig.write_toml(MAC);
+    rig.write_toml(config);
     rig.registrar.base_override = Some(service.base.clone());
+    rig.clock.real.set(true);
     rig.store_token("o", "r", TOKEN);
     rig.hold_jobs();
+    rig
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_scale_set_on_a_native_macos_pool_reload_is_invalid_and_the_service_sees_nothing() {
+    let native = format!(
+        "{MAC_HEAD}[[pool]]\nname = \"logical\"\nrepository = \"o/r\"\nrunners = 1\n\
+         os = \"macos\"\ncpus = 4\nmemory_gb = 16\ndisk_gb = 60\n"
+    );
+    let service = Service::start(1).await;
+    let rig = mac_rig(&service, &native);
     let (rig, service) = (&rig, &service);
     let (_, ()) = rig
         .drive(Launch::Running, |conn| async move {
             conn.until_runner_runs().await;
             rig.mark_running();
-            rig.write_toml(
-                &MAC.replace("runners = 1\n", "runners = 1\nscale_set = \"axmc-jobs\"\n"),
-            );
+            rig.write_toml(&format!("{native}scale_set = \"axmc-jobs\"\n"));
             let revision = conn.ok("config_read").await["revision"]
                 .as_str()
                 .unwrap()
@@ -569,7 +590,14 @@ async fn a_scale_set_on_a_mac_reload_is_invalid_and_the_service_sees_nothing() {
             let snapshot = conn.status().await;
             assert_eq!(snapshot.configuration.status, "invalid");
             assert!(
-                snapshot.configuration.problems[0].starts_with("line 13: pool[0].scale_set: "),
+                snapshot.configuration.problems[0].starts_with("line 17: pool[0].scale_set: "),
+                "{:?}",
+                snapshot.configuration.problems
+            );
+            assert!(
+                snapshot.configuration.problems[0].ends_with(
+                    "must be absent on a macOS pool; only a Linux pool can be on-demand"
+                ),
                 "{:?}",
                 snapshot.configuration.problems
             );
@@ -584,6 +612,61 @@ async fn a_scale_set_on_a_mac_reload_is_invalid_and_the_service_sees_nothing() {
         "{:?}",
         service.state.lock().unwrap().requests
     );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_scale_set_on_a_mac_linux_pool_reload_starts_its_listener_and_replaces_its_always_on_runner()
+ {
+    let always_on = format!(
+        "{MAC_HEAD}[[pool]]\nname = \"logical\"\nrepository = \"o/r\"\nrunners = 1\n\
+         os = \"linux\"\ndisk_gb = 40\n"
+    );
+    let service = Service::start_named(1, Some("axmc-jobs")).await;
+    let rig = mac_rig(&service, &always_on);
+    let (rig, service) = (&rig, &service);
+    let (_, ()) = rig
+        .drive(Launch::Running, |conn| async move {
+            conn.until_runner_runs().await;
+            rig.mark_running();
+            assert!(conn.status().await.pools[0].on_demand.is_none());
+            rig.write_toml(&format!("{always_on}scale_set = \"axmc-jobs\"\n"));
+            let revision = conn.ok("config_read").await["revision"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            conn.call("config_reload", json!({"revision": revision}))
+                .await
+                .unwrap();
+            let snapshot = conn
+                .until("the on-demand listener", |snapshot| {
+                    snapshot.pools[0]
+                        .on_demand
+                        .as_ref()
+                        .is_some_and(|listener| listener.state == "listening")
+                })
+                .await;
+            assert_eq!(snapshot.configuration.status, "valid");
+            assert_eq!(
+                snapshot.pools[0].on_demand.as_ref().unwrap().name,
+                "axmc-jobs"
+            );
+            conn.until("the on-demand runner", |snapshot| {
+                snapshot.pools[0].runners.iter().any(|runner| {
+                    runner
+                        .workload
+                        .as_deref()
+                        .is_some_and(|name| name.starts_with("axmc-jobs-1-"))
+                })
+            })
+            .await;
+            rig.mark_running();
+            conn.ok("quit").await;
+        })
+        .await;
+    let state = service.state.lock().unwrap();
+    assert_eq!(state.owners, ["axmc"]);
+    assert_eq!(state.jit_names.len(), 1, "{:?}", state.jit_names);
+    assert!(state.jit_names[0].starts_with("axmc-jobs-1-"));
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -3278,5 +3361,215 @@ async fn no_credential_reaches_a_github_topic_push_or_the_log_during_an_on_deman
             !everything.contains(private),
             "{private} escaped into the github topic, a state response or the log"
         );
+    }
+}
+
+/// an on-demand pool on the Mac, whose runners the Tart backend runs in job VMs, with the
+/// fake `tart`, `softnet` and `docker` as processes.
+#[cfg(unix)]
+mod on_tart {
+    use super::*;
+    use marshal_cli::runtime::backend::Backend;
+    use support::rig::{Rig as Vms, golden_name};
+
+    const MAC_CONFIG: &str = r#"schema_version = 1
+routing_label = "axmc"
+image_name = "actions-runner:local"
+
+[budget]
+cpus = 8
+memory_gb = 32
+disk_gb = 200
+
+[[pool]]
+name = "logical"
+repository = "o/r"
+runners = 1
+os = "linux"
+disk_gb = 40
+scale_set = "axmc-jobs"
+"#;
+
+    const STAMP: &str = "20240305060708009";
+
+    /// runs `test` on a runtime of its own, in a thread with a large stack, because the agent
+    /// driving the Tart backend holds more in its futures than a test thread's stack takes.
+    fn on_a_large_stack<F: std::future::Future<Output = ()>>(
+        test: impl FnOnce() -> F + Send + 'static,
+    ) {
+        const STACK_BYTES: usize = 256 << 20;
+        let finished = std::thread::Builder::new()
+            .stack_size(STACK_BYTES)
+            .spawn(move || {
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap()
+                    .block_on(test());
+            })
+            .unwrap()
+            .join();
+        if let Err(panic) = finished {
+            std::panic::resume_unwind(panic);
+        }
+    }
+
+    fn job_vm(pool: &str, slot: u32) -> String {
+        format!("marshal-job-{pool}-{slot}-{STAMP}")
+    }
+
+    fn vms() -> Vms {
+        let vms = Vms::new();
+        vms.docker_script("run_mode", "hold");
+        vms
+    }
+
+    /// the job VMs the fake Tart holds.
+    fn job_vms(vms: &Vms) -> Vec<String> {
+        vms.fake
+            .vm_names()
+            .into_iter()
+            .filter(|name| name.starts_with("marshal-job-"))
+            .collect()
+    }
+
+    /// waits for the fake engine of the job VMs to hold `name`, which the job's start reaches
+    /// after the slot has shown the runner.
+    async fn until_container(vms: &Vms, name: &str) {
+        let started = std::time::Instant::now();
+        while !vms.containers().iter().any(|container| container == name) {
+            assert!(
+                started.elapsed() < Duration::from_secs(20),
+                "{name} never ran: {:?}",
+                vms.tart_calls()
+            );
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    fn listening(snapshot: &marshal_cli::agent::snapshot::Snapshot) -> bool {
+        snapshot.pools[0]
+            .on_demand
+            .as_ref()
+            .is_some_and(|listener| listener.state == "listening")
+    }
+
+    fn runner_of(snapshot: &marshal_cli::agent::snapshot::Snapshot) -> Option<String> {
+        snapshot.pools[0].runners.iter().find_map(|runner| {
+            runner
+                .workload
+                .clone()
+                .filter(|name| name.starts_with("axmc-jobs-1-"))
+        })
+    }
+
+    #[test]
+    fn an_idle_pool_has_no_runner_and_no_vm_and_a_queued_job_runs_in_its_pools_vm() {
+        on_a_large_stack(|| async {
+            let service = Service::start_named(0, Some("axmc-jobs")).await;
+            let rig = mac_rig(&service, MAC_CONFIG);
+            let vms = vms();
+            let (rig, service, vms) = (&rig, &service, &vms);
+            let (ended, ()) = rig
+                .drive_on(&vms.backend, Launch::Running, |conn| async move {
+                    conn.until("the idle listener", listening).await;
+                    assert!(service.state.lock().unwrap().registrations.is_empty());
+                    assert!(job_vms(vms).is_empty(), "{:?}", vms.fake.vm_names());
+                    assert!(vms.tart_calls_of("clone").is_empty());
+
+                    service.state.lock().unwrap().assigned = 1;
+                    let snapshot = conn
+                        .until("the runner", |snapshot| runner_of(snapshot).is_some())
+                        .await;
+                    let runner = runner_of(&snapshot).unwrap();
+                    until_container(vms, &runner).await;
+                    assert_eq!(job_vms(vms), [job_vm("logical", 1)]);
+                    {
+                        let state = service.state.lock().unwrap();
+                        assert_eq!(state.jit_names, std::slice::from_ref(&runner));
+                        assert_eq!(state.registrations.len(), 1);
+                    }
+
+                    assert_eq!(conn.ok("stop_all").await["state"], "stopped");
+                    {
+                        let state = service.state.lock().unwrap();
+                        assert!(state.registrations.is_empty(), "{:?}", state.registrations);
+                        assert_eq!(state.closed, 1);
+                    }
+                    assert_eq!(vms.fake.vm_names(), [golden_name()]);
+                    assert!(vms.backend.prepared_hosts().is_empty());
+                    conn.ok("quit").await;
+                })
+                .await;
+            assert_eq!(ended.reason, marshal_cli::agent::machine::QUIT);
+        });
+    }
+
+    #[test]
+    fn two_jobs_for_a_one_runner_pool_run_one_job_vm_at_a_time() {
+        on_a_large_stack(|| async {
+            let service = Service::start_named(2, Some("axmc-jobs")).await;
+            let rig = mac_rig(&service, MAC_CONFIG);
+            let vms = vms();
+            let (rig, service, vms) = (&rig, &service, &vms);
+            let (_, ()) = rig
+                .drive_on(&vms.backend, Launch::Running, |conn| async move {
+                    let snapshot = conn
+                        .until("the runner", |snapshot| runner_of(snapshot).is_some())
+                        .await;
+                    until_container(vms, &runner_of(&snapshot).unwrap()).await;
+                    for _ in 0..10 {
+                        assert_eq!(job_vms(vms), [job_vm("logical", 1)]);
+                        assert_eq!(vms.tart_calls_of("clone").len(), 1);
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                    }
+                    {
+                        let state = service.state.lock().unwrap();
+                        assert_eq!(state.jit_names.len(), 1, "{:?}", state.jit_names);
+                        assert_eq!(state.registrations.len(), 1);
+                    }
+                    conn.ok("quit").await;
+                })
+                .await;
+            let state = service.state.lock().unwrap();
+            assert!(state.registrations.is_empty(), "{:?}", state.registrations);
+            assert_eq!(vms.fake.vm_names(), [golden_name()]);
+        });
+    }
+
+    #[test]
+    fn a_start_deletes_the_pools_own_job_vms_and_no_other_vm() {
+        on_a_large_stack(|| async {
+            let service = Service::start_named(0, Some("axmc-jobs")).await;
+            let rig = mac_rig(&service, MAC_CONFIG);
+            let vms = vms();
+            let own = job_vm("logical", 7);
+            let kept = [
+                golden_name(),
+                format!("marshal-build-linux-{STAMP}"),
+                job_vm("other", 1),
+                job_vm("axmc-jobs", 1),
+                job_vm("axmc-jobs-extra", 1),
+                format!("axmc-jobs-1-{STAMP}"),
+            ];
+            let mut seeded: Vec<(&str, &str, &str)> = kept
+                .iter()
+                .map(|name| (name.as_str(), "stopped", "local"))
+                .collect();
+            seeded.push((&own, "stopped", "local"));
+            vms.fake.seed(&seeded);
+            let (rig, vms) = (&rig, &vms);
+            let (_, ()) = rig
+                .drive_on(&vms.backend, Launch::Running, |conn| async move {
+                    conn.until("the idle listener", listening).await;
+                    let mut left = vms.fake.vm_names();
+                    left.sort();
+                    let mut expected = kept.to_vec();
+                    expected.sort();
+                    assert_eq!(left, expected);
+                    conn.ok("quit").await;
+                })
+                .await;
+        });
     }
 }
