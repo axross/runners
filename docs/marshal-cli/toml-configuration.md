@@ -185,8 +185,8 @@ address-space limit. As for JSON, the 1 MiB limit is the only bound.
    place, the first that applies:
    - with `organization`, `not allowed with organization`, whatever the value or
      the host;
-   - on macOS, the rejection of the key;
-   - on Windows, a `routing_label` that is valid but outside the scale-set name's
+   - on a macOS pool (`os = "macos"`), the rejection of the key;
+   - a `routing_label` that is valid but outside the scale-set name's
      character set, reported at `routing_label`. It is reported once for the whole file, in the
      step of the first pool that sets `scale_set`, and no later pool repeats it;
    - a value that is not a string;
