@@ -42,13 +42,14 @@ the hook runs before relying on it.
 
 ## The Claude Code Quality Hooks
 
-Format-on-edit and check-before-stop are **opt-in**. They live in
-[`.claude/settings.local-example.json`](../../.claude/settings.local-example.json),
-which the session-start hook copies to the gitignored `settings.local.json` in a
-cloud session; Claude Code hot-reloads them for that session. A local session
-skips the hook entirely, so opting in there stays a manual copy.
+Format-on-edit and check-before-stop live in
+[`.claude/settings.example.json`](../../.claude/settings.example.json), beside
+the SessionStart commands. They run wherever the checkout holds the copy that
+Claude Code reads; [The Settings File](./session-setup.md#the-settings-file)
+says where that is and how to make the copy. A session without the copy runs
+neither.
 
-The example's `permissions.allow` entries cover only
+The `permissions.allow` entries in the same example cover only
 `mcp__claude-code-remote__subscribe_pr_activity` and
 `mcp__claude-code-remote__unsubscribe_pr_activity`. They spare a permission
 prompt when a Claude Code Remote session subscribes to its own pull request

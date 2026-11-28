@@ -43,7 +43,7 @@ reference in `docs/marshal/notices.md` to a third-party crate's public repositor
 today `wravery/webview2-rs` and `madsmtm/objc2`; an account name, personal name or
 e-mail address of any other kind, or anywhere else, is still a finding.
 
-[`.gitignore`](../../.gitignore) excludes `settings.local.json`, `.env.local`,
+[`.gitignore`](../../.gitignore) excludes `settings.json`, `settings.local.json`, `.env.local`,
 token files, and private keys so that a local working file cannot be committed by
 accident; it is a backstop, not the control. The workflows read one repository
 secret, `CLAUDE_CODE_OAUTH_TOKEN`, used by `claude-review.yaml` and added by the

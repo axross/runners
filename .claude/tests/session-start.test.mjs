@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -13,10 +14,20 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 const source = new URL("../", import.meta.url);
 
-function setup(t, checkoutName, { rustStatus = 0, copyFails = false } = {}) {
+function tracked(...patterns) {
+  const result = spawnSync("git", ["ls-files", "--", ...patterns], {
+    cwd: fileURLToPath(new URL("../", source)),
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim().split("\n").filter(Boolean);
+}
+
+function setup(t, checkoutName, { rustStatus = 0, envFileFails = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "claude-start-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const checkout = join(dir, checkoutName);
@@ -26,26 +37,11 @@ function setup(t, checkoutName, { rustStatus = 0, copyFails = false } = {}) {
   const agents = join(checkout, ".agents");
   mkdirSync(claude, { recursive: true });
   for (const path of [agents, bin, home]) mkdirSync(path);
-  for (const name of [
-    "hooks",
-    "settings.json",
-    "settings.local-example.json",
-  ]) {
+  for (const name of ["hooks", "settings.example.json"]) {
     cpSync(new URL(name, source), join(claude, name), { recursive: true });
   }
 
   symlinkSync("/usr/bin/grep", join(bin, "grep"));
-  if (copyFails) {
-    writeFileSync(
-      join(bin, "cp"),
-      "#!/bin/sh\necho 'copy failed' >&2\nexit 42\n",
-      {
-        mode: 0o755,
-      },
-    );
-  } else {
-    symlinkSync("/bin/cp", join(bin, "cp"));
-  }
   const trace = join(dir, "provisioning.log");
   writeFileSync(join(bin, "mise"), '#!/bin/sh\necho "mise $*" >> "$TRACE"\n', {
     mode: 0o755,
@@ -56,12 +52,10 @@ function setup(t, checkoutName, { rustStatus = 0, copyFails = false } = {}) {
     { mode: 0o755 },
   );
 
-  const settings = JSON.parse(
-    readFileSync(join(claude, "settings.json"), "utf8"),
+  const example = JSON.parse(
+    readFileSync(join(claude, "settings.example.json"), "utf8"),
   );
-  const hooks = settings.hooks.SessionStart.filter(({ matcher }) =>
-    new RegExp(matcher || "").test("startup"),
-  ).flatMap((group) => group.hooks);
+  const hooks = example.hooks.SessionStart.flatMap((group) => group.hooks);
   assert.equal(hooks.length, 2);
   const commandFor = (file) => {
     const hook = hooks.find(({ command }) => command?.includes(file));
@@ -69,7 +63,9 @@ function setup(t, checkoutName, { rustStatus = 0, copyFails = false } = {}) {
     return hook.command;
   };
 
-  const envFile = join(dir, "session.env");
+  const envFile = envFileFails
+    ? join(dir, "missing", "session.env")
+    : join(dir, "session.env");
   function run(command, remote) {
     const result = spawnSync("/bin/sh", ["-c", command], {
       cwd: dir,
@@ -93,8 +89,7 @@ function setup(t, checkoutName, { rustStatus = 0, copyFails = false } = {}) {
     bootstrap: (remote) => run(commandFor("session-start.sh"), remote),
     trace,
     envFile,
-    settings: join(claude, "settings.local.json"),
-    example: join(claude, "settings.local-example.json"),
+    claudeEntries: () => readdirSync(claude).sort(),
   };
 }
 
@@ -113,17 +108,38 @@ function checkReminder(result) {
   }
 }
 
+const miseSteps = ["mise activate bash", "mise trust", "mise install"];
+
 function checkProvisioning(fixture) {
   assert.deepEqual(readFileSync(fixture.trace, "utf8").trimEnd().split("\n"), [
-    "mise activate bash",
-    "mise trust",
-    "mise install",
+    ...miseSteps,
     "rust",
   ]);
   const env = readFileSync(fixture.envFile, "utf8");
   assert.ok(env.includes('eval "$(mise activate bash)"'));
   assert.ok(env.includes('export PATH="$HOME/.cargo/bin:$PATH"'));
 }
+
+const noSettingsWritten = (fixture) =>
+  assert.deepEqual(fixture.claudeEntries(), ["hooks", "settings.example.json"]);
+
+test("the committed settings file is the example, and it registers the two startup commands", () => {
+  assert.deepEqual(tracked(".claude/settings*.json"), [
+    ".claude/settings.example.json",
+  ]);
+  const example = JSON.parse(
+    readFileSync(new URL("settings.example.json", source), "utf8"),
+  );
+  assert.deepEqual(
+    example.hooks.SessionStart.flatMap((group) => group.hooks).map(
+      ({ type, command }) => [type, command],
+    ),
+    [
+      ["command", '"$CLAUDE_PROJECT_DIR/.claude/hooks/session-guidance.sh"'],
+      ["command", '"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh"'],
+    ],
+  );
+});
 
 for (const rustStatus of [0, 1]) {
   test(
@@ -135,7 +151,6 @@ for (const rustStatus of [0, 1]) {
       checkReminder(fixture.reminder(true));
       assert.ok(!existsSync(fixture.trace));
       assert.ok(!existsSync(fixture.envFile));
-      assert.ok(!existsSync(fixture.settings));
 
       const result = fixture.bootstrap(true);
       assert.equal(result.status, 0, result.stderr);
@@ -149,23 +164,23 @@ for (const rustStatus of [0, 1]) {
         assert.equal(result.stderr, "");
       }
       checkProvisioning(fixture);
-      assert.deepEqual(
-        readFileSync(fixture.settings),
-        readFileSync(fixture.example),
-      );
+      noSettingsWritten(fixture);
     },
   );
 }
 
 for (const name of ["runners", "runners checkout"]) {
-  test(`failed settings copy in "${name}" preserves status and independent reminder`, (t) => {
-    const fixture = setup(t, name, { copyFails: true });
+  test(`a failing bootstrap in "${name}" keeps its status while the reminder prints`, (t) => {
+    const fixture = setup(t, name, { envFileFails: true });
     const result = fixture.bootstrap(true);
-    assert.equal(result.status, 42, result.stderr);
+    assert.equal(result.status, 1, result.stderr);
     assert.equal(result.stdout, "");
-    assert.equal(result.stderr, "copy failed\n");
-    checkProvisioning(fixture);
-    assert.ok(!existsSync(fixture.settings));
+    assert.ok(result.stderr.includes(fixture.envFile), result.stderr);
+    assert.deepEqual(
+      readFileSync(fixture.trace, "utf8").trimEnd().split("\n"),
+      miseSteps,
+    );
+    noSettingsWritten(fixture);
     checkReminder(fixture.reminder(true));
   });
 }
@@ -179,5 +194,5 @@ test("local startup without opt-in is silent and skips provisioning", (t) => {
   }
   assert.ok(!existsSync(fixture.trace));
   assert.ok(!existsSync(fixture.envFile));
-  assert.ok(!existsSync(fixture.settings));
+  noSettingsWritten(fixture);
 });

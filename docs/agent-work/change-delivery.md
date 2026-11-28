@@ -182,7 +182,7 @@ of which are read _inside_ the session, which is exactly where a run that has
 already skipped the loop is doing its reasoning. Nothing here holds the loop
 from outside the session; what follows is narrower than that.
 
-The opt-in [Claude Code `Stop` hook](./quality-hooks.md#the-claude-code-quality-hooks) and [Amp turn-end hook](./quality-hooks.md#amp-quality-hooks) test the checkout, not how far the loop
+The [Claude Code `Stop` hook](./quality-hooks.md#the-claude-code-quality-hooks) and [Amp turn-end hook](./quality-hooks.md#amp-quality-hooks) test the checkout, not how far the loop
 got. A run stopped between the push and the draft pull request is, today, caught
 by nothing inside the session. The plan-gate
 rule against stopping after push is a rule the run follows, not a mechanism that
