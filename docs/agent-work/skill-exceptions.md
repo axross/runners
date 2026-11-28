@@ -111,6 +111,7 @@ names it.
 
 ### Deviation - combined plan-gate confirmation
 
+- **Status:** Active.
 - **Installed rule:** `professional-behavior` › Asking the Human › Decisions in
   One Prompt, checked at 99e6407.
 - **Counterexample:** the plan-gate confirmation puts plan approval, delivery of
@@ -134,6 +135,7 @@ names it.
 
 ### Deviation - the explicit request is asked again, not carried forward
 
+- **Status:** Active.
 - **Installed rule:** `loop-engineering` › Run State and Reporting › Scoped
   Operation Grants, checked at 99e6407; it keeps host permission prompts and
   tool usage conditions as boundaries, as does `loop-engineering` › Phase
@@ -164,6 +166,7 @@ names it.
 
 ### Deviation - watching conditioned on the human's confirmation
 
+- **Status:** Active.
 - **Installed rule:** `loop-engineering` › Post-Push Review and Readiness ›
   Waiting Bound, checked at 99e6407, which requires using a subscription route
   when one exists.
@@ -186,6 +189,7 @@ names it.
 
 ### Deviation - reviewer instances that cannot be closed or checked
 
+- **Status:** Active.
 - **Installed rule:** `loop-engineering` › Selecting Review Workflows › Review
   Session and Thread Cleanup, checked at 99e6407.
 - **Counterexample:** the installed rule has the run retain each review child's
