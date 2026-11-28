@@ -80,8 +80,8 @@ The run MUST, in order:
 5. move the pull request to ready only after review convergence. Merging stays
    with the maintainer.
 
-Agent-created ownership requirements are stated in the Ownership of
-agent-created work section of [AGENTS.md](../../AGENTS.md).
+Agent-created ownership requirements are stated in the Project Overview section
+of [AGENTS.md](../../AGENTS.md).
 
 The run MUST stop watching at each stop that [Waiting and Watching](./independent-review.md#waiting-and-watching) names, with no exception.
 

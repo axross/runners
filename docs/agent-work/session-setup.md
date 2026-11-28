@@ -37,9 +37,7 @@ Use Technical Document Authoring to update the contributor launch guide.'
 
 Tracing the two examples reaches the same Response Approach. From the root the
 entry is in the launch directory. From the parent the initial task identifies
-the child even if a sibling also contains an AGENTS.md. In either case the
-first update can give the phase as intake and the tracking issue or approval
-as unknown while the actor checks them.
+the child even if a sibling also contains an AGENTS.md.
 
 - **Continue an issue with new scope.** Follow
   [Retrieve state on resume](./run-state.md#retrieve-state-on-resume)

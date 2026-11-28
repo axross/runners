@@ -8,10 +8,9 @@ description: Choose the available question mechanism, including decisions from l
 
 ## Asking the Maintainer
 
-[`AGENTS.md`](../../AGENTS.md) states, for every host, the rule for asking the
-maintainer. It states the rule itself, not a pointer to this section, because
-AGENTS.md is the one file every session loads, and a session can miss a route it
-must first follow. This section names Claude Code's mechanism, says how launched
+[`AGENTS.md`](../../AGENTS.md) names, for every host, the decisions the
+maintainer owns and requires a session to put them through its host's dedicated
+question mechanism. This section names Claude Code's mechanism, says how launched
 and launching sessions on any host apply that rule, and covers Claude Code
 [subagents](./delegate.md#subagents) and forks. The installed
 [Asking the Human](../../.claude/skills/professional-behavior/references/asking-the-human.md)
