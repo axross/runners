@@ -128,6 +128,20 @@ plugin keys, and a project thread applies none of the repository's permission
 rules, hooks, or `env`. There, the settings file has no effect in a
 multi-repository session or a project thread.
 
+[Claude Code's documentation](https://code.claude.com/docs/en/settings#settings-in-cloud-sessions)
+lists `.claude/settings.local.json` as not read in a cloud session because the
+file is not in the clone, so a cloud session starts without one. At `8b4f7f0`,
+this repository saw a cloud session apply one anyway. Its
+[bootstrap](../../.claude/hooks/session-start.sh) copied
+`.claude/settings.local-example.json` to `.claude/settings.local.json`, and the
+committed `.claude/settings.json` registered only the two SessionStart commands.
+A cloud session that held only this repository ran the `Stop` hook that only the
+copied file defines, and the bootstrap made the copy again when the session's
+worker restarted. The documentation describes loading a settings file created
+mid-session only for Claude Code on a local machine, so do not rely on that
+behavior in cloud. The setup-script copy targets `.claude/settings.json`;
+[Caveats](#caveats) says what is unverified about it.
+
 Without the copy, a session runs on Claude Code's defaults: no SessionStart
 hooks, no default effort, no telemetry tagging, no pre-approved subscription
 tools, and no quality hooks.
