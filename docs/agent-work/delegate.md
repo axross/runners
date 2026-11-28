@@ -33,7 +33,7 @@ delegated merely by choosing this actor. It states its delivery boundary, that
 commits stay local and pushing and publishing belong to whoever asked, in its
 own prose rather than by withdrawing a tool.
 
-`reviewer.md` is the reader for the pre-push review. It denies
+`reviewer.md` is the reader for the plan and pre-push reviews. It denies
 exactly two things, editing and spawning, which are the Edit, Write, and
 NotebookEdit tools and the Agent tool, and nothing else. Widening that deny-list
 is the tempting mistake and MUST be resisted: judging a change means confirming
