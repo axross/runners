@@ -122,45 +122,55 @@ impl LoginItem {
                 )
             }
             (true, LoginStatus::NotRegistered | LoginStatus::NotFound) => {
-                match self.service.register() {
-                    Ok(()) => {
-                        log.info("Marshal registered its login item, as Start at login is on.");
-                        if let Err(error) = self.record.write() {
-                            log.warn(&format!(
-                            "Marshal could not record that it registered its login item, so a later removal in Login Items is not remembered, and the next launch, Start all or change of a setting registers it again: {error}"
-                        ));
-                        }
-                        // macOS may hold a new item for approval
-                        return self.known(self.service.status());
-                    }
-                    Err(error) => {
-                        log.warn(&format!(
-                        "Marshal could not register its login item, and tries again at the next launch, Start all or change of a setting: {error}"
-                    ));
-                        return LoginItemState::NotAdded { code: error.code };
-                    }
-                }
+                return self.register(log);
             }
             (false, LoginStatus::Enabled | LoginStatus::RequiresApproval) => {
-                match self.service.unregister() {
-                    Ok(()) => {
-                        log.info("Marshal unregistered its login item, as Start at login is off.");
-                        self.forget(log);
-                        return LoginItemState::Off;
-                    }
-                    Err(error) => {
-                        log.warn(&format!(
-                        "Marshal could not unregister its login item, and tries again at the next launch, Start all or change of a setting: {error}"
-                    ));
-                        return LoginItemState::NotRemoved { code: error.code };
-                    }
-                }
+                return self.unregister(log);
             }
             // the item is already off, so a removal by the maintainer has nothing left to
             // protect, and turning the setting on again registers it
             (false, LoginStatus::NotRegistered | LoginStatus::NotFound) => self.forget(log),
         }
         self.known(status)
+    }
+
+    /// registers the login item and says the state it leaves it in.
+    fn register(&self, log: &dyn Log) -> LoginItemState {
+        match self.service.register() {
+            Ok(()) => {
+                log.info("Marshal registered its login item, as Start at login is on.");
+                if let Err(error) = self.record.write() {
+                    log.warn(&format!(
+                        "Marshal could not record that it registered its login item, so a later removal in Login Items is not remembered, and the next launch, Start all or change of a setting registers it again: {error}"
+                    ));
+                }
+                // macOS may hold a new item for approval
+                self.known(self.service.status())
+            }
+            Err(error) => {
+                log.warn(&format!(
+                    "Marshal could not register its login item, and tries again at the next launch, Start all or change of a setting: {error}"
+                ));
+                LoginItemState::NotAdded { code: error.code }
+            }
+        }
+    }
+
+    /// unregisters the login item and says the state it leaves it in.
+    fn unregister(&self, log: &dyn Log) -> LoginItemState {
+        match self.service.unregister() {
+            Ok(()) => {
+                log.info("Marshal unregistered its login item, as Start at login is off.");
+                self.forget(log);
+                LoginItemState::Off
+            }
+            Err(error) => {
+                log.warn(&format!(
+                    "Marshal could not unregister its login item, and tries again at the next launch, Start all or change of a setting: {error}"
+                ));
+                LoginItemState::NotRemoved { code: error.code }
+            }
+        }
     }
 
     /// the state `status` and the record give.
