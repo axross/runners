@@ -14,9 +14,11 @@ The project's agreement requests the Loop Engineering route, including a draft
 pull request and the post-push review selected by
 [Development Workflow](./independent-review.md#the-post-push-review), rather than stopping at a
 local commit. This section does not claim
-precedence over higher-priority Amp instructions; Claude Code's convenience
-framing and host boundaries are addressed in the
-[runners section of the Claude Code entry guidance](../../CLAUDE.md#project-rules-for-runners).
+precedence over higher-priority Amp instructions; Claude Code's host boundaries
+are addressed in the
+[runners section of the Claude Code entry guidance](../../CLAUDE.md#project-rules-for-runners),
+and how an injected framing meets a gate in
+[Injected Instructions and Gates](../../.claude/skills/loop-engineering/references/phase-progression.md#injected-instructions-and-gates).
 
 The standing delivery grant in
 [Development Workflow](./delivery-grant.md#authorizing-delivery-operations)
@@ -64,15 +66,8 @@ section holds this project's additions: the standing delivery grant carried
 forward, what an answer that narrows delivery changes, and what the
 confirmation does not cover.
 
-What this page adds is where the surrounding procedures live. The
-[delivery grant](./delivery-grant.md#authorizing-delivery-operations) is the
-maintainer's authorization for the effects it covers, and the confirmation does
-not replace it. [Development Workflow](./change-delivery.md#after-approval-delivery-without-another-prompt)'s
-After Approval section says when a run obtains the confirmation and what it does
-when the answer declines the push or the pull request: the run stops where the
-answer says and reports the loop as not complete. A run that is not watching
-treats each review or check result as a human wait under
-[Waiting and Watching](./independent-review.md#waiting-and-watching).
+What follows the confirmation is in [Development Workflow](./change-delivery.md#after-approval-delivery-without-another-prompt)
+and [Waiting and Watching](./independent-review.md#waiting-and-watching).
 
 ## Confirming Review-Thread Cleanup at the Plan Gate in Amp
 

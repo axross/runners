@@ -43,13 +43,6 @@ Each round follows these rules:
   no Markdown heading and nowhere the sequence of two number signs and a space,
   because the workflow's `!contains(body, '## ')` gate skips a bot comment that
   contains it.
-- **Where the phrase is spelled.** Outside the installed skill copies, the
-  phrase `@claude review` is spelled in three places: the condition in
-  [`claude-review.yaml`](../../.github/workflows/claude-review.yaml), this page,
-  and the Claude Code override bullet in [`AGENTS.md`](../../AGENTS.md). The
-  reviewer loads `AGENTS.md` from the base checkout, which is why
-  [REVIEW.md](../../REVIEW.md) keeps its rule that the reviewer never writes the
-  phrase into a summary or comment.
 - **No overlap.** The workflow's concurrency group cancels an in-flight review
   when a new request arrives on the same pull request. A run MUST NOT post a new
   request while its previous round is pending.
@@ -94,6 +87,14 @@ Each round follows these rules:
 - **Cap.** Every request counts against the four-round cap, including a failed
   round. After a failed round, the run may post a new request once the cause is
   addressed, and that request counts toward the cap.
+
+Outside the installed skill copies, the
+phrase `@claude review` is spelled in three places: the condition in
+[`claude-review.yaml`](../../.github/workflows/claude-review.yaml), this page,
+and the Claude Code override bullet in [`AGENTS.md`](../../AGENTS.md). The
+reviewer loads `AGENTS.md` from the base checkout, which is why
+[REVIEW.md](../../REVIEW.md) keeps its rule that the reviewer never writes the
+phrase into a summary or comment.
 
 ## What a Claude CI round reads
 

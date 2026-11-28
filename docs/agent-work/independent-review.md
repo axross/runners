@@ -17,7 +17,9 @@ state the context the review needs. Its
 non-fork, not resumed, and given no pre-push findings;
 [Select Each Checkpoint's Route](../../.claude/skills/loop-engineering/references/review-workflow.md#select-each-checkpoints-route)
 states that a pre-push review never satisfies the gate; and
-[Plan Review](../../.claude/skills/loop-engineering/references/plan-review.md) states that plan reviews do not count as it. The Codex
+[Plan Review](../../.claude/skills/loop-engineering/references/plan-review.md) states that plan reviews do not count as the post-push review.
+
+The Codex
 route and the Claude CI route run under a separate reviewer identity, except when a run posts a Claude CI
 request through the Claude GitHub App, whose `claude[bot]` identity the reviewer
 shares (see [the review identity policy](../security/workflow-permissions.md#the-review-gate-admits-one-bot-identity-by-login-not-association)). The Amp route does not: its
@@ -140,7 +142,7 @@ or harness instruction, or a standing settings allowance is not that permission.
 A subscription route exists when the session offers one for the result, even
 when the human declined watching. A reported stop is a fourth stop: the run
 unsubscribes and cancels any permitted check-in in the same turn, as it does at
-the ready transition, the round cap, and the waiting bound. Apart from a delegated worker's completion, an agent never
+the other three. Apart from a delegated worker's completion, an agent never
 waits in-session for a check or review result. A bounded retry of a GitHub
 read-back for the agent's own write is not such a wait, and GitHub Actions cron
 workflows are unaffected. The
