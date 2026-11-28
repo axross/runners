@@ -13,7 +13,7 @@
   the layout and the technologies, including the toolchain and the format and
   lint tools.
 - [Testing](./docs/conventions/testing.md) is the authoritative record of this
-  project's run-script commands. It is not a skill, so skill discovery never
+  project's check commands. It is not a skill, so skill discovery never
   surfaces it on its own.
 - This project's own conventions, operational procedures, and product
   specifications live under [docs/](./docs/index.md) — see
@@ -175,7 +175,7 @@ and [`skills-lock.json`](./skills-lock.json) selects them.
 [Agent Skill Management](./.claude/skills/agent-skill-management/SKILL.md) owns
 the rule against hand-editing an installed skill and the routing of a rule that
 is wrong, outdated, or missing; [the register](./docs/agent-work/skill-exceptions.md)
-holds this repository's register of departures. For refreshes, inventory
+holds this repository's departures from the skills. For refreshes, inventory
 changes, loading diagnostics, or an upstream gap, follow
 [Agent Skills](./docs/agent-work/skill-installation.md), which owns the layout
 of skill source, installed copies, and active loading. For content or metadata

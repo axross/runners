@@ -1,7 +1,7 @@
 ---
 type: Procedure
 title: Start and provision an agent session
-description: Start Codex in the intended checkout and provision the toolchain used by Amp and Claude Code.
+description: Start Codex in the intended checkout, provision the toolchain used by Amp and Claude Code, and make the Claude Code settings copy.
 ---
 
 # Start and provision an agent session
@@ -132,7 +132,7 @@ multi-repository session or a project thread.
 lists `.claude/settings.local.json` as not read in a cloud session because the
 file is not in the clone, so a cloud session starts without one. At `8b4f7f0`,
 this repository saw a cloud session apply one anyway. Its
-[bootstrap](../../.claude/hooks/session-start.sh) copied
+[bootstrap](https://github.com/axross/runners/blob/8b4f7f0/.claude/hooks/session-start.sh) copied
 `.claude/settings.local-example.json` to `.claude/settings.local.json`, and the
 committed `.claude/settings.json` registered only the two SessionStart commands.
 A cloud session that held only this repository ran the `Stop` hook that only the

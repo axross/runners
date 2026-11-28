@@ -28,9 +28,11 @@ creation. If a source or execution-plan issue is created later for a
 from that point, including when recovery creates a tracking issue.
 
 [AGENTS.md](../../AGENTS.md) forbids pushing to the default branch and leaves
-merging to the maintainer, and Loop Engineering's
+merging to the maintainer, as Loop Engineering's
 [Delivery Defaults](../../.claude/skills/loop-engineering/references/phase-progression.md#delivery-defaults)
-say when a run is finished. An existing pull request whose head does not follow this naming rule can still receive
+also state, and
+[Release a Finished Change](../../.claude/skills/loop-engineering/references/phase-progression.md#release-a-finished-change)
+says that ready ends the run. An existing pull request whose head does not follow this naming rule can still receive
 post-push review, but an agent MUST NOT push fixes to that head. Recovery
 stops before the first such push and asks the maintainer to choose a compliant
 delivery target; it does not silently replace the pull request or exempt the

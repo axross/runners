@@ -43,11 +43,14 @@ cannot reach one of those does not fail to start; it returns a report short by
 exactly those checks, and an under-equipped review reads exactly like a clean
 one. The denial covers editing tools and nested spawning, not every possible
 shell write. Without an assignment that names the instance as a round's
-post-push review of a named pull request, it returns its report privately and
+post-push review and carries the pull request, the round number, the head
+commit, and the author's checkout path, it returns its report privately and
 posts nothing; with one, its prose permits one COMMENT-type review. No standing
 route issues that assignment on this project, because the post-push review on
-every host is the route `AGENTS.md` names, so an instance used for the pre-push
-review is never the post-push review.
+every host is the route `AGENTS.md` names. Only a review session the maintainer
+instructs for the run could, as
+[the post-push review](./independent-review.md#the-post-push-review) states, so
+an instance used for the pre-push review is never the post-push review.
 
 The limits on a pre-push `reviewer` instance are of two kinds. Its definition
 declares, and Claude Code documents enforcing, one set: the Edit, Write,
@@ -61,8 +64,9 @@ enforcement yet. Every other limit is instruction-only:
 - no starting or messaging of other actors through a route other than the Agent
   tool, such as a session-starting or messaging tool;
 - no posting unless the assignment names the instance as a round's post-push
-  review of a named pull request, the condition the definition's posting
-  permission carries; the host does not enforce that the condition holds.
+  review and carries the pull request, the round number, the head commit, and
+  the author's checkout path, the condition the definition's posting permission
+  carries; the host does not enforce that the condition holds.
 
 The definition leaves GitHub write tools and session-starting and messaging tools
 undenied, because a deny-list naming some connectors' tools would not cover the
@@ -107,13 +111,18 @@ configured actor qualifies and when delegating to it is the default. Parent
 implementation is valid only when delegation is unavailable or disallowed.
 Without the implementer, the loop delegates to a generic agent or runs
 single-agent. Without the reviewer, the pre-push review stage is skipped rather
-than performed by the main actor, as
-[Record an unavailable role](#record-an-unavailable-role), below, states.
+than performed by the main actor, with the gap recorded as
+[Loop Engineering's Checkpoint Qualification](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
+and [the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable)
+state.
 Without the investigator, the main actor reads the payload itself.
 
 [Loop Engineering's pre-push review contract](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
 states when the review applies, what a qualifying reader needs, and what to
-record when none qualifies.
+record when none qualifies. Its
+[Finding Ledger](../../.claude/skills/loop-engineering/references/pre-push-review.md#finding-ledger) and
+[Round Cap](../../.claude/skills/loop-engineering/references/pre-push-review.md#round-cap) sections state how the reader's
+findings and the round limits are handled.
 [The draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable)
 states what delivery the no-qualifying-reader outcome permits.
 
@@ -159,6 +168,6 @@ agent or persistent thread MUST NOT be used to bypass a missing role or a
 prohibited purpose. For unavailable research, plan, or design review, the driver
 MUST use
 [Loop Engineering's non-complete human handoff](../../.claude/skills/loop-engineering/references/plan-review.md).
-[Integration Boundary](../../.claude/skills/loop-engineering/references/subagent-delegation.md#integration-boundary) covers
+Loop Engineering's [Integration Boundary](../../.claude/skills/loop-engineering/references/subagent-delegation.md#integration-boundary) covers
 delivery responsibility, and the post-push review follows
 [the host mapping for post-push review](./independent-review.md#the-post-push-review).

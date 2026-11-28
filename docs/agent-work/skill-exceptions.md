@@ -36,13 +36,14 @@ A conflicting choice is only valid after human adoption under
 [Agent Skill Management](../../.claude/skills/agent-skill-management/SKILL.md)'s
 installed-rule change contract, whose
 [Distinguish addition, exception, and proposal](../../.claude/skills/agent-skill-management/references/installed-rule-changes.md#distinguish-addition-exception-and-proposal)
-section also covers an additive local convention. This project's register MUST retain that
+section also covers an additive local convention and checking an exception
+against the host's priority and tool restrictions. This project's register MUST retain that
 contract's required exception and adoption evidence. For an entry adopted by
 the maintainer's merge, GitHub records both the merge and the plan approval on
 the tracking issue, as the [standing delivery grant](./delivery-grant.md#authorizing-delivery-operations) explains. The contract owns validity
 and reassessment; this register owns their local record. The contract's
 [Publish a third-party proposal only with permission](../../.claude/skills/agent-skill-management/references/installed-rule-changes.md#publish-a-third-party-proposal-only-with-permission)
-section covers host restrictions and upstream publication, and its
+section covers upstream publication, and its
 [Route the finding, not an immediate edit](../../.claude/skills/agent-skill-management/references/installed-rule-changes.md#route-the-finding-not-an-immediate-edit)
 section covers how the exposing task continues and what to report about a pending
 upstream request.

@@ -15,8 +15,8 @@ pull request and the post-push review selected by
 [Development Workflow](./independent-review.md#the-post-push-review), rather than stopping at a
 local commit. This section does not claim
 precedence over higher-priority Amp instructions; Claude Code's convenience
-framing and host boundaries are addressed in
-[Claude Code entry guidance](../../CLAUDE.md).
+framing and host boundaries are addressed in the
+[runners section of the Claude Code entry guidance](../../CLAUDE.md#project-rules-for-runners).
 
 The standing delivery grant in
 [Development Workflow](./delivery-grant.md#authorizing-delivery-operations)

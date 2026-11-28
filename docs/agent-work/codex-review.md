@@ -47,6 +47,8 @@ If the round has no acknowledgment or terminal result once
 has passed, the run MUST confirm the repository setup and keep the review gate
 blocked rather than read silence as a clean review.
 
+Code Review's
+[Project-Adopted Review Arrangements](../../.claude/skills/code-review/references/posted-review-policy.md#project-adopted-review-arrangements),
 Loop Engineering's [Review Completion Evidence](../../.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence)
 and [Ready Gate](../../.claude/skills/loop-engineering/references/post-push-review.md#ready-gate) state how a run assesses the correlated result,
 what a service's Completed status establishes, and what still prevents

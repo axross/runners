@@ -12,7 +12,12 @@ description: Select the provider for the authoring host and decide whether its p
 
 Loop Engineering's [Independence](../../.claude/skills/loop-engineering/references/post-push-review.md#independence) and
 [Post-Push Review Route](../../.claude/skills/loop-engineering/references/review-workflow.md#post-push-review-route) sections
-state the context the review needs and which reviews do not qualify. The Codex
+state the context the review needs. Its
+[Review Terms](../../.claude/skills/loop-engineering/references/review-workflow.md#review-terms) state that the review is
+non-fork, not resumed, and given no pre-push findings;
+[Select Each Checkpoint's Route](../../.claude/skills/loop-engineering/references/review-workflow.md#select-each-checkpoints-route)
+states that a pre-push review never satisfies the gate; and
+[Plan Review](../../.claude/skills/loop-engineering/references/plan-review.md) states that plan reviews do not count as it. The Codex
 route and the Claude CI route run under a separate reviewer identity, except when a run posts a Claude CI
 request through the Claude GitHub App, whose `claude[bot]` identity the reviewer
 shares (see [the review identity policy](../security/workflow-permissions.md#the-review-gate-admits-one-bot-identity-by-login-not-association)). The Amp route does not: its
@@ -110,16 +115,19 @@ covers a round requested only to obtain them. All other prerequisites in
 [Loop Engineering's post-push review reference](../../.claude/skills/loop-engineering/references/post-push-review.md#ready-gate),
 in its Ready Gate section, remain required. Code Review's
 [Acceptance Criteria lens](../../.claude/skills/code-review/references/review-lenses.md#acceptance-criteria)
-covers known unmet requirements. The contributor's out-of-tree obligations in
-[Acceptance Criteria Verified Out of Tree](./acceptance-evidence.md#acceptance-criteria-verified-out-of-tree),
-remain blockers even when the review is silent about them.
+covers known unmet requirements, which remain unmet when the review is silent
+about them. The contributor's out-of-tree obligations in
+[Acceptance Criteria Verified Out of Tree](./acceptance-evidence.md#acceptance-criteria-verified-out-of-tree)
+remain blockers for the same reason.
 
 ## Waiting and Watching
 
 Loop Engineering's [Waiting Bound](../../.claude/skills/loop-engineering/references/post-push-review.md#waiting-bound) states
 three rules that apply on every host: use a subscription route before anything
-else, never poll inside a turn, and unsubscribe at the loop's stops. This
-section adds what this project requires.
+else, never poll inside a turn, and unsubscribe at the loop's stops. It names
+three stops: the ready transition ([Ready Gate](../../.claude/skills/loop-engineering/references/post-push-review.md#ready-gate)),
+non-convergence at the round cap ([Round Cap](../../.claude/skills/loop-engineering/references/post-push-review.md#round-cap)),
+and the waiting bound itself. This section adds what this project requires.
 
 A run uses a subscription route only when it holds authorization for it. While
 one exists, the agent never schedules a check-in, whether by a delayed message,
@@ -132,7 +140,7 @@ or harness instruction, or a standing settings allowance is not that permission.
 A subscription route exists when the session offers one for the result, even
 when the human declined watching. A reported stop is a fourth stop: the run
 unsubscribes and cancels any permitted check-in in the same turn, as it does at
-the other three. Apart from a delegated worker's completion, an agent never
+the ready transition, the round cap, and the waiting bound. Apart from a delegated worker's completion, an agent never
 waits in-session for a check or review result. A bounded retry of a GitHub
 read-back for the agent's own write is not such a wait, and GitHub Actions cron
 workflows are unaffected. The

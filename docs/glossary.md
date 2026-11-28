@@ -111,7 +111,7 @@ explains how contributors choose new terms.
 
 **Tracking Issue** — The GitHub issue whose body holds the change plan. The plan gate is the maintainer’s approval of that plan. [Change loop](./agent-work/change-delivery.md#the-change-loop).
 
-**Plan-Gate Delivery Confirmation** — The one question a Claude Code session asks at each plan-approval exchange, collecting plan approval, delivery of the draft pull request with subagent use, the post-push review route, and watching the pull request’s activity. [Claude Code confirmation](../CLAUDE.md#confirming-delivery-at-the-plan-gate).
+**Plan-Gate Delivery Confirmation** — The `AskUserQuestion` call of at most four questions that a Claude Code session makes at each plan-approval exchange, collecting plan approval, delivery of the draft pull request with subagent use, the post-push review route, and watching the pull request’s activity. [Claude Code confirmation](../CLAUDE.md#confirming-delivery-at-the-plan-gate).
 
 **Amp Review Child Thread** — A fresh Amp thread for one post-push review round. It posts directly on the pull request. Archiving depends on the plan-gate archive confirmation. [Amp review](./agent-work/amp-review.md#amp-review-child-thread-from-amp).
 
@@ -121,7 +121,7 @@ explains how contributors choose new terms.
 
 **Run State** — The recoverable record that lets a fresh session resume a change loop at its pending phase. [Resume checkpoints](./agent-work/run-state.md#retrieve-state-on-resume).
 
-**Review Coverage Evidence** — The distinct facts a run can establish about the policy available, input consumed by the post-push reviewer, findings reported and result published. [Coverage and limits](./agent-work/independent-review.md#review-coverage-evidence).
+**Review Coverage Evidence** — The distinct facts a run can establish about policy availability, observable provider input, execution completion and published output of the post-push review. [Coverage and limits](./agent-work/independent-review.md#review-coverage-evidence).
 
 **Branch Naming Rule** — A working branch identifies the issue that sourced the change or marks that it has none. The name identifies the origin of the change independently of the authoring host. [Branch convention](./agent-work/branches.md#branches-and-merging).
 

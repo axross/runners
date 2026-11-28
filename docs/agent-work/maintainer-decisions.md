@@ -46,10 +46,11 @@ confirmation.
 
 ### Judge eligibility from the session
 
-The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route) section states how to
-judge eligibility from the session's tool list and the tool's live contract,
-which answers show that the maintainer answered, and how the host's own statement
-that the tool is unavailable governs.
+The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route) section states that
+eligibility is judged from the actual tool contract, not from the host's name or
+the tool's presence alone, and that a submission's acceptance, the maintainer's
+report of seeing or missing a question, and an answer matched to that question
+are distinct.
 
 **Guidelines:**
 
@@ -63,9 +64,11 @@ that the tool is unavailable governs.
 A launched session is a separate session that another session started, with
 `create_session` or otherwise. A subagent is not one.
 
-The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route) section states where
-the maintainer answers a launched session's question and what a launcher's
-wording about channels changes.
+The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route) section states that a
+launch-prompt instruction to communicate through the launcher does not replace
+asking the maintainer through an eligible mechanism, and that an explicit
+prohibition on asking directly is a conflict for the host's instruction
+hierarchy to resolve.
 
 **Guidelines:**
 

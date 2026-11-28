@@ -23,7 +23,7 @@ Deliver a change, operate an agent session and maintain the skills it runs.
 
 ## Sessions
 
-- [Start and provision an agent session](./session-setup.md) — Start Codex in the intended checkout and provision the toolchain used by Amp and Claude Code.
+- [Start and provision an agent session](./session-setup.md) — Start Codex in the intended checkout, provision the toolchain used by Amp and Claude Code, and make the Claude Code settings copy.
 - [Agent quality hooks](./quality-hooks.md) — Determine what Amp and Claude Code check after edits and at turn end, including failure and skip conditions.
 - [Ask for a maintainer decision](./maintainer-decisions.md) — Choose the available question mechanism, including decisions from launched sessions and subagents.
 - [Assign investigations, implementation and review](./delegate.md) — Qualify the actor and assignment for the host, route evidence to it and record an unavailable role.

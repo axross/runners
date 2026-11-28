@@ -54,6 +54,8 @@ Code Review's
 [Project-Adopted Review Arrangements](./.claude/skills/code-review/references/posted-review-policy.md#project-adopted-review-arrangements)
 and Loop Engineering's
 [Review Completion Evidence](./.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence)
+and
+[Ready Gate](./.claude/skills/loop-engineering/references/post-push-review.md#ready-gate)
 state what accepting a native scope establishes and how it bears on readiness.
 
 ## Severity labels for posted reviews
@@ -69,7 +71,9 @@ subject to registered deviations in the
 [Agent Skills register](./docs/agent-work/skill-exceptions.md#the-register).
 Code Review's
 [Two-Label Severity](./.claude/skills/code-review/references/posted-review-policy.md#two-label-severity)
-section names the other exceptions.
+section names the other exceptions, and the
+[reporting exclusions](#reporting-exclusions) below are this repository's
+do-not-report list.
 
 **Guidelines:**
 
@@ -114,12 +118,13 @@ Run the following checks on every review and raise findings within their scope:
 
 Code Review's
 [Mandatory Checks](./.claude/skills/code-review/references/posted-review-policy.md#mandatory-checks)
-section governs each finding's label, `file:line` evidence, and fix. Its
+section governs each finding's label, `file:line` evidence, and fix. Code
+Review's
 [Acceptance Criteria](./.claude/skills/code-review/references/review-lenses.md#acceptance-criteria)
 lens and Loop Engineering's
 [Ready Gate](./.claude/skills/loop-engineering/references/post-push-review.md#ready-gate)
-state how the check's code-inspection limit relates to the contributor's
-verification.
+state how the acceptance-criteria check's code-inspection limit relates to the
+contributor's verification.
 
 ## Public-repository safety lenses
 
