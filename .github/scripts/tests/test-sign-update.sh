@@ -8,6 +8,9 @@
 # empty key or password. a two-file list signs both files, and corruption of
 # either refuses the whole list before any signer runs. merge-checks.yaml's
 # update-feed job runs the same scripts with the real signer and a throwaway key.
+# the extractor's --job form refuses, each as a case: the wrong number of arguments
+# (status 2 and the usage), a job the workflow lacks, and a run step whose script
+# lacks the `# <job id>: <name>` first line (status 1 and a message).
 # the step that lifts AppArmor's user namespace limit runs ahead of the signer, with
 # a stand-in sudo, against a limit file of 1, of 0 and absent: it calls sudo only for 1.
 set -euo pipefail
@@ -236,6 +239,45 @@ expect_refusal "an empty key" "must both be set"
 
 run_case empty-password "${work}/SHA256SUMS" SIGN_PASSWORD= -- "${work}/${msi}"
 expect_refusal "an empty password" "must both be set"
+
+# expect_extractor_refusal <name> <status> <text> <argument>...: extract-run-scripts.mjs
+# --job exits with <status> printing <text>. the output directory is the last
+# argument of the cases that name one, and a refusal must leave it without steps.json.
+expect_extractor_refusal() {
+  local name="$1" want_status="$2" text="$3"
+  shift 3
+  status=0
+  output="$(node "${here}/extract-run-scripts.mjs" --job "$@" 2>&1)" || status=$?
+  if [[ $status -ne $want_status ]]; then
+    fail "${name}: exit ${status}, not ${want_status}: ${output}"
+  elif [[ "$output" != *"$text"* ]]; then
+    fail "${name}: the output does not contain '${text}': ${output}"
+  elif [[ -e "${work}/extractor-out/steps.json" ]]; then
+    fail "${name}: steps.json was written"
+  else
+    echo "ok   $name"
+  fi
+}
+
+staged="${here}/../../staged/release-feed.yaml"
+expect_extractor_refusal "the extractor's --job with too few arguments" 2 \
+  "Usage: extract-run-scripts.mjs --step" "$staged" sign-update
+expect_extractor_refusal "the extractor's --job with too many arguments" 2 \
+  "Usage: extract-run-scripts.mjs --step" "$staged" sign-update "${work}/extractor-out" extra
+expect_extractor_refusal "the extractor's --job for a job the workflow lacks" 1 \
+  "has no job no-such-job with steps" "$staged" no-such-job "${work}/extractor-out"
+
+cat >"${work}/unmarked.yaml" <<'UNMARKED'
+jobs:
+  sign-update:
+    steps:
+      - name: Sign
+        run: |
+          echo signing
+UNMARKED
+expect_extractor_refusal "the extractor's --job for a script without its marker line" 1 \
+  'the script of step "Sign" does not start with a "# sign-update: <name>" marker line' \
+  "${work}/unmarked.yaml" sign-update "${work}/extractor-out"
 
 if [[ $failures -ne 0 ]]; then
   echo "${failures} sign-update case(s) failed." >&2
