@@ -166,8 +166,8 @@ Distinguish these cases:
 [Loop Engineering's delegation contract](../../.claude/skills/loop-engineering/references/subagent-delegation.md) and
 [assignment contracts](../../.claude/skills/loop-engineering/references/implementation-package.md) state how a generic worker
 qualifies and what the caller does otherwise. On Claude Code, a `reviewer` that is missing,
-or whose spawn the host refuses, leaves only the pre-push review
-unavailable under [the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable). The
+or whose spawn the host refuses, leaves plan review and the pre-push review
+without a reader. The pre-push review then falls under [the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable). The
 [Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code) proceeds independently. A CLI
 agent or persistent thread MUST NOT be used to bypass a missing role or a
 prohibited purpose. For unavailable research, plan, or design review, the driver

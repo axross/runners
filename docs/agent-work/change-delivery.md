@@ -123,8 +123,9 @@ This exception covers unavailability only. It MUST NOT bypass plan review
 or outstanding findings from a pre-push review that ran. It MUST NOT
 waive any other approval, verification, evidence, or readiness requirement.
 
-On Claude Code, a missing or refused `reviewer` subagent leaves only the
-pre-push review unavailable, which this exception covers. The post-push
+On Claude Code, a missing or refused `reviewer` subagent leaves plan review
+and the pre-push review without a reader. This exception covers the pre-push
+review; plan review takes [Loop Engineering's non-complete human handoff](../../.claude/skills/loop-engineering/references/plan-review.md). The post-push
 review is [the Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code), which no subagent serves, so the `reviewer`'s
 absence does not affect that gate. The pull request stays draft, and the run
 discloses the unavailable pre-push review in delivery.
