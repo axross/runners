@@ -575,6 +575,8 @@ fn each_login_item_state_has_its_line_note_button_and_chip() {
     let approval = "macOS needs your approval before Marshal opens at login. Allow Marshal in System\u{a0}Settings >\u{a0}General >\u{a0}Login\u{a0}Items\u{a0}&\u{a0}Extensions.";
     let removed = "Marshal was removed from Open at Login, so it does not open at login. To have it open at login again, add Marshal under Open at Login in System\u{a0}Settings >\u{a0}General >\u{a0}Login\u{a0}Items\u{a0}&\u{a0}Extensions.";
     let failed = "Marshal could not add itself to Open at Login. It tries again at the next launch or Start All, or when you change a setting.";
+    let still = "Marshal is still in Open at Login, so it opens at login. To stop that, turn Marshal off under Open at Login in System\u{a0}Settings >\u{a0}General >\u{a0}Login\u{a0}Items\u{a0}&\u{a0}Extensions.";
+    let not_removed = "Marshal could not remove itself from Open at Login, so it still opens at login. It tries again at the next launch or Start All, or when you change a setting. To stop that now, turn Marshal off under Open at Login in System\u{a0}Settings >\u{a0}General >\u{a0}Login\u{a0}Items\u{a0}&\u{a0}Extensions.";
     let cases = [
         (&on, LoginItemState::On, "On", None, false),
         (
@@ -599,6 +601,34 @@ fn each_login_item_state_has_its_line_note_button_and_chip() {
             false,
         ),
         (&off, LoginItemState::Off, "Off", None, false),
+        (
+            &off,
+            LoginItemState::On,
+            "On",
+            Some((still, NoteTone::Warning)),
+            false,
+        ),
+        (
+            &off,
+            LoginItemState::WaitingForApproval,
+            "Waiting for approval",
+            Some((still, NoteTone::Warning)),
+            false,
+        ),
+        (
+            &off,
+            LoginItemState::NotRemoved { code: 4 },
+            "Could not be removed (code 4)",
+            Some((not_removed, NoteTone::Error)),
+            false,
+        ),
+        (
+            &off,
+            LoginItemState::Removed,
+            "Removed from Open at Login",
+            None,
+            false,
+        ),
     ];
     for (snapshot, state, line, note, chip) in cases {
         let view = mac_view(snapshot, Some(state));
@@ -644,55 +674,6 @@ fn each_login_item_state_has_its_line_note_button_and_chip() {
         .state,
         "On (default: off)."
     );
-}
-
-#[test]
-fn with_the_setting_off_a_login_item_still_there_has_its_note_and_button_and_no_chip() {
-    let off = with_lifecycle(|value| {
-        value["lifecycle"]["settings"]["start_at_login"] =
-            json!({ "on": false, "defaulted": true });
-    });
-    let still = "Marshal is still in Open at Login, so it opens at login. To stop that, turn Marshal off under Open at Login in System\u{a0}Settings >\u{a0}General >\u{a0}Login\u{a0}Items\u{a0}&\u{a0}Extensions.";
-    let not_removed = "Marshal could not remove itself from Open at Login, so it still opens at login. It tries again at the next launch or Start All, or when you change a setting. To stop that now, turn Marshal off under Open at Login in System\u{a0}Settings >\u{a0}General >\u{a0}Login\u{a0}Items\u{a0}&\u{a0}Extensions.";
-    let cases = [
-        (LoginItemState::On, "On", Some((still, NoteTone::Warning))),
-        (
-            LoginItemState::WaitingForApproval,
-            "Waiting for approval",
-            Some((still, NoteTone::Warning)),
-        ),
-        (
-            LoginItemState::NotRemoved { code: 4 },
-            "Could not be removed (code 4)",
-            Some((not_removed, NoteTone::Error)),
-        ),
-        (LoginItemState::Removed, "Removed from Open at Login", None),
-        (LoginItemState::Off, "Off", None),
-    ];
-    for (state, line, note) in cases {
-        let view = mac_view(&off, Some(state));
-        let tab = settings(&view);
-        let first = row(tab, "start_at_login");
-        assert_eq!(first.login_item.as_deref(), Some(line), "{state:?}");
-        assert_eq!(
-            first
-                .note
-                .as_ref()
-                .map(|note| (note.text.as_str(), note.tone)),
-            note,
-            "{state:?}"
-        );
-        assert_eq!(
-            first.open_login_items.as_deref(),
-            note.map(|_| OPEN_LOGIN_ITEMS),
-            "{state:?}"
-        );
-        assert_eq!(
-            tab.chip, None,
-            "{state:?}: the chip is for approval and removal"
-        );
-        assert_eq!(state.announcement(), format!("Login Items: {line}."));
-    }
 }
 
 #[test]
