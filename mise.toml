@@ -367,8 +367,8 @@ description = "Run the Amp quality-hooks plugin's smoke test with Node's test ru
 run = "node --test .amp/tests/quality-hooks.test.ts"
 
 [tasks."check:claude"]
-description = "Test the registered Claude SessionStart commands in a disposable checkout"
-run = "node --test .claude/tests/session-start.test.mjs"
+description = "Test the registered Claude SessionStart commands and the check-before-stop hook in disposable checkouts"
+run = "node --test .claude/tests/session-start.test.mjs .claude/tests/check-hook.test.mjs"
 
 [tasks."check:skills"]
 description = "Check that skills-lock.json and .claude/skills/ list the same skills"
