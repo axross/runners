@@ -101,7 +101,14 @@ apart, and stop at the first read that finds the token. The rule is the agent's 
 same on every platform with a store. Pools of every kind, on-demand ones included, are
 admitted through the same read. Registration's read, which an on-demand pool's listener
 makes before each JIT registration too, and the GitHub status check's read are single
-reads, which fail that attempt and read again at their next one.
+reads, which fail that attempt and read again at their next one. An on-demand pool's
+listener also reads the token when it opens its session, renews its credentials and
+refreshes its queue. These reads are single too. A miss or a store failure in any of
+them shows the pool's `store_error` and the listener waits for Start All, as [Pool-Local
+Failures](./on-demand-pools.md#pool-local-failures) says. A read before a JIT
+registration shows `store_error` as well, but it fails only that slot's attempt, unless
+the registration must also renew the credentials; then the listener waits for Start All
+too.
 
 For each key the agent keeps, for the life of the process and apart from the
 snapshot's `has_token`, what it has learned: unread, known stored, or read absent. A
