@@ -216,7 +216,7 @@ fn a_mac_linux_pool_draws_its_on_demand_line_with_the_assigned_count_beside_the_
 }
 
 #[test]
-fn the_assigned_count_waits_for_the_windows_subscription_on_the_mac_too() {
+fn the_assigned_count_waits_for_the_github_subscription_on_the_mac_too() {
     let snapshot = load("on_demand_mac");
     let view = build(
         &Input::new(Connection::Connected, Some(&snapshot), now())
