@@ -85,9 +85,9 @@ is purely mechanical:
 
 The hook decides from the checkout's Git state, not from what the session edited,
 and it does not fetch refs. After a push that sets the upstream, the checkout is
-clean and nothing is ahead of it, so the hook skips the check. Whether it skips
-the check, the check passes, or `mise` is absent, the hook prints a non-blocking
-reminder, through `systemMessage`, only when the current branch is not the
+clean and nothing is ahead of it, so the hook skips the check. The hook prints a
+non-blocking reminder, through `systemMessage`, whenever it skips the check, the
+check passes, or `mise` is absent, but only when the current branch is not the
 default branch, has an upstream, has at least one commit beyond the default
 branch, and has no unpushed commit. It prints none after a failing check. The hook cannot
 query GitHub for an open pull request, so the reminder is conditional: it says
@@ -96,5 +96,8 @@ Claude Code shows the message to the human; whether the agent receives it is
 unverified. The What Catches a Loop Stopped Mid-Flight section of
 [Development Workflow](./change-delivery.md#what-catches-a-loop-stopped-mid-flight) states what that leaves
 uncovered. [`check-hook.test.mjs`](../../.claude/tests/check-hook.test.mjs) runs
-under `mise run check:claude` and covers each of these cases against a stand-in
-`mise`.
+under `mise run check:claude` against a stand-in `mise`. It covers the reminder
+after a skipped check, after a passing check, and with `mise` absent, and the
+cases where the hook prints no reminder: the default branch, a branch with no
+upstream, a branch with no commits beyond the default branch, a branch with an
+unpushed commit, and a failing check.

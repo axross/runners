@@ -46,8 +46,9 @@ comma-separated list. Agent Skill Management's
 [Distributable Skills: Install and Refresh](../../.claude/skills/agent-skill-management/SKILL.md#distributable-skills-install-and-refresh)
 covers a comma-separated value, and its
 [The Lockfile](../../.claude/skills/agent-skill-management/SKILL.md#the-lockfile)
-covers a CLI that fails to resolve; both also cover how the installed
-directories are generated and committed.
+covers a CLI that fails to resolve; the first also covers how the installed
+directories are generated and committed, and the second how the lockfile is
+regenerated and committed.
 
 A change to a
 skill goes upstream to the library as an issue or pull request there. A skill

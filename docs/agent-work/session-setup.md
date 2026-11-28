@@ -219,7 +219,7 @@ produced status 42 and zero reminders.
 
 The [regression fixture](../../.claude/tests/session-start.test.mjs) behind
 `mise run check:claude` first checked that the committed settings file is the
-example, that it registers exactly those two commands, that every hook
+example, that it registers exactly the two SessionStart commands, that every hook
 command in the example quotes its `$CLAUDE_PROJECT_DIR` path, and that
 `.claude/settings.json` is not tracked. It then invoked the commands from the
 example in disposable checkout directories with an isolated home, mise and Rust
