@@ -118,8 +118,9 @@ container's resource limits and the cache boundaries, keep their meanings.
    apply the change to only the affected pool, as
    [the configuration editing protocol](../marshal-cli/config-protocol.md#editing-the-configuration)
    describes; changing `scale_set` stops that pool's jobs.
-3. Use **Start all runners** to reread the file, or **Reload config.toml** if the runners
-   were left running. Invalid settings leave the last valid
+3. Read the file again with
+   [the one step the window names](../marshal/configuration.md#the-configuration-file).
+   Invalid settings leave the last valid
    configuration in use. Check the pool card for its scale-set name and
    listener state. A listening pool with no demand has no registered runner or
    job container after successful cleanup; an incomplete-cleanup report is not
