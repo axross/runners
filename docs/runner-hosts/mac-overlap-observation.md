@@ -213,8 +213,7 @@ a step whose tool is missing is skipped, and a missing `timeout` skips every ste
 waits on the network in that VM or container. The guest agent's `PATH` is not
 recorded, so a tool reported missing may only be off that path; skip it all the same.
 `nft` and `iptables` sit in `/usr/sbin`, which that path may lack, and `sudo` uses its
-own path. If both are reported missing, step 8 still tries the `nft` command and then the
-`iptables` commands once, and their "command not found" answers are the record.
+own path. If both are reported missing, step 8 says what to try anyway.
 
 ```bash
 vm sh -c 'for t in ip tcpdump dig curl timeout getent grep bash nft iptables; do command -v "$t" >/dev/null || echo "missing: $t"; done'
@@ -364,6 +363,8 @@ counters of step 8, when `sudo -n true` succeeded, skip step 9, and go to
 ### 8. Read the firewall and NAT counters
 
 Only when `sudo -n true` succeeded. Use `nft` when step 3 found it, and otherwise
+`iptables`. When step 3 reported both missing, try each once, and the "command not
+found" answers are the record. The first block below is for `nft` and the second for
 `iptables`. Read the rules twice, the second time after `sleep 10`, so the rules whose
 counters move stand out. Never change a rule or reset a counter.
 
@@ -382,8 +383,7 @@ vm sudo -n timeout 10 iptables -w 5 -t filter -L -n -v -x
 ```
 
 Softnet's flow table lives on the Mac, and no Mac-side way to read it is defined.
-Record it as skipped. When DNS works but the connection fails, the counters above are
-all you collect: record them and stop.
+Record it as skipped.
 
 ### 9. Capture ARP and port-53 headers
 
