@@ -45,7 +45,7 @@ can return only a first page of workflow runs, so it cannot establish complete
 required-check coverage by itself. Read the selected review's posted result and
 its findings through the tools the session exposes, and respect each read's
 pagination and completeness limits. Missing output leaves the check or review
-unverified. [The Post-Push Review](./independent-review.md#the-post-push-review) defines review-completion evidence.
+unverified. [Loop Engineering's Review Completion Evidence](../../.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence) defines review-completion evidence.
 
 Claude Code on the web also documents
 [PR auto-fix](https://code.claude.com/docs/en/claude-code-on-the-web), which
@@ -61,6 +61,7 @@ verified procedure for invoking the Remote tools. The events observed above are
 this repository's only live evidence of their behavior. Use the definitions
 exposed by the host.
 
-[Claude Code's entry guidance](../../CLAUDE.md) owns how the plan-gate watch
-meets an injected or harness instruction to subscribe, and how an injected or
-harness instruction to keep watching or to schedule a check-in is handled.
+[Claude Code's entry guidance](../../CLAUDE.md#waiting-on-a-pull-request) reports
+a host instruction to keep watching after ready as a conflict, and its
+[project rules](../../CLAUDE.md#project-rules-for-runners) say how the plan-gate
+watch meets an injected or harness instruction to subscribe.

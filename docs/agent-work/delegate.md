@@ -100,30 +100,23 @@ and it is reported as declared, not measured. A declaration alone does not verif
 what a worker ran; report declared settings separately from evidence of it under
 [Loop Engineering's Model and Effort Certainty contract](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md).
 
-These are configured candidates, not a permission grant. A session MUST check
-the capabilities its host actually permits before using one. Delegating to the
-matching configured actor is the default; parent implementation is valid only
-when delegation is unavailable or disallowed, and mandatory verification and
-post-push review remain unchanged. Deleting a file never lets the loop skip the
-post-push review gate. Without the implementer, the loop delegates to a
-generic agent or runs single-agent. Without the reviewer, the pre-push review
-stage is skipped rather than performed by the main actor, which is what keeps it
-from collapsing into self-review, as
+[Loop Engineering's delegation contract](../../.claude/skills/loop-engineering/references/subagent-delegation.md) states how a
+configured actor qualifies and when delegating to it is the default. Parent
+implementation is valid only when delegation is unavailable or disallowed.
+Without the implementer, the loop delegates to a generic agent or runs
+single-agent. Without the reviewer, the pre-push review stage is skipped rather
+than performed by the main actor, as
 [Record an unavailable role](#record-an-unavailable-role), below, states.
 Without the investigator, the main actor reads the payload itself.
 
-The pre-push review applies after every verified initial
-implementation, before the first branch push and draft pull request, whether the
-parent or a child implemented it. A compatible fresh reader must be permitted
-and available; its findings and round limits follow
-[the pre-push review contract](../../.claude/skills/loop-engineering/references/pre-push-review.md).
-If no reader qualifies, record the exact unavailable or prohibited reason and the
-resulting delivery restriction. That outcome is not a clean review; [the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable) states what it permits,
-including that on Claude Code a missing or refused `reviewer` leaves only the
-pre-push review unavailable.
+[Loop Engineering's pre-push review contract](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
+states when the review applies, what a qualifying reader needs, and what to
+record when none qualifies.
+[The draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable)
+states what delivery the no-qualifying-reader outcome permits.
 
-For Claude Code reads, keep the exact object of a judgment and the rules governing
-that judgment in the judging actor's context. Route other large material wanted
+Loop Engineering's [Material Fidelity](../../.claude/skills/loop-engineering/references/implementation-package.md#material-fidelity)
+section covers what the judging actor reads itself. Route large material wanted
 only for one conclusion to the investigator when its invocation is permitted;
 otherwise read it directly. When only part of a payload is needed at exact
 fidelity, narrow the read at the tool call rather than asking an intermediary
@@ -131,8 +124,10 @@ to summarize it.
 
 An investigator assignment MUST name a bounded target that may widen when the
 answer requires it, one question answerable as an enumeration or yes/no, and the
-required answer shape. Require a conclusion and precise source locator; include a
-quotation only when the conclusion needs exact wording. Do not ask for a source
+required answer shape; the
+[Delegation Matrix](../../.claude/skills/loop-engineering/references/subagent-delegation.md#delegation-matrix) states what a
+reader returns. Include a quotation only when the conclusion needs exact
+wording. Do not ask for a source
 dump, a full summary, further-investigation proposals, or exploration outside
 what the question requires. The reader MUST read as much as settling the answer
 takes. Callers MUST NOT impose arbitrary read budgets, token caps, or tool-call
@@ -152,10 +147,9 @@ Distinguish these cases:
 - No role matches the assignment.
 - Assignment material is missing.
 
-A generic worker can qualify only through the same tool and role checks, with an
-explicit assignment and boundaries. Otherwise the caller reads or implements
-directly where permitted; an unavailable pre-push reviewer is recorded rather
-than replaced with self-approval. On Claude Code, a `reviewer` that is missing,
+[Loop Engineering's delegation contract](../../.claude/skills/loop-engineering/references/subagent-delegation.md) and
+[assignment contracts](../../.claude/skills/loop-engineering/references/implementation-package.md) state how a generic worker
+qualifies and what the caller does otherwise. On Claude Code, a `reviewer` that is missing,
 or whose spawn the host refuses, leaves only the pre-push review
 unavailable under [the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable). The
 [Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code) proceeds independently. A CLI
@@ -163,5 +157,6 @@ agent or persistent thread MUST NOT be used to bypass a missing role or a
 prohibited purpose. For unavailable research, plan, or design review, the driver
 MUST use
 [Loop Engineering's non-complete human handoff](../../.claude/skills/loop-engineering/references/plan-review.md).
-The parent retains delivery responsibility, and the post-push review follows
+[Integration Boundary](../../.claude/skills/loop-engineering/references/subagent-delegation.md#integration-boundary) covers
+delivery responsibility, and the post-push review follows
 [the host mapping for post-push review](./independent-review.md#the-post-push-review).

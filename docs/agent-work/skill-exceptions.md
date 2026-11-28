@@ -19,11 +19,10 @@ That matters because an unrecorded deviation reads to the next agent, and to a
 reviewer, as a plain violation of a MUST rule, and an unrecorded gap gets
 rediscovered from scratch by whoever hits it next.
 
-A suspected gap MUST be verified against the actual host-selected skill's text
-and source before being routed anywhere; a rule that already covers the case is
-not a defect to file. When that source cannot be established, report routing as
-blocked rather than infer it from this project's lockfile. A real gap is then
-resolved by one or both of two routes: an issue opened on
+Agent Skill Management's
+[Route the finding, not an immediate edit](../../.claude/skills/agent-skill-management/references/installed-rule-changes.md#route-the-finding-not-an-immediate-edit)
+section states how to verify a suspected gap and what to do when its source
+cannot be established. A real gap is resolved by one or both of two routes: an issue opened on
 [`axross/skills`](https://github.com/axross/skills) when the gap generalizes
 beyond this project, and a written note in the register below saying what the
 capability states, what this project does instead, and how to handle the case
@@ -33,20 +32,20 @@ this repository's delivery grant, and
 the gap MUST be recorded locally in the meantime rather than leaving the finding
 to depend on that issue landing.
 
-An additive, nonconflicting local convention is not a deviation. A conflicting
-choice is only valid after human adoption under
+A conflicting choice is only valid after human adoption under
 [Agent Skill Management](../../.claude/skills/agent-skill-management/SKILL.md)'s
-installed-rule change contract. This project's register MUST retain that
+installed-rule change contract, whose
+[Distinguish addition, exception, and proposal](../../.claude/skills/agent-skill-management/references/installed-rule-changes.md#distinguish-addition-exception-and-proposal)
+section also covers an additive local convention. This project's register MUST retain that
 contract's required exception and adoption evidence. For an entry adopted by
 the maintainer's merge, GitHub records both the merge and the plan approval on
 the tracking issue, as the [standing delivery grant](./delivery-grant.md#authorizing-delivery-operations) explains. The contract owns validity
-and reassessment; this register owns their local record, not permission to
-override a host restriction or publish upstream.
-
-The exposing task continues under applicable installed rules and any separately
-valid deviation. A pending upstream proposal never puts its proposed rule into
-force; if applicable boundaries prevent continuing, report the blocker. Any
-upstream request filed or left pending SHOULD be named in the completion report.
+and reassessment; this register owns their local record. The contract's
+[Publish a third-party proposal only with permission](../../.claude/skills/agent-skill-management/references/installed-rule-changes.md#publish-a-third-party-proposal-only-with-permission)
+section covers host restrictions and upstream publication, and its
+[Route the finding, not an immediate edit](../../.claude/skills/agent-skill-management/references/installed-rule-changes.md#route-the-finding-not-an-immediate-edit)
+section covers how the exposing task continues and what to report about a pending
+upstream request.
 
 ## The Register
 
