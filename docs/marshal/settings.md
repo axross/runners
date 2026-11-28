@@ -21,8 +21,8 @@ The tab is not the configuration editor's Host Settings. Host Settings holds the
 routing label, the image name and, on a Mac, the budgets; the five `[lifecycle]`
 settings have no field there.
 
-- **State.** Each setting's description ends with its state against its Windows
-  default, read from the snapshot's `lifecycle` part: "On (default).", or
+- **State.** Each setting's description ends with its state against its default, which
+  the Mac shares with Windows, read from the snapshot's `lifecycle` part: "On (default).", or
   "Off (default: on)." when it differs. A setting the file sets to its default reads
   "(default)" too. A value the agent does not report, because `config.toml` cannot be
   read or a problem names that key, shows the checkbox neither on nor off.
