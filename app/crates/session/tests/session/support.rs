@@ -867,13 +867,13 @@ pub fn start_linking(
 ) -> Running {
     start_session(
         world,
-        updates,
-        version,
-        agent_version,
-        launch,
-        false,
-        |session| session,
-        None,
+        Start {
+            updates,
+            version,
+            agent_version,
+            launch,
+            ..Start::default()
+        },
     )
 }
 
@@ -881,13 +881,10 @@ pub fn start_linking(
 pub fn start_with_login_item(world: World, login_item: LoginItem) -> Running {
     start_session(
         world,
-        Updates::default(),
-        "0.0.0-dev",
-        "0.0.0-dev",
-        Launch::Running,
-        false,
-        |session| session,
-        Some(login_item),
+        Start {
+            login_item: Some(login_item),
+            ..Start::default()
+        },
     )
 }
 
@@ -896,45 +893,62 @@ pub fn start_with_login_item(world: World, login_item: LoginItem) -> Running {
 pub fn start_fresh(world: World) -> Running {
     start_session(
         world,
-        Updates::default(),
-        "0.0.0-dev",
-        "0.0.0-dev",
-        Launch::Stopped,
-        true,
-        |session| session,
-        None,
+        Start {
+            launch: Launch::Stopped,
+            fresh: true,
+            ..Start::default()
+        },
     )
 }
 
 /// starts a session for a copy of Marshal outside Applications.
 pub fn start_outside_applications(world: World) -> Running {
-    let version = "0.0.0-dev";
     start_session(
         world,
-        Updates::default(),
-        version,
-        version,
-        Launch::Running,
-        false,
-        Session::outside_applications,
-        None,
+        Start {
+            shape: Session::outside_applications,
+            ..Start::default()
+        },
     )
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "each start helper above sets a different few of these"
-)]
-fn start_session(
-    world: World,
+/// what a started session differs in; the default is the development build [`start`]
+/// starts.
+struct Start<'a> {
     updates: Updates,
-    version: &str,
-    agent_version: &str,
+    version: &'a str,
+    agent_version: &'a str,
     launch: Launch,
     fresh: bool,
     shape: fn(Session<World>) -> Session<World>,
+    /// the login item the session keeps in step; only the Mac app has one.
     login_item: Option<LoginItem>,
-) -> Running {
+}
+
+impl Default for Start<'_> {
+    fn default() -> Self {
+        Self {
+            updates: Updates::default(),
+            version: "0.0.0-dev",
+            agent_version: "0.0.0-dev",
+            launch: Launch::Running,
+            fresh: false,
+            shape: |session| session,
+            login_item: None,
+        }
+    }
+}
+
+fn start_session(world: World, start: Start) -> Running {
+    let Start {
+        updates,
+        version,
+        agent_version,
+        launch,
+        fresh,
+        shape,
+        login_item,
+    } = start;
     let screen = Arc::new(Screen::default());
     let log = Arc::new(MemoryLog::default());
     let started_at = Instant::now();
