@@ -52,10 +52,11 @@ instructs for the run could, as
 [the post-push review](./independent-review.md#the-post-push-review) states, so
 an instance used for the pre-push review is never the post-push review.
 
-The limits on a pre-push `reviewer` instance are of two kinds. Its definition
-declares, and Claude Code documents enforcing, one set: the Edit, Write,
-NotebookEdit, and Agent denial. No pre-push round here has confirmed that
-enforcement yet. Every other limit is instruction-only:
+The limits on a `reviewer` instance, whether it serves plan review or the
+pre-push review, are of two kinds. Its definition declares, and Claude Code
+documents enforcing, one set: the Edit, Write, NotebookEdit, and Agent denial.
+No review round here has confirmed that enforcement yet. Every other limit is
+instruction-only:
 
 - no shell write to the repository and no commit;
 - no push and no merge;
