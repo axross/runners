@@ -230,6 +230,7 @@ async fn connected_with_three() -> (Agent, Running) {
     (agent, session)
 }
 
+/// the checkbox state of the Settings row for `key`, or none when it has no row or no checkbox.
 fn checked(session: &Running, key: &str) -> Option<bool> {
     settings(session)
         .groups
@@ -426,6 +427,8 @@ async fn a_read_and_a_token_removal_remove_no_note() {
     }
 }
 
+/// starts a session on an agent that reports `snapshot` and offers the editor or not, has its
+/// `keep_awake` change refused as `config_changed`, and returns what the screen announced and logged.
 async fn refused_with_the_agent(
     snapshot: marshal_cli::agent::snapshot::Snapshot,
     edits: bool,
@@ -457,6 +460,7 @@ async fn refused_with_the_agent(
     (session.screen.announced(), session.log.lines())
 }
 
+/// the fixture snapshot `name` with a valid configuration and a lifecycle part holding `keep_awake`.
 fn with_settings(name: &str) -> marshal_cli::agent::snapshot::Snapshot {
     patched(name, |value| {
         value["configuration"]["status"] = json!("valid");

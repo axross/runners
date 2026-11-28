@@ -109,6 +109,7 @@ fn last_valid(snapshot: &mut Value, status: &str) {
     snapshot["configuration"]["in_use"] = json!({ "source": "last_valid", "read_at": at(1, 5, 0) });
 }
 
+/// the Settings state a refused keep_awake change leaves, for the code it is refused with.
 fn refused(code: &str) -> SettingsUi {
     SettingsUi {
         writing: None,

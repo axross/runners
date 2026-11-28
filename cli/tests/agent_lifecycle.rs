@@ -358,6 +358,7 @@ async fn running(conn: &Conn, rig: &Rig) {
     rig.mark_running();
 }
 
+/// waits until the snapshot's last apply ended as applied.
 async fn until_applied(conn: &Conn) {
     conn.until("the apply done", |snapshot| {
         snapshot
@@ -597,6 +598,8 @@ async fn until_the_image_is_checked(other: &Conn, rig: &Rig) {
         .await;
 }
 
+/// a setting sent on another connection while `via`'s change waits for its image check is
+/// refused as busy and not saved, and one sent once the change is applied is written.
 async fn a_setting_waits_for_the_image_check_of(via: Via) {
     let rig = rig("");
     let rig = &rig;
