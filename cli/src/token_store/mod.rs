@@ -19,7 +19,7 @@ use crate::validate::PoolTarget;
 use crate::validate::patterns::{is_owner, is_repository};
 
 pub use keyring::{Classified, EntryName, KeyringTokenStore, Naming};
-pub use memory::MemoryTokenStore;
+pub use memory::{HIT, MISS, MemoryTokenStore};
 
 /// the most UTF-16 code units a token may have, so an accepted token always fits the
 /// 2560 bytes the Credential Manager keeps a password in.

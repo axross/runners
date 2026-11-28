@@ -20,7 +20,7 @@ use marshal_cli::github_status::collector::Collector;
 use marshal_cli::github_status::http::{Fetch, Get};
 use marshal_cli::runtime::fake::MemoryLog;
 use marshal_cli::runtime::secret::Secret;
-use marshal_cli::token_store::{MemoryTokenStore, TokenKey, TokenStore};
+use marshal_cli::token_store::{MISS, MemoryTokenStore, TokenKey, TokenStore};
 use tokio::sync::watch;
 use tokio::time::{Instant, sleep};
 
@@ -424,7 +424,7 @@ async fn a_repository_without_a_registered_runner_or_a_token_is_not_asked() {
 async fn a_token_read_that_misses_is_not_read_again_until_the_next_turn() {
     let world = World::new(idle_runner);
     let key = TokenKey::parse("owner/app").unwrap();
-    world.store.script_reads(&key, &[false]);
+    world.store.script_reads(&key, &[MISS]);
     let (_snapshot_tx, snapshot_rx, _a, active_rx, status_tx, _status_rx) =
         channels(snapshot(&["app-1-20261112000000000"], true), true);
     drive(&world, snapshot_rx, active_rx, status_tx, async {

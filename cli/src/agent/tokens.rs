@@ -257,7 +257,7 @@ mod tests {
 
     use super::*;
     use crate::runtime::fake::MemoryLog;
-    use crate::token_store::MemoryTokenStore;
+    use crate::token_store::{HIT, MISS, MemoryTokenStore};
 
     fn key() -> TokenKey {
         TokenKey::of("Owner", "Repo")
@@ -337,9 +337,6 @@ mod tests {
         assert!(tokens.has_token(&key()));
         assert!(!tokens.has_token(&other));
     }
-
-    const HIT: bool = true;
-    const MISS: bool = false;
 
     fn secret() -> Secret {
         Secret::new("fake-token".to_string())

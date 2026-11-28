@@ -13,12 +13,8 @@ mod support;
 use marshal_cli::agent::machine::Launch;
 use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::agent::tokens::STORED_UNREADABLE;
-use marshal_cli::token_store::{StoreError, StoreErrorKind, TokenKey};
+use marshal_cli::token_store::{HIT, MISS, StoreError, StoreErrorKind, TokenKey};
 use support::agent::{OTHER_TOKEN, Rig, TOKEN, TWO_POOLS};
-
-/// every read answers as the store holds it, as `script_reads` takes it.
-const HIT: bool = true;
-const MISS: bool = false;
 
 fn key(name: &str) -> TokenKey {
     TokenKey::of("o", name)

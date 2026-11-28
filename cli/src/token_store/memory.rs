@@ -8,6 +8,14 @@ use crate::runtime::secret::Secret;
 
 use super::{StoreError, TokenKey, TokenStore};
 
+/// a scripted read that answers as the store holds it, as [`MemoryTokenStore::script_reads`]
+/// takes it.
+pub const HIT: bool = true;
+
+/// a scripted read that answers "no entry" although the key has a token, as a store
+/// that misses a read.
+pub const MISS: bool = false;
+
 #[derive(Default)]
 struct Held {
     tokens: BTreeMap<TokenKey, String>,
@@ -50,10 +58,9 @@ impl MemoryTokenStore {
         self.held().failure = error;
     }
 
-    /// scripts the next reads of `key`, one entry each: `true` answers as the store
-    /// holds it, `false` answers "no entry" although the key has a token, as a store
-    /// that misses a read. Reads after the script answer as the store holds it. A
-    /// failing store returns its error before it takes an entry from the script.
+    /// scripts the next reads of `key`, one entry each, [`HIT`] or [`MISS`]. Reads
+    /// after the script answer as the store holds it. A failing store returns its
+    /// error before it takes an entry from the script.
     pub fn script_reads(&self, key: &TokenKey, answers: &[bool]) {
         self.held()
             .scripts

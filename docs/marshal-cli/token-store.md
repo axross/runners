@@ -58,7 +58,9 @@ units, which keeps it inside the Credential Manager's 2560 bytes.
 - **Linux.** There is no store. The agent runs with none, every pool is skipped with
   the reason "no token store", a `token_set` is refused as `store_failed`, and the
   agent is stopped for `no_pool_started`.
-- **Tests.** An in-memory store, which can be made to fail with each kind of error.
+- **Tests.** An in-memory store, which can be made to fail with each kind of error
+  and to answer "no entry" for chosen reads of a key that has a token
+  (`script_reads`), and which counts the reads of each key (`reads_of`).
 
 A store failure has a kind, which says what it asks of the caller, and the platform's
 own code when it gave one. The kinds are `needs_user`, such as a locked keychain the
