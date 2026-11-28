@@ -80,24 +80,24 @@ happens:
 - Close the lid, sleep the Mac or change its primary network. Either stops every
   runner and deletes every VM; see
   [Sleep, Wake, and Network Changes](./mac-resume.md#sleep-wake-and-network-changes).
-- Stop or restart the instance, update or quit the Mac app, or kill or start the
-  command line. Each of these ends every VM within seconds, or leaves it for the next
-  `start` to delete; see
+- Stop or restart the instance, quit the Mac app, or kill or start the command line.
+  Each of these ends every VM within seconds, or leaves it for the next `start` to
+  delete; see
   [Starting, watching and stopping](./mac-pools.md#starting-watching-and-stopping) and
   [The Clients](../marshal-cli/foreground-commands.md#the-clients).
 - Apply a configuration change, an edit or a reload, through the Mac app. One that
   removes a pool, lowers its `runners` or restarts it stops those slots, and each
   stopped slot deletes its VM; see
   [Editing the Configuration](../marshal-cli/config-protocol.md#editing-the-configuration).
+- Start an app update. Its drain ends the VMs later, not at once: on axmc's Tart
+  backend it waits for every runner as if it were busy, because that backend reads no
+  runner output, so a stuck VM survives until the drain's 6-hour bound; see
+  [The Update Drain](../marshal-cli/agent-lifecycle.md#the-update-drain).
 - Let the runner container exit. The slot then deletes the VM when the job ends; see
   the slot's cycle in [The Golden VM Contract](./linux-vm.md#the-golden-vm-contract).
 
-An app update's drain does not delete the VM at once. On axmc's Tart backend it
-waits for every runner as if it were busy, because that backend reads no runner output,
-so a stuck VM survives until the drain's 6-hour bound; see
-[The Update Drain](../marshal-cli/agent-lifecycle.md#the-update-drain). In the first
-incident the VM stayed until a `restart`, but nothing guarantees that. The steps
-therefore collect the items most likely to vanish first.
+Nothing guarantees how long a stuck VM stays. In the first incident it stayed until a
+`restart`. The steps therefore collect the items most likely to vanish first.
 
 ## Collecting the Evidence
 
@@ -415,10 +415,10 @@ ctr timeout 10 getent hosts github.com
 
 That is a lookup, not a fault. The capture's packet lines reach the notes file when
 `tcpdump` ends, so the lookup's record may appear inside the capture's output; go by
-the time stamps. The capture prints every name queried on that
-interface, including the runner-specific GitHub host and any name a job looks up, such
-as a private registry. All of it falls under the scrub in
-[Post the Evidence](#post-the-evidence).
+the time stamps. The capture prints every name queried on that interface, including the
+runner-specific GitHub host and any name a job looks up, such as a private registry.
+The scrub in [Post the Evidence](#post-the-evidence) replaces each of those and keeps
+the public GitHub hosts that steps 6 and 7 look up.
 
 ## Reading the Result
 
@@ -465,13 +465,14 @@ does for committed files:
   configuration file's path in the status;
 - resolver search domains, and the VM's host name;
 - MAC addresses, home-directory paths and the Mac's account name;
-- any host name or address other than the VM's, its gateway's and its DNS server's,
-  Docker's and public GitHub hosts.
+- any other host name or address, including a runner-specific GitHub host that a
+  packet capture may show.
 
-The gateway and DNS server addresses stay, because their overlap with the bridge's
-subnet is the evidence. An upstream DNS address in the VM's resolver files, including
-systemd-resolved's file, stays only when it is the gateway's, and you replace it
-otherwise.
+The VM's own addresses, Docker's addresses and the public GitHub hosts that steps 6
+and 7 look up stay. So do the gateway and DNS server addresses, because their overlap
+with the bridge's subnet is the evidence. An upstream DNS address in the VM's resolver
+files, including systemd-resolved's file, stays only when it is the gateway's, and you
+replace it otherwise.
 
 The notes file holds MAC addresses, neighbour tables and the status's configuration
 path. Keep it private, and delete it once the evidence or the abort is posted.
