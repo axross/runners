@@ -117,10 +117,14 @@ by what the agent does to the token itself:
   removal changes nothing.
 
 The presence check reads each key once per check, however many pools use it, and
-admission reads it once for each pool. So a token that was never stored pauses the
-agent once per process, at its first read, which at launch is the presence check's,
-and every later read of it is a single one. A token deleted outside the agent stays
-known stored until the agent restarts or the token is saved again.
+admission reads it once for each pool. So a token that was never stored pauses the agent
+once per process, at its first read, which at launch is the presence check's, and every
+later read of it is a single one. A token deleted outside the agent stays known stored
+until the agent restarts or the token is saved again. Nothing prunes the record while
+the agent runs, except that a failed save drops its key's entry, so the number of
+entries is not bounded;
+[Security](../security/local-agent.md#the-agent-keeps-tokens-in-the-operating-systems-store)
+accepts that risk on a single-user host.
 
 When a re-read finds the token, the pool is admitted or the presence answer is
 "stored" as if the first read had found it, and the log records at info level that the
