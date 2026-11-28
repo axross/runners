@@ -104,9 +104,9 @@ rules for the key.
    describes, with Administration: Read and write; Actions: read is optional for
    job names.
 2. Arrange a quiet window and use **Stop All Runners** before editing a running agent's
-   file, since Marshal does not watch the file. Save the configuration and use
-   **Start All Runners** to reread it, or use a client's `config_edit` or `config_reload` method, which applies the change to only
-   the affected pool as
+   file; **Start All Runners** reads it afterwards. Save the configuration, then use
+   **Start All Runners** to reread it, or use a client's `config_edit` or
+   `config_reload` method, which applies the change to only the affected pool as
    [the configuration editing protocol](../marshal-cli/config-protocol.md#editing-the-configuration)
    describes; changing `scale_set` stops that pool's jobs. Invalid settings leave
    the last valid configuration in use.
