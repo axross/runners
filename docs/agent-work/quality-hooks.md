@@ -85,8 +85,16 @@ is purely mechanical:
 
 The hook decides from the checkout's Git state, not from what the session edited,
 and it does not fetch refs. After a push that sets the upstream, the checkout is
-clean and nothing is ahead of it, so the hook exits without running the check;
-it cannot see a loop that stopped before the draft pull request. The What
-Catches a Loop Stopped Mid-Flight section of
+clean and nothing is ahead of it, so the hook exits without running the check.
+It then prints a non-blocking reminder, through `systemMessage`, when the
+current branch is not the default branch and every commit beyond the default
+branch is pushed. It prints the same reminder after a passing check, and when
+`mise` is absent, and it prints none after a failing check. The hook cannot
+query GitHub for an open pull request, so the reminder is conditional: it says
+the change loop is incomplete if no pull request with a post-push review exists.
+Claude Code shows the message to the human; whether the agent receives it is
+unverified. The What Catches a Loop Stopped Mid-Flight section of
 [Development Workflow](./change-delivery.md#what-catches-a-loop-stopped-mid-flight) states what that leaves
-uncovered.
+uncovered. [`check-hook.test.mjs`](../../.claude/tests/check-hook.test.mjs) runs
+under `mise run check:claude` and covers each of these cases against a stand-in
+`mise`.

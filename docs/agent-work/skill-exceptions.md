@@ -106,39 +106,116 @@ the recovery limits that section states. The installed skill is left as it is.
 for an issue on `axross/skills`, so the gap is pending and a completion report
 names it.
 
-### Deviation - delivery, review, and watching share one confirmation
+<a id="deviation---delivery-review-and-watching-share-one-confirmation"></a>
 
-At the [refresh for #96](https://github.com/axross/runners/blob/10e3071db7e7571581c8a1d10baf6d71cdbd134b/skills-lock.json) (upstream `cce7ecf`), the project's lockfile recorded `professional-behavior` with hash
-`e970d2315042396152616b29559545e115b622c7b524f7e8e75416db2fc51789`. The refresh
-in #180 (upstream `99e6407460d4e477a1a0690e40bee8f7079acbf2`) recorded it with
-hash `d632abe2e2239feb51b1bc611094af2e4c433ae43b71cdc8e8c0ad1e69265865`. The
-installed rule still reads, in the Decisions in One Prompt section of
-[Asking the Human](../../.claude/skills/professional-behavior/references/asking-the-human.md):
-"MUST NOT put two decisions in one prompt when the answer to one would change,
-prune, or reframe the other; hold the dependent one for a later round, in
-dependency order."
+### Deviation - combined plan-gate confirmation
 
-Claude Code's plan-gate confirmation is the bounded counterexample: declining
-delivery removes the pull request on which review and watching depend, but
-splitting those confirmations would replace the single delivery answer the
-maintainer chose to prevent repeated delivery prompts. The maintainer adopts this entry and each amendment by merging the pull
-request that carries it, under the same adoption rule as the standing delivery
-grant.
+- **Installed rule:** `professional-behavior` › Asking the Human › Decisions in
+  One Prompt, checked at 99e6407.
+- **Counterexample:** the plan-gate confirmation puts plan approval, delivery of
+  the draft pull request, the post-push review route, and watching in one
+  prompt. The answer "neither" to the delivery question makes the route and
+  watching inapplicable, so one answer changes what the others mean.
+- **What this project does instead:** [`CLAUDE.md`](../../CLAUDE.md#confirming-delivery-at-the-plan-gate)'s
+  plan-gate confirmation asks all four in one `AskUserQuestion` call of at most
+  four questions.
+- **Why:** the host conditions pull request creation and subagent spawning on
+  the user's explicit request, and the plan-approval exchange is where the human
+  is already answering. The maintainer approved combining them rather than
+  asking again after approval. The entry is permanent because the confirmation
+  travels with the canonical `CLAUDE.md`.
+- **Scope:** the plan-gate confirmation only. Every other decision a run puts to
+  the human follows the installed rule, in dependency order.
+- **Adopted by:** the maintainer's merge of the pull request that carries this
+  entry, under the same adoption rule as the standing delivery grant.
+- **Reassess when:** the installed section changes, or `CLAUDE.md` changes the
+  confirmation's questions.
 
-For this confirmation only, the maintainer retains the combined interaction
-governed by the Confirming Delivery at the Plan Gate in Claude Code section of
-[Agent Sessions](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code), including its coherent outcomes. The scope includes the same confirmation at
-session resumption; other interviews retain the installed dependency rule. This
-exception changes no installed skill, host restriction, operation grant, or plan
-and review gate, and authorizes no upstream publication. It records the chosen
-project interaction rather than a general defect in the skill. Reassess it if
-the installed ordering rule or the delivery confirmation's dependencies change,
-or the maintainer withdraws this choice. A host rule requiring sequential
-questions takes precedence over this project exception.
+### Deviation - the explicit request is asked again, not carried forward
 
-The review item is the [Claude CI review request](./claude-ci-review.md#claude-ci-review-from-claude-code) on the pull request for
-each round. Declining delivery still removes the pull request on which that
-review and the watch depend.
+- **Installed rule:** `loop-engineering` › Run State and Reporting › Scoped
+  Operation Grants, checked at 99e6407; it keeps host permission prompts and
+  tool usage conditions as boundaries, as does `loop-engineering` › Phase
+  Progression › Injected Instructions and Gates.
+- **Counterexample:** in each of three cases the installed rule carries the
+  matching grant forward and asks only for an absent or expanded effect. The
+  human confirmed delivery and the plan is then revised. A fresh session resumes
+  the run with the confirmation recorded in run state. The human granted a
+  subagent spawn needed before the plan gate, and the roles after the gate need
+  the same kind of spawn.
+- **What this project does instead:** where the host conditions pull request
+  creation or a subagent spawn on the user's explicit request, the run asks it
+  again in three cases: with every revised plan; once, before any further
+  change, in a fresh session whose own conversation lacks the confirmation; and,
+  for a subagent needed before the plan gate, once at that first need and again
+  at the plan gate for the roles after it.
+- **Why:** the host decides what counts as the user's explicit request, and it
+  judges that in the current conversation, so a recorded answer cannot stand in
+  for it. The installed section itself keeps that host boundary above any grant.
+  An unobtained request leaves the gate it serves reported unmet.
+- **Scope:** operations the host conditions on the user's explicit request, that
+  is, opening the pull request and spawning a subagent. Every other effect a
+  valid grant covers is carried forward as installed.
+- **Adopted by:** the maintainer's merge of the pull request that carries this
+  entry, under the same adoption rule as the standing delivery grant.
+- **Reassess when:** the installed section changes, or the host changes what it
+  accepts as the user's explicit request.
+
+### Deviation - watching conditioned on the human's confirmation
+
+- **Installed rule:** `loop-engineering` › Post-Push Review and Readiness ›
+  Waiting Bound, checked at 99e6407, which requires using a subscription route
+  when one exists.
+- **Counterexample:** the human declines watching at the plan gate while the
+  host's pull request activity subscription exists. The installed rule requires
+  subscribing; this project does not.
+- **What this project does instead:** the run subscribes only when watching was
+  confirmed. When it was declined, each CI or review result becomes a human wait
+  and nothing is scheduled in its place; `CLAUDE.md` states the rule and its
+  narrow exception.
+- **Why:** the maintainer's policy makes watching a question put to the human at
+  the plan gate, as part of the explicit requests the run collects there.
+- **Scope:** the pull request activity subscription. Once watching is confirmed,
+  the installed waiting rule applies as installed, including its ban on a
+  scheduled check-in beside a subscription.
+- **Adopted by:** the maintainer's merge of the pull request that carries this
+  entry, under the same adoption rule as the standing delivery grant.
+- **Reassess when:** the installed section changes, or `CLAUDE.md` changes the
+  watching question.
+
+### Deviation - reviewer instances that cannot be closed or checked
+
+- **Installed rule:** `loop-engineering` › Selecting Review Workflows › Review
+  Session and Thread Cleanup, checked at 99e6407.
+- **Counterexample:** the installed rule has the run retain each review child's
+  checkable identity and close the child after its result is verified, with a
+  concrete host-specific handoff when it cannot. Three cases leave the run no way
+  to do either. A finished reviewer in a local session only has its row cleared
+  from the task list, and the documentation does not say that makes it
+  non-resumable. For a reviewer in a cloud session the documentation describes no
+  step that ends it: archiving only removes the session from the list, and a
+  reopened expired environment can resume the subagents it reports as
+  resumable. A plan-review or pre-push reviewer posts nothing, so its identity is
+  a label, and the host marks the agent id that could stand for it as not for
+  user-facing text.
+- **What this project does instead:** the run never messages or resumes a
+  reviewer instance, and records each one by role, round, reviewed commit, end and
+  closure status and, for a fallback post-push reviewer, the locator of its
+  posted review. It reports each instance it cannot close as unclosed, naming it
+  by that record, and still completes and may mark the pull request ready.
+- **Why:** the documentation describes no step that closes a finished reviewer,
+  so a handoff with a concrete step cannot be written. The agent id is marked as
+  not for user-facing text, so it cannot serve as the identity the run records
+  and reports; that marking is observed in the cloud host's Agent tool results,
+  and the Claude Code documentation does not state it.
+- **Scope:** reviewer subagents on Claude Code. The section's other limbs still
+  apply: the run verifies the posted result, records the round, the locator and
+  the closure status, and asks for cleanup permission where a permission boundary
+  prevents closure.
+- **Adopted by:** the maintainer's merge of the pull request that carries this
+  entry, under the same adoption rule as the standing delivery grant.
+- **Reassess when:** the host documents a step that closes a reviewer instance or
+  a checkable identity for one, or the installed section changes.
 
 ### Deviation - the Claude Code review subagent's limits and closure
 

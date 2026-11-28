@@ -1,7 +1,7 @@
 ---
 type: Procedure
 title: Apply host delivery permissions
-description: Apply the standing grant on Amp and Codex and collect the required Claude Code and Amp session confirmations.
+description: Apply the standing grant on Amp and Codex, point to the Claude Code plan-gate confirmation, and collect the Amp session confirmation.
 ---
 
 # Apply host delivery permissions
@@ -55,60 +55,24 @@ This section covers delivery only, not Codex provisioning or startup.
 
 ## Confirming Delivery at the Plan Gate in Claude Code
 
-Claude Code's host conditions pull request creation on an explicit request from
-the user. The checked-in request in [`AGENTS.md`](../../AGENTS.md) does not
-establish that on its own, so a Claude Code run collects that request where the
-human is already answering: in the plan-approval question.
+[`CLAUDE.md`](../../CLAUDE.md#confirming-delivery-at-the-plan-gate) owns the
+Claude Code confirmation: the one `AskUserQuestion` call that collects plan
+approval, delivery of the draft pull request with subagent use, the post-push
+review route, and watching, what each answer means, and how a run records it.
+Its [`Project Rules for runners`](../../CLAUDE.md#project-rules-for-runners)
+section holds this project's additions: the standing delivery grant carried
+forward, what an answer that narrows delivery changes, and what the
+confirmation does not cover.
 
-Every plan-approval question, including one for a revised plan, MUST ask the
-human to confirm in the same answer whether the run should:
-
-- deliver its draft pull request;
-- request the [Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code) on it each round;
-- watch its activity where the host offers it, until the ready transition, the
-  round cap, the waiting bound, or a reported stop.
-
-Only pull request creation carries a host condition. The maintainer chose to
-settle the review item and watch in the same answer. The
-[register entry](./skill-exceptions.md#deviation---delivery-review-and-watching-share-one-confirmation)
-records this bounded exception to dependent question ordering. The run MUST
-offer coherent combined outcomes in that single question, with review and
-watching inapplicable when delivery is declined.
-
-A confirming answer is the user's explicit request for that run's pull
-request. The run then follows the post-approval sequence in
-[Development Workflow](./change-delivery.md#after-approval-delivery-without-another-prompt)'s After Approval section,
-which also says when a run obtains this confirmation. For a revision approved after the pull request exists, the
-delivery item confirms continuing on that pull request.
-
-The confirmation meets the host's condition and nothing more. It is not a
-request for permission under the standing delivery grant in
-[Development Workflow](./delivery-grant.md#authorizing-delivery-operations), which still authorizes its
-covered effects, and it does not authorize scheduling. For watching, it
-covers the event subscription only; any push or review-thread reply that
-follows stays under the delivery grant.
-
-**Guidelines:**
-
-- MUST obtain the confirmation in the plan-approval exchange. When approval
-  arrives some other way, such as a chat message or an issue comment, obtain
-  it before any change, in that same exchange where the host allows.
-- MUST record the confirmation and each of its three answers in run state.
-  The host's condition is per session, so the record shows what an earlier
-  session confirmed, not a request made in this one. A session whose own
-  conversation lacks the confirming exchange, such as a fresh session that
-  resumes the run, asks for the same confirmation once, before any further
-  change.
-- MUST, when the human declines delivery, stop after push, report the
-  post-push review gate as unmet and the loop as not complete, and substitute
-  no other review.
-- MUST, when the human confirms delivery but declines the review item,
-  open the draft pull request, keep it draft, and report the post-push review
-  gate as unmet and the loop as not complete.
-- MUST, when the human confirms delivery but declines watching, still request
-  review, then treat each review or check result as a human wait: end the
-  turn and resume on the human's next message, with no scheduling, under
-  [Waiting and Watching](./independent-review.md#waiting-and-watching).
+What this page adds is where the surrounding procedures live. The
+[delivery grant](./delivery-grant.md#authorizing-delivery-operations) is the
+maintainer's authorization for the effects it covers, and the confirmation does
+not replace it. [Development Workflow](./change-delivery.md#after-approval-delivery-without-another-prompt)'s
+After Approval section says when a run obtains the confirmation and what it does
+when the answer declines the push or the pull request: the run stops where the
+answer says and reports the loop as not complete. A run that is not watching
+treats each review or check result as a human wait under
+[Waiting and Watching](./independent-review.md#waiting-and-watching).
 
 ## Confirming Review-Thread Cleanup at the Plan Gate in Amp
 

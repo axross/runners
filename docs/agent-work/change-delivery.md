@@ -65,6 +65,9 @@ its pull request and review without another prompt. On a host that conditions
 pull request creation on a per-session request, the run MUST obtain that
 request at the plan gate, or when a new session resumes the run, and MUST NOT
 stop after push to ask for it. Use the host's plan-gate procedure for [Claude Code delivery](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
+When the plan-gate answer declines the push or the pull request, the run stops
+where the answer says, reports the post-push review gate as unmet and the loop as
+not complete, and takes the steps below only as far as the answer allows.
 The run MUST, in order:
 
 1. verify locally with the commands in [Testing](../conventions/testing.md), run the
@@ -183,8 +186,12 @@ already skipped the loop is doing its reasoning. Nothing here holds the loop
 from outside the session; what follows is narrower than that.
 
 The [Claude Code `Stop` hook](./quality-hooks.md#the-claude-code-quality-hooks) and [Amp turn-end hook](./quality-hooks.md#amp-quality-hooks) test the checkout, not how far the loop
-got. A run stopped between the push and the draft pull request is, today, caught
-by nothing inside the session. The plan-gate
-rule against stopping after push is a rule the run follows, not a mechanism that
-enforces it, and the maintainer seeing a pushed branch with no pull request is
-the only backstop.
+got. The Claude Code hook also prints a reminder when pushed commits are ahead of
+the default branch, which is where a run stopped between the push and the draft
+pull request stands. The reminder is a message to the human; whether the agent
+receives it is unverified, and it runs only where the check hook is wired in the
+settings copy a session reads. Amp's hook has no such reminder, so on Amp a run
+stopped between the push and the draft pull request is caught by nothing inside
+the session. The plan-gate rule against stopping after push is a rule the run
+follows, not a mechanism that enforces it, and the maintainer seeing a pushed
+branch with no pull request is the last backstop.

@@ -33,7 +33,7 @@ delegated merely by choosing this actor. It states its delivery boundary, that
 commits stay local and pushing and publishing belong to whoever asked, in its
 own prose rather than by withdrawing a tool.
 
-`reviewer.md` is the reader for the advisory pre-flight review. It denies
+`reviewer.md` is the reader for the pre-push review. It denies
 exactly two things, editing and spawning, which are the Edit, Write, and
 NotebookEdit tools and the Agent tool, and nothing else. Widening that deny-list
 is the tempting mistake and MUST be resisted: judging a change means confirming
@@ -43,15 +43,15 @@ cannot reach one of those does not fail to start; it returns a report short by
 exactly those checks, and an under-equipped review reads exactly like a clean
 one. The denial covers editing tools and nested spawning, not every possible
 shell write. Without an assignment that names the instance as a round's
-independent review and carries that round's token, it returns its report
-privately and posts nothing; with one, its prose permits one COMMENT-type
-review. No standing route issues that assignment, which only a review session
-the maintainer instructs could, so an instance used for the pre-flight is
-advisory and is never the independent review.
+post-push review of a named pull request, it returns its report privately and
+posts nothing; with one, its prose permits one COMMENT-type review. No standing
+route issues that assignment on this project, because the post-push review on
+every host is the route `AGENTS.md` names, so an instance used for the pre-push
+review is never the post-push review.
 
-The limits on a pre-flight `reviewer` instance are of two kinds. Its definition
+The limits on a pre-push `reviewer` instance are of two kinds. Its definition
 declares, and Claude Code documents enforcing, one set: the Edit, Write,
-NotebookEdit, and Agent denial. No pre-flight round here has confirmed that
+NotebookEdit, and Agent denial. No pre-push round here has confirmed that
 enforcement yet. Every other limit is instruction-only:
 
 - no shell write to the repository and no commit;
@@ -60,9 +60,9 @@ enforcement yet. Every other limit is instruction-only:
 - no GitHub write;
 - no starting or messaging of other actors through a route other than the Agent
   tool, such as a session-starting or messaging tool;
-- no posting at all, since no standing route issues the independent-review
-  assignment that enables the definition's posting permission, and the host does
-  not enforce that the condition holds.
+- no posting unless the assignment names the instance as a round's post-push
+  review of a named pull request, the condition the definition's posting
+  permission carries; the host does not enforce that the condition holds.
 
 The definition leaves GitHub write tools and session-starting and messaging tools
 undenied, because a deny-list naming some connectors' tools would not cover the
@@ -92,11 +92,13 @@ Each of these exists to keep some context out of the main actor's own: the
 implementer so it does not inherit the planning phase's accumulated context, the
 reviewer so it does not inherit the implementer's reasoning state, and the
 investigator so a large payload never enters the main actor's context at all.
-All three run Sonnet at `effort: high`. The investigator runs at `high` rather
-than a lower level because its output is a judgment the main actor cannot check
-without re-reading the payload it delegated away; the maintainer approved that
-default in the plan for [issue #1](https://github.com/axross/runners/issues/1),
-and it is reported as declared, not measured. A declaration alone does not verify
+All three run Sonnet. The implementer and the investigator declare
+`effort: high` and the reviewer declares `effort: xhigh`. The investigator runs
+at `high` rather than a lower level because its output is a judgment the main
+actor cannot check without re-reading the payload it delegated away; the
+maintainer approved that default in the plan for
+[issue #1](https://github.com/axross/runners/issues/1). Each level is reported
+as declared, not measured. A declaration alone does not verify
 what a worker ran; report declared settings separately from evidence of it under
 [Loop Engineering's Model and Effort Certainty contract](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md).
 
