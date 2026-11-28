@@ -3369,7 +3369,7 @@ async fn no_credential_reaches_a_github_topic_push_or_the_log_during_an_on_deman
 #[cfg(unix)]
 mod on_tart {
     use super::*;
-    use marshal_cli::runtime::backend::Backend;
+    use marshal_cli::runtime::backend::{Backend, StopRequest};
     use support::rig::{Rig as Vms, golden_name};
 
     const MAC_CONFIG: &str = r#"schema_version = 1
@@ -3392,12 +3392,13 @@ scale_set = "axmc-jobs"
 
     const STAMP: &str = "20240305060708009";
 
-    /// runs `test` on a runtime of its own, in a thread with a large stack, because the agent
-    /// driving the Tart backend holds more in its futures than a test thread's stack takes.
+    /// runs `test` on a runtime of its own, in a thread with the 8 MiB stack of a main thread,
+    /// where the agent runs, because a debug build of the agent on the Tart backend takes more
+    /// than the 2 MiB of a test thread.
     fn on_a_large_stack<F: std::future::Future<Output = ()>>(
         test: impl FnOnce() -> F + Send + 'static,
     ) {
-        const STACK_BYTES: usize = 256 << 20;
+        const STACK_BYTES: usize = 8 << 20;
         let finished = std::thread::Builder::new()
             .stack_size(STACK_BYTES)
             .spawn(move || {
@@ -3517,15 +3518,43 @@ scale_set = "axmc-jobs"
                     let snapshot = conn
                         .until("the runner", |snapshot| runner_of(snapshot).is_some())
                         .await;
-                    until_container(vms, &runner_of(&snapshot).unwrap()).await;
+                    let first = runner_of(&snapshot).unwrap();
+                    until_container(vms, &first).await;
                     for _ in 0..10 {
                         assert_eq!(job_vms(vms), [job_vm("logical", 1)]);
                         assert_eq!(vms.tart_calls_of("clone").len(), 1);
                         tokio::time::sleep(Duration::from_millis(50)).await;
                     }
+                    assert_eq!(service.state.lock().unwrap().jit_names.len(), 1);
+
+                    // the first job ends, and the second then gets a VM of its own, one at a time
+                    vms.backend
+                        .stop_containers(&StopRequest {
+                            names: vec![first],
+                            grace: Duration::from_secs(1),
+                            budget: Duration::from_secs(10),
+                        })
+                        .await
+                        .unwrap();
+                    let started = std::time::Instant::now();
+                    while vms.tart_calls_of("clone").len() < 2 || vms.containers().is_empty() {
+                        assert!(
+                            job_vms(vms).len() <= 1,
+                            "two job VMs at once: {:?}",
+                            vms.fake.vm_names()
+                        );
+                        assert!(
+                            started.elapsed() < Duration::from_secs(20),
+                            "no second job: {:?}",
+                            vms.tart_calls()
+                        );
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                    }
+                    assert_eq!(job_vms(vms), [job_vm("logical", 1)]);
+                    assert_eq!(vms.tart_calls_of("clone").len(), 2);
                     {
                         let state = service.state.lock().unwrap();
-                        assert_eq!(state.jit_names.len(), 1, "{:?}", state.jit_names);
+                        assert_eq!(state.jit_names.len(), 2, "{:?}", state.jit_names);
                         assert_eq!(state.registrations.len(), 1);
                     }
                     conn.ok("quit").await;
