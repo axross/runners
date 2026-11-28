@@ -185,6 +185,12 @@ impl LoginItemState {
         };
         Some(SettingNote { text, tone })
     }
+
+    /// whether the tab needs attention: the setting is on, and the item waits for approval
+    /// or was removed, which only you can settle in Login Items.
+    fn needs_attention(self, on: bool) -> bool {
+        on && matches!(self, Self::WaitingForApproval | Self::Removed)
+    }
 }
 
 /// how a note is drawn.
@@ -541,12 +547,9 @@ fn row(
     // the login item differs from the setting: waiting, removed or not added while it is
     // on, still there or not removed while it is off
     let login_note = login_item.zip(on).and_then(|(state, on)| state.note(on));
-    let login_attention = login_note.is_some()
-        && on == Some(true)
-        && matches!(
-            login_item,
-            Some(LoginItemState::WaitingForApproval | LoginItemState::Removed)
-        );
+    let login_attention = login_item
+        .zip(on)
+        .is_some_and(|(state, on)| state.needs_attention(on));
     let startup_off = !macos
         && lifecycle.and_then(|l| l.sign_in.as_deref()) == Some("turned_off")
         && setting == Setting::StartAtLogin;
