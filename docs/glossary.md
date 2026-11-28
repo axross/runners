@@ -95,7 +95,7 @@ explains how contributors choose new terms.
 
 **Check Block** — An optional download-verification block. The app MSI check verifies checksums, the tag commit on main, attestation and the app inside the MSI without installing anything. A failure reports `refused:` and its cause. Use the recovery instructions for a CLI artifact. [App download checks](./marshal-cli/install-on-windows.md#checking-the-download).
 
-**Release Environment** — The GitHub Environment `release`, which holds macOS signing secrets and `APPLE_TEAM_ID`. It admits main and requires the maintainer’s approval for each run. In active recovery only `sign-macos` declares it. W4’s `sign-update` will also use it, for the update-feed key’s two secrets, once that job is in the release run. The maintainer controls its settings. [Signing authority](./security/release-authority.md#temporary-cli-recovery).
+**Release Environment** — The GitHub Environment `release`, which holds macOS signing secrets and `APPLE_TEAM_ID`. It admits main and requires the maintainer’s approval for each run. In active recovery only `sign-macos` declares it. W4’s `sign-update` will also use it, for [the update-feed key’s two secrets](./security/release-authority.md#retained-app-release-baseline-suspended), once that job is in the release run. The maintainer controls its settings. [Signing authority](./security/release-authority.md#temporary-cli-recovery).
 
 **Update Feed** — The file `latest.json` that names a release’s version and, for each platform, the address of the file to install and its minisign signature. The Marshal App reads it from the latest release. No release publishes it until W4’s last pull request adds it to the release run. [Signed updates](./marshal/updates.md#updates).
 

@@ -371,7 +371,8 @@ Apply the lens for each kind of file in the diff.
   `merge-checks.yaml` dry runs `update-feed` and `update-feed-app` are not release-run
   jobs, and are findings only if they declare an `environment:`, read a secret or
   publish. Also findings: an `environment:` on any
-  job but `sign-update`; a secret read outside `sign-update`'s sign step; a checkout,
+  job but `sign-macos` in `release.yaml` and `sign-update` in the staged file; an
+  update-feed secret read outside `sign-update`'s sign step; a checkout,
   another action, a package manager or a download in `sign-update`; the signer run
   other than by its hash-checked path under `unshare --net`; a privileged
   command in `sign-update` other than

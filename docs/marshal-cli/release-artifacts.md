@@ -286,9 +286,11 @@ writes it. The jobs that will are staged in
 `.github/workflows/`, so GitHub never runs it, its `environment: release` reaches no
 Environment and `check-release-shape.mjs` does not read it. The first of W4's two feed
 pull requests staged it and changed no release workflow, `release/.releaserc.json`,
-`verify-release.sh` or release rule of the shape check. The app release route is restored
-(#188), so the last one moves the staged text into `release.yaml` as #188 left it, deletes
-the file and points the merge checks' extraction at `release.yaml`. The file holds:
+`verify-release.sh` or release rule of the shape check. `release.yaml` stays the temporary
+CLI recovery route until the
+[restoration that Security records](../security/release-authority.md#temporary-cli-recovery).
+W4's last pull request moves the staged text into `release.yaml` after that restoration,
+deletes the file and points the merge checks' extraction at `release.yaml`. The file holds:
 
 - **`update-tool`** builds `cargo-tauri` and `marshal-feed-check` with
   [`build-update-tools.sh`](../../.github/scripts/build-update-tools.sh), the script
@@ -298,7 +300,7 @@ the file and points the merge checks' extraction at `release.yaml`. The file hol
   scripts in the staged file, each marked `# sign-update: <name>`.
   [The extension contracts](./release-extensions.md#w4s-feed-pull-request-and-m4s-archive)
   own its checks and limits, and
-  [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
+  [Security](../security/release-authority.md#retained-app-release-baseline-suspended)
   owns its secrets.
 - **`assemble-signed`'s feed steps** write `latest.json` with
   [`write-update-feed.sh`](../../.github/scripts/write-update-feed.sh), one
