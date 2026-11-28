@@ -144,7 +144,7 @@ fn login_item(
     executable: &std::path::Path,
     home: Option<&std::path::Path>,
 ) -> Option<LoginItem> {
-    let record = marshal_session::MarkerFile::new(
+    let record = MarkerFile::new(
         roots
             .config_directory()
             .join(marshal_session::LOGIN_ITEM_RECORD_FILE),
