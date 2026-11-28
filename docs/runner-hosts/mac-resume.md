@@ -29,8 +29,9 @@ section applies to the axmc profile; the Windows host is not affected.
   describes. [The Agent's Signals](../marshal-cli/agent-lifecycle.md#the-agents-signals)
   owns the agent's settings.
 - Stopped, the instance holds nothing: the Mac may sleep when it is idle.
-  `build` never holds it either; keep the Mac awake for a build as
-  [Building the Golden VM](./golden-build.md#building-the-golden-vm) says.
+  `marshal build` on the command line never holds it either; keep the Mac awake for that
+  build as [Building the Golden VM](./golden-build.md#building-the-golden-vm) says. The
+  resident agent's Build holds it while `keep_awake` is on.
 - If `caffeinate` cannot start, or ends early, the runtime logs
   `keep-awake is not held (<cause>), so the Mac may sleep when idle; trying again`
   once, shows it as a `warning:` line in the status, and tries again every 10

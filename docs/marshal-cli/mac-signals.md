@@ -135,9 +135,9 @@ one.
 - **Keep-awake follows the state.** `set_state` takes the hold on entering running
   and resuming, keeps it through stopping, and releases it on entering stopped and
   when the instance ends, and holds nothing while the monitor has settings with
-  `keep_awake` off, as the next point says. `build` neither holds it nor reacts to the
-  signals. A
-  failed or lost hold warns once in the log, shows as a `warning` line in `status`,
+  `keep_awake` off, as the next point says. The foreground `build` neither holds it nor
+  reacts to the signals; the resident agent's build holds it while `keep_awake` is on.
+  A failed or lost hold warns once in the log, shows as a `warning` line in `status`,
   and is retried every 10 s; `Keep-awake is held again.` is logged when it recovers.
   The hold is checked every sample while running (inside the watch) and while
   resuming or stopping (the monitor's `maintain`, which `serve` polls beside the
