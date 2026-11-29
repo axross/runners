@@ -137,3 +137,15 @@ of an Apple tool as the source prints it, and not on a run:
   job VMs.
 - The modes of the control socket, the state, log and diagnostic files, and the
   refusal of another OS user, on macOS.
+- [The overlap observation](./mac-overlap-observation.md) works on a job VM: its
+  `tart exec` commands run as `admin`, `sudo -n` works in a job VM for the firewall,
+  NAT and `tcpdump` commands, and the tools and files it reads exist. Record which of
+  the tools that step 3 of the page checks the VM and the runner container have,
+  whether the guest agent's `PATH` finds them, whether systemd-resolved's upstream file
+  exists, that the last command-line release's `marshal status` prints the slot's line
+  as the page expects, and that the `/proc/net`, `/proc/sys/net/ipv4` and
+  `/sys/class/net` reads and the narrow `docker inspect` and `docker network inspect`
+  formats print what the page names and no environment or configuration field. The
+  Mac-side commands, which are the `obs` and `route_lookup` helpers and the log lookup,
+  rest on macOS's `bash` 3.2 and its BSD `date`, `tee`, `sort`, `grep` and `tail`, and
+  no run has used them. No run has exercised the page on a recurrence either.
