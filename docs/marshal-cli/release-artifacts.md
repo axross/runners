@@ -296,6 +296,8 @@ deletes the file and points the merge checks' extraction at `release.yaml`. The 
   [`build-update-tools.sh`](../../.github/scripts/build-update-tools.sh), the script
   the merge checks also run. [Dependency pins](../security/dependency-pins.md#pinning-convention)
   owns how the `tauri-cli` archive is pinned and checked.
+  Its `timeout-minutes` is a placeholder until W4's last pull request sets it from
+  the job's first successful release run.
 - **`sign-update`** signs the build's MSI under the `release` Environment with the
   scripts in the staged file, each marked `# sign-update: <name>`.
   [The extension contracts](./release-extensions.md#w4s-feed-pull-request-and-m4s-archive)

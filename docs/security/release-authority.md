@@ -258,13 +258,20 @@ record a change to either workflow, to the build call in
 - **Pins.** `actions/checkout`, `actions/setup-node`, `actions/upload-artifact`,
   `actions/download-artifact`, and `actions/attest` stay on major tags, under
   [`actions/*` Stays on Major Tags](./dependency-pins.md#actions-stays-on-major-tags). Neither release
-  workflow uses a third-party action, and the one tool the build fetches besides
-  the recorded Rust toolchain and `tauri-cli` exceptions is WiX, pinned under
-  [Pinning Convention](./dependency-pins.md#pinning-convention). `jdx/mise-action` was rejected for Node
-  here: at this repository's pin it caches by default, installs every mise tool, and
-  receives the job token. W4's staged `update-tool` job and the `update-feed` job of
-  `merge-checks.yaml` use the pinned action only to install `cargo-deny`, with
-  `install_args: cargo-deny` and `cache: false`, and neither holds the Environment.
+  workflow declares a third-party action in a job of its own, and the one tool the
+  build fetches besides the recorded Rust toolchain and `tauri-cli` exceptions is WiX,
+  pinned under [Pinning Convention](./dependency-pins.md#pinning-convention). The
+  recovery build that `release.yaml`'s `build` job calls runs `jdx/mise-action` `v5.2.10`
+  (`90f833d396d0cc3674b631d2d225e306476c303a`), which
+  [Temporary CLI Recovery](#temporary-cli-recovery) describes. `jdx/mise-action` was rejected for
+  Node here: by default it caches, installs every mise tool, and receives the job
+  token. W4's staged `update-tool` job and the `update-feed` job of
+  `merge-checks.yaml` run `v5.0.0` (`9149ea85001c7435d5a66bb127d6a1b6227cb0a5`), not the
+  recovery build's pin, only to install `cargo-deny`, with `install_args: cargo-deny` and
+  `cache: false`. The job token the action receives there is the job's `contents: read` token,
+  and neither job holds the Environment or a secret. Once the staged `update-tool` moves
+  into `release.yaml`, it is the one job those two workflows declare that uses a
+  third-party action.
   `actions/setup-node` installs Node `24.21.0`, the version
   in `mise.toml`, and the Node download is trusted under the same joint-trust
   decision, not by a checksum; see [Pinning Convention](./dependency-pins.md#pinning-convention).
