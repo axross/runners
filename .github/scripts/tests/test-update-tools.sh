@@ -7,8 +7,10 @@
 # anything, and put a relative directory under the caller's; and
 # write-update-feed.sh, which must write the feed's version and one entry per
 # signed file at its release address, and refuse what is not a file, a platform
-# or a signature. each case checks the exit status and the cause the script
-# names.
+# or a signature; and the scope step of merge-checks.yaml's update-feed job,
+# which must build on a push and on a pull request that changes a path the
+# round trip covers, and not on one that changes none. each case checks the exit
+# status and the cause the script names.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -169,15 +171,26 @@ set -euo pipefail
 bash "$1"
 cat "$GITHUB_OUTPUT"
 SH
-for changed in app/crates/feed/release-public-key.txt .github/staged/release-feed.yaml README.md; do
-  selected=false
-  [[ "$changed" != README.md ]] && selected=true
+# scope_case <event> <changed path> <whether the round trip runs>
+scope_case() {
   : >"${work}/scope-output"
-  expect "update-feed selection for ${changed} alone" 0 "run=${selected}" \
-    env PATH="${work}/bin:${PATH}" EVENT=pull_request BASE=base HEAD=head \
-    CHANGED="$changed" GITHUB_OUTPUT="${work}/scope-output" \
+  expect "update-feed selection for ${2} on a ${1}" 0 "run=${3}" \
+    env PATH="${work}/bin:${PATH}" EVENT="$1" BASE=base HEAD=head \
+    CHANGED="$2" GITHUB_OUTPUT="${work}/scope-output" \
     bash "${work}/scope-run.sh" "${work}/scope.sh"
-done
+  # the step must write one value, because the last one written is the one used.
+  if [[ "$(cat "${work}/scope-output")" != "run=${3}" ]]; then
+    echo "FAIL update-feed selection for ${2} on a ${1}: the output file is not exactly run=${3}: $(cat "${work}/scope-output")" >&2
+    failures=$((failures + 1))
+  fi
+}
+scope_case pull_request app/crates/feed/release-public-key.txt true
+scope_case pull_request .github/staged/release-feed.yaml true
+scope_case pull_request .github/scripts/write-update-feed.sh true
+scope_case pull_request app/tauri-cli.crate.sha256 true
+scope_case pull_request README.md false
+# a push builds whatever it changed, because the git stand-in is never asked.
+scope_case push README.md true
 
 # the archive's lockfile check reads its list of accepted advisories from here.
 [[ -f "${repository}/app/tauri-cli.deny.toml" ]] || {
