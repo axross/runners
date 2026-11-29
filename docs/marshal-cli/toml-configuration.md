@@ -34,23 +34,23 @@ tables, an inline array of tables, and hexadecimal integers.
 | `[lifecycle]`    | table                                   | Optional. The five lifecycle keys are described below.                                                                                                                                                                                                                                                           |
 | `[[pool]]`       | array of tables                         | At least one. Each table is one entry of today's `repositories`.                                                                                                                                                                                                                                                 |
 
-| `[[pool]]` key           | Type                                | Renames                          | Rule                                                                                                                                                                          |
-| ------------------------ | ----------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                   | string                              | `name`                           | Required.                                                                                                                                                                     |
-| `repository`             | string                              | `owner` and `repository`         | Exactly one of this and `organization` is required. Its value is `"owner/name"`; each part follows the owner or repository rule.                                              |
-| `organization`           | string                              | none                             | The organisation's login, under the owner rule. TOML only.                                                                                                                    |
-| `runner_group`           | string                              | none                             | Required with `organization`, rejected without it. The exact group name in GitHub, not blank and without control characters.                                                  |
-| `runners`                | integer                             | `slots`                          | Required on axpc. Optional on axmc, with the JSON key's default: 2 on a Linux pool and 1 on a macOS pool. For an on-demand pool, the maximum concurrent runners.              |
-| `scale_set`              | string                              | None                             | Optional, TOML only. Makes the pool on-demand; absent keeps it always-on. Windows resident agent only; rejected on macOS, and rejected with `organization`. Name rules below. |
-| `labels`                 | array of strings                    | `labels`                         | Optional. On an always-on pool, absent or empty gives the platform labels plus `routing_label`. On an on-demand pool it MUST be absent or empty.                              |
-| `os`                     | `"linux"`, `"macos"`                | `os`                             | Optional on both hosts, and a pool without it is a Linux pool. Windows accepts `"linux"`, which changes nothing, and rejects `"macos"`.                                       |
-| `cpus`                   | number                              | `cpus`                           | Optional, with the JSON key's default and range.                                                                                                                              |
-| `memory_gb`              | integer                             | `memoryGb`                       | Optional, with the JSON key's default and range.                                                                                                                              |
-| `disk_gb`                | integer                             | `diskGb`                         | macOS: required on a Linux pool and optional on a macOS pool, as `diskGb` is. Windows: an undefined key.                                                                      |
-| `diagnostics`            | boolean                             | `diagnostics`                    | Optional, false by default.                                                                                                                                                   |
-| `diagnostic_directory`   | string                              | `diagnosticDirectory`            | Required with `diagnostics`, invalid without it, under the checkout rule.                                                                                                     |
-| `diagnostic_raw_records` | boolean                             | `diagnosticRawRecords`           | Optional, false by default, invalid when true without `diagnostics`.                                                                                                          |
-| `[[pool.volumes]]`       | tables of `suffix` and `mount_path` | `volumes`, `suffix`, `mountPath` | Windows: optional, and a pool without them has none. macOS: rejected.                                                                                                         |
+| `[[pool]]` key           | Type                                | Renames                          | Rule                                                                                                                                                                                                                                |
+| ------------------------ | ----------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                   | string                              | `name`                           | Required.                                                                                                                                                                                                                           |
+| `repository`             | string                              | `owner` and `repository`         | Exactly one of this and `organization` is required. Its value is `"owner/name"`; each part follows the owner or repository rule.                                                                                                    |
+| `organization`           | string                              | none                             | The organisation's login, under the owner rule. TOML only.                                                                                                                                                                          |
+| `runner_group`           | string                              | none                             | Required with `organization`, rejected without it. The exact group name in GitHub, not blank and without control characters.                                                                                                        |
+| `runners`                | integer                             | `slots`                          | Required on axpc. Optional on axmc, with the JSON key's default: 2 on a Linux pool and 1 on a macOS pool. For an on-demand pool, the maximum concurrent runners.                                                                    |
+| `scale_set`              | string                              | None                             | Optional, TOML only. Makes the pool on-demand; absent keeps it always-on. Accepted on a Windows pool and on a Linux pool on the Mac; rejected on a macOS pool (`os = "macos"`), and rejected with `organization`. Name rules below. |
+| `labels`                 | array of strings                    | `labels`                         | Optional. On an always-on pool, absent or empty gives the platform labels plus `routing_label`. On an on-demand pool it MUST be absent or empty.                                                                                    |
+| `os`                     | `"linux"`, `"macos"`                | `os`                             | Optional on both hosts, and a pool without it is a Linux pool. Windows accepts `"linux"`, which changes nothing, and rejects `"macos"`.                                                                                             |
+| `cpus`                   | number                              | `cpus`                           | Optional, with the JSON key's default and range.                                                                                                                                                                                    |
+| `memory_gb`              | integer                             | `memoryGb`                       | Optional, with the JSON key's default and range.                                                                                                                                                                                    |
+| `disk_gb`                | integer                             | `diskGb`                         | macOS: required on a Linux pool and optional on a macOS pool, as `diskGb` is. Windows: an undefined key.                                                                                                                            |
+| `diagnostics`            | boolean                             | `diagnostics`                    | Optional, false by default.                                                                                                                                                                                                         |
+| `diagnostic_directory`   | string                              | `diagnosticDirectory`            | Required with `diagnostics`, invalid without it, under the checkout rule.                                                                                                                                                           |
+| `diagnostic_raw_records` | boolean                             | `diagnosticRawRecords`           | Optional, false by default, invalid when true without `diagnostics`.                                                                                                                                                                |
+| `[[pool.volumes]]`       | tables of `suffix` and `mount_path` | `volumes`, `suffix`, `mountPath` | Windows: optional, and a pool without them has none. macOS: rejected.                                                                                                                                                               |
 
 Every key follows the rule of the JSON key it renames on the host's profile:
 whether it is required, its default, and its range. The shared rule set applies
@@ -74,9 +74,10 @@ changes:
   `routing_label` or the platform labels, which an on-demand pool does not carry.
   A pool may use its own logical name as its scale-set name or use a distinct,
   non-colliding alias. The scale-set name is its only label; neither the platform
-  labels nor `routing_label` is added. Mac pools reject the key at
-  `pool[i].scale_set`, including Linux pools; native macOS always-on pools remain
-  supported. Invalid names and collisions also name `pool[i].scale_set`; nonempty
+  labels nor `routing_label` is added. A Mac Linux pool, whether it sets
+  `os = "linux"` or omits `os`, takes the key under the same rules. A native
+  macOS pool rejects it at `pool[i].scale_set`, because only a Linux pool can be
+  on-demand, and a native macOS pool without the key stays always-on. Invalid names and collisions also name `pool[i].scale_set`; nonempty
   labels name `pool[i].labels`. Problems keep the existing line/column and
   no-source-value rules.
 - **Organisation pools.** `organization` and `runner_group` select an organisation
@@ -184,8 +185,8 @@ address-space limit. As for JSON, the 1 MiB limit is the only bound.
    place, the first that applies:
    - with `organization`, `not allowed with organization`, whatever the value or
      the host;
-   - on macOS, the rejection of the key;
-   - on Windows, a `routing_label` that is valid but outside the scale-set name's
+   - on a macOS pool (`os = "macos"`), the rejection of the key;
+   - a `routing_label` that is valid but outside the scale-set name's
      character set, reported at `routing_label`. It is reported once for the whole file, in the
      step of the first pool that sets `scale_set`, and no later pool repeats it;
    - a value that is not a string;

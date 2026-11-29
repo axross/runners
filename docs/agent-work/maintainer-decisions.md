@@ -8,10 +8,9 @@ description: Choose the available question mechanism, including decisions from l
 
 ## Asking the Maintainer
 
-[`AGENTS.md`](../../AGENTS.md) states, for every host, the rule for asking the
-maintainer. It states the rule itself, not a pointer to this section, because
-AGENTS.md is the one file every session loads, and a session can miss a route it
-must first follow. This section names Claude Code's mechanism, says how launched
+[`AGENTS.md`](../../AGENTS.md) names, for every host, the decisions the
+maintainer owns and requires a session to put them through its host's dedicated
+question mechanism. This section names Claude Code's mechanism, says how launched
 and launching sessions on any host apply that rule, and covers Claude Code
 [subagents](./delegate.md#subagents) and forks. The installed
 [Asking the Human](../../.claude/skills/professional-behavior/references/asking-the-human.md)
@@ -26,16 +25,16 @@ maintainer, among them scope, product behavior, an architecture choice, a
 finding's disposition such as dismissing a Critical or Major pre-push finding,
 an additional review round, and a plan approval with its delivery confirmation.
 In plan mode, `ExitPlanMode` carries plan approval instead, as that tool's live
-contract states. Plan-mode approval, like approval that arrives some other way,
-MUST follow the plan-gate confirmation's rule for collecting the delivery
-confirmation.
+contract states. Plan-mode approval MUST follow
+[`CLAUDE.md`'s Confirming Delivery at the Plan Gate](../../CLAUDE.md#confirming-delivery-at-the-plan-gate),
+under which every plan-approval exchange collects the delivery confirmation.
 
 **Guidelines:**
 
 - MUST ask each such decision with `AskUserQuestion` whenever the session
   exposes it and its live contract qualifies it for that question, however the
-  session was started. MUST NOT list options as prose in the turn output in place
-  of the question unless no mechanism is eligible.
+  session was started. The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route)
+  section states what applies when no mechanism is eligible.
 - MUST begin a wait for a maintainer decision with the question, and handle each
   of its three outcomes as the Choosing the Route section of the practice
   states: answered by the maintainer; accepted and still awaiting a reply; or
@@ -47,31 +46,29 @@ confirmation.
 
 ### Judge eligibility from the session
 
+The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route) section states that
+eligibility is judged from the actual tool contract, whose usage conditions
+govern, not from the host's name or the tool's presence alone, and that a submission's acceptance, the maintainer's
+report of seeing or missing a question, and an answer matched to that question
+are distinct.
+
 **Guidelines:**
 
-- MUST judge eligibility from the session's tool list and the tool's live
-  contract.
 - MUST NOT read any of these as making the tool ineligible: a seeded prompt's
   framing as an automated or "not from the user" event, which says who sent that
   message and not whether the maintainer can answer a question; cloud or
   headless hosting; or the absence of earlier human messages.
-- MUST treat only a human-authored answer to the question, not the tool's
-  acceptance or an error, as showing that the maintainer answered it, and MUST
-  NOT conclude from an error alone that no one can answer.
-- MUST let the host's own statement that the tool is unavailable or prohibited
-  for the session govern, and report the conflict.
 
 ### Ask from a launched session
 
 A launched session is a separate session that another session started, with
 `create_session` or otherwise. A subagent is not one.
 
-When a launched session has an eligible mechanism, the maintainer can answer in
-that session's own conversation. Options sent to the launcher, or left as prose,
-reach the maintainer only if someone finds them and carries the answer back. A
-launcher's wording about channels says how the launcher wants to hear about a
-decision, not who decides it or where the maintainer answers, so it adds a duty
-to report rather than replacing the question.
+The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route) section states that a
+launch-prompt instruction to communicate through the launcher does not replace
+asking the maintainer through an eligible mechanism, and that an explicit
+prohibition on asking directly is a conflict for the host's instruction
+hierarchy to resolve.
 
 **Guidelines:**
 
@@ -84,10 +81,6 @@ to report rather than replacing the question.
 - MUST send the pending report in the same turn as the question, alongside it or
   just before it. A report MUST NOT take the question's place or end the turn
   before the question is asked.
-- MUST read a launch prompt's statement that the launcher handles communication
-  with the maintainer, or its instruction to stop and report or to send the
-  options to the launcher, as the duty to report. A session MUST NOT read such
-  wording as making its mechanism ineligible or the launcher its only channel.
 - MUST take only the maintainer's own message in the launched session's
   conversation as routing a decision some other way. A launch prompt that quotes
   or paraphrases the maintainer does not, and a session that is unsure MUST ask.

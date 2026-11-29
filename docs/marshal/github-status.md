@@ -64,7 +64,7 @@ column, the link's Tab stop, name and focus move, and `tests/ipc.rs` that showin
 hiding the window opens and ends the subscription and that the opener plugin's own
 commands are refused.
 
-## On-Demand Pools in the Windows Window
+## On-Demand Pools in the Window
 
 A pool with `scale_set` adds a text line to its existing card:
 "On demand · `<scale set>` · `<listener state>`". While listening with the window
@@ -81,8 +81,10 @@ status, refused host, or token-store error kind and code; a status or host the
 reason already names is not added a second time. The state word is the plain
 "Rejected", because the reason says whether GitHub or Marshal refused the pool.
 The view draws the line for any snapshot that carries `on_demand`, whatever the
-host. A Mac window shows none because the Mac agent's configuration check
-rejects `scale_set`, not because the view tests the host. A label mismatch says
+host, so a Mac window draws it for a Linux pool with `scale_set` in the same words.
+A Mac window shows none for a native macOS pool, because the Mac agent's
+configuration check rejects `scale_set` there, not because the view tests the host.
+A label mismatch says
 "scale-set label mismatch", without inventing an HTTP status. Incomplete cleanup
 keeps the exact pending non-secret runner identities visible; a stopped container
 is not evidence that GitHub has removed the registration. Listener-state changes
@@ -95,12 +97,16 @@ Hiding or minimizing the window ends display collection but jobs still start.
 lifecycle behavior. [On-demand pools](../marshal-cli/on-demand-pools.md) owns admission,
 failures, token refresh and cleanup, and
 [Configure Windows runner pools](../runner-hosts/windows-pools.md#on-demand-pools-in-the-resident-agent)
-gives the operator setup and manual scale-set deletion.
+and
+[Configure Mac runner pools](../runner-hosts/mac-pools.md#on-demand-pools-in-the-resident-agent)
+give the operator setup, and
+[Removing an Unwanted Scale Set](../runner-hosts/windows-pools.md#removing-an-unwanted-scale-set)
+the manual scale-set deletion, which is the same on both hosts.
 
-This section describes the Windows implementation contract, not a live product
+This section describes the implementation contract, not a live product
 verification result. Native-Windows rendering of every listener state, its status
-announcement and hidden-window job delivery remain unverified here. It does not
-add Mac on-demand support or change Mac always-on pools. The Mac follow-up waits
-for the Windows pull request to merge; its M2 prerequisite is met by merged pull
-request #118, as the maintainer decided on
-[#72](https://github.com/axross/runners/issues/72#issuecomment-7000962487).
+announcement and hidden-window job delivery remain unverified here, and so does
+every Mac on-demand state on a real Mac with Tart. The Mac window draws the line
+from the same view code and fixtures, tested on any operating system with the Mac's
+words; it adds no Mac layout, control or view, and changes no Mac always-on pool.
+A native macOS pool cannot be on-demand.

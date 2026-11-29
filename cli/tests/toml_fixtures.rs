@@ -829,25 +829,88 @@ fn scale_set_aliases_cannot_claim_another_pools_runtime_or_routing_identity() {
     );
 }
 
+const MAC_HEAD: &str = "schema_version = 1\nrouting_label = \"axmc\"\n[budget]\ncpus = 8\nmemory_gb = 32\ndisk_gb = 400\n";
+
 #[test]
-fn the_windows_slice_rejects_mac_on_demand_but_keeps_native_always_on() {
-    let source = "schema_version = 1\nrouting_label = \"axmc\"\n[budget]\ncpus = 8\nmemory_gb = 16\ndisk_gb = 256\n[[pool]]\nname = \"native\"\nrepository = \"o/r\"\nos = \"macos\"\n";
+fn a_mac_linux_pool_can_be_on_demand_and_a_native_macos_pool_stays_always_on() {
+    let native =
+        format!("{MAC_HEAD}[[pool]]\nname = \"native\"\nrepository = \"o/r\"\nos = \"macos\"\n");
     assert!(
-        validate_toml(source.as_bytes(), Profile::Axmc, None)
+        validate_toml(native.as_bytes(), Profile::Axmc, None)
             .outcome
             .is_ok()
     );
-    for os in ["macos", "linux"] {
-        let source = source.replace(
-            "os = \"macos\"",
-            &format!("os = \"{os}\"\ndisk_gb = 64\nscale_set = \"axmc-linux\""),
-        );
-        let found = problems(source.as_bytes(), Profile::Axmc);
-        assert!(
-            found
-                .iter()
-                .any(|problem| problem.contains("pool[0].scale_set: must be absent on macOS")),
-            "{found:?}"
-        );
+    let accepted = format!(
+        "{native}[[pool]]\nname = \"vm\"\nrepository = \"o/r\"\nos = \"linux\"\ndisk_gb = 64\nscale_set = \"axmc-linux\"\n"
+    );
+    let outcome = validate_toml(accepted.as_bytes(), Profile::Axmc, None).outcome;
+    let plan = outcome.unwrap_or_else(|failure| panic!("{failure:?}"));
+    let on_demand = &plan.entries[1];
+    assert_eq!(on_demand.scale_set.as_deref(), Some("axmc-linux"));
+    assert_eq!(on_demand.labels, ["axmc-linux"]);
+    assert_eq!(plan.entries[0].scale_set, None);
+}
+
+#[test]
+fn a_mac_pool_without_os_is_linux_and_can_be_on_demand() {
+    let source = format!(
+        "{MAC_HEAD}[[pool]]\nname = \"vm\"\nrepository = \"o/r\"\ndisk_gb = 64\nscale_set = \"axmc-vm\"\n"
+    );
+    let plan = validate_toml(source.as_bytes(), Profile::Axmc, None)
+        .outcome
+        .unwrap_or_else(|failure| panic!("{failure:?}"));
+    assert_eq!(plan.entries[0].os, Some(marshal_cli::profile::Os::Linux));
+    assert_eq!(plan.entries[0].scale_set.as_deref(), Some("axmc-vm"));
+}
+
+/// a Mac configuration of one Linux pool whose full capacity is 2 runners at 2 CPUs, 8 GB of
+/// memory and 40 GB of disk each: 4 CPUs, 16 GB of memory and 120 GB of disk with the 40 GB reserve.
+fn mac_capacity(budget: &str, scale_set: Option<&str>) -> String {
+    let scale_set = scale_set.map_or(String::new(), |name| format!("scale_set = \"{name}\"\n"));
+    format!(
+        "schema_version = 1\nrouting_label = \"axmc\"\n[budget]\n{budget}\n[[pool]]\nname = \"vm\"\nrepository = \"o/r\"\nrunners = 2\nos = \"linux\"\ndisk_gb = 40\n{scale_set}"
+    )
+}
+
+#[test]
+fn an_on_demand_mac_pool_counts_its_full_capacity_at_and_beyond_the_budget() {
+    let at_the_limit = "cpus = 4\nmemory_gb = 16\ndisk_gb = 120";
+    for scale_set in [None, Some("axmc-vm")] {
+        let source = mac_capacity(at_the_limit, scale_set);
+        validate_toml(source.as_bytes(), Profile::Axmc, None)
+            .outcome
+            .unwrap_or_else(|failure| panic!("{scale_set:?}: {failure:?}"));
     }
+    let beyond = [
+        ("cpus = 3\nmemory_gb = 16\ndisk_gb = 120", "cpus"),
+        ("cpus = 4\nmemory_gb = 15\ndisk_gb = 120", "memory"),
+        ("cpus = 4\nmemory_gb = 16\ndisk_gb = 119", "disk"),
+    ];
+    for (budget, resource) in beyond {
+        for scale_set in [None, Some("axmc-vm")] {
+            let found = problems(mac_capacity(budget, scale_set).as_bytes(), Profile::Axmc);
+            assert_eq!(found.len(), 1, "{resource} {scale_set:?}: {found:?}");
+            assert!(
+                found[0].starts_with("line 3: budget: pools total "),
+                "{resource} {scale_set:?}: {found:?}"
+            );
+            assert!(
+                found[0].contains(resource),
+                "{resource} {scale_set:?}: {found:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_scale_set_on_a_native_macos_pool_is_rejected_with_its_key_path() {
+    let source = format!(
+        "{MAC_HEAD}[[pool]]\nname = \"native\"\nrepository = \"o/r\"\nos = \"macos\"\nscale_set = \"axmc-native\"\n"
+    );
+    assert_eq!(
+        problems(source.as_bytes(), Profile::Axmc),
+        [
+            "line 11: pool[0].scale_set: must be absent on a macOS pool; only a Linux pool can be on-demand"
+        ]
+    );
 }

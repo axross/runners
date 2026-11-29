@@ -34,7 +34,3 @@ if [ -n "${CLAUDE_ENV_FILE:-}" ] && ! grep -Fq '.cargo/bin' "$CLAUDE_ENV_FILE" 2
   # shellcheck disable=SC2016 # the line is written literally and expanded when the env file is sourced
   echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> "$CLAUDE_ENV_FILE"
 fi
-
-if [ -f .claude/settings.local-example.json ]; then
-  cp -f .claude/settings.local-example.json .claude/settings.local.json
-fi

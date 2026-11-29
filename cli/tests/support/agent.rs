@@ -303,6 +303,17 @@ impl Rig {
         F: FnOnce(Conn) -> Fut,
         Fut: Future<Output = T>,
     {
+        self.drive_on(&self.backend, launch, script).await
+    }
+
+    /// [`drive`](Self::drive) with `backend` in place of the rig's fake one, as a Tart
+    /// backend on fake processes is.
+    pub async fn drive_on<B, F, Fut, T>(&self, backend: &B, launch: Launch, script: F) -> (Ended, T)
+    where
+        B: marshal_cli::runtime::backend::Backend,
+        F: FnOnce(Conn) -> Fut,
+        Fut: Future<Output = T>,
+    {
         let lock = self
             .lock
             .borrow_mut()
@@ -326,7 +337,7 @@ impl Rig {
                 },
             );
             let resident = Resident {
-                backend: &self.backend,
+                backend,
                 clock: &self.clock,
                 registrar: &self.registrar,
                 reader: &reader,
@@ -455,6 +466,39 @@ impl Conn {
 
     pub async fn set_token(&self, repository: &str, token: &str) -> Result<(), CallError> {
         self.client.token_set(repository, token).await
+    }
+
+    /// the revision of `config.toml` that `config_read` names now.
+    pub async fn config_revision(&self) -> String {
+        self.ok("config_read").await["revision"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    /// a `config_reload` at the file's current revision; a check writes nothing.
+    pub async fn reload_config(&self, check: bool) -> Result<Value, CallError> {
+        let revision = self.config_revision().await;
+        self.call(
+            "config_reload",
+            json!({"revision": revision, "check": check}),
+        )
+        .await
+    }
+
+    /// a `config_edit` that sets the first pool's runners to 2, at the file's current
+    /// revision; a check writes nothing.
+    pub async fn edit_first_pool_runners(&self, check: bool) -> Result<Value, CallError> {
+        let revision = self.config_revision().await;
+        self.call(
+            "config_edit",
+            json!({
+                "revision": revision,
+                "check": check,
+                "edits": [{"op": "set", "path": "pool[0].runners", "value": 2}],
+            }),
+        )
+        .await
     }
 
     /// the next push, within 20 s.

@@ -98,8 +98,7 @@ grant to flip its pull request to ready.
   host's boundary: report it, and never work around it or try another route. The
   grant is the maintainer's authorization, not a change to what a host allows.
   Claude Code's explicit-request condition on pull request creation is one such
-  condition, and the Confirming Delivery at the Plan Gate in Claude Code section
-  of [Agent Sessions](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) describes how a run meets it.
+  condition, and [`CLAUDE.md`'s Confirming Delivery at the Plan Gate](../../CLAUDE.md#confirming-delivery-at-the-plan-gate) describes how a run meets it.
 - MUST NOT read the grant as covering an effect it does not name, or a target it
   does not list.
 - MUST read the grant as it stands on the default branch. A change to this
@@ -169,8 +168,9 @@ release-profile tests, checks that the app's product version is the stamped vers
 and that it imports no `vcruntime` DLL, builds and tests Marshal's per-user MSI with
 the real `msiexec`, and uploads the app executable, the MSI and `SHA256SUMS` as one
 artifact of the run. The dry run signs nothing and references no Environment, and no
-job of any workflow declares one until the next signing job returns. It holds
-`contents: read`, and nothing is attested or published; [CLI](../marshal-cli/release-artifacts.md#releases)
+app-build job declares one. The temporary CLI recovery has its own unsigned dry
+run; only its dispatch-only signing job declares the `release` Environment.
+The app dry run holds `contents: read`, and nothing is attested or published; [CLI](../marshal-cli/release-artifacts.md#releases)
 describes the build. Its `Install Blocks` job runs on Windows, needs that dry run,
 and holds `contents: read`. It downloads the dry run's artifact and runs the check and
 uninstall blocks that [CLI](../marshal-cli/install-on-windows.md#installing-updating-and-rolling-back) documents:
