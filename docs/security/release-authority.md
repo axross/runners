@@ -162,7 +162,11 @@ record a change to either workflow, to the build call in
     `APPLE_NOTARY_TEAM_KEY_ID` and `APPLE_NOTARY_ISSUER_ID`, and its variable is
     `APPLE_TEAM_ID`, which is not secret. A job reads them only if it declares the
     Environment, and only after the reviewer approves it. No repository secret is
-    added for signing.
+    added for signing. W4's `sign-update` adds two more Environment secrets,
+    `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD`, which the
+    maintainer creates before the first release with the feed. They reach only its
+    signing step, through `env:` and never a command line, and no job reads them
+    until that job is in the release run.
   - **The signing identifier** `app.axross.marshal` and the team are fixed and
     checked at each release, so the designated requirement of the code object that
     carries it stays the same. Changing either breaks the Keychain trust that later
@@ -181,7 +185,12 @@ record a change to either workflow, to the build call in
     request can edit it, so it guards against mistakes, not against a hostile pull
     request, and [CLI](../marshal-cli/release-extensions.md#extending-the-release-workflows) names
     what it does not read. What keeps pull requests away is the branch rule on the
-    Environment and that `release.yaml` runs only on a dispatch.
+    Environment and that `release.yaml` runs only on a dispatch. W4's feed jobs are
+    [staged](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)
+    in a file that is not a workflow, so its `environment: release` reaches nothing
+    and the shape check does not read it. The `update-feed` jobs of
+    `merge-checks.yaml` hold `contents: read`, reach no Environment and read no
+    secret; they run the staged signing scripts with a throwaway key made for the run.
   - **No secret is printed.** In a signing job, secret values reach the scripts through `env:` and
     files written with mode 0600 under the runner's temporary directory, and each
     line of the `.p8` is masked. The keychain and those files are deleted whether the
@@ -200,7 +209,8 @@ record a change to either workflow, to the build call in
     `signer sign`, built with `--locked` in a tool job without the Environment from a
     crate archive whose SHA-256 equals one committed in the repository. The signing
     job checks the binary it receives against the SHA-256 that the tool job outputs,
-    before it runs it.
+    before it runs it. The job also has one `sudo sysctl` step, recorded in
+    [Security](./workflow-permissions.md#feed-signing-lifts-ubuntus-user-namespace-restriction).
     These are contracts for later pull requests, not jobs already implemented.
     W1's installer pull request comes first; M2's disk-image and W4's feed
     pull requests may then merge in either order. From W1's installer pull request
@@ -248,11 +258,21 @@ record a change to either workflow, to the build call in
 - **Pins.** `actions/checkout`, `actions/setup-node`, `actions/upload-artifact`,
   `actions/download-artifact`, and `actions/attest` stay on major tags, under
   [`actions/*` Stays on Major Tags](./dependency-pins.md#actions-stays-on-major-tags). Neither release
-  workflow uses a third-party action, and the one tool the build fetches besides
-  the recorded Rust toolchain and `tauri-cli` exceptions is WiX, pinned under
-  [Pinning Convention](./dependency-pins.md#pinning-convention). `jdx/mise-action` was rejected for Node
-  here: at this repository's pin it caches by default, installs every mise tool, and
-  receives the job token. `actions/setup-node` installs Node `24.21.0`, the version
+  workflow declares a third-party action in a job of its own, and the one tool the
+  build fetches besides the recorded Rust toolchain and `tauri-cli` exceptions is WiX,
+  pinned under [Pinning Convention](./dependency-pins.md#pinning-convention). The
+  recovery build that `release.yaml`'s `build` job calls runs `jdx/mise-action` `v5.2.10`
+  (`90f833d396d0cc3674b631d2d225e306476c303a`), which
+  [Temporary CLI Recovery](#temporary-cli-recovery) describes. `jdx/mise-action` was rejected for
+  Node here: by default it caches, installs every mise tool, and receives the job
+  token. W4's staged `update-tool` job and the `update-feed` job of
+  `merge-checks.yaml` run `v5.4.0` (`3277a0f272901982804abc53abd93520db809be4`), only to
+  install `cargo-deny`, with `install_args: cargo-deny` and
+  `cache: false`. The job token the action receives there is the job's `contents: read` token,
+  and neither job holds the Environment or a secret. Once the staged `update-tool` moves
+  into `release.yaml`, it is the one job those two workflows declare that uses a
+  third-party action.
+  `actions/setup-node` installs Node `24.21.0`, the version
   in `mise.toml`, and the Node download is trusted under the same joint-trust
   decision, not by a checksum; see [Pinning Convention](./dependency-pins.md#pinning-convention).
   `release/package.json` names an exact version of semantic-release and of each
