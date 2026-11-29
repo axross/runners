@@ -65,6 +65,9 @@ its pull request and review without another prompt. On a host that conditions
 pull request creation on a per-session request, the run MUST obtain that
 request at the plan gate, or when a new session resumes the run, and MUST NOT
 stop after push to ask for it. Use the host's plan-gate procedure for [Claude Code delivery](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
+When the plan-gate answer declines the push or the pull request, the run stops
+where the answer says, reports the post-push review gate as unmet and the loop as
+not complete, and takes the steps below only as far as the answer allows.
 The run MUST, in order:
 
 1. verify locally with the commands in [Testing](../conventions/testing.md), run the
@@ -80,8 +83,8 @@ The run MUST, in order:
 5. move the pull request to ready only after review convergence. Merging stays
    with the maintainer.
 
-Agent-created ownership requirements are stated in the Ownership of
-agent-created work section of [AGENTS.md](../../AGENTS.md).
+Agent-created ownership requirements are stated in the Project Overview section
+of [AGENTS.md](../../AGENTS.md).
 
 The run MUST stop watching at each stop that [Waiting and Watching](./independent-review.md#waiting-and-watching) names, with no exception.
 
@@ -120,8 +123,9 @@ This exception covers unavailability only. It MUST NOT bypass plan review
 or outstanding findings from a pre-push review that ran. It MUST NOT
 waive any other approval, verification, evidence, or readiness requirement.
 
-On Claude Code, a missing or refused `reviewer` subagent leaves only the
-pre-push review unavailable, which this exception covers. The post-push
+On Claude Code, a missing or refused `reviewer` subagent leaves plan review
+and the pre-push review without a reader. This exception covers the pre-push
+review; plan review takes [Loop Engineering's non-complete human handoff](../../.claude/skills/loop-engineering/references/plan-review.md). The post-push
 review is [the Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code), which no subagent serves, so the `reviewer`'s
 absence does not affect that gate. The pull request stays draft, and the run
 discloses the unavailable pre-push review in delivery.
@@ -182,9 +186,13 @@ of which are read _inside_ the session, which is exactly where a run that has
 already skipped the loop is doing its reasoning. Nothing here holds the loop
 from outside the session; what follows is narrower than that.
 
-The opt-in [Claude Code `Stop` hook](./quality-hooks.md#the-claude-code-quality-hooks) and [Amp turn-end hook](./quality-hooks.md#amp-quality-hooks) test the checkout, not how far the loop
-got. A run stopped between the push and the draft pull request is, today, caught
-by nothing inside the session. The plan-gate
-rule against stopping after push is a rule the run follows, not a mechanism that
-enforces it, and the maintainer seeing a pushed branch with no pull request is
-the only backstop.
+The [Claude Code `Stop` hook](./quality-hooks.md#the-claude-code-quality-hooks) and [Amp turn-end hook](./quality-hooks.md#amp-quality-hooks) test the checkout, not how far the loop
+got. The Claude Code hook also prints a reminder when pushed commits are ahead of
+the default branch, which is where a run stopped between the push and the draft
+pull request stands. The reminder is a message to the human; whether the agent
+receives it is unverified, and it runs only where the check hook is wired in the
+settings copy a session reads. Amp's hook has no such reminder, so on Amp a run
+stopped between the push and the draft pull request is caught by nothing inside
+the session. The plan-gate rule against stopping after push is a rule the run
+follows, not a mechanism that enforces it, and the maintainer seeing a pushed
+branch with no pull request is the last backstop.

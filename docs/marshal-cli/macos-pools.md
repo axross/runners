@@ -15,7 +15,9 @@ VMs against the host's limit, how `build` makes the golden macOS VM, how a job r
 in a macOS VM, and what `status` and the agent's snapshot show for them.
 The pool rules apply to a pool with `os: "macos"` under the axmc profile only.
 axpc pools accept what they accepted before, and so do axmc Linux pools, except
-that `slots` is now optional with a default of 2.
+that `slots` is now optional with a default of 2. A macOS pool is always-on: it
+rejects the TOML key `scale_set` at `pool[i].scale_set`, which only a Linux pool
+takes, as [On-demand pools](./on-demand-pools.md) states.
 
 ### Defaults and Minimums
 
@@ -379,5 +381,6 @@ of configured pools; the log names each once when a count first finds it.
 In the agent's snapshot these are the runner states `waiting_for_vm_limit` and
 `waiting_for_vm_deletion`, the runner field `workload_kind: "vm"`, an `images` entry
 named `golden macOS VM` with the lines `name`, `golden-vm-version`, `runner-version`
-and `base-published` and the warnings `runner_old` with `days`, `runner_age_unknown`
-and `base_old` with `days`, and `leftovers` of kind `vm_unconfigured_pool`.
+and `base-published` and the warnings `runner_may_be_newer` from 7 to 20 days and
+`runner_old` from 21 days, each with `days` and `version`, `runner_age_unknown`, and
+`base_old` with `days`, and `leftovers` of kind `vm_unconfigured_pool`.

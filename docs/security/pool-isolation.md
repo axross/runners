@@ -156,16 +156,19 @@ later host:
 
 ### On-Demand Scale Sets Keep Repository and Host Boundaries
 
-The Windows resident agent uses repository-level runner scale sets, with a
-hand-written client on the library's existing HTTP, TLS and JSON dependencies, not
-a third-party scale-set crate or a credential-holding helper process. Mac
-on-demand pools remain rejected; the existing Linux and native macOS always-on
-runtime and VM ownership rules do not change. [On-demand pools](../marshal-cli/on-demand-pools.md)
+The resident agent uses repository-level runner scale sets on Windows, and for
+Linux pools on the Mac, with a hand-written client on the library's existing HTTP,
+TLS and JSON dependencies, not a third-party scale-set crate or a
+credential-holding helper process. A native macOS pool cannot be on-demand and
+stays always-on; the existing runtime and VM ownership rules do not change.
+[On-demand pools](../marshal-cli/on-demand-pools.md)
 owns the listener and recovery contract,
 [TOML configuration](../marshal-cli/toml-configuration.md#schema-version-1) owns the
 configuration, and
 [Configure Windows runner pools](../runner-hosts/windows-pools.md#on-demand-pools-in-the-resident-agent)
-owns the operator procedure.
+and
+[Configure Mac runner pools](../runner-hosts/mac-pools.md#on-demand-pools-in-the-resident-agent)
+own the operator procedure.
 
 - An on-demand pool MUST use only its repository's fine-grained token with
   Administration: Read and write; Actions: read remains optional under the token
@@ -207,7 +210,9 @@ owns the operator procedure.
   their configured-logical-pool cleanup boundary. Scale-set names MUST NOT replace
   logical pool names in VM lookup or cleanup, and golden, build and unrelated VMs
   MUST NOT be admitted by a broader match. Runner and VM timestamps need not be
-  equal. This constraint does not enable Mac on-demand operation.
+  equal. A Mac on-demand pool's runner name carries the scale-set name, and the
+  Tart backend maps it to the logical pool from the configuration it was given,
+  never by a prefix match.
 - The repository token and registration-token exchange MUST go only to
   `api.github.com`. Admin and queue credentials MUST go only to the URLs GitHub returns, using HTTPS and a
   host equal to `actions.githubusercontent.com` or ending in

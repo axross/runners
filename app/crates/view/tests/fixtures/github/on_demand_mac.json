@@ -1,0 +1,20 @@
+{
+  "scale_sets": [
+    {
+      "pool": "vm",
+      "repository": "owner/app",
+      "name": "axmc-linux",
+      "assigned": 2,
+      "running": 1,
+      "registered_idle": 0
+    },
+    {
+      "pool": "idle",
+      "repository": "owner/app",
+      "name": "axmc-idle",
+      "assigned": 0,
+      "running": 0,
+      "registered_idle": 0
+    }
+  ]
+}

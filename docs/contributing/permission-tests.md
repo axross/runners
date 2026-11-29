@@ -13,7 +13,7 @@ as a write into a read-only folder, MUST first try that access. The kernel does
 not refuse it for every process: root with `CAP_DAC_OVERRIDE` writes into a
 read-only folder, and Claude Code cloud sessions run as root with that
 capability. A test that assumes the refusal fails there, and `mise run check`,
-which the opt-in `Stop` hook runs, fails with it.
+which the `Stop` hook runs, fails with it.
 
 When the access succeeds, the test MUST do one of two things:
 

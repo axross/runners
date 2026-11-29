@@ -1,7 +1,7 @@
 ---
 type: Procedure
 title: "Run pools on the Mac"
-description: "Configure repository or organisation pools, check workflow labels, start the host and remove VMs left by a retired pool."
+description: "Configure repository or organisation pools, set up an on-demand Linux pool, check workflow labels, start the host and remove VMs left by a retired pool."
 ---
 
 # Run pools on the Mac
@@ -60,6 +60,78 @@ first Mac check on #80
 booted a Linux VM beside two macOS VMs, so Linux VMs do not count against macOS's
 limit.
 
+### On-Demand Pools in the Resident Agent
+
+A Linux pool can be on-demand, with each runner in a Tart Linux VM started for a
+job instead of idle between jobs. A native macOS pool cannot: the agent's
+configuration check rejects `scale_set` on an `os = "macos"` pool and reports it at
+`pool[<i>].scale_set`. On-demand pools run in the resident agent
+of a Marshal that contains them, from its TOML configuration. No published release
+does yet: the last command-line release's program tree predates on-demand pools
+([The Last Command-Line Release](../marshal-cli/release-artifacts.md#the-last-command-line-release)),
+and it reads only the JSON form, so these pools need a Marshal release that
+includes them.
+
+In `~/Library/Application Support/marshal/config.toml`, add `scale_set` to the
+intended Linux pool and leave `labels` absent or empty. The scale-set name starts
+with the host's `routing_label` and a hyphen. With `routing_label = "axmc"`, a Linux
+pool is written:
+
+```toml
+[[pool]]
+name = "example-linux"
+repository = "<owner>/<repo>"
+runners = 1
+cpus = 4
+memory_gb = 8
+disk_gb = 40
+scale_set = "axmc-example-linux"
+```
+
+Replace the repository placeholder. This pool is not a complete configuration: keep
+the file's `schema_version`, `routing_label` and `[budget]`.
+
+`runners` is the concurrency cap, not an idle runner count, and `name` remains the
+pool's logical identity; the pool's VMs are named from it, not from `scale_set`.
+The rest of the entry, including its VM's CPUs, memory and disk, keeps its meaning.
+The Mac budget still counts the pool's full `runners` capacity, whether or not it is
+idle, so an on-demand pool needs the same room in `budget` as an always-on one.
+[TOML configuration](../marshal-cli/toml-configuration.md#schema-version-1) owns the
+rules for the key.
+
+1. Enter the repository-scoped fine-grained token in the Mac app's **Tokens** tab,
+   created as [The Fine-Grained Token](./registration.md#the-fine-grained-token)
+   describes, with Administration: Read and write; Actions: read is optional for
+   job names.
+2. Arrange a quiet window and use **Stop All Runners** before editing a running agent's
+   file. Save the configuration, then use **Start All Runners**, which reads it after
+   the stop, or use a client's `config_edit` or `config_reload` method, which applies the change to only the affected pool as
+   [the configuration editing protocol](../marshal-cli/config-protocol.md#editing-the-configuration)
+   describes; changing `scale_set` stops that pool's jobs. Invalid settings leave
+   the last valid configuration in use.
+3. Check the pool card for its scale-set name and listener state. A listening pool
+   with no demand has no registered runner and no job VM after successful cleanup;
+   an incomplete-cleanup report is not a healthy zero-runner result. With no job
+   running for this pool, `tart list --source local` shows no VM named
+   `marshal-job-example-linux-<slot>-<17 digits>`, which is this pool's name, a slot
+   number and the time. The prefix `marshal-job-example-linux-` alone is not the
+   check, because a pool named `example-linux-2` has VMs that begin with it too.
+4. In the target repository's workflow, use `runs-on: axmc-example-linux` for this
+   example, not `[axmc, linux]`. The scale-set name is the only label.
+
+A job's VM boots after GitHub reports the demand, so the first step of a job starts
+later than on an always-on pool, whose runner is already waiting. Switching an
+existing pool to `scale_set` deletes that pool's always-on job VMs when the agent
+next starts it, and switching back leaves the pool's on-demand VMs to the same
+cleanup. [On-demand pools](../marshal-cli/on-demand-pools.md#pool-local-failures)
+explains listener errors and recovery. Stopping the pool closes the listener and
+deletes its job VMs without deleting the scale set, so a job queued meanwhile can
+wait for **Start All Runners**.
+
+For `another_listener`, leave Marshal to retry with back-off; a crashed session can
+take time to expire. For `scale-set label mismatch`, follow
+[Retained Scale Sets and Label Mismatch](../marshal-cli/on-demand-pools.md#retained-scale-sets-and-label-mismatch).
+
 ### Organisation Pools
 
 For a pool configured with `organization`, create its token using the [organisation pool token procedure](./registration.md#organisation-pools). The GitHub steps
@@ -81,8 +153,8 @@ place of `axmc` when `labels` replaces it. A job that names neither, such as one
 names only `self-hosted`, can land on axmc. Search each repository's workflows for
 `runs-on` and check every hit.
 
-With the last command-line release, the golden VM is built once and the pools are
-started from a terminal of the signed-in session, using the [build and start commands in its program tree](https://github.com/axross/runners/blob/dc8e1ebcc0722997206487f3dcca2ae7e519cf02/docs/operations/macos-runner-host.md#starting-watching-and-stopping). `start` validates the configuration, opens its log under
+With the historical CLI, the golden VM is built once and the pools are
+started from a terminal of the signed-in session, using the [build and start commands for the historical CLI](https://github.com/axross/runners/blob/dc8e1ebcc0722997206487f3dcca2ae7e519cf02/docs/operations/macos-runner-host.md#starting-watching-and-stopping). `start` validates the configuration, opens its log under
 `~/Library/Logs/marshal/`, checks Tart and Softnet, checks the golden VM of each
 configured OS, prepares every pool, and runs every slot until it is stopped. It also holds off idle
 sleep and watches for a sleep or a network change; see
@@ -104,6 +176,12 @@ slot, whose job runs in its VM with no container), `backing off` after a failure
 it failed to delete. A slot that is held boots
 nothing and tries again on its backoff, while jobs on other slots finish; fix the
 cause, such as Softnet's SUID bit after a `brew upgrade`, and the slot boots again.
+
+A `restart` deletes every job VM, which ends the chance to observe a stuck one. When a
+Linux runner keeps retrying its connection to GitHub, or its jobs fail to resolve
+names, do not `restart` yet: read
+[Observe a Linux job VM whose network overlaps Docker's bridge](./mac-overlap-observation.md)
+first. A `restart` after it needs the maintainer's go.
 
 A client's `stop`, a signal, or closing the terminal of `start` runs the same stop
 sequence, which stops the job containers and
@@ -128,6 +206,9 @@ instance.
   with a job. A VM left after a stop is a leftover.
 - **The log:** `~/Library/Logs/marshal/marshal-<time>-<pid>.log` keeps the newest ten
   runs. `Using Tart <v> and Softnet <v>.` records the versions in use.
+- **A stuck Linux runner:** see
+  [Observe a Linux job VM whose network overlaps Docker's bridge](./mac-overlap-observation.md)
+  before a `restart`.
 
 ### Adding Actions: read for Job Names
 
@@ -138,6 +219,10 @@ describes; the steps are on GitHub and the same on both hosts, and the token's v
 does not change, so nothing changes in the login keychain.
 
 ## Removing the VMs of a Pool No Longer Configured
+
+A pool's scale set is not a VM. Removing an on-demand pool, or changing its
+`scale_set`, leaves the set on GitHub; [Removing an Unwanted Scale Set](./windows-pools.md#removing-an-unwanted-scale-set)
+gives the steps in the repository's settings, which are the same on both hosts.
 
 The runtime deletes leftover job VMs only for pools that are configured, so a VM of a
 pool that was removed from the configuration stays. Cleanup at `start` matches a job

@@ -367,8 +367,8 @@ description = "Run the Amp quality-hooks plugin's smoke test with Node's test ru
 run = "node --test .amp/tests/quality-hooks.test.ts"
 
 [tasks."check:claude"]
-description = "Test the registered Claude SessionStart commands in a disposable checkout"
-run = "node --test .claude/tests/session-start.test.mjs"
+description = "Test the registered Claude SessionStart commands in disposable checkouts and the check-before-stop hook in a scratch repository, and that every example hook command quotes its $CLAUDE_PROJECT_DIR path"
+run = "node --test .claude/tests/session-start.test.mjs .claude/tests/check-hook.test.mjs"
 
 [tasks."check:skills"]
 description = "Check that skills-lock.json and .claude/skills/ list the same skills"
@@ -398,6 +398,10 @@ run = "bash .github/scripts/tests/test-set-release-version.sh"
 description = "Check the release gate that semantic-release runs before it tags and publishes"
 run = "bash .github/scripts/tests/test-verify-release.sh"
 
+[tasks."test:read-head"]
+description = "Check the Claude CI review workflow's head-reading boundary, and the command and copy step behind it; the tests that need a root-owned directory run as root or with passwordless sudo, skip with a note elsewhere, and fail on GitHub Actions"
+run = "bash .github/scripts/tests/test-read-head.sh"
+
 [tasks."test:installer-version"]
 description = "Check the script that maps a release version to the version its MSI carries"
 run = "bash .github/scripts/tests/test-installer-version.sh"
@@ -406,20 +410,47 @@ run = "bash .github/scripts/tests/test-installer-version.sh"
 description = "Check that the WiX fetch refuses a package whose SHA-256 differs from the pin"
 run = "bash .github/scripts/tests/test-fetch-wix.sh"
 
+[tasks."test:cpu-smoke-removal"]
+description = "Check the CPU smoke test's removal check against a stand-in docker: a bounded wait for an ordinary container, a strict check for a diagnostic one, and a separate failure for each way it can fail"
+run = "pwsh -NoProfile -File images/actions-runner/tests/test-cpu-smoke-removal.ps1"
+
 [tasks."test:assemble-release"]
 description = "Check the script that writes SHA256SUMS for the release's app executable and MSI and refuses another file set or a changed file"
 run = "bash .github/scripts/tests/test-assemble-release.sh"
 
 [tasks."check:release-shape"]
-description = "Check that the release workflows keep the shape the release record describes: no job in an Environment or reading a signing secret, and each job's place in the chain"
+description = "Check the temporary seven-stage CLI release boundary and retained unprivileged app dry run; only inline sign-macos reaches the release Environment"
 run = "node .github/scripts/check-release-shape.mjs"
 
 [tasks."test:release-shape"]
 description = "Run the release shape check against altered copies of the workflows, one change at a time, and expect each to fail"
 run = "bash .github/scripts/tests/test-release-shape.sh"
 
+[tasks."test:cli-recovery"]
+description = "Check historical source and version binding, legacy release tooling and the actual signed-output assembly and publication checks with stand-ins"
+run = '''
+bash .github/scripts/cli-recovery/tests/test-recovery.sh
+node --test .github/scripts/cli-recovery/tests/test-build-version.mjs
+bash .github/scripts/tests/test-cli-recovery-release.sh
+'''
+
+[tasks."test:sign-macos"]
+description = "Run the actual inline signing scripts against recording stand-ins, including secret masking, refusal and cleanup paths; no signing takes place"
+run = "bash .github/scripts/tests/test-sign-macos.sh"
+
+[tasks."test:signed-pkg-refusals"]
+description = "Exercise signed CLI/package verification and cleanup with stand-ins, including both designated-requirement forms and invalid signature or payload refusals"
+run = "bash .github/scripts/tests/test-signed-pkg-refusals.sh"
+
+[tasks."test:cli-recovery-install-blocks"]
+description = "Run the recovery document's CLI install/check/migrate/uninstall/rollback blocks against stand-ins, not native hosts"
+run = '''
+bash .github/scripts/cli-recovery-install-tests/test-install-blocks.sh bash
+pwsh -NoProfile -File .github/scripts/cli-recovery-install-tests/test-install-blocks.ps1
+'''
+
 [tasks.check]
-description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin and Claude SessionStart tests, release script tests, release shape check and its test, assemble test, installer version and WiX fetch tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
+description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin, Claude SessionStart and check-before-stop hook tests, release script tests, release shape check and its test, assemble test, head-reader tests, installer version, WiX fetch and CPU smoke removal tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
 depends = [
   "format:check",
   "lint",
@@ -431,10 +462,16 @@ depends = [
   "test:set-release-version",
   "test:verify-release",
   "test:assemble-release",
+  "test:read-head",
   "check:release-shape",
   "test:release-shape",
+  "test:cli-recovery",
+  "test:sign-macos",
+  "test:signed-pkg-refusals",
+  "test:cli-recovery-install-blocks",
   "test:installer-version",
   "test:fetch-wix",
+  "test:cpu-smoke-removal",
   "test:rust",
   "deny:rust",
   "check:app-pins",

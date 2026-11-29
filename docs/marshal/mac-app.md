@@ -95,5 +95,9 @@ window shows a slot waiting for the macOS VM limit or for a VM's deletion, the g
 macOS VM after the Linux one with its runner-age and base-age warnings, and a leftover
 VM of a pool no longer configured, which Marshal never deletes, pointing to
 [Removing the VMs of a Pool No Longer Configured](../runner-hosts/mac-pools.md#removing-the-vms-of-a-pool-no-longer-configured).
+A Linux pool with `scale_set` shows the same on-demand line as on Windows, from the
+same view code, with the Mac's words for the rest of its card
+([On-Demand Pools in the Window](./github-status.md#on-demand-pools-in-the-window));
+a native macOS pool cannot be on-demand and shows none.
 The window shows no command but the Keychain's fallback delete. The agent sends these
 items, and the view's tests draw each of them from a fake snapshot in the same codes.
