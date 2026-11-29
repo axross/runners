@@ -643,7 +643,7 @@ mod tests {
             macos_golden,
             entry(),
             &BTreeMap::new(),
-            &StoreTokens::new(None, std::time::Duration::ZERO),
+            &StoreTokens::new(None, Duration::ZERO),
         )
     }
 
@@ -716,7 +716,7 @@ mod tests {
                 &crate::runtime::secret::Secret::new("t".to_string()),
             )
             .unwrap();
-        let tokens = StoreTokens::new(Some(store.clone()), std::time::Duration::ZERO);
+        let tokens = StoreTokens::new(Some(store.clone()), Duration::ZERO);
         tokens.refresh(
             [&repository, &TokenKey::parse_organization("octo").unwrap()],
             &crate::runtime::fake::MemoryLog::default(),
@@ -817,7 +817,7 @@ mod tests {
         inner.macos_golden = Some(golden.map(str::to_string));
         let board = Board::default();
         let retained = Retained::default();
-        let tokens = StoreTokens::new(None, std::time::Duration::ZERO);
+        let tokens = StoreTokens::new(None, Duration::ZERO);
         let snapshot = View {
             version: "test",
             inner: &inner,
