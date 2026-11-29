@@ -314,9 +314,12 @@ deletes the file and points the merge checks' extraction at `release.yaml`. The 
 
 **The round trip in the merge checks.** The `Update Feed Round Trip` job of
 `merge-checks.yaml` needs the release build's dry run. It runs on a push to main and on
-pull requests that change the release workflows, the staged file, the scripts, the
-`tauri-cli` files, `app/Cargo.lock`, the feed crate or the app's updater; on others it
-reports success without building. It reaches no Environment and holds no secret. It builds
+pull requests that change any of these: the workflows `release.yaml`, `release-build.yaml`
+and `merge-checks.yaml` in `.github/workflows/`; anything under `.github/staged/`,
+`.github/scripts/` or `app/crates/feed/`; the `app/tauri-cli.*` files; `app/Cargo.lock`; or
+the four files `Cargo.toml`, `tauri.conf.json`, `src/updates.rs` and
+`tests/update_feed.rs` of `app/crates/app/`. On others it reports success without
+building. It reaches no Environment and holds no secret. It builds
 the tools with `build-update-tools.sh`, the script `update-tool` runs, then
 [`feed-round-trip.sh`](../../.github/scripts/tests/feed-round-trip.sh) makes a throwaway
 key for the run, and
