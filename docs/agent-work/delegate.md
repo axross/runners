@@ -33,7 +33,7 @@ delegated merely by choosing this actor. It states its delivery boundary, that
 commits stay local and pushing and publishing belong to whoever asked, in its
 own prose rather than by withdrawing a tool.
 
-`reviewer.md` is the reader for the advisory pre-flight review. It denies
+`reviewer.md` is the reader for the plan and pre-push reviews. It denies
 exactly two things, editing and spawning, which are the Edit, Write, and
 NotebookEdit tools and the Agent tool, and nothing else. Widening that deny-list
 is the tempting mistake and MUST be resisted: judging a change means confirming
@@ -43,16 +43,20 @@ cannot reach one of those does not fail to start; it returns a report short by
 exactly those checks, and an under-equipped review reads exactly like a clean
 one. The denial covers editing tools and nested spawning, not every possible
 shell write. Without an assignment that names the instance as a round's
-independent review and carries that round's token, it returns its report
-privately and posts nothing; with one, its prose permits one COMMENT-type
-review. No standing route issues that assignment, which only a review session
-the maintainer instructs could, so an instance used for the pre-flight is
-advisory and is never the independent review.
+post-push review and carries the pull request, the round number, the head
+commit, and the author's checkout path, it returns its report privately and
+posts nothing; with one, its prose permits one COMMENT-type review. No standing
+route issues that assignment on this project, because the post-push review on
+every host is the route `AGENTS.md` names. Only a review session the maintainer
+instructs for the run could, as
+[the post-push review](./independent-review.md#the-post-push-review) states, so
+an instance used for the pre-push review is never the post-push review.
 
-The limits on a pre-flight `reviewer` instance are of two kinds. Its definition
-declares, and Claude Code documents enforcing, one set: the Edit, Write,
-NotebookEdit, and Agent denial. No pre-flight round here has confirmed that
-enforcement yet. Every other limit is instruction-only:
+The limits on a `reviewer` instance, whether it serves plan review or the
+pre-push review, are of two kinds. Its definition declares, and Claude Code
+documents enforcing, one set: the Edit, Write, NotebookEdit, and Agent denial.
+No review round here has confirmed that enforcement yet. Every other limit is
+instruction-only:
 
 - no shell write to the repository and no commit;
 - no push and no merge;
@@ -60,9 +64,10 @@ enforcement yet. Every other limit is instruction-only:
 - no GitHub write;
 - no starting or messaging of other actors through a route other than the Agent
   tool, such as a session-starting or messaging tool;
-- no posting at all, since no standing route issues the independent-review
-  assignment that enables the definition's posting permission, and the host does
-  not enforce that the condition holds.
+- no posting unless the assignment names the instance as a round's post-push
+  review and carries the pull request, the round number, the head commit, and
+  the author's checkout path, the condition the definition's posting permission
+  carries; the host does not enforce that the condition holds.
 
 The definition leaves GitHub write tools and session-starting and messaging tools
 undenied, because a deny-list naming some connectors' tools would not cover the
@@ -92,38 +97,43 @@ Each of these exists to keep some context out of the main actor's own: the
 implementer so it does not inherit the planning phase's accumulated context, the
 reviewer so it does not inherit the implementer's reasoning state, and the
 investigator so a large payload never enters the main actor's context at all.
-All three run Sonnet at `effort: high`. The investigator runs at `high` rather
-than a lower level because its output is a judgment the main actor cannot check
-without re-reading the payload it delegated away; the maintainer approved that
-default in the plan for [issue #1](https://github.com/axross/runners/issues/1),
-and it is reported as declared, not measured. A declaration alone does not verify
+All three run Sonnet. The implementer and the investigator declare
+`effort: high` and the reviewer declares `effort: xhigh`. The investigator runs
+at `high` rather than a lower level because its output is a judgment the main
+actor cannot check without re-reading the payload it delegated away; the
+maintainer approved that default in the plan for
+[issue #1](https://github.com/axross/runners/issues/1). Each level is reported
+as declared, not measured. A declaration alone does not verify
 what a worker ran; report declared settings separately from evidence of it under
 [Loop Engineering's Model and Effort Certainty contract](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md).
 
-These are configured candidates, not a permission grant. A session MUST check
-the capabilities its host actually permits before using one. Delegating to the
-matching configured actor is the default; parent implementation is valid only
-when delegation is unavailable or disallowed, and mandatory verification and
-post-push review remain unchanged. Deleting a file never lets the loop skip the
-post-push review gate. Without the implementer, the loop delegates to a
-generic agent or runs single-agent. Without the reviewer, the pre-push review
-stage is skipped rather than performed by the main actor, which is what keeps it
-from collapsing into self-review, as
-[Record an unavailable role](#record-an-unavailable-role), below, states.
+[Loop Engineering's delegation contract](../../.claude/skills/loop-engineering/references/subagent-delegation.md) states how a
+configured actor qualifies and when delegating to it is the default. Parent
+implementation is valid only when delegation is unavailable or disallowed.
+Loop Engineering's [Phase Progression](../../.claude/skills/loop-engineering/SKILL.md#phase-progression),
+[Execute and Verify](../../.claude/skills/loop-engineering/references/phase-progression.md#execute-and-verify),
+and [Independence](../../.claude/skills/loop-engineering/references/post-push-review.md#independence)
+sections state that neither parent implementation nor an unavailable role, such
+as one whose definition was deleted, weakens a gate, verification and the
+post-push review included.
+Without the implementer, the loop delegates to a generic agent or runs
+single-agent. Without the reviewer, the pre-push review stage is skipped rather
+than performed by the main actor:
+[Loop Engineering](../../.claude/skills/loop-engineering/SKILL.md) never makes
+the driver its own reviewer.
 Without the investigator, the main actor reads the payload itself.
 
-The pre-push review applies after every verified initial
-implementation, before the first branch push and draft pull request, whether the
-parent or a child implemented it. A compatible fresh reader must be permitted
-and available; its findings and round limits follow
-[the pre-push review contract](../../.claude/skills/loop-engineering/references/pre-push-review.md).
-If no reader qualifies, record the exact unavailable or prohibited reason and the
-resulting delivery restriction. That outcome is not a clean review; [the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable) states what it permits,
-including that on Claude Code a missing or refused `reviewer` leaves only the
-pre-push review unavailable.
+[Loop Engineering's pre-push review contract](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
+states when the review applies, what a qualifying reader needs, and what to
+record when none qualifies. Its
+[Finding Ledger](../../.claude/skills/loop-engineering/references/pre-push-review.md#finding-ledger) and
+[Round Cap](../../.claude/skills/loop-engineering/references/pre-push-review.md#round-cap) sections state how the reader's
+findings and the round limits are handled.
+[The draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable)
+states what delivery the no-qualifying-reader outcome permits.
 
-For Claude Code reads, keep the exact object of a judgment and the rules governing
-that judgment in the judging actor's context. Route other large material wanted
+Loop Engineering's [Material Fidelity](../../.claude/skills/loop-engineering/references/implementation-package.md#material-fidelity)
+section covers what the judging actor reads itself. Route large material wanted
 only for one conclusion to the investigator when its invocation is permitted;
 otherwise read it directly. When only part of a payload is needed at exact
 fidelity, narrow the read at the tool call rather than asking an intermediary
@@ -131,8 +141,10 @@ to summarize it.
 
 An investigator assignment MUST name a bounded target that may widen when the
 answer requires it, one question answerable as an enumeration or yes/no, and the
-required answer shape. Require a conclusion and precise source locator; include a
-quotation only when the conclusion needs exact wording. Do not ask for a source
+required answer shape; the
+[Delegation Matrix](../../.claude/skills/loop-engineering/references/subagent-delegation.md#delegation-matrix) states what a
+reader returns. Include a quotation only when the conclusion needs exact
+wording. Do not ask for a source
 dump, a full summary, further-investigation proposals, or exploration outside
 what the question requires. The reader MUST read as much as settling the answer
 takes. Callers MUST NOT impose arbitrary read budgets, token caps, or tool-call
@@ -152,16 +164,16 @@ Distinguish these cases:
 - No role matches the assignment.
 - Assignment material is missing.
 
-A generic worker can qualify only through the same tool and role checks, with an
-explicit assignment and boundaries. Otherwise the caller reads or implements
-directly where permitted; an unavailable pre-push reviewer is recorded rather
-than replaced with self-approval. On Claude Code, a `reviewer` that is missing,
-or whose spawn the host refuses, leaves only the pre-push review
-unavailable under [the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable). The
+[Loop Engineering's delegation contract](../../.claude/skills/loop-engineering/references/subagent-delegation.md) and
+[assignment contracts](../../.claude/skills/loop-engineering/references/implementation-package.md) state how a generic worker
+qualifies and what the caller does otherwise. On Claude Code, a `reviewer` that is missing,
+or whose spawn the host refuses, leaves plan review and the pre-push review
+without a reader. The pre-push review then falls under [the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable). The
 [Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code) proceeds independently. A CLI
 agent or persistent thread MUST NOT be used to bypass a missing role or a
 prohibited purpose. For unavailable research, plan, or design review, the driver
 MUST use
 [Loop Engineering's non-complete human handoff](../../.claude/skills/loop-engineering/references/plan-review.md).
-The parent retains delivery responsibility, and the post-push review follows
+Loop Engineering's [Integration Boundary](../../.claude/skills/loop-engineering/references/subagent-delegation.md#integration-boundary) covers
+delivery responsibility, and the post-push review follows
 [the host mapping for post-push review](./independent-review.md#the-post-push-review).

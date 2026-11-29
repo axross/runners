@@ -32,4 +32,4 @@ binary's: the image labels `com.github.axross.runners.*`, the container labels
 `runners.diagnostic-lifecycle` and `runners.cpu-probe`, the `.cache/runners`
 directory, the CI image tag `runners-docker-test:ci`, the login-profile markers in
 `.agents/setup`, the `repository=runners` telemetry attribute in
-`.claude/settings.json`, and the Amp continuation marker.
+`.claude/settings.example.json`, and the Amp continuation marker.

@@ -7,20 +7,21 @@ posted-report instructions differ, this file governs. The Claude CI review in
 [claude-review.yaml](./.github/workflows/claude-review.yaml) supplies the policy
 through its system prompt, the assignment of the Amp review child thread names
 it, and [AGENTS.md](./AGENTS.md) instructs reviewers to read and apply it.
-Availability does not prove consumption or compliance: check the reviewer-origin
-result against this policy, and treat unobserved provider input as unknown, not
-as proof of a failed review.
+Check the reviewer-origin result against this policy.
 [Post-push review](./docs/agent-work/independent-review.md) owns provider
-invocation and completion evidence. Code Review's
+invocation and completion evidence, and Loop Engineering's
+[Review Completion Evidence](./.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence)
+states what availability and unobserved provider input establish. Code Review's
 [Posted and CI Reviews](./.claude/skills/code-review/SKILL.md#posted-and-ci-reviews)
 section owns the default posted-review rules.
 
-This is a **strict** review: run every mandatory check and report every finding
-within the scope below. In a pull request review, review the acceptance
-criteria carried in the pull request body's **Acceptance criteria** section. Do
-not open the tracking issue to find them; an absent criteria section is itself a
-finding (Important in Claude and Amp review). A review before a pull request
-exists uses the criteria its assignment carries.
+Code Review's
+[Mandatory Checks](./.claude/skills/code-review/references/posted-review-policy.md#mandatory-checks)
+section governs how strictly a posted review runs. In a pull request review,
+review the acceptance criteria carried in the pull request body's **Acceptance
+criteria** section. Do not open the tracking issue to find them; an absent
+criteria section is itself a finding (Important in Claude and Amp review). A
+review before a pull request exists uses the criteria its assignment carries.
 
 ## Adopted review arrangements
 
@@ -49,31 +50,40 @@ presentation and reporting-scope defaults in this file and Code Review:
   child thread's URL, and the reviewed commit, because the review is posted
   under the same GitHub account as the change it reviews.
 
-Accepting native scope accepts the risk of unreported omissions, not proof of
-exhaustive checking. Explicitly unchecked required scope, outstanding findings,
-fresh-review requirements, and contributor evidence still constrain readiness
-under [Loop Engineering](.claude/skills/loop-engineering/SKILL.md).
+Code Review's
+[Project-Adopted Review Arrangements](./.claude/skills/code-review/references/posted-review-policy.md#project-adopted-review-arrangements)
+and Loop Engineering's
+[Review Completion Evidence](./.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence)
+and
+[Ready Gate](./.claude/skills/loop-engineering/references/post-push-review.md#ready-gate)
+state what accepting a native scope establishes and how it bears on readiness.
 
 ## Severity labels for posted reviews
 
 Claude and Amp review use Code Review's two posted labels, **Important** and
-**Nit**, instead of its internal Critical/Major/Minor/Nit triage or an
-Approve/Request-Changes verdict. Codex managed review uses native priority
-labels; its presentation and reporting scope follow the adopted arrangements
-above. In this repository, a hard project rule includes every MUST rule of a
+**Nit**, as its
+[Two-Label Severity](./.claude/skills/code-review/references/posted-review-policy.md#two-label-severity)
+section defines them, not the internal triage or verdict that its
+[Posted vs Internal](./.claude/skills/code-review/references/posted-review-policy.md#posted-vs-internal)
+section keeps out of a posted review. Codex managed review uses native priority labels; its
+presentation and reporting scope follow the adopted arrangements above. In this repository, a hard project rule includes every MUST rule of a
 skill whose `description` matches the changed files and every applicable MUST
 rule in project conventions, such as [Security](./docs/security/index.md),
 subject to registered deviations in the
-[Agent Skills register](./docs/agent-work/skill-exceptions.md#the-register), the
-reporting exclusions below, and Code Review's acceptance-criteria finding
-boundary.
+[Agent Skills register](./docs/agent-work/skill-exceptions.md#the-register).
+Code Review's
+[Two-Label Severity](./.claude/skills/code-review/references/posted-review-policy.md#two-label-severity)
+section names the other exceptions, and the
+[reporting exclusions](#reporting-exclusions) below are this repository's
+do-not-report list.
 
 **Guidelines:**
 
-- MUST flag an applicable hard-rule violation and cite its owning skill or
-  project convention and rule. Claude and Amp review MUST label it Important;
-  Codex review uses its native priority label without implying an exact
-  equivalence.
+- Flag each applicable hard-rule violation as Code Review's
+  [Mandatory Checks](./.claude/skills/code-review/references/posted-review-policy.md#mandatory-checks)
+  section requires. Claude and Amp review MUST label a hard-rule violation
+  Important; Codex review uses its native priority label without implying an
+  exact equivalence.
 
 ## Mandatory checks
 
@@ -82,20 +92,18 @@ Run the following checks on every review and raise findings within their scope:
 - **Skills and project conventions conformance** - verify the change against
   every skill whose `description` matches the changed files and every applicable
   project convention. Honor the
-  [Agent Skills register](./docs/agent-work/skill-exceptions.md#the-register). Cite
-  the owning skill or convention and rule for each deviation, without
-  reintroducing external-evidence absence-only findings.
+  [Agent Skills register](./docs/agent-work/skill-exceptions.md#the-register).
+  Code Review's
+  [Mandatory Checks](./.claude/skills/code-review/references/posted-review-policy.md#mandatory-checks)
+  and
+  [Acceptance Criteria](./.claude/skills/code-review/references/review-lenses.md#acceptance-criteria)
+  lens state how to cite a violation and what external-evidence absence is not.
 - **Acceptance criteria** - assess every criterion in the pull request body
   under [Code Review's review lenses](./.claude/skills/code-review/references/review-lenses.md),
-  Acceptance Criteria boundary. Report violations demonstrable by inspecting
-  the changed material, inline where a changed line supports the finding.
-  Claude and Amp review label these Important; Codex uses its native
-  priorities. A real-host result, machine-specific measurement, or other
-  external verification does not become a finding solely because it cannot be
-  confirmed from the diff or lacks an evidence link, whether designated or not.
-  Do not re-run or judge external evidence in this inspection check.
-  Contributor verification and required evidence remain separate readiness
-  obligations in
+  Acceptance Criteria boundary, which also covers external verification. Claude
+  and Amp review label an acceptance-criteria violation Important; Codex uses
+  its native priorities. Contributor verification and required evidence remain
+  separate readiness obligations in
   [Out-of-tree acceptance evidence](./docs/agent-work/acceptance-evidence.md).
 - **Public-repository safety** - this repository is public and is meant to hold
   nothing that identifies a person or a machine. Verify the
@@ -105,22 +113,19 @@ Run the following checks on every review and raise findings within their scope:
   each kind of file in the diff.
 - **Refactoring opportunities** - examine changed code, scripts, workflow
   definitions, and documentation for concrete ways to simplify
-  responsibilities, remove duplication, or reduce unnecessary complexity. Report
-  opportunities supported by the changed material using Code Review's existing
-  evidence and severity rules, not a new severity floor. MUST NOT expand this
-  check into unrelated pre-existing material or speculative abstractions and
-  cleanup.
+  responsibilities, remove duplication, or reduce unnecessary complexity. Code
+  Review's
+  [Refactoring Opportunities](./.claude/skills/code-review/references/review-lenses.md#refactoring-opportunities)
+  lens states how to report an opportunity and where the check stops.
 
-**Guidelines:**
-
-- MUST run every check above on every review.
-- MUST give each finding a severity label supported by the selected provider,
-  `file:line` evidence, and a concrete fix according to
-  [Code Review](./.claude/skills/code-review/SKILL.md).
-
-The code-inspection limit on the acceptance-criteria check does not waive
-implementation verification or self-review's reporting of required checks.
-Known unmet requirements remain unmet; silence in a review cannot replace the
+Code Review's
+[Mandatory Checks](./.claude/skills/code-review/references/posted-review-policy.md#mandatory-checks)
+section governs each finding's label, `file:line` evidence, and fix. Code
+Review's
+[Acceptance Criteria](./.claude/skills/code-review/references/review-lenses.md#acceptance-criteria)
+lens and Loop Engineering's
+[Ready Gate](./.claude/skills/loop-engineering/references/post-push-review.md#ready-gate)
+state how the acceptance-criteria check's code-inspection limit relates to the
 contributor's verification.
 
 ## Public-repository safety lenses
@@ -448,11 +453,6 @@ installed-skill changes, follow
 [Agent Skills](./docs/agent-work/skill-installation.md); installed directories are
 generated and must match their selected lockfile inventory.
 
-**Guidelines:**
-
-- MUST verify every deferral against the named owner and open undeclared
-  overlapping owners that could expose duplication or a conflicting rule.
-
 ## Reporting exclusions
 
 In posted reviews, MUST NOT repeat exact mechanical failures from the checks
@@ -484,8 +484,6 @@ mechanical defect named below:
   (`mise run check:skills`). Whether an installed copy matches its upstream
   source is not checked in CI and remains reportable.
 
-Internal self-review still flags these mechanical failures.
-
 MUST report broader rule failures these checks do not establish:
 
 - Design failures.
@@ -494,25 +492,28 @@ MUST report broader rule failures these checks do not establish:
 - Missing coverage.
 
 A linter passing does not show that a Dockerfile, script, or workflow is safe,
-only that it is well-formed. MUST NOT generalize these exclusions to every check
-CI happens to run.
+only that it is well-formed. Code Review's
+[Do Not Report](./.claude/skills/code-review/references/posted-review-policy.md#do-not-report)
+section states how far these exclusions reach, for internal self-review and for
+checks CI runs that are not listed.
 
 ## Reporting
 
 Reviewers need not enumerate passed criteria, applied skills, changed files, or
 successful refactoring checks. Report findings and explicit limitations in the
 provider's presentation, as the adopted review arrangements above describe.
-When required material remains unavailable or review scope remains unchecked,
-MUST name that material or scope and why. MUST reference findings instead of
-repeating them.
+Code Review's
+[Summary Scope](./.claude/skills/code-review/references/posted-review-policy.md#summary-scope)
+section governs naming unchecked material and referencing findings.
 
-An identifiable completed post-push review treats unflagged items as
-satisfied for the review gate, without positive per-check assertions. This
-review outcome is not proof that each rule was consumed or each check ran; the
+Loop Engineering's
+[Review Completion Evidence](./.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence)
+states when a post-push review is complete and what a quiet review does not
+establish, and its
+[Ready Gate](./.claude/skills/loop-engineering/references/post-push-review.md#ready-gate)
+keeps contributor readiness separate. The
 [delivery procedure](./docs/agent-work/independent-review.md#review-coverage-evidence)
-owns the remaining readiness blockers. Review completion and contributor
-readiness are separate; a quiet review cannot discharge author-side
-verification or evidence obligations.
+owns the remaining readiness blockers.
 
 **Guidelines:**
 

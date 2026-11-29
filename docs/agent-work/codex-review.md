@@ -29,32 +29,27 @@ its trigger, revision, and result in the round ledger, and do not add a duplicat
 manual request.
 
 Codex documents loading applicable `AGENTS.md` review rules, not whether it
-follows an indirect link to a separate policy file. A run MUST distinguish
-available repository guidance, observable provider input, execution completion,
-and the actual reviewer-origin result. Unobserved input remains unknown; a
-valid completed review does not prove exhaustive policy consumption, and that
-unknown alone does not invalidate it. [`REVIEW.md`](../../REVIEW.md) owns the
-explicitly adopted native presentation and reporting scope, including its
-accepted reporting filter. Do not restore conflicting default reporting
-requirements through completion qualification.
+follows an indirect link to a separate policy file.
+[`REVIEW.md`](../../REVIEW.md) owns the explicitly adopted native presentation
+and reporting scope, including its accepted reporting filter. Loop Engineering's
+[Review Completion Evidence](../../.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence) states how a run
+separates repository guidance, provider input, and the reviewer-origin result,
+and what a completed review establishes.
 
 An initial eyes reaction or Running activity status acknowledges the request;
 neither completes the review. A run MUST correlate the request, reviewed
 revision, terminal App status, and actual final result before evaluating the
-review gate. Completed status proves the round ended, not that it found nothing:
-read any posted review and inline findings. The App's native no-findings
-response or final thumbs-up reaction on the request can confirm a clean round
-without a separate review object. Acknowledgment without a terminal result
+review gate. The App's native no-findings response or final thumbs-up reaction on
+the request can confirm a clean round without a separate review object. Acknowledgment without a terminal result
 remains pending, and the App's result is a human wait under [Waiting and Watching](./independent-review.md#waiting-and-watching). On resume the run reads the App's status and any posted result.
 If the round has no acknowledgment or terminal result once
 [Loop Engineering's waiting bound](../../.claude/skills/loop-engineering/references/post-push-review.md#waiting-bound)
 has passed, the run MUST confirm the repository setup and keep the review gate
 blocked rather than read silence as a clean review.
 
-A run MUST assess the correlated result under REVIEW.md's adopted arrangement,
-not demand affirmative per-check assertions or an extra round solely for them.
-Review completion is not convergence or readiness. Actual findings retain
-their identity, priority, citations, and required dispositions under Loop
-Engineering; explicitly unchecked required material, unmet approved criteria,
-missing contributor evidence, failed checks, and material fixes lacking fresh
-review still prevent readiness. Native scope never dismisses an actual finding.
+Code Review's
+[Project-Adopted Review Arrangements](../../.claude/skills/code-review/references/posted-review-policy.md#project-adopted-review-arrangements),
+Loop Engineering's [Review Completion Evidence](../../.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence)
+and [Ready Gate](../../.claude/skills/loop-engineering/references/post-push-review.md#ready-gate) state how a run assesses the correlated result,
+what a service's Completed status establishes, and what still prevents
+readiness.

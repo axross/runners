@@ -88,6 +88,14 @@ Each round follows these rules:
   round. After a failed round, the run may post a new request once the cause is
   addressed, and that request counts toward the cap.
 
+Outside the installed skill copies, the
+phrase `@claude review` is spelled in three places: the condition in
+[`claude-review.yaml`](../../.github/workflows/claude-review.yaml), this page,
+and the Claude Code override bullet in [`AGENTS.md`](../../AGENTS.md). The
+reviewer loads `AGENTS.md` from the base checkout, which is why
+[REVIEW.md](../../REVIEW.md) keeps its rule that the reviewer never writes the
+phrase into a summary or comment.
+
 ## What a Claude CI round reads
 
 A round reads four things:

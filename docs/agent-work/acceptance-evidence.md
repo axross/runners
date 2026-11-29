@@ -34,6 +34,8 @@ revision; existing approved plans are not silently reclassified. The follow-up
 remains pending until its evidence is published at the agreed destination.
 
 Changing a designation, method, destination, or required timing needs an approved
-plan revision. [REVIEW.md](../../REVIEW.md) owns the code-inspection finding
+plan revision. Code Review's
+[Acceptance Criteria lens](../../.claude/skills/code-review/references/review-lenses.md#acceptance-criteria),
+which [REVIEW.md](../../REVIEW.md) applies, owns the code-inspection finding
 boundary; these author-side duties do not turn missing external evidence alone
 into a review finding.
