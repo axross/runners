@@ -97,7 +97,6 @@ function setup(
     git,
     commit,
     run,
-    work,
     ran: () =>
       existsSync(trace) &&
       readFileSync(trace, "utf8").split("\n").includes("mise run check"),
