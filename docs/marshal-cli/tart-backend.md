@@ -158,13 +158,13 @@ the name of a VM only when its job-VM form names a configured pool and no slot o
 this run holds that VM. A runner whose scale-set name has the form of a job VM's name
 is therefore never deleted as that VM while this backend tracks it as a container,
 while a slot of this run holds a VM of that name, or, before the runner started or
-after its VM was released, whenever its form names no configured pool. A removal acts
-on that name only while this backend tracks it as a container, as on any container
-this backend started: it deletes the VM of a retained diagnostic container and, for
-any other container, does nothing on a macOS VM and runs `docker rm -f` in its VM
-otherwise. A name that is not tracked is left alone. When its form names a
-configured pool and no slot holds that VM, as after the VM's release, the name is
-that pool's leftover and is deleted, as is any other job VM by name, held or not.
+after its VM was released, whenever its form names no configured pool. While the name
+is tracked, a removal acts on it as on any container this backend started: it deletes
+the VM of a retained diagnostic container and, for any other container, does nothing
+on a macOS VM and runs `docker rm -f` in its VM otherwise. In the other two cases, a
+removal leaves a name that is not tracked alone. When its form names a configured
+pool and no slot holds that VM, as after the VM's release, the name is that pool's
+leftover and is deleted, as is any other job VM by name, held or not.
 `release_job_host` gets rid of the slot's VM within the budget it is given:
 
 - with a VM that is running, it asks for a graceful stop, stops it forcibly when that
