@@ -112,7 +112,10 @@ rules for the key.
 3. Check the pool card for its scale-set name and listener state. A listening pool
    with no demand has no registered runner and no job VM after successful cleanup;
    an incomplete-cleanup report is not a healthy zero-runner result. With no job
-   running, `tart list --source local` shows only the golden VM.
+   running for this pool, `tart list --source local` shows no VM named
+   `marshal-job-example-linux-<slot>-<17 digits>`, which is this pool's name, a slot
+   number and the time. The prefix `marshal-job-example-linux-` alone is not the
+   check, because a pool named `example-linux-2` has VMs that begin with it too.
 4. In the target repository's workflow, use `runs-on: axmc-example-linux` for this
    example, not `[axmc, linux]`. The scale-set name is the only label.
 
