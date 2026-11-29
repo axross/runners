@@ -186,6 +186,7 @@ const FIXTURES: [&str; 41] = [
     "restarting",
     "resuming",
     "running",
+    "running_lifecycle",
     "shared_repository",
     "stopped_by_you",
     "stopped_image_mismatch",
