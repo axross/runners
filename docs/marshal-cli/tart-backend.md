@@ -111,6 +111,21 @@ one on axmc. The text a guest command returns to the backend is cut at 64 KiB; t
 one exception is the diagnostics archive, which the Diagnostics paragraph below
 streams through the strict archive reader and the bundle limits instead.
 
+**An on-demand pool's runner.** A Linux pool with `scale_set` runs its jobs in the
+same VMs as one without it: the job VM keeps the name
+`marshal-job-<pool>-<slot>-<yyyyMMddHHmmssfff>` with the configured pool's `name`,
+and the host is prepared, probed, released and found by that pool and slot. Only
+the runner and its container are named
+`<scale-set>-<slot>-<yyyyMMddHHmmssfff>`, so `run_container` cannot read the pool
+from the name alone. `use_plan` gives the backend each on-demand pool's scale-set
+name beside its pool name, and the backend reads the leading part of a container
+name through that map to find the VM prepared for the configured pool and slot. A
+leading part that is no scale-set name is read as a pool name, as for an always-on
+pool. A name that the plan does not map and that no prepared slot serves fails with
+`no job VM is prepared for the container`, and a scale-set name never binds to the
+slot of another pool. The seam's types and the VM name form are unchanged.
+[On-demand pools](./on-demand-pools.md#names-and-recovery) owns the runner's side.
+
 **The VM-local socket.** From image contract 2, the runner container mounts the Docker
 socket of the VM it runs in, so a job step can run `docker` against that VM's own
 Docker Engine. The socket belongs to a VM that one job uses and that is deleted
@@ -136,7 +151,20 @@ cancelled. A command therefore runs as `admin`. The golden VM adds `admin` to th
 **Stop and release.** `stop_containers` and `kill_containers` run one `docker stop
 --time <n>` or `docker kill` per VM through the guest agent, all in parallel, and
 `remove_containers` runs `docker rm -f` in the container's VM. A name that is a job
-VM, which only a leftover from an earlier run is, is stopped forcibly and deleted.
+VM, which a leftover from an earlier run is, or a VM whose release failed, is stopped
+forcibly and deleted. A name a runner of this run can carry is not one: that of a
+container this backend started, or of a runner of a scale set of the plan, which is
+the name of a VM only when its job-VM form names a configured pool and no slot of
+this run holds that VM. A runner whose scale-set name has the form of a job VM's name
+is therefore never deleted as that VM while this backend tracks it as a container,
+while a slot of this run holds a VM of that name, or, before the runner started or
+after its VM was released, whenever its form names no configured pool. While the name
+is tracked, a removal acts on it as on any container this backend started: it deletes
+the VM of a retained diagnostic container and, for any other container, does nothing
+on a macOS VM and runs `docker rm -f` in its VM otherwise. In the other two cases, a
+removal leaves a name that is not tracked alone. When its form names a configured
+pool and no slot holds that VM, as after the VM's release, the name is that pool's
+leftover and is deleted, as is any other job VM by name, held or not.
 `release_job_host` gets rid of the slot's VM within the budget it is given:
 
 - with a VM that is running, it asks for a graceful stop, stops it forcibly when that
@@ -177,7 +205,9 @@ today's gap wording. A leftover that cannot be deleted skips its pool, as a labe
 container that remains does on the container backend: the warning says the pool "is
 not started and gets no slots" and names the VMs, and the other pools start. Only the
 pool's own VMs are matched, so another pool's, a golden VM and a build VM are left
-alone.
+alone. An on-demand pool's leftovers are the VMs of its configured pool name: its
+scale-set name is no pool name, so a VM of a pool named like the scale set or
+starting with it is left alone.
 
 **Diagnostics.** A diagnostic container is recorded as retained when it starts, and
 the runtime finalises it, exporting before it removes the container, and releases

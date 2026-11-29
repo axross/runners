@@ -263,7 +263,10 @@ scale-set service: demand against capacity, a stop's exact cleanup, edits and
 reloads with cleanup still open, recovery of an unknown registration or session,
 the update drain beside a failed job or cleanup, the store, status and
 refused-host failures of a pool, and that no credential reaches a connection or
-the log. `tests/scaleset_client.rs` covers the scale-set client against the same
+the log. It also reloads a Mac Linux pool into on-demand and refuses a native macOS pool's key,
+and its `on_tart` module drives the agent on the Tart backend with the fake `tart`,
+`softnet` and `docker`: an idle pool, a job in its pool's VM, one job VM at a time
+under the cap, a stop, and a start's cleanup. `tests/scaleset_client.rs` covers the scale-set client against the same
 kind of service: the protocol's payloads and progress, the typed statuses and rate
 limits, the bounded sizes, redirects and timeouts, the registration exchange's
 retries, and the headers each request sends.

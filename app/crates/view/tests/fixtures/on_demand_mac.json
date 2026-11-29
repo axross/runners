@@ -1,0 +1,77 @@
+{
+  "agent": {
+    "version": "0.1.0",
+    "state": "running",
+    "since": 1793762100000
+  },
+  "configuration": {
+    "path": "/Users/<user>/Library/Application Support/marshal/config.toml",
+    "problems": []
+  },
+  "runners_up": 2,
+  "runners_wanted": 5,
+  "repositories": [
+    {
+      "repository": "owner/app",
+      "has_token": true,
+      "pools": ["vm", "idle", "native"]
+    }
+  ],
+  "pools": [
+    {
+      "name": "vm",
+      "repository": "owner/app",
+      "state": "running",
+      "has_token": true,
+      "runners_up": 1,
+      "slots": 1,
+      "runners": [
+        {
+          "slot": 1,
+          "state": "running",
+          "workload": "axmc-linux-1-20261104033907412",
+          "since": 1793763547000
+        }
+      ],
+      "on_demand": { "name": "axmc-linux", "state": "listening" }
+    },
+    {
+      "name": "idle",
+      "repository": "owner/app",
+      "state": "running",
+      "has_token": true,
+      "slots": 2,
+      "on_demand": { "name": "axmc-idle", "state": "listening" }
+    },
+    {
+      "name": "native",
+      "repository": "owner/app",
+      "state": "running",
+      "has_token": true,
+      "runners_up": 1,
+      "slots": 2,
+      "runners": [
+        {
+          "slot": 1,
+          "state": "running",
+          "workload": "marshal-job-native-1-20261104033000000",
+          "workload_kind": "vm",
+          "since": 1793763400000
+        },
+        {
+          "slot": 2,
+          "state": "waiting_for_vm_limit",
+          "workload_kind": "vm",
+          "reason": "two macOS VMs exist, the most macOS allows",
+          "since": 1793763600000
+        }
+      ]
+    }
+  ],
+  "images": [
+    {
+      "name": "golden VM",
+      "lines": [{ "name": "image-contract", "value": "3" }]
+    }
+  ]
+}

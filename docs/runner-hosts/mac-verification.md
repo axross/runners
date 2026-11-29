@@ -84,12 +84,21 @@ boot of 28 to 32 s; and a rebuild within the 100 GB reserve.
 - the signals: a wake and a primary-network change that stop the instance with their
   reasons, a resume that records the network afresh, no VM cloned without a default
   route, and the keep-awake hold's state.
+- an on-demand Linux pool: a runner named for its scale set running in the job VM of
+  its configured pool and slot, the VM's deletion at the end of the job, at the
+  concurrency cap and at a stop, and the start-time cleanup that deletes only the
+  configured pool's own job VMs and never another pool's, a lookalike's, or a golden or
+  build VM.
 
 The [runtime test coverage](../marshal-cli/pool-runtime.md#what-the-tests-cover) identifies the suites that exercise the Tart backend and the VM shim.
 
 **What no run has confirmed.** Each of these rests on a source or on the output
 of an Apple tool as the source prints it, and not on a run:
 
+- An on-demand Linux pool on a Mac with Tart: that a job's VM boots after GitHub reports
+  the demand, how long that takes, that the VM is deleted after the job, and that a
+  stop, a sleep or a hard kill leave no VM, as the always-on checks above record. No
+  published release contains on-demand pools, so a run needs a Marshal build that does.
 - The guest agent runs commands as `admin`, and `admin` is in the `docker` group in a
   job VM without `sudo` (from the guest agent's source, not from a running VM).
 - In the build VM, the image build works with `sudo -n docker`, and the build creates

@@ -647,9 +647,7 @@ fn the_host_decides_which_result_is_valid() {
     assert_eq!(config.read(), SAMPLE);
 }
 
-#[test]
-fn a_scale_set_on_the_mac_is_refused_with_its_path_and_the_file_stays() {
-    let before = "\
+const MAC_POOL: &str = "\
 schema_version = 1
 routing_label = \"axmc\"
 
@@ -659,12 +657,49 @@ memory_gb = 16
 disk_gb = 100
 
 [[pool]]
-name = \"alpha\"
+name = \"alpha\" # the logical pool
 repository = \"octo/hello\"
 runners = 1
 disk_gb = 40
 ";
-    let config = Config::new(before);
+
+#[test]
+fn a_scale_set_on_a_mac_linux_pool_is_written_beside_its_comments_and_can_be_removed() {
+    let config = Config::new(MAC_POOL);
+    edit_config(
+        &config.path,
+        Profile::Axmc,
+        None,
+        &[set(pool(0, Key::ScaleSet), text("axmc-jobs"))],
+    )
+    .unwrap();
+    let written = String::from_utf8(bytes_of(&config)).unwrap();
+    assert!(written.contains("# the logical pool"), "{written}");
+    assert!(written.contains("scale_set = \"axmc-jobs\""), "{written}");
+    let plan = validate_toml(written.as_bytes(), Profile::Axmc, None)
+        .outcome
+        .unwrap();
+    assert_eq!(plan.entries[0].scale_set.as_deref(), Some("axmc-jobs"));
+    assert_eq!(plan.entries[0].labels, ["axmc-jobs"]);
+    edit_config(
+        &config.path,
+        Profile::Axmc,
+        None,
+        &[Edit::Remove {
+            path: pool(0, Key::ScaleSet),
+        }],
+    )
+    .unwrap();
+    assert_eq!(config.read(), MAC_POOL);
+    config.assert_nothing_left_beside_the_file();
+}
+
+#[test]
+fn a_scale_set_on_a_native_macos_pool_is_refused_with_its_path_and_the_file_stays() {
+    let before = MAC_POOL
+        .replace("disk_gb = 100\n", "disk_gb = 200\n")
+        .replace("disk_gb = 40\n", "os = \"macos\"\ndisk_gb = 60\n");
+    let config = Config::new(&before);
     let error = edit_config(
         &config.path,
         Profile::Axmc,
@@ -675,7 +710,7 @@ disk_gb = 40
     assert_eq!(
         problems(error),
         [
-            "line 14: pool[0].scale_set: must be absent on macOS; on-demand pools are not supported yet"
+            "line 15: pool[0].scale_set: must be absent on a macOS pool; only a Linux pool can be on-demand"
         ]
     );
     assert_eq!(bytes_of(&config), before.as_bytes());

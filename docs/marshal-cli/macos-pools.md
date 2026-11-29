@@ -15,7 +15,9 @@ VMs against the host's limit, how `build` makes the golden macOS VM, how a job r
 in a macOS VM, and what `status` and the agent's snapshot show for them.
 The pool rules apply to a pool with `os: "macos"` under the axmc profile only.
 axpc pools accept what they accepted before, and so do axmc Linux pools, except
-that `slots` is now optional with a default of 2.
+that `slots` is now optional with a default of 2. A macOS pool is always-on: it
+rejects the TOML key `scale_set` at `pool[i].scale_set`, which only a Linux pool
+takes, as [On-demand pools](./on-demand-pools.md) states.
 
 ### Defaults and Minimums
 

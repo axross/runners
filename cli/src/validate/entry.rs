@@ -87,7 +87,7 @@ pub fn read_entry(
     let target = read_target(&node, &path, cx);
     let token_path = read_token_path(&node.token_path, &path, cx);
     let os = read_os(&node.os, &path, cx);
-    let scale_set = read_scale_set(&node, &path, routing_label, cx);
+    let scale_set = read_scale_set(&node, &path, os, routing_label, cx);
     let labels = match &scale_set {
         Some(name) => {
             match node.labels.get() {
@@ -190,10 +190,11 @@ pub fn read_entry(
     })
 }
 
-/// reads the TOML-only identity without admitting credentials or the Mac slice.
+/// reads the TOML-only identity without admitting credentials; only a Linux pool takes one.
 fn read_scale_set(
     node: &EntryFields,
     path: &KeyPath,
+    os: Option<Os>,
     routing_label: Option<&str>,
     cx: &mut Context,
 ) -> Option<String> {
@@ -206,10 +207,10 @@ fn read_scale_set(
         cx.errors.add(path, Kind::NotAllowedWithOrganization);
         return None;
     }
-    if cx.profile == Profile::Axmc {
+    if os == Some(Os::Macos) {
         cx.errors.add(
             path,
-            Kind::MustBe("absent on macOS; on-demand pools are not supported yet"),
+            Kind::MustBe("absent on a macOS pool; only a Linux pool can be on-demand"),
         );
         return None;
     }

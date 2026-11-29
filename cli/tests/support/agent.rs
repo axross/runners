@@ -303,6 +303,17 @@ impl Rig {
         F: FnOnce(Conn) -> Fut,
         Fut: Future<Output = T>,
     {
+        self.drive_on(&self.backend, launch, script).await
+    }
+
+    /// [`drive`](Self::drive) with `backend` in place of the rig's fake one, as a Tart
+    /// backend on fake processes is.
+    pub async fn drive_on<B, F, Fut, T>(&self, backend: &B, launch: Launch, script: F) -> (Ended, T)
+    where
+        B: marshal_cli::runtime::backend::Backend,
+        F: FnOnce(Conn) -> Fut,
+        Fut: Future<Output = T>,
+    {
         let lock = self
             .lock
             .borrow_mut()
@@ -326,7 +337,7 @@ impl Rig {
                 },
             );
             let resident = Resident {
-                backend: &self.backend,
+                backend,
                 clock: &self.clock,
                 registrar: &self.registrar,
                 reader: &reader,

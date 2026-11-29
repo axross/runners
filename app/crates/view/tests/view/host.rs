@@ -1,9 +1,10 @@
 //! the Mac's words: the same snapshots drawn with `MACOS` name Tart, the golden VM,
 //! VMs and the login keychain, and nothing of Windows or Docker the view adds itself.
 
-use crate::support::{list, load, load_json, now, patched};
+use crate::support::{at, list, load, load_json, now, patched};
 use marshal_cli::agent::snapshot::Snapshot;
-use marshal_view::{Connection, Input, MACOS, View, build};
+use marshal_cli::github_status::GithubStatus;
+use marshal_view::{Connection, GithubFeed, Input, MACOS, View, build};
 use serde_json::{Value, json};
 
 fn mac_view(name: &str) -> View {
@@ -86,6 +87,7 @@ fn the_macs_view_adds_no_windows_or_docker_words() {
         "token_rejected",
         "running",
         "on_demand",
+        "on_demand_mac",
     ] {
         let fixture = {
             let mut out = Vec::new();
@@ -121,8 +123,8 @@ fn the_macs_view_adds_no_windows_or_docker_words() {
 }
 
 /// the view draws an on-demand line for any snapshot that carries `on_demand`, on either host.
-/// the Mac's agent never sends it, because its validator rejects `scale_set`
-/// (`rejected/macos-scale-set.toml`), so this checks only that Mac snapshots without it draw none.
+/// the existing Mac fixtures carry none, because they hold no pool with `scale_set`, so this
+/// checks that they draw none.
 #[test]
 fn mac_snapshots_without_on_demand_data_draw_no_on_demand_line() {
     let mut views: Vec<(String, View)> = [
@@ -153,6 +155,147 @@ fn mac_snapshots_without_on_demand_data_draw_no_on_demand_line() {
         views.iter().any(|(_, view)| view.list().is_some()),
         "no fixture drew a pool card"
     );
+}
+
+fn mac_on_demand_status() -> GithubStatus {
+    serde_json::from_value(load_json("github/on_demand_mac")).expect("a scale-set status")
+}
+
+fn mac_on_demand_view(snapshot: &Snapshot, status: &GithubStatus) -> View {
+    let feed = GithubFeed::Live {
+        opened_ms: at(3, 50, 0),
+        status: Some(status),
+    };
+    build(
+        &Input::new(Connection::Connected, Some(snapshot), now())
+            .words(MACOS)
+            .github(feed),
+    )
+}
+
+#[test]
+fn a_mac_linux_pool_draws_its_on_demand_line_with_the_assigned_count_beside_the_vm_pool() {
+    let snapshot = load("on_demand_mac");
+    let view = mac_on_demand_view(&snapshot, &mac_on_demand_status());
+    let cards = &list(&view).pools;
+    let lines: Vec<Option<&str>> = cards
+        .iter()
+        .map(|card| {
+            card.on_demand
+                .as_ref()
+                .map(|listener| listener.line.as_str())
+        })
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            Some("On demand · axmc-linux · Listening · 2 assigned"),
+            Some("On demand · axmc-idle · Listening · 0 assigned"),
+            None,
+        ]
+    );
+    // the always-on macOS pool keeps its VM states and gains nothing
+    let native = &cards[2];
+    assert!(native.on_demand.is_none());
+    assert!(
+        texts(&view)
+            .iter()
+            .any(|text| text.contains("two macOS VMs exist")),
+        "{}",
+        joined(&view)
+    );
+    let without = patched("on_demand_mac", |value| {
+        for pool in value["pools"].as_array_mut().unwrap() {
+            pool.as_object_mut().unwrap().remove("on_demand");
+        }
+    });
+    let baseline = mac_on_demand_view(&without, &mac_on_demand_status());
+    assert_eq!(cards[2], list(&baseline).pools[2]);
+    assert_eq!(list(&view).header.controls, list(&baseline).header.controls);
+    assert_eq!(view.menu, baseline.menu);
+}
+
+#[test]
+fn the_assigned_count_waits_for_the_github_subscription_on_the_mac_too() {
+    let snapshot = load("on_demand_mac");
+    let view = build(
+        &Input::new(Connection::Connected, Some(&snapshot), now())
+            .words(MACOS)
+            .github(GithubFeed::Off),
+    );
+    let lines: Vec<&str> = list(&view)
+        .pools
+        .iter()
+        .filter_map(|card| card.on_demand.as_ref())
+        .map(|listener| listener.line.as_str())
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "On demand · axmc-linux · Listening",
+            "On demand · axmc-idle · Listening"
+        ]
+    );
+}
+
+#[test]
+fn every_listener_state_draws_on_the_mac_without_windows_or_docker_words() {
+    let states = [
+        ("listening", "Listening"),
+        ("another_listener", "Another listener"),
+        ("rejected", "Rejected"),
+        ("store_error", "Token store error"),
+        ("backing_off", "Backing off"),
+        ("stopped", "Stopped"),
+    ];
+    for (state, words) in states {
+        let snapshot = patched("on_demand_mac", |value| {
+            let listener = &mut value["pools"][0]["on_demand"];
+            listener["state"] = json!(state);
+            match state {
+                "rejected" => listener["reason"] = json!("scale-set label mismatch"),
+                "store_error" => {
+                    listener["store_error_kind"] = json!("needs_user");
+                    listener["store_error_code"] = json!(-25308);
+                }
+                "backing_off" => listener["reason"] = json!("service could not be reached"),
+                _ => {}
+            }
+        });
+        let view = mac_on_demand_view(&snapshot, &mac_on_demand_status());
+        let listener = list(&view).pools[0].on_demand.clone().unwrap();
+        assert!(
+            listener
+                .line
+                .starts_with(&format!("On demand · axmc-linux · {words}")),
+            "{state}: {}",
+            listener.line
+        );
+        if state == "store_error" {
+            assert_eq!(
+                listener.detail.as_deref(),
+                Some("Token store: needs_user · code -25308")
+            );
+        }
+        let attention = listener
+            .attention
+            .as_ref()
+            .expect("a listener change is announced");
+        assert!(
+            attention
+                .text
+                .starts_with(&format!("Pool vm: On demand · axmc-linux · {words}")),
+            "{state}: {}",
+            attention.text
+        );
+        let all = joined(&view).to_lowercase();
+        for windows in ["windows", "docker", "credential manager", "task manager"] {
+            assert!(
+                !all.contains(windows),
+                "{state}: the view names {windows:?}: {all}"
+            );
+        }
+    }
 }
 
 #[test]
