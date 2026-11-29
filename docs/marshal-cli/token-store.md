@@ -36,9 +36,10 @@ units, which keeps it inside the Credential Manager's 2560 bytes.
   [#148](https://github.com/axross/runners/issues/148) holds the investigation and the
   probe's result. The tests themselves neither retry a read nor warm the Credential
   Manager up first, since either would hide a miss rather than remove its cause. The
-  agent they drive re-reads a miss, on admission and in the presence check (see below),
-  back to back because the agent tests set its pause to no wait, so a test that goes
-  through the agent can pass a miss that a read of its own would show.
+  agent they drive re-reads an answer of no entry, on admission and in the presence
+  check (see [Re-reading a Miss](#re-reading-a-miss)), back to back because the agent
+  tests set its pause to no wait, so a test that goes through the agent can pass a
+  no-entry answer that a read of its own would show.
 - **macOS.** The user's login keychain, through `security-framework`, as one generic
   password per key with the service `app.axross.marshal`. A repository's item has the
   account `github.com/<owner>/<name>` and the label `Marshal: <owner>/<name>`, and an
