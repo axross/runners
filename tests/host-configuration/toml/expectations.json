@@ -27,6 +27,20 @@
     ],
     "lacks": []
   },
+  "accepted/macos-linux-scale-set.toml": {
+    "profile": "axmc",
+    "outcome": "accept",
+    "problems": [],
+    "contains": [
+      "schema_version: 1",
+      "routing_label: axmc",
+      "lifecycle: start_at_login=unset start_runners_on_launch=unset keep_awake=unset stop_on_network_change=unset resume_after_stop=unset",
+      "budget: cpus=8 memory_gb=32 disk_gb=240",
+      "pool[0]: name=alpha repository=octo/hello runners=1 os=linux cpus=2 memory_gb=8 disk_gb=40 labels=[axmc-linux] volumes=[] diagnostics=false diagnostic_directory=none raw_records=false token_path=none",
+      "pool[1]: name=beta repository=octo/hello runners=1 os=macos cpus=4 memory_gb=16 disk_gb=60 labels=[self-hosted, macOS, ARM64, axmc] volumes=[] diagnostics=false diagnostic_directory=none raw_records=false token_path=none"
+    ],
+    "lacks": []
+  },
   "accepted/macos-minimal.toml": {
     "profile": "axmc",
     "outcome": "accept",
@@ -329,11 +343,11 @@
     "contains": [],
     "lacks": []
   },
-  "rejected/macos-scale-set.toml": {
+  "rejected/macos-native-scale-set.toml": {
     "profile": "axmc",
     "outcome": "reject",
     "problems": [
-      "line 15: pool[0].scale_set: must be absent on macOS; on-demand pools are not supported yet"
+      "line 17: pool[0].scale_set: must be absent on a macOS pool; only a Linux pool can be on-demand"
     ],
     "contains": [],
     "lacks": []

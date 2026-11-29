@@ -56,7 +56,8 @@ need CRLF build it from the stored text.
   the same owner (accepted with the default `routing_label`, rejected when its labels
   include the scale-set name, in both pool orders and ignoring case, at the
   `labels` of a later organisation pool and at the `scale_set` of a later on-demand
-  pool), the Mac rejection, and the order and
+  pool), the Mac's acceptance of `scale_set` on a Linux pool and its rejection on a
+  macOS pool, and the order and
   lines of the problems, including
   a pool's `scale_set` problem before its `labels` problem and a pool whose
   `scale_set` is rejected joining the label collisions as an always-on pool. Each

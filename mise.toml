@@ -367,8 +367,8 @@ description = "Run the Amp quality-hooks plugin's smoke test with Node's test ru
 run = "node --test .amp/tests/quality-hooks.test.ts"
 
 [tasks."check:claude"]
-description = "Test the registered Claude SessionStart commands in a disposable checkout"
-run = "node --test .claude/tests/session-start.test.mjs"
+description = "Test the registered Claude SessionStart commands in disposable checkouts and the check-before-stop hook in a scratch repository, and that every example hook command quotes its $CLAUDE_PROJECT_DIR path"
+run = "node --test .claude/tests/session-start.test.mjs .claude/tests/check-hook.test.mjs"
 
 [tasks."check:skills"]
 description = "Check that skills-lock.json and .claude/skills/ list the same skills"
@@ -427,7 +427,7 @@ description = "Run the release shape check against altered copies of the workflo
 run = "bash .github/scripts/tests/test-release-shape.sh"
 
 [tasks.check]
-description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin and Claude SessionStart tests, release script tests, release shape check and its test, assemble test, head-reader tests, installer version, WiX fetch and CPU smoke removal tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
+description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin, Claude SessionStart and check-before-stop hook tests, release script tests, release shape check and its test, assemble test, head-reader tests, installer version, WiX fetch and CPU smoke removal tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
 depends = [
   "format:check",
   "lint",

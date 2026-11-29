@@ -42,13 +42,14 @@ the hook runs before relying on it.
 
 ## The Claude Code Quality Hooks
 
-Format-on-edit and check-before-stop are **opt-in**. They live in
-[`.claude/settings.local-example.json`](../../.claude/settings.local-example.json),
-which the session-start hook copies to the gitignored `settings.local.json` in a
-cloud session; Claude Code hot-reloads them for that session. A local session
-skips the hook entirely, so opting in there stays a manual copy.
+Format-on-edit and check-before-stop live in
+[`.claude/settings.example.json`](../../.claude/settings.example.json), beside
+the SessionStart commands. They run wherever the checkout holds the copy that
+Claude Code reads; [The Settings File](./session-setup.md#the-settings-file)
+says where that is and how to make the copy. A session without the copy runs
+neither.
 
-The example's `permissions.allow` entries cover only
+The `permissions.allow` entries in the same example cover only
 `mcp__claude-code-remote__subscribe_pr_activity` and
 `mcp__claude-code-remote__unsubscribe_pr_activity`. They spare a permission
 prompt when a Claude Code Remote session subscribes to its own pull request
@@ -78,14 +79,30 @@ is purely mechanical:
   which link to fix, which word to choose, which quoting to apply.
   [`check.sh`](../../.claude/hooks/check.sh) runs `mise run check` on `Stop` for
   a session that has uncommitted changes or commits ahead of its upstream, falling
-  back to `origin/HEAD` and then `origin/main` when there is no usable upstream.
-  When none of those resolves, it cannot tell what changed, so it runs the check.
+  back, when there is no usable upstream, to the default branch the reminder
+  resolves: `origin/HEAD`, then `origin/main`, then `origin/master`. When none
+  of those resolves, it cannot tell what changed, so it runs the check.
   It blocks completion with the tail of the output when the check fails.
 
 The hook decides from the checkout's Git state, not from what the session edited,
 and it does not fetch refs. After a push that sets the upstream, the checkout is
-clean and nothing is ahead of it, so the hook exits without running the check;
-it cannot see a loop that stopped before the draft pull request. The What
-Catches a Loop Stopped Mid-Flight section of
+clean and nothing is ahead of it, so the hook skips the check. The hook prints a
+non-blocking reminder, through `systemMessage`, whenever it skips the check, the
+check passes, or `mise` is absent, but only when the current branch is not the
+default branch, has an upstream, has at least one commit beyond the default
+branch, and has no unpushed commit. It prints none after a failing check. The hook cannot
+query GitHub for an open pull request, so the reminder is conditional: it says
+the change loop is incomplete if no pull request with a post-push review exists.
+Claude Code shows the message to the human; whether the agent receives it is
+unverified. The What Catches a Loop Stopped Mid-Flight section of
 [Development Workflow](./change-delivery.md#what-catches-a-loop-stopped-mid-flight) states what that leaves
-uncovered.
+uncovered. [`check-hook.test.mjs`](../../.claude/tests/check-hook.test.mjs) runs
+under `mise run check:claude` against a stand-in `mise`. It covers the reminder
+after a skipped check, after a passing check, with `mise` absent, and with no
+`origin/HEAD` where the default branch falls back to `origin/main` or
+`origin/master`. It covers change detection on a clean branch with no upstream
+and no `origin/HEAD`: the check does not run when nothing is beyond
+`origin/master`, and it runs when no default branch resolves. It also covers the
+cases where the hook prints no reminder: the default branch, a branch with no
+upstream, a branch with no commits beyond the default branch, a branch with an
+unpushed commit, a failing check, and no resolvable default branch.
