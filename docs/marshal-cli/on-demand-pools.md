@@ -6,29 +6,36 @@ description: "How does an on-demand pool listen for GitHub demand, start runners
 
 # On-demand pools
 
-A Windows resident-agent pool with `scale_set` waits for GitHub demand instead of
-keeping every slot registered. Workflows in the pool's repository target it with
+A resident-agent pool with `scale_set` waits for GitHub demand instead of
+keeping every slot registered. It is a Windows pool, or a Linux pool on the Mac.
+Workflows in the pool's repository target it with
 `runs-on: <scale-set name>`. With no offered or assigned demand and no running job,
-successful cleanup leaves no registered runner and no job container. There is no
-warm-runner or minimum-idle setting. The pool retains its per-container CPU and
-memory limits, and `runners` caps concurrent starting and running runners; Windows
-gains no host budget or dynamic lending of idle capacity. Pools without the key,
-including Mac Linux and native macOS pools, keep their always-on behavior. The
+successful cleanup leaves no registered runner and no job container or VM. There is no
+warm-runner or minimum-idle setting. The pool retains its per-runner CPU and
+memory limits, and `runners` caps concurrent starting and running runners.
+Windows gains no host budget or dynamic lending of idle capacity. The Mac checks
+the sum of every pool's full `runners` capacity against its budget, so an idle
+on-demand pool still counts in full. A native macOS pool (`os = "macos"`) cannot
+be on-demand: `scale_set` there is a configuration error at `pool[i].scale_set`.
+Pools without the key, including native macOS pools, keep their always-on
+behavior. The
 [TOML configuration](./toml-configuration.md#schema-version-1) owns the `scale_set`
 key and its validation rules, and the
 [configuration editing protocol](./config-protocol.md#editing-the-configuration) owns
 how a client edits it. The operator's steps are in
-[Configure Windows runner pools](../runner-hosts/windows-pools.md#on-demand-pools-in-the-resident-agent).
+[Configure Windows runner pools](../runner-hosts/windows-pools.md#on-demand-pools-in-the-resident-agent)
+and
+[Configure Mac runner pools](../runner-hosts/mac-pools.md#on-demand-pools-in-the-resident-agent).
 
-This is the Windows/Docker implementation contract, not a report of live product
-validation. Native-Windows job delivery, stop/restart, crash recovery, timing and
-the app's added states still need their product verification. The earlier protocol
-probe is feasibility evidence only; WSL is not native-Windows evidence. Mac
-on-demand support is not included. Its separate pull request starts only after the
-Windows pull request merges, its M2 prerequisite being met by merged pull
-request #118, as the maintainer decided on
-[#72](https://github.com/axross/runners/issues/72#issuecomment-7000962487); its
-scope is Tart Linux, not native macOS on-demand pools.
+This is the implementation contract, not a report of live product validation.
+Native-Windows and Mac job delivery, stop/restart, crash recovery, timing and the
+app's added states still need their product verification, which the final
+integrated verification of the overhaul records. The earlier protocol probe is
+feasibility evidence only; WSL is not native-Windows evidence. A Mac on-demand pool
+runs each runner in a Tart Linux VM of its configured pool and slot; its VM boots
+more slowly than a container, so the requeue window that
+[Listening and Admission](#listening-and-admission) describes for assigned work
+beyond the cap matters more there.
 
 ## Listening and Admission
 
@@ -48,7 +55,8 @@ Each new or recreated session's initial statistics supply demand before the firs
 poll. The listener uses GitHub's assigned-job count rather than counting job
 events. It acquires `JobAvailable` offers only up to free capacity and also accepts
 `JobAssigned` demand. Each admitted slot obtains a scale-set JIT configuration and
-runs one ephemeral runner in a Docker container. Slot completion and retry timers
+runs one ephemeral runner in a Docker container, or in a Tart Linux VM on the
+Mac. Slot completion and retry timers
 continue reconciliation even when no new event arrives. A `202` poll keeps the
 last statistics, not zero demand. Overflow offers retain their request IDs and
 remain unacknowledged until acquired as capacity frees or confirmed no longer
