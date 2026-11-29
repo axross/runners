@@ -119,12 +119,19 @@ named and used.
 
 Residual risks, accepted on a single-user host:
 
-- A same-user client can create store entries for any well-formed key, one token of
-  at most 1280 units each, and the agent never removes one it did not hear of. The
-  agent's in-memory record of which keys have a token also gains an entry for each
-  new name a request names, until the next configuration read replaces it; each key
-  is bounded by its form, `owner/name` for a repository or a login for an
-  organization.
+- A same-user client can create store entries for any well-formed key, one token of at
+  most 1280 units each, and the agent never removes one it did not hear of. The
+  agent's in-memory record of which keys have a token also gains an entry for each new
+  name a request names, until the next configuration read replaces it; each key is
+  bounded by its form, `owner/name` for a repository or a login for an organization.
+  The agent also keeps, for the life of the process, a record of what it has learned
+  about each key for its [re-reads](../marshal-cli/token-store.md#re-reading-a-miss),
+  and a configuration read does not replace it as it does the record above. A save or
+  a removal the store accepts adds an entry for the key it names, as does an admission
+  or a presence read of a configured key. Apart from a failed save, which drops its
+  key's entry, only the end of the process clears the record. Each entry is bounded by
+  its key's form and holds one of two states, but the number of entries is not
+  bounded.
 - Another process of the same user that connects to the channel can set or remove
   a token, stop the runners or quit the agent, as it can for `start`'s
   commands.
