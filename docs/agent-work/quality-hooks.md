@@ -79,8 +79,9 @@ is purely mechanical:
   which link to fix, which word to choose, which quoting to apply.
   [`check.sh`](../../.claude/hooks/check.sh) runs `mise run check` on `Stop` for
   a session that has uncommitted changes or commits ahead of its upstream, falling
-  back to `origin/HEAD` and then `origin/main` when there is no usable upstream.
-  When none of those resolves, it cannot tell what changed, so it runs the check.
+  back, when there is no usable upstream, to the default branch the reminder
+  resolves: `origin/HEAD`, then `origin/main`, then `origin/master`. When none
+  of those resolves, it cannot tell what changed, so it runs the check.
   It blocks completion with the tail of the output when the check fails.
 
 The hook decides from the checkout's Git state, not from what the session edited,
@@ -99,7 +100,9 @@ uncovered. [`check-hook.test.mjs`](../../.claude/tests/check-hook.test.mjs) runs
 under `mise run check:claude` against a stand-in `mise`. It covers the reminder
 after a skipped check, after a passing check, with `mise` absent, and with no
 `origin/HEAD` where the default branch falls back to `origin/main` or
-`origin/master`, and the cases where the hook prints no reminder: the default
-branch, a branch with no upstream, a branch with no commits beyond the default
-branch, a branch with an unpushed commit, a failing check, and no resolvable
-default branch.
+`origin/master`, the change detection with no upstream, where a clean branch
+with no commits beyond `origin/master` runs no check and, with no resolvable
+default branch, the check runs, and the cases where the hook prints no
+reminder: the default branch, a branch with no upstream, a branch with no
+commits beyond the default branch, a branch with an unpushed commit, a failing
+check, and no resolvable default branch.

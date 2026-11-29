@@ -57,8 +57,7 @@ changed() {
   # --verify --quiet keeps a stale upstream from printing the literal '@{upstream}'.
   local baseline
   baseline="$(git rev-parse --verify --quiet --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)"
-  [ -n "$baseline" ] || baseline="$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || true)"
-  [ -n "$baseline" ] || baseline="origin/main"
+  [ -n "$baseline" ] || baseline="$(default_branch || true)"
   # no baseline resolves: run the check rather than skip it.
   git rev-parse --verify --quiet "$baseline^{commit}" >/dev/null || return 0
   if [ -n "$(git diff --name-only "$baseline...HEAD" 2>/dev/null)" ]; then

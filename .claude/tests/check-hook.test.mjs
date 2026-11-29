@@ -183,6 +183,20 @@ test("with no resolvable default branch the hook is silent", (t) => {
   assertSilent(fixture.run());
 });
 
+test("with no upstream and no origin/HEAD, a clean branch with no commits beyond origin/master runs no check", (t) => {
+  const fixture = setup(t, { setHead: false, base: "master" });
+  fixture.git("switch", "-q", "-c", "topic");
+  assertSilent(fixture.run());
+  assert.ok(!fixture.ran(), "nothing changed beyond origin/master");
+});
+
+test("with no upstream and no resolvable default branch, the check runs", (t) => {
+  const fixture = setup(t, { setHead: false, base: "trunk" });
+  fixture.git("switch", "-q", "-c", "topic");
+  assertSilent(fixture.run());
+  assert.ok(fixture.ran(), "no baseline resolves, so what changed is unknown");
+});
+
 test("the default branch is silent", (t) => {
   const fixture = setup(t);
   assertSilent(fixture.run());
