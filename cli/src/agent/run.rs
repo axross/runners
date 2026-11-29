@@ -447,7 +447,8 @@ impl<'a, K, R, M> Resident<'a, (), K, R, (), M> {
 /// runs `resident` on the host's profile: Docker and the embedded definition on
 /// axpc, with the monitor `resident` has, and on axmc Tart, with the golden VM as the
 /// image `Build` makes and M1's monitor of the Mac's sleep and network, which holds the
-/// Mac awake while runners run and holds new job VMs while the network changes.
+/// Mac awake while runners run and `keep_awake` is on, and holds new job VMs while the
+/// network changes.
 async fn run_on_host<K: Clock, R: Registrar, M: Monitor>(
     host: Host,
     resident: Resident<'_, (), K, R, (), M>,
@@ -492,7 +493,8 @@ async fn run_on_host<K: Clock, R: Registrar, M: Monitor>(
             .with_network_gate(gate.clone());
             let signals = Signals::from_environment();
             let cadence = Cadence::for_source(signals.is_scripted());
-            let monitor = SignalMonitor::new(signals, &SystemClock, &*log, gate, cadence);
+            let monitor = SignalMonitor::new(signals, &SystemClock, &*log, gate, cadence)
+                .with_settings(resident.in_effect);
             let builder = GoldenImageBuilder {
                 tart,
                 launcher,

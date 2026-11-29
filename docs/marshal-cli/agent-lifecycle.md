@@ -8,19 +8,23 @@ description: "Which lifecycle settings and drain conditions govern stopping, res
 
 ## The Agent's Signals
 
-On axpc the agent acts on the five `[lifecycle]` settings of
-[The Agent's Configuration](./resident-agent.md#the-agents-configuration). A key that is absent, or the
-whole table, takes its Windows default, and so does every key while the agent runs on
-a `config.json` its migration could not replace; the snapshot marks such a setting
-`defaulted`. On macOS nothing acts on them until M4.
+The agent acts on the five `[lifecycle]` settings of
+[The Agent's Configuration](./resident-agent.md#the-agents-configuration) on axpc and
+on axmc. A key that is absent, or the whole table, takes its default, which is the
+same on both (M4, [#90](https://github.com/axross/runners/issues/90)), and so does
+every key while the agent runs on a `config.json` its migration could not replace; the
+snapshot marks such a setting `defaulted`. On axmc the agent keeps no sign-in item,
+since the app keeps the login item, and `stop_on_network_change` is accepted and
+written but has no effect: a change of the primary network always stops every runner
+there.
 
-| Setting                   | When on                                                                                                                    | Windows default |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `start_at_login`          | The agent keeps the sign-in item registered, so the app starts at sign-in with `--sign-in`; off, it removes the item       | off             |
-| `start_runners_on_launch` | `launch` starts the runners; off, `launch` leaves the agent stopped by you, with the banner's "not started at launch" line | on              |
-| `keep_awake`              | Windows is kept from idle sleep while the agent is `running`, `resuming`, `building` or `stopping`                         | on              |
-| `stop_on_network_change`  | A change of the primary network stops every runner with `network_changed`                                                  | on              |
-| `resume_after_stop`       | After a sleep or network-change stop, the agent starts the runners again once it is back on the recorded network           | off             |
+| Setting                   | When on                                                                                                                                                                    | Default |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `start_at_login`          | On axpc the agent keeps the sign-in item registered, so the app starts at sign-in with `--sign-in`; off, it removes the item. On axmc the app keeps its login item instead | off     |
+| `start_runners_on_launch` | `launch` starts the runners; off, `launch` leaves the agent stopped by you, with the banner's "not started at launch" line                                                 | on      |
+| `keep_awake`              | The computer is kept from idle sleep while the agent is `running`, `resuming`, `building` or `stopping`                                                                    | on      |
+| `stop_on_network_change`  | A change of the primary network stops every runner with `network_changed`                                                                                                  | on      |
+| `resume_after_stop`       | After a sleep or network-change stop, the agent starts the runners again once it is back on the recorded network                                                           | off     |
 
 A sleep stops every runner whatever the settings say.
 
@@ -46,17 +50,21 @@ update only from `running`, so an update never undoes a signal stop.
 On Windows, `agent::run` gives the agent `WindowsMonitor` (`windows_host::monitor`)
 on `WindowsSignals` (`windows_host::signals`). On the axmc profile it gives M1's
 `SignalMonitor` (`macos::monitor`), the monitor `start` uses there, sharing its
-network gate with the Tart backend: until M4 it reads no setting, so the Mac is kept
-awake while the agent is `running`, `resuming`, `building` or `stopping`, a sleep or a
-change of the primary network stops every runner with `slept` or `network_changed`,
-and nothing resumes on its own. Elsewhere it gives `NoMonitor`. On every profile the
+network gate with the Tart backend, with the settings in effect through
+`with_settings`: with `keep_awake` on the Mac is kept awake while the agent is
+`running`, `resuming`, `building` or `stopping`, a sleep or a change of the primary
+network stops every runner with `slept` or `network_changed` whatever the settings
+say, and the resume below reads the network through the monitor. Elsewhere it gives
+`NoMonitor`. On every profile the
 agent's stops reserve the backend's release budget as `start`'s do, so a stop on Tart
 has the time to delete its job VMs.
 
 `WindowsMonitor` reads the settings in effect, which the agent sets from each
 configuration it reads into `lifecycle_settings::Current`, at every tick, so a
 change takes effect within a second. The agent reads a configuration at its start,
-at each `start_all` and at each applied `config_edit` or `config_reload`:
+at each `start_all` and at each applied `config_edit` or `config_reload`.
+`WindowsMonitor` keeps the hold's state and the recorded network in
+`instance::monitor_state::MonitorState`, as `SignalMonitor` does. Its signals:
 
 | Signal          | What it reads                                                                                                                                                           | Gated by                                                                                       |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -74,22 +82,21 @@ does not edit (`config_file_form`, such as `lifecycle = { … }` over several li
 and while no valid configuration was read (`config_unusable`); it is `busy` while an
 edit applies, and while a running agent checks the new image of a `config_edit` or
 `config_reload` (a check that names one included), so that a reload cannot put out of
-effect a setting saved during the wait. On axmc it is `refused`; the settings there
-are M4's.
+effect a setting saved during the wait.
 
 An applied `config_edit` or `config_reload`, written on a stopped agent or applied
 on a running one, also puts the `[lifecycle]` of the file it made the configuration in
 use in effect, as `start_all` does and with the same effects: the snapshot's
-`lifecycle` part shows the file's values, the keep-awake hold, the network stop and
-the resume follow them, the sign-in item follows `start_at_login`, and a waiting
-resume ends when `resume_after_stop` is now off. A check changes no setting in effect
-and no resume, and a refused or failed `config_edit` or `config_reload` leaves the
-settings as they were. On axmc no setting changes.
+`lifecycle` part shows the file's values, the keep-awake hold and the resume follow
+them, the network stop follows them on Windows, the sign-in item follows
+`start_at_login` on Windows, and a waiting resume ends when `resume_after_stop` is now
+off. A check changes no setting in effect and no resume, and a refused or failed
+`config_edit` or `config_reload` leaves the settings as they were.
 
-The snapshot's `lifecycle` part, present while settings are in effect on axpc, holds
+The snapshot's `lifecycle` part, present while settings are in effect, holds
 each setting's `on` and `defaulted`, the sign-in item (`registered`,
 `not_registered`, `turned_off` in Windows' Startup apps, or `failed` with
-`sign_in_error`), `keep_awake` (`held`, `released`, `warning` with its text, also
+`sign_in_error`; absent on axmc), `keep_awake` (`held`, `released`, `warning` with its text, also
 while the program supplied no request, or `off`), and after a signal stop with
 `resume_after_stop` on, `resume` (`waiting`, or `no_gateway`) with `resume_cause`,
 the stop's code. The agent keeps the sign-in item, the current user's Run key value

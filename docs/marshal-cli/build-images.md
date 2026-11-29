@@ -197,10 +197,11 @@ killed, or crashes, leaves its build VM to the shim, which stops and deletes it 
 15 s. A shim that is killed too leaves it to the next `build`, which deletes every build
 VM by name form.
 
-**Keep-awake.** `build` holds no keep-awake and ignores the sleep and network signals,
-which only a running instance reacts to. A Mac that sleeps during a build stops the VM's
-work, and the build fails or is stopped; the host document tells the operator to keep
-the Mac awake.
+**Keep-awake.** The foreground `build` holds no keep-awake and ignores the sleep and
+network signals, which only a running instance reacts to; the resident agent's build
+holds it while `keep_awake` is on. A Mac that sleeps during a build that does not hold
+it stops the VM's work, and the build fails or is stopped; the host document tells the
+operator to keep the Mac awake.
 
 **Windows.** `build --profile axmc` on Windows exits 1 before the lock, the
 configuration and any engine, with `error: the axmc profile runs only on macOS`. The
