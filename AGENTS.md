@@ -34,8 +34,9 @@
   written.
   [GitHub Operation](./.claude/skills/github-operation/references/identity-and-targets.md#attribute-comments-without-inventing-a-bot)
   owns how an agent comment is marked and recognized.
-- Never push to the default branch. Work on a branch named `issue-<N>-…` or
-  `noissue-…` under
+- This repository's default branch is `main`, which agents never push to
+  ([Delivery Defaults](./.claude/skills/loop-engineering/references/phase-progression.md#delivery-defaults)).
+  Work on a branch named `issue-<N>-…` or `noissue-…` under
   [Branches and Merging](./docs/agent-work/branches.md#branches-and-merging) as
   adopted on the default branch, not an unmerged amendment, and leave merging to
   the maintainer, `@axross`.
@@ -100,11 +101,14 @@ prompt.
 
 This agreement is also the maintainer's standing request that agents delegate
 investigation, implementation, and the plan and pre-push reviews to the
-subagents in `.claude/agents/`, qualified under
+subagents in `.claude/agents/`, as
+[Loop Engineering's delegation matrix](./.claude/skills/loop-engineering/references/subagent-delegation.md#delegation-matrix)
+sets out and qualified under
 [Agent sessions](./docs/agent-work/delegate.md#subagents), wherever the host
 permits; a host that requires the request explicitly obtains it as that host's
-entry file states. A run records a role that is unavailable or refused. The
-post-push review follows its host's route and is not delegated.
+entry file states. The matrix grants no authorization. A run records a role that
+is unavailable or refused. The post-push review follows its host's route and is
+not delegated.
 
 ## Host and delivery routing
 
