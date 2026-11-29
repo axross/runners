@@ -822,6 +822,7 @@ mod tests {
             board: &board,
             retained: &retained,
             tokens: &tokens,
+            listeners: &BTreeMap::new(),
             left: &[],
             now,
         }

@@ -159,7 +159,7 @@ fn tainted(value: &mut Value, word: &str) {
     }
 }
 
-const FIXTURES: [&str; 41] = [
+const FIXTURES: [&str; 42] = [
     "all_up",
     "build_cancelled",
     "build_failed",
