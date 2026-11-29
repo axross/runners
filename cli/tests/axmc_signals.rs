@@ -24,7 +24,7 @@ use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::agent::wire::UpdateEnding;
 use serde_json::json;
 
-use support::agent::Conn;
+use support::agent::{AgentProcess, Conn};
 use support::axmc::{
     MacHost, OTHER_WIFI_NETWORK, RUNNING_WITHIN, VPN_NETWORK, WIFI_NETWORK, github, linux, running,
     running_jobs,
@@ -353,6 +353,20 @@ async fn set(conn: &Conn, key: &str, value: bool) {
         .unwrap();
 }
 
+/// lets ten network checks pass, which is a second at the scripted source's cadence,
+/// and expects the instance to have stayed stopped through them.
+async fn stays_stopped(conn: &Conn) {
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(conn.status().await.agent.state, "stopped");
+}
+
+/// quits the agent and expects it to end with exit code 0.
+async fn quits_cleanly(conn: &Conn, agent: AgentProcess) {
+    conn.ok("quit").await;
+    let (code, stderr) = agent.finish(Duration::from_secs(30)).await;
+    assert_eq!(code, Some(0), "{stderr}");
+}
+
 /// a sleep while the Mac moves to another network, which stops the runners for the
 /// sleep, so a resume waits for the network they ran on.
 async fn sleep_onto_another_network(host: &MacHost, conn: &Conn) -> Snapshot {
@@ -384,9 +398,7 @@ async fn on_axmc_a_network_change_stops_whatever_the_setting_says_and_resume_wai
     assert_eq!(reason.message, changed("en0", "en0"));
     assert_eq!(resume_of(&stopped), waiting_after("network_changed"));
     assert_no_job_vm(&host);
-    // ten checks on the other network leave the runners stopped
-    std::thread::sleep(Duration::from_secs(1));
-    assert_eq!(conn.status().await.agent.state, "stopped");
+    stays_stopped(&conn).await;
 
     host.set_network(WIFI_NETWORK);
     let running = conn.until_state("running").await;
@@ -399,9 +411,7 @@ async fn on_axmc_a_network_change_stops_whatever_the_setting_says_and_resume_wai
     conn.until_state("running").await;
     conn.until_runner_runs().await;
 
-    conn.ok("quit").await;
-    let (code, stderr) = agent.finish(Duration::from_secs(30)).await;
-    assert_eq!(code, Some(0), "{stderr}");
+    quits_cleanly(&conn, agent).await;
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -420,8 +430,7 @@ async fn on_axmc_stop_all_and_turning_resume_off_cancel_a_waiting_resume() {
     assert_eq!(snapshot.agent.reason.as_ref().unwrap().code, "by_you");
     assert_eq!(resume_of(&snapshot), (None, None));
     host.set_network(WIFI_NETWORK);
-    std::thread::sleep(Duration::from_secs(1));
-    assert_eq!(conn.status().await.agent.state, "stopped");
+    stays_stopped(&conn).await;
 
     conn.ok("start_all").await;
     conn.until_runner_runs().await;
@@ -435,9 +444,7 @@ async fn on_axmc_stop_all_and_turning_resume_off_cancel_a_waiting_resume() {
     assert_eq!(snapshot.agent.reason.as_ref().unwrap().code, "slept");
     assert_eq!(resume_of(&snapshot), (None, None));
 
-    conn.ok("quit").await;
-    let (code, stderr) = agent.finish(Duration::from_secs(30)).await;
-    assert_eq!(code, Some(0), "{stderr}");
+    quits_cleanly(&conn, agent).await;
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -457,12 +464,9 @@ async fn on_axmc_a_network_without_the_routers_hardware_address_arms_no_resume()
         resume_of(&stopped),
         (Some("no_gateway".into()), Some("slept".into()))
     );
-    std::thread::sleep(Duration::from_secs(1));
-    assert_eq!(conn.status().await.agent.state, "stopped");
+    stays_stopped(&conn).await;
 
-    conn.ok("quit").await;
-    let (code, stderr) = agent.finish(Duration::from_secs(30)).await;
-    assert_eq!(code, Some(0), "{stderr}");
+    quits_cleanly(&conn, agent).await;
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -486,9 +490,7 @@ async fn on_axmc_a_hardware_address_first_read_after_the_runners_started_still_a
     conn.until_state("running").await;
     conn.until_runner_runs().await;
 
-    conn.ok("quit").await;
-    let (code, stderr) = agent.finish(Duration::from_secs(30)).await;
-    assert_eq!(code, Some(0), "{stderr}");
+    quits_cleanly(&conn, agent).await;
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -522,12 +524,9 @@ async fn on_axmc_the_sixth_signal_stop_within_an_hour_stops_with_resumed_too_oft
     let reason = stopped.agent.reason.clone().unwrap();
     assert!(reason.message.starts_with(SLEPT), "{}", reason.message);
     assert_eq!(resume_of(&stopped), (None, None));
-    std::thread::sleep(Duration::from_secs(1));
-    assert_eq!(conn.status().await.agent.state, "stopped");
+    stays_stopped(&conn).await;
 
-    conn.ok("quit").await;
-    let (code, stderr) = agent.finish(Duration::from_secs(30)).await;
-    assert_eq!(code, Some(0), "{stderr}");
+    quits_cleanly(&conn, agent).await;
 }
 
 #[tokio::test(flavor = "current_thread")]
