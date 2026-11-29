@@ -266,8 +266,8 @@ record a change to either workflow, to the build call in
   [Temporary CLI Recovery](#temporary-cli-recovery) describes. `jdx/mise-action` was rejected for
   Node here: by default it caches, installs every mise tool, and receives the job
   token. W4's staged `update-tool` job and the `update-feed` job of
-  `merge-checks.yaml` run `v5.0.0` (`9149ea85001c7435d5a66bb127d6a1b6227cb0a5`), not the
-  recovery build's pin, only to install `cargo-deny`, with `install_args: cargo-deny` and
+  `merge-checks.yaml` run `v5.4.0` (`3277a0f272901982804abc53abd93520db809be4`), only to
+  install `cargo-deny`, with `install_args: cargo-deny` and
   `cache: false`. The job token the action receives there is the job's `contents: read` token,
   and neither job holds the Environment or a secret. Once the staged `update-tool` moves
   into `release.yaml`, it is the one job those two workflows declare that uses a
