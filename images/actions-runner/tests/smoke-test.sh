@@ -54,7 +54,8 @@ git --version
 command -v namei
 namei -l /usr/bin/gh
 id -nG runner | tr ' ' '\n' | grep -Fx sudo
-sudo -n true
+sudo -n true < /dev/null
+sudo -n test ! -e /root/.config/gh < /dev/null
 COMMON
 
 smoke_without_android() {
