@@ -57,9 +57,14 @@ socket, but an image of contract 1 is mismatched, so axpc needs one image build
 after the release that carries contract 2. The golden VM's name records the contract,
 so a golden VM built for contract 1 is mismatched the same way.
 Contract 3 adds what a job on a Linux pool may call without installing it: the GitHub CLI
-(`gh`), a `gh` package at one pinned release whose `/usr/bin/gh` root owns; `git`, which
-that package needs; `namei`; and passwordless `sudo` for `runner`, a rule of the base
-image that the image's smoke test checks and the Dockerfile does not extend. The run
+(`gh`), a `gh` package at one pinned release whose `/usr/bin/gh` is a regular file that
+root owns and neither group nor others can write, under directories (`/`, `/usr`,
+`/usr/bin`) with the same ownership; `git`, which that package needs; `namei`, for
+checking that ownership; and passwordless `sudo` for `runner`, a rule of the base image
+that the image's smoke test checks and the Dockerfile does not extend. `sudo` can change
+all of it, so the ownership holds against an unprivileged job step, not against the
+job's own root, and a step that puts its own directory ahead of `/usr/bin` on `PATH`
+can shadow `gh`. The run
 arguments are unchanged, so contract 3 is approved under contract 2's fingerprint, but an
 image of contract 2 is mismatched: every host builds its image once after the release that
 carries contract 3, and axmc builds its golden VM again. Until that build, the host

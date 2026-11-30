@@ -130,14 +130,9 @@ package set differs by exactly `gh`. It then removes the download and itself, an
 unless `/usr/bin/gh` reports the pinned version and belongs to the `gh` package. It
 configures no authentication: a job supplies its own token.
 
-`/usr/bin/gh` is a regular file, and it and `/`, `/usr` and `/usr/bin` are owned by
-root and writable by neither group nor others. `runner` keeps the base image's
-passwordless `sudo`, which can change them, and a job step that puts its own directory
-ahead of `/usr/bin` on `PATH` can shadow `gh`. The Dockerfile adds no sudo rule and
-changes no group. The smoke test also checks that `git` and `namei` are present, that
-`runner` is in the `sudo` group and that `sudo -n true` succeeds, because contract 3
-makes them part of what a job may rely on; a base image bump that drops one fails
-there.
+[CLI](../../docs/marshal-cli/runner-images.md#the-image-contract) says who owns
+`/usr/bin/gh`, what `sudo` can still change, and why contract 3 relies on it; the
+smoke test below checks it. The Dockerfile adds no sudo rule and changes no group.
 
 To refresh the pin, change the version and both hashes together, under the maintainer's
 review:
@@ -149,8 +144,10 @@ review:
 2. Download both `.deb` assets,
    `https://github.com/cli/cli/releases/download/v<version>/gh_<version>_linux_<arch>.deb`,
    and compute their SHA-256.
-3. Check each value against the release's checksum file and against the `SHA256` of the
-   same package in the `Packages` index. The index counts only after
+3. Check each value against the release's checksum file,
+   `https://github.com/cli/cli/releases/download/v<version>/gh_<version>_checksums.txt`,
+   and against the `SHA256` of the same package in the `Packages` index. The index
+   counts only after
    `https://cli.github.com/packages/dists/stable/InRelease` verifies, with a temporary
    keyring built from `https://cli.github.com/packages/githubcli-archive-keyring.gpg`,
    as signed by the key `7F38BBB59D064DBCB3D84D725612B36462313325`, and the `Packages`
@@ -396,9 +393,6 @@ before validating a consumer. Use a separate candidate tag, not the host's
 production tag, and do not mount a shared SDK/home or runner socket. Image
 rollout remains a separate operator decision.
 
-Each image build also downloads the GitHub CLI package: 15.18 MB on amd64 and
-13.80 MB on arm64, so at most 16 MB more than before it was added.
-
 Each uncached rebuild of the image downloads both archives again: together
 1,327,934,693 bytes (about 1.33 GB), containing 4,107,528,665 bytes of extracted
 file content before filesystem/layer overhead. This is a download/content
@@ -410,6 +404,9 @@ download figures are not measured job-time or CPU savings.
 The operator rebuild and image rollback
 procedure is in the Building the Runner Image section of
 [Windows Runner Host](../../docs/runner-hosts/windows-image.md#building-the-runner-image).
+
+Each image build also downloads the GitHub CLI package: 15.18 MB on amd64 or
+13.80 MB on arm64, at most 16 MB.
 
 The [initial image size/build-cost evidence](https://github.com/axross/runners/issues/13#issuecomment-5963050240)
 records the exact source/image identities, raw layer bytes, uncached timings,
