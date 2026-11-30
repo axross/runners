@@ -42,6 +42,10 @@ are pinned to an immutable identifier, and a download is verified against a
 checksum before it runs. The runner image's base is pinned the same way, to a
 version and the digest of that version's image index, resolved from the registry
 and never guessed; Dependabot's `docker` entry proposes its refreshes.
+The image's GitHub CLI is pinned to one release by the SHA-256 of each architecture's
+package, set in `images/actions-runner/install-gh.sh` only; the
+[image README](../../images/actions-runner/README.md#the-github-cli) holds the accepted
+signing key and how the pin is refreshed by hand.
 [`.agents/setup`](../../.agents/setup) verifies its mise download against a
 checksum, and [`mise.toml`](../../mise.toml) pins every tool to an exact version.
 [`mise.lock`](../../mise.lock), with the npm dependency locks it references under
