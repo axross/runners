@@ -56,6 +56,16 @@ the VM runtime mounts. The Docker runtime's arguments are unchanged and it still
 socket, but an image of contract 1 is mismatched, so axpc needs one image build
 after the release that carries contract 2. The golden VM's name records the contract,
 so a golden VM built for contract 1 is mismatched the same way.
+Contract 3 adds what a job on a Linux pool may call without installing it: the GitHub CLI
+(`gh`), a `gh` package at one pinned release whose `/usr/bin/gh` root owns; `git`, which
+that package needs; `namei`; and passwordless `sudo` for `runner`, a rule of the base
+image that the image's smoke test checks and the Dockerfile does not extend. The run
+arguments are unchanged, so contract 3 is approved under contract 2's fingerprint, but an
+image of contract 2 is mismatched: every host builds its image once after the release that
+carries contract 3, and axmc builds its golden VM again. Until that build, the host
+refuses jobs rather than run one that expects `gh` in an image without it.
+[The image README](../../images/actions-runner/README.md#the-github-cli) says how the
+release is pinned and refreshed.
 
 Unit tests in `cli/src/image/contract.rs` keep the declaration honest:
 

@@ -55,6 +55,7 @@ freshness warnings ask for it. The historical CLI runs it as
    checks its image contract label. The image build runs `sudo -n docker`, because
    the `docker` group reaches guest-agent commands only after the agent restarts.
    This needs the VM to reach the network: Docker's repository, the Ubuntu archive,
+   `github.com` and `release-assets.githubusercontent.com` for the GitHub CLI package,
    and the registries the Dockerfile pulls from, on Softnet's rules, which allow
    globally routable addresses.
 7. Writes the VM's files to its disk with `sync`, stops it, and renames it to the
