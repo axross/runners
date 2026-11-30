@@ -556,6 +556,8 @@ jobs:
           persist-credentials: false
       - name: Verify NDK Download Rejection
         run: bash images/actions-runner/tests/check-download.sh
+      - name: Verify GitHub CLI Install Refusals
+        run: bash images/actions-runner/tests/check-gh-install.sh
       # no registry login and no push, so the job holds no credential.
       - name: Build Runner Image
         run: docker build --tag actions-runner:ci images/actions-runner

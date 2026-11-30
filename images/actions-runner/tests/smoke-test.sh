@@ -4,7 +4,9 @@ set -euo pipefail
 image="${1:?Usage: bash images/actions-runner/tests/smoke-test.sh <image>}"
 test "$(docker image inspect --format '{{json (index .Config "Volumes")}}' "$image")" = null
 test "$(docker image inspect --format '{{json (index .Config "Entrypoint")}}' "$image")" = null
-docker run --rm --network none -i "$image" bash -s <<'COMMON'
+gh_version="$(sed -n 's/^gh_version=//p' "$(dirname "$0")/../install-gh.sh")"
+test -n "$gh_version"
+docker run --rm --network none --env GH_VERSION="$gh_version" -i "$image" bash -s <<'COMMON'
 set -euo pipefail
 test "$(id -un)" = runner
 test -x /home/runner/run.sh
@@ -33,6 +35,26 @@ test ! -e /etc/apt/keyrings/docker.asc
 case "$(getent group docker)" in docker:x:123:*) ;; *) exit 1 ;; esac
 id -nG | tr ' ' '\n' | grep -Fx docker
 test ! -e /var/run/docker.sock
+
+test ! -e /tmp/install-gh.sh
+test -z "$(find /tmp /var/tmp /var/cache/apt -name '*.deb' 2>/dev/null)"
+test -z "$(find /var/lib/apt/lists -type f ! -name lock 2>/dev/null)"
+test ! -e "$HOME/.config/gh"
+test "$(command -v gh)" = /usr/bin/gh
+gh --version | grep -F "gh version $GH_VERSION "
+test "$(dpkg-query --show --showformat='${Version}' gh)" = "$GH_VERSION"
+test "$(dpkg-query --search /usr/bin/gh)" = 'gh: /usr/bin/gh'
+test -f /usr/bin/gh
+test ! -L /usr/bin/gh
+for path in / /usr /usr/bin /usr/bin/gh; do
+  test "$(stat --format %u "$path")" = 0
+  test $(( 8#$(stat --format %a "$path") & 8#022 )) = 0
+done
+git --version
+command -v namei
+namei -l /usr/bin/gh
+id -nG runner | tr ' ' '\n' | grep -Fx sudo
+sudo -n true
 COMMON
 
 smoke_without_android() {
