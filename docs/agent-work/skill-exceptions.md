@@ -135,7 +135,9 @@ instructions. The installed files concerned are:
 `loop-engineering` with computed hash
 `f3defaa572daf89829d686fde2b31370e6b4083c108c4070e5afa608d7b61a42`.
 
-<!-- upstream comparison pending -->
+On 2026-11-29 (PST) the three installed files were byte-identical to `skills/`
+in `axross/skills` at that commit and at its default branch head
+`b59906a79a23b0c284e7ece761c0d54fd6ae4e6d`, which had not changed them.
 
 This project handles the case in the Request rule of
 [Request and verify the Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code).
@@ -145,7 +147,9 @@ which [What a Claude CI round reads](./claude-ci-review.md#what-a-claude-ci-roun
 describes, and on the review gate when a round does not. The installed skills are
 left as they are.
 
-**Upstream status:** pending; the run records the outcome before pull request creation.
+**Upstream status:** filed as
+[axross/skills#787](https://github.com/axross/skills/issues/787) on 2026-11-29
+(PST), after the maintainer approved its text; no existing issue covered it.
 
 <a id="deviation---delivery-review-and-watching-share-one-confirmation"></a>
 
