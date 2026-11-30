@@ -49,25 +49,29 @@ for argument in "$@"; do
   previous="$argument"
 done
 [[ "$STAND_IN_CURL" != fail ]] || exit 22
-printf 'corrupt download\n' > "$output"
+printf '%s\n' "$STAND_IN_PAYLOAD" > "$output"
 CURL
-cat > "$work_dir/accepting-bin/sha256sum" <<'SHA256SUM'
-#!/usr/bin/env bash
-cat > /dev/null
-SHA256SUM
-chmod +x "$work_dir/bin/"* "$work_dir/accepting-bin/"*
+chmod +x "$work_dir/bin/"*
 
-# runs a copy of the installer, which deletes itself on success, with the given
-# directory ahead of the stand-ins on PATH when there is one, and leaves its
-# status in $status and its output in $work_dir/output.
+export STAND_IN_PAYLOAD='stand-in package payload'
+payload_sha256="$(printf '%s\n' "$STAND_IN_PAYLOAD" | sha256sum | cut -d' ' -f1)"
+
+# runs a copy of the installer, which deletes itself on success, and leaves its
+# status in $status and its output in $work_dir/output. Given an architecture,
+# the copy's pinned hash for that architecture is the stand-in payload's, so the
+# real sha256sum accepts the payload there and nowhere else.
 run_installer() {
   rm -rf -- "$work_dir/case"
   mkdir -p "$work_dir/case/log"
   cp "$installer" "$work_dir/case/install-gh.sh"
+  if [[ -n "${1:-}" ]]; then
+    sed -i "s/^gh_${1}_sha256=.*/gh_${1}_sha256=$payload_sha256/" "$work_dir/case/install-gh.sh"
+    grep -qx "gh_${1}_sha256=$payload_sha256" "$work_dir/case/install-gh.sh"
+  fi
   printf 'git\nsudo\n' > "$work_dir/case/packages"
   status=0
   STAND_IN_LOG="$work_dir/case/log" STAND_IN_PACKAGES="$work_dir/case/packages" \
-    PATH="${1:+$1:}$work_dir/bin:$PATH" bash "$work_dir/case/install-gh.sh" > "$work_dir/output" 2>&1 || status=$?
+    PATH="$work_dir/bin:$PATH" bash "$work_dir/case/install-gh.sh" > "$work_dir/output" 2>&1 || status=$?
 }
 
 refused() {
@@ -79,10 +83,10 @@ refused() {
 }
 
 for architecture in amd64 arm64; do
-  export STAND_IN_ARCHITECTURE="$architecture" STAND_IN_CURL=corrupt
+  export STAND_IN_ARCHITECTURE="$architecture" STAND_IN_CURL=payload
   unset STAND_IN_NO_GIT STAND_IN_EXTRA_PACKAGE
   run_installer
-  refused "a corrupt download was accepted on $architecture."
+  refused "a download that does not match the pinned hash was accepted on $architecture."
   grep -F FAILED "$work_dir/output"
   printf '%s\n' \
     --fail --silent --show-error --location \
@@ -98,7 +102,7 @@ export STAND_IN_ARCHITECTURE=amd64 STAND_IN_CURL=fail
 run_installer
 refused "a failed download was accepted."
 
-export STAND_IN_ARCHITECTURE=armhf STAND_IN_CURL=corrupt
+export STAND_IN_ARCHITECTURE=armhf STAND_IN_CURL=payload
 run_installer
 refused "an unsupported architecture was accepted."
 grep -F armhf "$work_dir/output"
@@ -111,15 +115,27 @@ grep -F git "$work_dir/output"
 test ! -e "$work_dir/case/log/curl"
 unset STAND_IN_NO_GIT
 
-# the accepting sha256sum lets the stand-in download through, so the check
-# after the install is the one that stops this case.
+# a copy whose pinned hash for one architecture is the payload's accepts the
+# payload on that architecture, so the package-set check is the one that stops
+# the extra package, and refuses it on the other, so a swapped mapping of
+# architecture to pinned hash fails here.
 export STAND_IN_EXTRA_PACKAGE=libextra
-run_installer "$work_dir/accepting-bin"
-if [[ "$status" -eq 0 ]]; then
-  echo "The installer succeeded although it added a package other than gh." >&2
-  exit 1
-fi
-grep -F 'dpkg -i' "$work_dir/case/log/calls"
-grep -F libextra "$work_dir/output"
+for pinned in amd64 arm64; do
+  for architecture in amd64 arm64; do
+    export STAND_IN_ARCHITECTURE="$architecture"
+    run_installer "$pinned"
+    if [[ "$pinned" == "$architecture" ]]; then
+      if [[ "$status" -eq 0 ]]; then
+        echo "The installer succeeded although it added a package other than gh." >&2
+        exit 1
+      fi
+      grep -F 'dpkg -i' "$work_dir/case/log/calls"
+      grep -F libextra "$work_dir/output"
+    else
+      refused "a package matching only the $pinned hash was accepted on $architecture."
+      grep -F FAILED "$work_dir/output"
+    fi
+  done
+done
 
 echo "GitHub CLI install refusal and download checks passed."
