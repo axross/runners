@@ -107,6 +107,52 @@ the recovery limits that section states. The installed skill is left as it is.
 for an issue on `axross/skills`, so the gap is pending and a completion report
 names it.
 
+### Gap - no skill says a comment-triggered review request carries only the trigger
+
+When a hosted reviewer is started by a pull request comment, only the trigger
+phrase reaches it as an instruction. The Claude CI workflow builds its prompt
+from the pull request number and repository, never from the comment body, so
+scope, focus or questions written into the request comment arrive only as data
+the reviewer may read. No installed skill says so, and Code Review's scoping
+assumes that the request that started a review reaches the reviewer as
+instructions. The installed files concerned are:
+
+- `.claude/skills/code-review/references/scoping.md`, in Reading Surrounding
+  Context, which treats as data the comments "other than the request that started
+  the review", in Default Scope, which
+  keeps a review to the changed code "unless the request explicitly asks for a
+  broader audit", and in When the Diff Is Empty or Unclear, which has the
+  reviewer ask for a target when "no explicit target was supplied";
+- `.claude/skills/loop-engineering/references/review-workflow.md`, in Post-Push
+  Review Route, whose Claude Code override example has the driver post a
+  dedicated comment with the trigger phrase and says nothing about what else
+  such a comment can carry;
+- `.claude/skills/loop-engineering/references/post-push-review.md`, in Start and
+  Rounds and in Review Completion Evidence, which have the driver request and
+  re-request rounds without saying whether the request can narrow or direct one.
+
+`skills-lock.json` records both skills at `axross/skills` commit
+`99e6407460d4e477a1a0690e40bee8f7079acbf2`: `code-review` with computed hash
+`c1aaa35eea5a7655bc52735f61c2e2ea43067c72bb875e0bfaba1815a61fa495` and
+`loop-engineering` with computed hash
+`f3defaa572daf89829d686fde2b31370e6b4083c108c4070e5afa608d7b61a42`.
+
+On 2026-11-29 (PST) the three installed files were byte-identical to `skills/`
+in `axross/skills` at that commit and at its default branch head
+`b59906a79a23b0c284e7ece761c0d54fd6ae4e6d`, which had not changed them.
+
+This project handles the case in the Request rule of
+[Request and verify the Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code).
+Only the trigger phrase acts on a round, and a run does not use comment text to
+direct one. It relies on the reviewer's instructions to cover every changed file,
+which [What a Claude CI round reads](./claude-ci-review.md#what-a-claude-ci-round-reads)
+describes, and on the review gate when a round does not. The installed skills are
+left as they are.
+
+**Upstream status:** filed as
+[axross/skills#787](https://github.com/axross/skills/issues/787) on 2026-11-29
+(PST), after the maintainer approved its text; no existing issue covered it.
+
 <a id="deviation---delivery-review-and-watching-share-one-confirmation"></a>
 
 ### Deviation - combined plan-gate confirmation
