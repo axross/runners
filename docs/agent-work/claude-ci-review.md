@@ -43,6 +43,13 @@ Each round follows these rules:
   no Markdown heading and nowhere the sequence of two number signs and a space,
   because the workflow's `!contains(body, '## ')` gate skips a bot comment that
   contains it.
+  Only the trigger phrase acts on a round. The workflow's prompt is fixed and is
+  [never built from the comment body](../security/workflow-permissions.md#the-review-gate-admits-one-bot-identity-by-login-not-association),
+  so scope, focus or questions written into the request comment never reach the
+  reviewer as instructions. The reviewer can read the comment only as data,
+  through `gh pr view`. A run does not use comment text to direct a round. It
+  relies on the round's coverage of every changed file, below, and on the gate
+  when a round does not cover one.
 - **No overlap.** The workflow's concurrency group cancels an in-flight review
   when a new request arrives on the same pull request. A run MUST NOT post a new
   request while its previous round is pending.
@@ -116,16 +123,30 @@ There is no head-wide search, so a question across the whole head stays a long
 scan of single reads or an unchecked item. The workflow runs from the default
 branch, so a pull request that changes it does not change its own round.
 
+The reviewer's instructions require it to cover the whole change before it posts.
+It lists the changed files with `gh pr diff <number> --name-only` and reads each
+one in full through the head reader, passing the path as one quoted argument. A
+file the diff shows as deleted has no head content, so its removed lines in the
+diff are its coverage. The exception is a file the diff marks as binary, a
+lockfile named `Cargo.lock`, `package-lock.json`, `aube-lock.yaml` or
+`mise.lock`, and the generated `app/notices/THIRD-PARTY-NOTICES-*.txt` files: the
+file's hunks in the diff are enough. Such a file is covered, not unchecked.
+`check:app-lock` and `check:notices` check the lockfile and the notices.
+
 A round's report of unchecked scope sorts under
 [Review Completion Evidence](../../.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence)
 as follows:
 
 - **A head file.** Reachable when the command can read it, so a report that
   names one as unchecked is a finding about the round, not a limit of the route.
-  A path with a character outside ASCII letters, digits, `.`, `_`, `-` and `/`,
-  or over 1,024 characters, is refused, and a fork pull request's head may not
-  be served; both are unreachable through this route, and the reviewer reports
-  them as unchecked.
+  So is a report, however worded, that a changed file or part of one that the
+  command could return was left unread: the instructions ask the reviewer to say
+  so as a failure of the review, and the gate treats it as it treats a returnable
+  file named as unchecked, with one re-request and then a blocker. A path with a
+  character outside ASCII letters, digits, `.`, `_`, `-` and `/`, or over 1,024
+  characters, is refused, and a fork pull request's head may not be served; both
+  are unreachable through this route, and the reviewer reports them as
+  unchecked. A deleted file is not a head file, because the diff shows it.
 - **An earlier round's threads.** Outside required scope, unless the assignment
   asks the reviewer to read them.
 - **Material outside the repository.** Unreachable, unless a plan designates an

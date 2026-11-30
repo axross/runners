@@ -249,7 +249,9 @@ executed.
   name the same path, the copy step's repository is this one, the copy step comes
   after the checkout and before the action and sets no condition and no
   continue-on-error, so that it runs every time and a failure fails the job, and
-  the prompt keeps its two prohibitions. Like the other guards here, it catches a
+  the prompt keeps its two prohibitions and the two sentences that make the
+  reviewer cover every changed file and report an unread one as a failure of the
+  review. Like the other guards here, it catches a
   mistake and is no control against a hostile edit.
   [Check Commands](../conventions/testing.md#check-commands) says where the tests
   that run the copy step run, skip, and fail.
@@ -269,6 +271,10 @@ The residual risks are these:
   [registered deviation](../agent-work/skill-exceptions.md#deviation---the-claude-ci-review-token-is-not-bounded-to-read-access)
   records the alternative behaviour that stands in for that bound.
 - Large outputs, which the host may keep in its own files on the job's virtual
-  machine.
+  machine. The reviewer reads every changed file in full, so large outputs are
+  routine, not occasional.
+- Every changed path becomes an argument to the head reader. The pull request's
+  author chooses those paths, so the reader's argument validation and the rule
+  that head content is data carry more traffic than a review that read a few files.
 - A pull request from a fork, whose head SHA the base repository's contents
   endpoint may not serve. The reviewer reports such a file as unchecked.
