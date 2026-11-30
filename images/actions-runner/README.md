@@ -372,6 +372,9 @@ On arm64 it checks instead that the image has no Android toolchain: an empty SDK
 
 The download test rejects corrupt
 NDK input before extraction and checks that non-x64 NDK installation is skipped.
+The new tool provisioning also skips non-x64 architectures before download or
+execution, and the arm64 smoke checks that nothing of it is installed there.
+
 The GitHub CLI install check runs the shipped `install-gh.sh` against stand-in `curl`,
 `dpkg` and `dpkg-query` tools. It shows the install stopping before anything is
 installed for a corrupt download, a failed download, an unsupported architecture, named
@@ -381,8 +384,6 @@ of the build's architecture, with HTTPS-only transfers and the size, time and re
 bounds. CI runs it before the amd64 image build, with no Docker daemon needed. The
 version and ownership checks after the install, and the install itself, run only in the
 image build and the smoke test.
-The new tool provisioning also skips non-x64 architectures before download or
-execution, and the arm64 smoke checks that nothing of it is installed there.
 
 Windows Docker Desktop verification remains the maintainer's post-merge
 responsibility. The [historical Linux SDK interoperability evidence](https://github.com/axross/runners/issues/13#issuecomment-5963049851)

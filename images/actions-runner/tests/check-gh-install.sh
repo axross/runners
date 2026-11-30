@@ -7,7 +7,7 @@ test -n "$version"
 
 work_dir="$(mktemp -d)"
 trap 'rm -rf -- "$work_dir"' EXIT
-mkdir -p "$work_dir/bin" "$work_dir/accepting-bin"
+mkdir -p "$work_dir/bin"
 
 # stand-ins for the tools the installer calls; each records what it was asked
 # and takes its behavior from the STAND_IN_* variables of the case.
