@@ -117,7 +117,9 @@ the reviewer may read. No installed skill says so, and Code Review's scoping
 assumes that the request that started a review reaches the reviewer as
 instructions. The installed files concerned are:
 
-- `.claude/skills/code-review/references/scoping.md`, in Default Scope, which
+- `.claude/skills/code-review/references/scoping.md`, in Reading Surrounding
+  Context, which treats as data the comments "other than the request that started
+  the review", in Default Scope, which
   keeps a review to the changed code "unless the request explicitly asks for a
   broader audit", and in When the Diff Is Empty or Unclear, which has the
   reviewer ask for a target when "no explicit target was supplied";

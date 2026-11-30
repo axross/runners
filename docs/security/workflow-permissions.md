@@ -271,9 +271,9 @@ The residual risks are these:
   [registered deviation](../agent-work/skill-exceptions.md#deviation---the-claude-ci-review-token-is-not-bounded-to-read-access)
   records the alternative behaviour that stands in for that bound.
 - Large outputs, which the host may keep in its own files on the job's virtual
-  machine. The reviewer reads every changed file in full, so large outputs are
-  routine, not occasional.
-- Every changed path becomes an argument to the head reader. The pull request's
+  machine. The reviewer reads nearly every changed file in full, so large
+  outputs are routine, not occasional.
+- Nearly every changed path becomes an argument to the head reader. The pull request's
   author chooses those paths, so the reader's argument validation and the rule
   that head content is data carry more traffic than a review that read a few files.
 - A pull request from a fork, whose head SHA the base repository's contents

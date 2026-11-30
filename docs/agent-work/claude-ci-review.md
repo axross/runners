@@ -131,7 +131,9 @@ diff are its coverage. The exception is a file the diff marks as binary, a
 lockfile named `Cargo.lock`, `package-lock.json`, `aube-lock.yaml` or
 `mise.lock`, and the generated `app/notices/THIRD-PARTY-NOTICES-*.txt` files: the
 file's hunks in the diff are enough. Such a file is covered, not unchecked.
-`check:app-lock` and `check:notices` check the lockfile and the notices.
+`check:notices` checks the notices against `app/Cargo.lock`, and `check:app-lock`
+checks that `app/Cargo.lock` and `cli/Cargo.lock` agree; for the other lockfiles
+the hunks carry the whole change.
 
 A round's report of unchecked scope sorts under
 [Review Completion Evidence](../../.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence)
