@@ -205,7 +205,6 @@ fn is_command(word: &OsString) -> bool {
 
 /// runs a hidden mode and returns the process's exit code; the app mode is not run
 /// here.
-#[must_use]
 pub fn run(mode: Mode) -> ExitCode {
     match mode {
         Mode::Agent(launch) => {

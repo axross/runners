@@ -30,7 +30,6 @@ const FINAL_OBSERVED: &str = "final=observed";
 
 /// runs the exporter for `request` and returns its exit code; `client` is `docker`,
 /// or `tart` when the request names a VM, and selects the transport.
-#[must_use]
 pub fn run(request: &ExportRequest, client: &OsStr) -> ExitCode {
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
         .enable_all()
