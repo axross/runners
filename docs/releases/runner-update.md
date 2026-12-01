@@ -35,8 +35,7 @@ runner version and date read them from the two Dockerfiles.
 
 Earlier entries of `RUNNER_RELEASES` stay. A golden macOS VM built with an earlier
 runner looks up that runner's age in the record (`cli/src/image/macos_golden.rs`).
-Without its entry the VM's runner age is unknown and its runner age warnings stop, and
-removing an entry fails tests.
+Without its entry the VM's runner age is unknown and its runner age warnings stop.
 
 A bump made by hand, with no Dependabot pull request, also sets the `FROM` line of
 [`images/actions-runner/Dockerfile`](../../images/actions-runner/Dockerfile) itself, to
@@ -46,14 +45,11 @@ Item 5 then gives the build test definition the same reference.
 
 A bump made by hand gives its pull request a `build(deps): …` title and its bump
 commit an unmarked `build(deps)` header, and no commit on the branch carries a
-breaking marker, a `!` in its header or a `BREAKING CHANGE` line. That releases a
-patch however the pull request is merged. A squash merge counts the pull request's
-title and any `BREAKING CHANGE` line in a branch commit's message, but not a `!` in a
-branch commit's header. A merge commit or a rebase merge counts each branch commit on
-its own, `!` headers included. The highest release among them wins, as
-[Version Rules](./versions.md#version-rules) describes. An unmarked `build(deps)`
-releases a patch; a breaking marker on a commit of any type, or a `feat` commit, would
-release a minor.
+breaking marker: no `!` in a header and no `BREAKING CHANGE` or `BREAKING-CHANGE`
+line in a message. That releases a patch however the pull request is merged.
+[Version Rules](./versions.md#version-rules) says which titles and messages each merge
+method counts; a counted breaking marker on a commit of any type, or a counted `feat`
+commit, releases a minor.
 
 Before the bump merges, check that the new runner still prints the two lines the
 update drain reads, `Listening for Jobs` and `Running job:`, in the same form: search
