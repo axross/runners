@@ -404,18 +404,21 @@ Residual risks, accepted:
 - **Unprotected tags change the next version.** Any account with write access can
   push, move, or delete a `v*` tag that has no published release, `v0.0.0` and
   `v0.1.1` included, and that changes what semantic-release works out next. A tag
-  moved past the `feat` commits lowers the bump or releases nothing, a tag moved
+  moved past every commit that releases a minor lowers the bump or releases
+  nothing, a tag moved
   or deleted changes the commit range the release notes list, and a tag with a
   higher version becomes the new base. Once a later release exists, `v0.1.1` no
   longer affects the version. The check in
   [Each Release](../releases/publish.md#each-release) names such a
   tag only when the check would start at it, and never `v0.1.1`, which it skips.
-  The version is guarded instead by the read-back of `v0.1.1` in
+  While the breaking-to-minor rule is in place, a deleted `v0.1.1`, or one moved to
+  any commit before `1c380a7`, still gives `0.2.0`, so the plan's version does not
+  show it. The read-back of `v0.1.1` in
   [CLI Recovery](../runner-recovery/release.md#release-the-fixed-cli) before the
-  recovery dispatch, and by the maintainer cancelling, before approving
-  `sign-macos`, a run whose plan prints a version
-  [Version Rules](../releases/versions.md#version-rules) does not
-  expect. Immutable releases lock only the tags of published releases.
+  recovery dispatch guards the commit range instead. The maintainer still cancels,
+  before approving `sign-macos`, a run whose plan prints a version
+  [Version Rules](../releases/versions.md#version-rules) does not expect, which
+  catches a move that lowers the bump. Immutable releases lock only the tags of published releases.
 - **A weaker install pin.** `--source-ref refs/heads/main` proves that the build
   ran from main, not from a particular tag. `--source-digest` and the reachability
   check still tie the file to one commit on main, but no longer to a version. The

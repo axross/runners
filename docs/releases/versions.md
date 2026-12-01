@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: Release version selection
-description: Determine the version from tags and commits, where a breaking change releases a minor so releases stay on 0.x, including the fixed-source recovery release.
+description: Determine the version from tags and commits, how a breaking change keeps releases on 0.x, and the fixed-source recovery release.
 ---
 
 # Release version selection
@@ -15,7 +15,8 @@ commits, the squash commit's title is the pull request's title, and its body
 lists each branch commit's message, with its title after an asterisk and a space. For
 a one-commit branch, they are that commit's own title and body. The pull request's
 description is not part of the commit, and the maintainer can edit the title and
-body in the merge dialog. A commit's breaking marker and the type in its title
+body in the merge dialog. Merge commits and rebase merges are enabled too, and with
+either one each branch commit lands on main and counts on its own. A commit's breaking marker and the type in its title
 decide its mapping, and the highest mapping among the commits wins. The mappings
 below match types written in lowercase. commit-analyzer's default rules also
 release an all-uppercase `FEAT` title as a minor and `FIX` as a patch, and any
@@ -95,8 +96,11 @@ rule, #185 and #213, which follow `954d349`, would make it `1.0.0`. Nothing is
 released as `0.1.1`; the tag only marks where counting starts, and what it still
 changes is the commit range. Deleting it before the recovery release is published
 puts the commits from `v0.1.0` through `954d349` back in the count and in the
-notes. Moving it past the `feat` commits would lower the bump, or release nothing.
-Afterwards it no longer affects the version, and it stays as the record of where
+notes. While the rule is in place, the version stays `0.2.0` after such a deletion,
+or after a move to any commit before `1c380a7`, so the read-back of the tag before
+the dispatch shows the change, and the plan's version does not. Moving it past every
+commit that releases a minor, the last being #213 at `1c380a7`, would lower the
+bump, or release nothing. Afterwards it no longer affects the version, and it stays as the record of where
 counting started.
 
 The recovery release's notes list only commits after `954d349`. None of them is in
@@ -120,10 +124,15 @@ No pull request check runs the rule. A bump of semantic-release,
 `@semantic-release/commit-analyzer`, `conventional-changelog-conventionalcommits`
 or `conventional-commits-parser` can change how a breaking marker is matched. The
 check that runs on every dispatch is the comparison above, before `sign-macos` is
-approved. To check such a bump before dispatching, run the analyzer calls of the
-[verification evidence on #215](https://github.com/axross/runners/issues/215#issuecomment-7319467045) against an `npm ci` of the bumped
-`release/`: a breaking-marked commit must still give `minor`, and the commits
-since the last release tag must give the expected version.
+approved. To check such a bump before dispatching, install the bumped `release/`
+in a scratch copy with `npm ci --ignore-scripts`, and call commit-analyzer's
+`analyzeCommits` with the commit-analyzer options in `release/.releaserc.json`, one
+commit at a time. `feat(x)!: a`, a `fix: a` whose body has a `BREAKING CHANGE: b`
+line, and `build(deps)!: a` must each give `minor`, `fix: a` must give `patch`, and
+`docs: a` nothing. Then analyze the commits since the last release tag, newest
+first, and compare the result with the expected version. The
+[verification evidence on #215](https://github.com/axross/runners/issues/215#issuecomment-7319467045) shows such calls and their results
+under the current pins.
 
 `release/package.json` pins `conventional-changelog-conventionalcommits` to the
 `9.x` line. `@semantic-release/release-notes-generator` renders notes with
