@@ -73,9 +73,11 @@ Do these once, before the first dispatch:
 
    semantic-release counts from the last `v*` tag, and a bare tag with no release
    is enough. `d33d097` is the only commit that works. On an earlier commit, the
-   breaking `refactor(cli)!` of #54 would come after the tag, and the first release
-   would be `1.0.0`. The next commit, `82f74ca`, holds the tag-triggered
-   `release.yaml` of #53, so a tag there would start that workflow and give a red
+   breaking `refactor(cli)!` of #54 would come after the tag, and the default
+   mapping in force when the tag was pushed would have made the first release
+   `1.0.0`. [Version Rules](./versions.md#version-rules) now maps a breaking change
+   to a minor, but that does not move the tag. The next commit, `82f74ca`, holds
+   the tag-triggered `release.yaml` of #53, so a tag there would start that workflow and give a red
    run. A tag on any later commit would put this flow's own `feat(release)` commit
    inside `v0.0.0`, so it would not count toward a release. On `d33d097`, the first
    release is `0.1.0`.

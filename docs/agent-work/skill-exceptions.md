@@ -312,3 +312,38 @@ records the former exception, its adoption, and its limits.
 - **Upstream status:** no skill defect is claimed. axross/skills#773 evaluates
   moving that repository's own review workflow to the job token. It was reported
   open on 2026-11-27, and was not read from this run's session.
+
+### Deviation - a breaking change releases a minor version, not a major
+
+- **Status:** Active.
+- **Rule:** `conventional-commits`' Breaking Changes section, the guideline that
+  breaking changes MUST correlate to a SemVer **MAJOR** bump, and its SemVer
+  Correlation section, the guideline that any `!` marker or `BREAKING CHANGE:`
+  footer MUST be treated as MAJOR, with the table row that says the same. Checked
+  at the installed revision `99e6407` that `skills-lock.json` records for
+  `conventional-commits`; the upstream copy was not compared.
+- **Counterexample:** `feat(image)!: add the GitHub CLI at a pinned release`
+  (#213) carries the marker the skill treats as MAJOR. Under the project's release
+  configuration it releases a minor. Five commits since `v0.1.0` carry such a
+  marker, and the next release is `0.2.0`, not `1.0.0`.
+- **Alternative behaviour:** a commit still carries `!` or `BREAKING CHANGE:` as the
+  skill requires, so the breaking change stays marked and appears in the release
+  notes. The release configuration, `release/.releaserc.json`, maps a
+  breaking-marked commit to a minor through the commit-analyzer rule
+  `{ "breaking": true, "release": "minor" }`. [Version Rules](../releases/versions.md#version-rules)
+  states the mapping.
+- **Rationale:** the maintainer's policy is that releases stay on `0.x`. On
+  2026-12-01 (PST) the maintainer chose a release rule over a local analyzer plugin
+  and over a title convention that avoids the markers, which no check enforces and
+  which would drop breaking changes from the notes.
+- **Adoption evidence:** adopted by the maintainer's merge of the pull request that
+  carries this entry. The plan approval and the maintainer's choices are recorded at
+  [#215](https://github.com/axross/runners/issues/215), the approval at
+  [#215 comment 7318426942](https://github.com/axross/runners/issues/215#issuecomment-7318426942).
+- **Scope:** the version that the release configuration computes. The skill's
+  header, marker and footer rules apply as installed, and so do the rows of its
+  table that this entry does not name.
+- **Reassessment:** when the skill's rule changes, when the rule leaves the release
+  configuration, or when the project leaves `0.x`.
+- **Upstream status:** no skill defect is claimed. The skill states the generic
+  SemVer correlation, and this project departs from it on purpose.

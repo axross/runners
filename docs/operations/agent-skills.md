@@ -59,3 +59,7 @@ description: Find the installation procedure or the adopted decision that govern
 ### Deviation - the Claude Code review subagent's limits and closure
 
 [Retired deviation and current Claude Code review route](../agent-work/skill-exceptions.md#deviation---the-claude-code-review-subagents-limits-and-closure)
+
+### Deviation - a breaking change releases a minor version, not a major
+
+[Deviation - a breaking change releases a minor version, not a major](../agent-work/skill-exceptions.md#deviation---a-breaking-change-releases-a-minor-version-not-a-major)
