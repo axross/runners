@@ -1,4 +1,4 @@
-FROM ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4 AS base
+FROM ghcr.io/actions/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300 AS base
 
 FROM base AS android-ndks
 ENV ANDROID_SDK_ROOT=/home/runner/.android/sdk
@@ -198,5 +198,5 @@ USER runner
 # version from them. a runner bump in the FROM line above edits both runner
 # labels by hand; see docs/marshal-cli/runner-images.md.
 LABEL com.github.axross.runners.contract="3" \
-      com.github.axross.runners.runner-version="2.337.0" \
-      com.github.axross.runners.runner-released="2026-08-26"
+      com.github.axross.runners.runner-version="2.338.2" \
+      com.github.axross.runners.runner-released="2026-10-26"
