@@ -18,6 +18,7 @@ mod host;
 mod icon;
 mod input;
 mod menu;
+mod next_step;
 mod pools;
 mod settings;
 mod settled;
@@ -36,17 +37,18 @@ pub use diagnostics::{DiagnosticItem, Diagnostics};
 pub use editor::{EditorAccess, EditorField, editor_access};
 pub use footer::Footer;
 pub use github::{GithubNote, HIDDEN_NAMES, OpenRun, job_page};
-pub use host::{HOST, HostWords, MACOS, WINDOWS};
+pub use host::{HOST, HostWords, MACOS, Platform, WINDOWS};
 pub use icon::{GlyphColour, IconState, Rgb, TaskbarMode};
 pub use input::{
-    Cause, Connection, GithubFeed, Input, NotSaved, Pending, PendingKind, SettingResult,
-    SettingsUi, TokenResult, TokenUi,
+    Cause, Connection, GithubFeed, Input, LoginItemState, NotSaved, Pending, PendingKind,
+    SettingResult, SettingsUi, TokenResult, TokenUi,
 };
 pub use menu::{Menu, MenuItem};
+pub use next_step::{NextStep, next_step};
 pub use pools::{Mark, PoolCard, RunnerRow};
 pub use settings::{
-    NEEDS_ATTENTION, NoteTone, SettingGroup, SettingNote, SettingRow, SettingsTab,
-    label as setting_label,
+    NEEDS_ATTENTION, NoteTone, OPEN_LOGIN_ITEMS, SettingGroup, SettingNote, SettingRow,
+    SettingsTab, label as setting_label,
 };
 pub use settled::{FALL_DELAY_MS, Settled};
 pub use summary::Summary;

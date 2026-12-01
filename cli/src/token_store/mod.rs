@@ -2,7 +2,7 @@
 //! that names no operating system, an in-memory store for tests, an adapter over a
 //! `keyring-core` store, which the Windows Credential Manager provides, and the Mac's
 //! Keychain store; the agent is the only caller, one call at a time;
-//! `docs/operations/cli.md` describes the keys, the Windows entries and the Keychain
+//! `docs/marshal-cli/token-store.md` describes the keys, the Windows entries and the Keychain
 //! items.
 
 mod keyring;
@@ -19,7 +19,7 @@ use crate::validate::PoolTarget;
 use crate::validate::patterns::{is_owner, is_repository};
 
 pub use keyring::{Classified, EntryName, KeyringTokenStore, Naming};
-pub use memory::MemoryTokenStore;
+pub use memory::{HIT, MISS, MemoryTokenStore};
 
 /// the most UTF-16 code units a token may have, so an accepted token always fits the
 /// 2560 bytes the Credential Manager keeps a password in.
