@@ -17,8 +17,10 @@ a one-commit branch, they are that commit's own title and body. The pull request
 description is not part of the commit, and the maintainer can edit the title and
 body in the merge dialog. A commit's breaking marker and the type in its title
 decide its mapping, and the highest mapping among the commits wins. The mappings
-below match types written in lowercase, and a type in another letter case can map
-differently:
+below match types written in lowercase. commit-analyzer's default rules also
+release an all-uppercase `FEAT` title as a minor and `FIX` as a patch, and any
+other spelling, such as `Feat` or `PERF`, releases nothing unless the commit is
+breaking-marked:
 
 - A breaking-marked commit of any type releases a minor version, never a major,
   while the `releaseRules` of
@@ -38,9 +40,12 @@ differently:
 - `fix` and `perf` release a patch.
 - A revert releases a patch only when its message starts with `Revert` and a space
   or with `revert:`, and carries Git's `This reverts commit <sha>.` line, each
-  matched in any letter case. When both a Git revert and the commit it reverts are
-  unreleased, they cancel each other. A `revert:` title without that line releases
-  nothing.
+  matched in any letter case. A revert cancels the commit it reverts only when both
+  are unreleased and the title it quotes and the hash it names match that commit
+  exactly. A squash-merged revert's title ends with its own pull request number
+  after the closing quote, which breaks that match, so on main a revert and the
+  commit it reverts each keep their own mapping. A `revert:` title without that line
+  releases nothing.
 - `build(deps)` releases a patch, through the `build(deps)` rule in the same
   `releaseRules`. That is the subject Dependabot writes for the runner image, the
   CLI's crates and the toolchain, so such a bump raises the release version.
@@ -113,10 +118,12 @@ job still takes the version from the commits.
 
 No pull request check runs the rule. A bump of semantic-release,
 `@semantic-release/commit-analyzer`, `conventional-changelog-conventionalcommits`
-or `conventional-commits-parser` can change how a breaking marker is matched, and
-only the version a plan job prints would show it. After such a bump, check that
-the analyzer still maps a breaking-marked commit to a minor before the next
-dispatch.
+or `conventional-commits-parser` can change how a breaking marker is matched. The
+check that runs on every dispatch is the comparison above, before `sign-macos` is
+approved. To check such a bump before dispatching, run the analyzer calls of the
+[verification evidence on #215](https://github.com/axross/runners/issues/215#issuecomment-7319467045) against an `npm ci` of the bumped
+`release/`: a breaking-marked commit must still give `minor`, and the commits
+since the last release tag must give the expected version.
 
 `release/package.json` pins `conventional-changelog-conventionalcommits` to the
 `9.x` line. `@semantic-release/release-notes-generator` renders notes with

@@ -342,9 +342,10 @@ records the former exception, its adoption, and its limits.
   [#215 comment 7318426942](https://github.com/axross/runners/issues/215#issuecomment-7318426942).
 - **Scope:** the bump that the release configuration gives a breaking-marked
   commit. The skill's header, marker and footer rules apply as installed. This
-  entry decides none of the table's other rows. The configuration's patch for
-  `perf`, a Git-style revert and `build(deps)`, which the table's last row lists
-  as no release bump, is not recorded here.
+  entry decides none of the table's other rows, and it does not record the
+  patches that the table's last row lists as no release bump: commit-analyzer's
+  default rules give `perf` and a Git-style revert a patch, and the
+  configuration's `build(deps)` rule gives one too.
 - **Reassessment:** when the skill's rule changes, when the rule leaves the release
   configuration, or when the project leaves `0.x`.
 - **Upstream status:** no skill defect is claimed. The skill states the generic
