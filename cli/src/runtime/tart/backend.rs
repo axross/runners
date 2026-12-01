@@ -1,6 +1,6 @@
 //! the Tart backend: a job VM per job, cloned from the golden VM and booted for one
 //! job, with every Docker command of the run contract run inside it through the
-//! guest agent; `docs/operations/cli.md` describes the steps, the budgets and the
+//! guest agent; `docs/marshal-cli/tart-backend.md` describes the steps, the budgets and the
 //! texts.
 
 use std::cell::{Cell, RefCell};
@@ -176,6 +176,9 @@ pub struct TartBackend<C> {
     /// the configured pools, which tell a macOS slot from a Linux one and tell the
     /// count which job VMs are macOS ones.
     pools: RefCell<Vec<ConfiguredPool>>,
+    /// each on-demand pool's scale-set name, which starts its runners' container names, with
+    /// the configured pool its jobs run for.
+    scale_sets: RefCell<BTreeMap<String, String>>,
     /// held around a macOS slot's count and clone, so two slots never take the last
     /// place under the limit together.
     place: PlaceLock,
@@ -232,6 +235,7 @@ impl<C: Clock> TartBackend<C> {
             softnet_owner_mode: None,
             network_gate: NetworkGate::default(),
             pools: RefCell::new(Vec::new()),
+            scale_sets: RefCell::new(BTreeMap::new()),
             place: PlaceLock::new(),
             macos_golden: RefCell::new(None),
             macos_refusal: RefCell::new(None),
@@ -299,6 +303,40 @@ impl<C: Clock> TartBackend<C> {
 
     fn host(&self, pool: &str, slot: u32) -> Option<Rc<Host>> {
         self.hosts.borrow().get(&(pool.to_string(), slot)).cloned()
+    }
+
+    /// the configured pool and slot a job container's name stands for: the name starts
+    /// with the pool's name, or with its scale-set name when it is on-demand.
+    fn pool_and_slot_of(&self, container: &str) -> Option<(String, u32)> {
+        let (named, slot) = slot_of_container_name(container)?;
+        let scale_sets = self.scale_sets.borrow();
+        let pool = scale_sets.get(named).map_or(named, String::as_str);
+        Some((pool.to_string(), slot))
+    }
+
+    /// whether `name` is a job VM, which `remove_containers` deletes at once. A name that
+    /// a runner of this run can carry is not one: that of a container this backend
+    /// started, or of a runner of a scale set of the plan, whose job-VM form is then
+    /// the name of a VM only when it is a configured pool's VM that no slot of this run
+    /// holds.
+    fn is_leftover_vm(&self, name: &str) -> bool {
+        let Some(vm) = parse_job_vm_name(name) else {
+            return false;
+        };
+        if self.vm_of_container(name).is_some() {
+            return false;
+        }
+        let runner_of_scale_set = slot_of_container_name(name)
+            .is_some_and(|(named, _)| self.scale_sets.borrow().contains_key(named));
+        if !runner_of_scale_set {
+            return true;
+        }
+        let held = self
+            .hosts
+            .borrow()
+            .values()
+            .any(|host| host.vm().as_deref() == Some(name));
+        !held && self.pools.borrow().iter().any(|pool| pool.name == vm.pool)
     }
 
     fn vm_of_container(&self, name: &str) -> Option<String> {
@@ -878,7 +916,7 @@ impl<C: Clock> TartBackend<C> {
     /// once, a retained diagnostic container, whose VM is deleted, or a container,
     /// removed in its VM.
     async fn remove_one(&self, name: &str, budget: Duration) -> Result<(), BackendError> {
-        if parse_job_vm_name(name).is_some() {
+        if self.is_leftover_vm(name) {
             return tear_down(&self.client, name, Stop::Forced, budget).await;
         }
         if self.retained.contains(name) {
@@ -1131,6 +1169,12 @@ impl<C: Clock> Backend for TartBackend<C> {
 
     fn use_plan(&self, plan: &Plan) {
         self.pools.replace(ConfiguredPool::of_plan(plan));
+        self.scale_sets.replace(
+            plan.entries
+                .iter()
+                .filter_map(|entry| Some((entry.scale_set.clone()?, entry.name.clone())))
+                .collect(),
+        );
     }
 
     fn golden_macos(&self) -> Option<Option<String>> {
@@ -1202,15 +1246,17 @@ impl<C: Clock> Backend for TartBackend<C> {
     }
 
     async fn run_container(&self, spec: &ContainerSpec, jit: &Secret) -> Result<i32, BackendError> {
-        let vm = slot_of_container_name(&spec.name)
-            .and_then(|(pool, slot)| self.host(pool, slot))
+        let named = self.pool_and_slot_of(&spec.name);
+        let vm = named
+            .as_ref()
+            .and_then(|(pool, slot)| self.host(pool, *slot))
             .and_then(|host| host.vm())
             .ok_or_else(|| BackendError::new("no job VM is prepared for the container"))?;
         self.containers
             .borrow_mut()
             .insert(spec.name.clone(), vm.clone());
-        let launched = match slot_of_container_name(&spec.name) {
-            Some((pool, _)) if self.is_macos(pool) => {
+        let launched = match named {
+            Some((pool, _)) if self.is_macos(&pool) => {
                 self.client.spawn_exec(&vm, &macos_launch_command())
             }
             _ => Guest::new(&self.client, &vm).launch(&vm_job_run_arguments(spec)),

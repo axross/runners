@@ -22,6 +22,10 @@ pub fn declared_label(label: &str) -> Option<&'static str> {
 pub const EMBEDDED: &[(&str, &[u8])] = &[
     ("Dockerfile", DOCKERFILE),
     (
+        "install-gh.sh",
+        include_bytes!("../../../images/actions-runner/install-gh.sh"),
+    ),
+    (
         "install-ndks.sh",
         include_bytes!("../../../images/actions-runner/install-ndks.sh"),
     ),

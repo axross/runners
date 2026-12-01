@@ -1,6 +1,6 @@
 //! the image contract: what a built image must declare for this CLI to run jobs in
 //! it; the tests below go red when the run contract changes without a version bump
-//! or the runner pin and its release date disagree; see `docs/operations/cli.md`.
+//! or the runner pin and its release date disagree; see `docs/marshal-cli/runner-images.md`.
 
 use super::definition::DOCKERFILE;
 
@@ -105,8 +105,11 @@ mod tests {
     /// each contract version with the fingerprint of the run contract it was
     /// approved for; a change to the run contract bumps the version and adds a row,
     /// and the old rows stay.
-    const APPROVED_CONTRACTS: &[(u32, u64)] =
-        &[(1, 0xd875_2700_4418_2c5d), (2, 0xe31b_192f_60bd_b1d1)];
+    const APPROVED_CONTRACTS: &[(u32, u64)] = &[
+        (1, 0xd875_2700_4418_2c5d),
+        (2, 0xe31b_192f_60bd_b1d1),
+        (3, 0xe31b_192f_60bd_b1d1),
+    ];
 
     fn dockerfile() -> String {
         String::from_utf8(DOCKERFILE.to_vec()).unwrap()
