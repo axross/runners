@@ -37,20 +37,21 @@ Earlier entries of `RUNNER_RELEASES` stay. A golden macOS VM built with an earli
 runner looks up that runner's age in the record (`cli/src/image/macos_golden.rs`), so
 removing an entry fails tests.
 
-A bump made by hand, with no dependabot pull request, makes the `FROM` edit itself,
-besides the five above. It sets the `FROM` line of
-[`images/actions-runner/Dockerfile`](../../images/actions-runner/Dockerfile) to the new
-tag and that tag's multi-architecture index digest, which
-[The base pin](../../images/actions-runner/README.md#the-base-pin) shows how to take, and
-the `FROM` line of the build test definition to the same reference.
+A bump made by hand, with no Dependabot pull request, also sets the `FROM` line of
+[`images/actions-runner/Dockerfile`](../../images/actions-runner/Dockerfile) itself, to
+the new tag and that tag's multi-architecture index digest, which
+[The base pin](../../images/actions-runner/README.md#the-base-pin) shows how to take.
+Item 5 then gives the build test definition the same reference.
 
 A bump made by hand gives its pull request a `build(deps): …` title and its bump
 commit an unmarked `build(deps)` header, and no commit on the branch carries a
 breaking marker, a `!` in its header or a `BREAKING CHANGE` line. That releases a
-patch however the pull request is merged: [Version Rules](./versions.md#version-rules)
-says why a squash merge, a merge commit and a rebase merge each count the title or the
-commits, a marked commit of any type releases a minor, and an unmarked commit of
-another type releases nothing.
+patch however the pull request is merged. A squash merge counts the pull request's
+title and any breaking marker in a branch commit's message, a merge commit or a rebase
+merge counts each branch commit on its own, and the highest release among them wins,
+as [Version Rules](./versions.md#version-rules) describes. An unmarked `build(deps)`
+releases a patch; a breaking marker on a commit of any type, or a `feat` commit, would
+release a minor.
 
 Before the bump merges, check that the new runner still prints the two lines the
 update drain reads, `Listening for Jobs` and `Running job:`, in the same form: search
