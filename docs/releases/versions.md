@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: Release version selection
-description: Determine the version from tags and commits, with breaking changes kept on 0.x, including the fixed-source recovery release.
+description: Determine the version from tags and commits, where a breaking change releases a minor so releases stay on 0.x, including the fixed-source recovery release.
 ---
 
 # Release version selection
@@ -9,29 +9,39 @@ description: Determine the version from tags and commits, with breaking changes 
 ## Version Rules
 
 semantic-release reads each commit on main since the last `v*` tag with the
-`conventionalcommits` preset. A pull request's squash-merge title becomes the
-commit's subject and its description becomes the body. A commit's breaking marker
-and the lowercase type in its title decide its mapping, and the highest mapping
-among the commits wins:
+`conventionalcommits` preset. This repository squash-merges with the branch's
+commit messages as the default body (`COMMIT_MESSAGES`). For a branch of several
+commits, the squash commit's title is the pull request's title, and its body
+lists each branch commit's message, with its title after an asterisk and a space. For
+a one-commit branch, they are that commit's own title and body. The pull request's
+description is not part of the commit, and the maintainer can edit the title and
+body in the merge dialog. A commit's breaking marker and the type in its title
+decide its mapping, and the highest mapping among the commits wins. The mappings
+below match types written in lowercase, and a type in another letter case can map
+differently:
 
-- While the rule below is in place, a breaking-marked commit of any type releases a
-  minor version, never a major, through the first rule in the `releaseRules` of
-  [`release/.releaserc.json`](../../release/.releaserc.json). A commit is marked
+- A breaking-marked commit of any type releases a minor version, never a major,
+  while the `releaseRules` of
+  [`release/.releaserc.json`](../../release/.releaserc.json) carry the rule
+  `{ "breaking": true, "release": "minor" }`. A commit is marked
   when its title has the form `type(scope)!: description` or `type!: description`,
   or when any line of its body or footers starts with `BREAKING CHANGE` or
   `BREAKING-CHANGE`, in any letter case, followed by a colon or a space. The line
-  may begin with spaces, `*` or `|`, and a `>`-quoted line does not count. That
-  includes a marker line in a squash-merge body or a dependency bump's body, and a
-  marked `build(deps)!` title, which releases a minor where an unmarked one
+  may begin with spaces, `*` or `|`, and a `>`-quoted line does not count. Only
+  the squash commit's own title counts as a title: a branch commit's `!` title,
+  listed in the body after an asterisk, does not mark it, but a marker line in a branch
+  commit's message does. That includes a marker line in a dependency bump's body,
+  and a marked `build(deps)!` title, which releases a minor where an unmarked one
   releases a patch. Release notes still list the change under their
   breaking-changes section.
 - `feat` releases a minor version.
 - `fix` and `perf` release a patch.
 - A revert releases a patch only when its message starts with `Revert` and a space
-  or with `revert:`, and carries Git's `This reverts commit <sha>.` line. When both a Git
-  revert and the commit it reverts are unreleased, they cancel each other. A
-  `revert:` title without that line releases nothing.
-- `build(deps)` releases a patch, through the second rule in the same
+  or with `revert:`, and carries Git's `This reverts commit <sha>.` line, each
+  matched in any letter case. When both a Git revert and the commit it reverts are
+  unreleased, they cancel each other. A `revert:` title without that line releases
+  nothing.
+- `build(deps)` releases a patch, through the `build(deps)` rule in the same
   `releaseRules`. That is the subject Dependabot writes for the runner image, the
   CLI's crates and the toolchain, so such a bump raises the release version.
   During CLI recovery, the fixed historical program excludes main's dependency
@@ -48,9 +58,10 @@ among the commits wins:
 
 The repository has one version, so a `feat` or `fix` of any scope, such as
 `feat(host)`, raises the CLI's version. No check enforces titles or bodies, and a
-mistitled squash merge, or a stray marker line in a body, releases the wrong bump
-or none, so correct a title and read a body before merging. A stray marker now
-raises a minor, which is less conspicuous than `1.0.0`: it lifts a `build(deps)`
+mistitled squash merge, or a stray marker line in a branch commit's message,
+releases the wrong bump or none, so correct the title and read the branch's
+commit messages before merging. While the rule is in place, a stray marker raises
+a minor, which is less conspicuous than `1.0.0`: it lifts a `build(deps)`
 patch, and a commit of a type that releases nothing, to a minor. Releases are
 never prereleases, and nothing is committed back to main: the version lives in the
 tag and the release.
@@ -64,22 +75,24 @@ release a major again. The removal does not itself release `1.0.0`, which needs 
 breaking-marked commit in the unreleased range. Whether and when the project
 leaves `0.x` is the maintainer's decision, not made here.
 
-Five breaking-marked commits follow `v0.1.0`: pull requests #93 (`2b2393e`), #94
-(`1adf7cb`), #117 (`954d349`), #185 (`e35fa5e`) and #213 (`1c380a7`). Only a
-`BREAKING CHANGE:` line in the squash-merge body of #185 marks that commit. With
-the rule, they raise a minor, not a major.
+As of `1c380a7`, five breaking-marked commits follow `v0.1.0`: pull requests #93
+(`2b2393e`), #94 (`1adf7cb`), #117 (`954d349`), #185 (`e35fa5e`) and #213
+(`1c380a7`). Only a `BREAKING CHANGE:` line in the squash-merge body of #185 marks
+that commit. With the rule, they raise a minor, not a major.
 
 Before the F0 recovery dispatch, the maintainer pushes `v0.1.1`, a bare tag with no
 release, on `954d349`, as `v0.0.0` was pushed for the first release.
 semantic-release takes the highest semver `v*` tag merged into main as the last
 release, so it reads only the commits after `954d349`. They include the `feat`
-commits #118 and #139, so the F0 recovery release is `0.2.0` from `0.1.1`, and
-counting from `v0.1.0` gives `0.2.0` too. Nothing is released as `0.1.1`; the tag
-only marks where counting starts, and what it still changes is the commit range.
-Deleting it before the recovery release is published puts the commits from `v0.1.0`
-through `954d349` back in the count and in the notes. Moving it past the `feat`
-commits would lower the bump, or release nothing. Afterwards it no longer affects
-the version, and it stays as the record of where counting started.
+commits #118 and #139, so while the rule is in place the F0 recovery release is
+`0.2.0` from `0.1.1`, and counting from `v0.1.0` gives `0.2.0` too. Without the
+rule, #185 and #213, which follow `954d349`, would make it `1.0.0`. Nothing is
+released as `0.1.1`; the tag only marks where counting starts, and what it still
+changes is the commit range. Deleting it before the recovery release is published
+puts the commits from `v0.1.0` through `954d349` back in the count and in the
+notes. Moving it past the `feat` commits would lower the bump, or release nothing.
+Afterwards it no longer affects the version, and it stays as the record of where
+counting started.
 
 The recovery release's notes list only commits after `954d349`. None of them is in
 the historical tree that release ships, `dc8e1eb`, and #93 and #94, which are in
@@ -90,11 +103,20 @@ The expected version is the last `v*` tag raised by the highest mapping among th
 commits since it. While the rule is in place that is never a major. When a plan job
 prints any other version, the maintainer cancels the run before approving
 `sign-macos`, which is before any job pushes a tag, and decides then how to
-proceed. A `1.0.0` or another major means the rule is missing from the
-configuration, and a minor where a patch was expected means a breaking marker, such
-as a stray line in a squash-merge body, raised it. A version input on the dispatch
-is not in place. The rule changes no workflow, and a plan job still takes the
-version from the commits.
+proceed. A `1.0.0` or another major can mean that the rule is missing from the
+configuration or that a tooling bump changed how it matches. A minor where a patch
+was expected can mean that a breaking marker, such as a stray line in a branch
+commit's message, raised it, or that a `feat` went unnoticed. Any unexpected
+version can also come from a `v*` tag that was moved, deleted or added. A version
+input on the dispatch is not in place. The rule changes no workflow, and a plan
+job still takes the version from the commits.
+
+No pull request check runs the rule. A bump of semantic-release,
+`@semantic-release/commit-analyzer`, `conventional-changelog-conventionalcommits`
+or `conventional-commits-parser` can change how a breaking marker is matched, and
+only the version a plan job prints would show it. After such a bump, check that
+the analyzer still maps a breaking-marked commit to a minor before the next
+dispatch.
 
 `release/package.json` pins `conventional-changelog-conventionalcommits` to the
 `9.x` line. `@semantic-release/release-notes-generator` renders notes with

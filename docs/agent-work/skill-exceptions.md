@@ -324,8 +324,8 @@ records the former exception, its adoption, and its limits.
   `conventional-commits`; the upstream copy was not compared.
 - **Counterexample:** `feat(image)!: add the GitHub CLI at a pinned release`
   (#213) carries the marker the skill treats as MAJOR. Under the project's release
-  configuration it releases a minor. Five commits since `v0.1.0` carry such a
-  marker, and the next release is `0.2.0`, not `1.0.0`.
+  configuration it releases a minor. As of `1c380a7`, five commits since `v0.1.0`
+  carry such a marker, and they make the next release `0.2.0`, not `1.0.0`.
 - **Alternative behaviour:** a commit still carries `!` or `BREAKING CHANGE:` as the
   skill requires, so the breaking change stays marked and appears in the release
   notes. The release configuration, `release/.releaserc.json`, maps a
@@ -340,9 +340,11 @@ records the former exception, its adoption, and its limits.
   carries this entry. The plan approval and the maintainer's choices are recorded at
   [#215](https://github.com/axross/runners/issues/215), the approval at
   [#215 comment 7318426942](https://github.com/axross/runners/issues/215#issuecomment-7318426942).
-- **Scope:** the version that the release configuration computes. The skill's
-  header, marker and footer rules apply as installed, and so do the rows of its
-  table that this entry does not name.
+- **Scope:** the bump that the release configuration gives a breaking-marked
+  commit. The skill's header, marker and footer rules apply as installed. This
+  entry decides none of the table's other rows. The configuration's patch for
+  `perf`, a Git-style revert and `build(deps)`, which the table's last row lists
+  as no release bump, is not recorded here.
 - **Reassessment:** when the skill's rule changes, when the rule leaves the release
   configuration, or when the project leaves `0.x`.
 - **Upstream status:** no skill defect is claimed. The skill states the generic

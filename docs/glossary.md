@@ -89,7 +89,7 @@ explains how contributors choose new terms.
 
 ### Release names
 
-**Marshal Release** — A `v<version>` tag on main and its GitHub release. The maintainer dispatches `release.yaml`; semantic-release chooses the version from the commits since the previous `v*` tag, and a breaking change raises a minor version, not a major ([Version Rules](./releases/versions.md#version-rules)). The active recovery route publishes the historical CLI binaries, MSI, macOS pkg and checksums. The retained app release set has its own restoration conditions. [Active and suspended release sets](./security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
+**Marshal Release** — A `v<version>` tag on main and its GitHub release. The maintainer dispatches `release.yaml`; semantic-release chooses the version from the commits since the previous `v*` tag; while the release rules carry the breaking-to-minor rule, a breaking change raises a minor version, not a major ([Version Rules](./releases/versions.md#version-rules)). The active recovery route publishes the historical CLI binaries, MSI, macOS pkg and checksums. The retained app release set has its own restoration conditions. [Active and suspended release sets](./security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
 
 **Marshal Installer** — In the app installation procedure, the unsigned, per-user Windows MSI containing `marshal-app.exe`, its licence notices and a Start menu entry. Its version is the release’s `X.Y.Z` or `0.0.0` for a dry run. The historical CLI MSI belongs to the recovery procedure. [App installer](./marshal-cli/install-on-windows.md#installing).
 

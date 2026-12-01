@@ -456,7 +456,10 @@ Residual risks, accepted:
 - **No pull request runs semantic-release.** Neither `mise run check` nor Merge
   Checks loads `release/.releaserc.json`, so a Dependabot bump in `release/` that
   breaks the plan job merges green and fails only on the next dispatch, before any
-  tag or release is made.
+  tag or release is made. A bump that changes how the commit analyzer matches a
+  breaking marker merges green too, and shows only in the version a plan job
+  prints, which the maintainer compares with the one
+  [Version Rules](../releases/versions.md#version-rules) expects.
 - **An installer opened without the check runs before anything has checked it.**
   The maintainer chose opening the installer as the main install procedure and the
   check as optional. The release job's npm tree can replace published files (the
