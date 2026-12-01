@@ -34,7 +34,8 @@ Nothing else needs an edit for the version: the tests that depend on the declare
 runner version and date read them from the two Dockerfiles.
 
 Earlier entries of `RUNNER_RELEASES` stay. A golden macOS VM built with an earlier
-runner looks up that runner's age in the record (`cli/src/image/macos_golden.rs`), so
+runner looks up that runner's age in the record (`cli/src/image/macos_golden.rs`).
+Without its entry the VM's runner age is unknown and its runner age warnings stop, and
 removing an entry fails tests.
 
 A bump made by hand, with no Dependabot pull request, also sets the `FROM` line of
@@ -47,9 +48,10 @@ A bump made by hand gives its pull request a `build(deps): …` title and its bu
 commit an unmarked `build(deps)` header, and no commit on the branch carries a
 breaking marker, a `!` in its header or a `BREAKING CHANGE` line. That releases a
 patch however the pull request is merged. A squash merge counts the pull request's
-title and any breaking marker in a branch commit's message, a merge commit or a rebase
-merge counts each branch commit on its own, and the highest release among them wins,
-as [Version Rules](./versions.md#version-rules) describes. An unmarked `build(deps)`
+title and any `BREAKING CHANGE` line in a branch commit's message, but not a `!` in a
+branch commit's header. A merge commit or a rebase merge counts each branch commit on
+its own, `!` headers included. The highest release among them wins, as
+[Version Rules](./versions.md#version-rules) describes. An unmarked `build(deps)`
 releases a patch; a breaking marker on a commit of any type, or a `feat` commit, would
 release a minor.
 
@@ -80,6 +82,10 @@ A test reads these places, and fails when one is left behind:
   [`images/actions-runner/tests/smoke-test.sh`](../../images/actions-runner/tests/smoke-test.sh).
 - The id in the expected `marshal-install-docker` call of the golden Docker install
   step's test, in `cli/src/golden/steps.rs`.
+
+A test also reads these two pairs, but it fails only when one half of a pair moves
+without the other. No test fails when a pair is left unraised, so raise both by hand:
+
 - `GOLDEN_VM_VERSION` in `cli/src/runtime/tart/names.rs`, and the value that
   `the_golden_vm_name_records_the_versions_and_the_build_second` in
   `cli/tests/tart_client.rs` asserts for it.
