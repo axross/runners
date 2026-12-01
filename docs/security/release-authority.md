@@ -286,11 +286,13 @@ record a change to either workflow, to the build call in
   name. `release.yaml`'s group is `release`, and it does not cancel in progress, so
   a run is never stopped between pushing the tag and publishing.
 - **The version comes from the commits, and main keeps a placeholder.**
-  semantic-release picks the version from the Conventional Commit subjects since
-  the last `v*` tag. Its `releaseRules` add a patch for `build(deps)`, the prefix
-  Dependabot writes for the runner image and the CLI's crates and toolchain, and
-  Dependabot's `npm` entry writes `chore`, which releases nothing.
-  [Cutting a Release](../releases/publish.md#cutting-a-release)
+  semantic-release picks the version from the Conventional Commits since the last
+  `v*` tag: each commit's title and any breaking marker in its body. Its
+  `releaseRules` map a breaking-marked commit to a minor, so releases stay on
+  `0.x`, and add a patch for `build(deps)`, the prefix Dependabot writes for the
+  runner image and the CLI's crates and toolchain. Dependabot's `npm` entry writes
+  `chore`, which releases nothing.
+  [Version Rules](../releases/versions.md#version-rules)
   states the rules. Nothing is committed back: `cli/Cargo.toml`, `app/Cargo.toml` and
   their lockfiles on main hold `0.0.0-dev`, and
   [`set-release-version.sh`](../../.github/scripts/set-release-version.sh) writes
@@ -401,18 +403,22 @@ Residual risks, accepted:
   not Apple's answers. A failure stops that release before its tag.
 - **Unprotected tags change the next version.** Any account with write access can
   push, move, or delete a `v*` tag that has no published release, `v0.0.0` and
-  `v0.1.1` included, and that changes the version semantic-release works out next.
-  Until the recovery release is published, moving `v0.1.1` to another commit, or
-  deleting it, can make the next plan print `1.0.0`; once a later release exists,
-  `v0.1.1` no longer affects the version. The check in
+  `v0.1.1` included, and that changes what semantic-release works out next. A tag
+  moved past every commit that releases a minor lowers the bump or releases
+  nothing, a tag moved
+  or deleted changes the commit range the release notes list, and a tag with a
+  higher version becomes the new base. Once a later release exists, `v0.1.1` no
+  longer affects the version. The check in
   [Each Release](../releases/publish.md#each-release) names such a
   tag only when the check would start at it, and never `v0.1.1`, which it skips.
-  The version is guarded instead by the read-back of `v0.1.1` in
+  While the breaking-to-minor rule is in place, a deleted `v0.1.1`, or one moved to
+  any commit before `1c380a7`, still gives `0.2.0`, so the plan's version does not
+  show it. The read-back of `v0.1.1` in
   [CLI Recovery](../runner-recovery/release.md#release-the-fixed-cli) before the
-  recovery dispatch, and by the maintainer cancelling, before approving
-  `sign-macos`, a run whose plan prints a version
-  [Version Rules](../releases/versions.md#version-rules) does not
-  expect. Immutable releases lock only the tags of published releases.
+  recovery dispatch guards the commit range instead. The maintainer still cancels,
+  before approving `sign-macos`, a run whose plan prints a version
+  [Version Rules](../releases/versions.md#version-rules) does not expect, which
+  catches a move that lowers the bump. Immutable releases lock only the tags of published releases.
 - **A weaker install pin.** `--source-ref refs/heads/main` proves that the build
   ran from main, not from a particular tag. `--source-digest` and the reachability
   check still tie the file to one commit on main, but no longer to a version. The
@@ -434,8 +440,11 @@ Residual risks, accepted:
   release, so the next dispatch skips that version. The clean-up is the
   maintainer's, in
   [Cutting a Release](../releases/publish.md#cutting-a-release).
-- **Versions follow commit subjects.** A mistitled squash merge releases the wrong
-  bump, or none, and no check catches it.
+- **Versions follow commit titles and bodies.** A mistitled squash merge, or a
+  stray breaking marker line in a body, releases the wrong bump, or none, and no
+  check catches it. A stray marker raises a minor, which is less conspicuous than
+  `1.0.0`, so the maintainer compares the plan's version with the expected one that
+  [Version Rules](../releases/versions.md#version-rules) works out.
 - **Node can come from nodejs.org.** When the `actions/node-versions` manifest
   lacks `24.21.0` or cannot be fetched, `actions/setup-node` downloads Node from
   nodejs.org with no checksum, outside the joint-trust argument in
@@ -450,7 +459,11 @@ Residual risks, accepted:
 - **No pull request runs semantic-release.** Neither `mise run check` nor Merge
   Checks loads `release/.releaserc.json`, so a Dependabot bump in `release/` that
   breaks the plan job merges green and fails only on the next dispatch, before any
-  tag or release is made.
+  tag or release is made. A bump that changes how the commit analyzer matches a
+  breaking marker merges green too, and shows only in the version a plan job
+  prints, which the maintainer compares with the one
+  [Version Rules](../releases/versions.md#version-rules) expects. Version Rules
+  also says how to check such a bump before a dispatch.
 - **An installer opened without the check runs before anything has checked it.**
   The maintainer chose opening the installer as the main install procedure and the
   check as optional. The release job's npm tree can replace published files (the
