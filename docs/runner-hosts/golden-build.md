@@ -25,10 +25,11 @@ freshness warnings ask for it. The last command-line release ran it as
   creates any VM, and exits 1 naming the section when one is missing or wrong.
 - Sign in at the Mac's screen and run the build in that session, as
   [The Signed-In Session](./mac-setup.md#the-signed-in-session) says: the build boots a VM too.
-- **Keep the Mac awake for the whole build.** `build` holds no keep-awake and
-  ignores the sleep and network signals that stop a running instance. A Mac that goes
-  to sleep during the build stops the VM's work, and the build then fails or has to
-  be stopped. Turn off the Mac's sleep for the time being, or run `caffeinate -i` in
+- **Keep the Mac awake for the whole build.** `marshal build` on the command line holds
+  no keep-awake and ignores the sleep and network signals that stop a running instance;
+  the resident agent's Build holds it while `keep_awake` is on. A Mac that goes to
+  sleep during a build that does not hold it stops the VM's work, and the build then
+  fails or has to be stopped. Turn off the Mac's sleep for the time being, or run `caffeinate -i` in
   another terminal until the build ends.
 - Leave room on the disk. The pull caches the 20 GB base image, the build VM is a
   clone of it that grows while the runner image is built, and the finished golden VM
@@ -54,6 +55,7 @@ freshness warnings ask for it. The last command-line release ran it as
    checks its image contract label. The image build runs `sudo -n docker`, because
    the `docker` group reaches guest-agent commands only after the agent restarts.
    This needs the VM to reach the network: Docker's repository, the Ubuntu archive,
+   `github.com` and `release-assets.githubusercontent.com` for the GitHub CLI package,
    and the registries the Dockerfile pulls from, on Softnet's rules, which allow
    globally routable addresses.
 7. Writes the VM's files to its disk with `sync`, stops it, and renames it to the

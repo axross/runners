@@ -148,15 +148,16 @@ whether the runners run or are stopped, as Start All does, so the Settings tab s
 the file's values. On Windows the sign-in entry follows `start_at_login`, keep-awake,
 the network stop and the resume follow the settings from then on, and a waiting
 resume is cancelled when `resume_after_stop` is now off. A check, a refusal and a
-failure change no setting in effect. On a Mac, which has no `[lifecycle]`, nothing
-changes. When the written change was made on an agent stopped because
-`config.toml` was missing or invalid, the agent becomes stopped by you, as after a
-successful Build: the window drops its configuration banner for the stopped-by-you
-one, Build is available and the Settings tab follows the file. The runners stay
-stopped until Start All. A `config.json` rejected at its migration keeps its stop,
-because the agent refuses Reload and Edit then. After a written or applied Edit or
-Reload the window also removes the refusal, lost-contact and unanswered notes under
-the settings, which that read has made obsolete.
+failure change no setting in effect. On a Mac, keep-awake and the resume follow the
+settings and the app's login item follows `start_at_login`. When the written change
+was made on an agent stopped because `config.toml` was missing or invalid, the agent
+becomes stopped by you, as after a successful Build: the window drops its
+configuration banner for the stopped-by-you one, Build is available and the Settings
+tab follows the file. The runners stay stopped until Start All. A `config.json`
+rejected at its migration keeps its stop, because the agent refuses Reload and Edit
+then. After a written or applied Edit or Reload the window also removes the refusal,
+lost-contact and unanswered notes under the settings, which that read has made
+obsolete.
 
 **The Settings tab and the editor.** Both change `config.toml`, so the page keeps
 their changes apart. While the editor shows a form, holds unapplied changes, shows a

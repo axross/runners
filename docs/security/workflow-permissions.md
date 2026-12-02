@@ -82,7 +82,8 @@ The controls that remain are these, and none of them pins the command:
 
 - the subprocess environment scrub and the isolation step in the workflow, which
   installs bubblewrap and socat and lifts Ubuntu's AppArmor restriction on
-  unprivileged user namespaces for the job's ephemeral VM;
+  unprivileged user namespaces for the job's ephemeral VM, [as feed
+  signing does](#feed-signing-lifts-ubuntus-user-namespace-restriction);
 - the [least-privilege job permissions](#workflow-permissions-start-from-read-only);
 - the [author-association gate](#the-review-gate-admits-one-bot-identity-by-login-not-association), which limits who can start a run;
 - the default branch's ruleset, outside this repository's files, which blocks
@@ -93,6 +94,25 @@ The controls that remain are these, and none of them pins the command:
 
 Revisit the exception if the maintainer wants the command pinned; either route
 above does it without a new action or Claude Code feature.
+
+## Feed Signing Lifts Ubuntu's User Namespace Restriction
+
+Ubuntu 24.04 and later restrict unprivileged user namespaces through AppArmor
+(`kernel.apparmor_restrict_unprivileged_userns`), so `unshare --map-root-user`
+fails on `ubuntu-latest` with `write failed /proc/self/uid_map`. The signer runs
+under `unshare --map-root-user --net` to keep it off the network, and the
+maintainer chose to keep that isolation and lift the restriction, as the review
+workflow's isolation step already does. `sign-update`, staged in
+[`.github/staged/release-feed.yaml`](../../.github/staged/release-feed.yaml), has a
+marked step, `# sign-update: userns`, directly before its signing step. It runs
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` only where that
+file exists and holds something other than 0, so a runner without the restriction
+never calls `sudo`. The merge checks' round trip extracts and runs the same step,
+so `update-feed` carries no copy. The VM is ephemeral and GitHub-hosted, and the
+step runs before the signing step, which alone receives the secrets. Once lifted,
+the limit stays lifted for every process in that VM, the signer included, until
+the VM is discarded; the maintainer accepted that.
+[REVIEW.md](../../REVIEW.md) holds the rule that bounds it.
 
 ## Self-Hosted Runners Stay Out of This Repository's Own Jobs
 
@@ -229,7 +249,9 @@ executed.
   name the same path, the copy step's repository is this one, the copy step comes
   after the checkout and before the action and sets no condition and no
   continue-on-error, so that it runs every time and a failure fails the job, and
-  the prompt keeps its two prohibitions. Like the other guards here, it catches a
+  the prompt keeps its two prohibitions and the two sentences that make the
+  reviewer cover every changed file and report an unread one as a failure of the
+  review. Like the other guards here, it catches a
   mistake and is no control against a hostile edit.
   [Check Commands](../conventions/testing.md#check-commands) says where the tests
   that run the copy step run, skip, and fail.
@@ -249,6 +271,10 @@ The residual risks are these:
   [registered deviation](../agent-work/skill-exceptions.md#deviation---the-claude-ci-review-token-is-not-bounded-to-read-access)
   records the alternative behaviour that stands in for that bound.
 - Large outputs, which the host may keep in its own files on the job's virtual
-  machine.
+  machine. The reviewer reads nearly every changed file in full, so large
+  outputs are routine, not occasional.
+- Nearly every changed path becomes an argument to the head reader. The pull request's
+  author chooses those paths, so the reader's argument validation and the rule
+  that head content is data carry more traffic than a review that read a few files.
 - A pull request from a fork, whose head SHA the base repository's contents
   endpoint may not serve. The reviewer reports such a file as unchecked.

@@ -63,7 +63,7 @@ it. An applied `config_edit` or `config_reload`, on a stopped or a running agent
 puts the `[lifecycle]` of that file in effect as `start_all` does, with the effects
 [The Agent's Signals](./agent-lifecycle.md#the-agents-signals) lists, and ends a waiting
 resume when `resume_after_stop` is now off; a refused or failed one leaves the
-settings in effect as they were, and on axmc none changes. A write on an agent stopped
+settings in effect as they were. A write on an agent stopped
 for `no_configuration` or `invalid_configuration` leaves it stopped by you, as a
 successful `build` does; the runners stay stopped until `start_all`. A `config.json`
 rejected at its migration also stops the agent for `invalid_configuration`, but both

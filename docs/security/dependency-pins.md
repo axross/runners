@@ -42,6 +42,10 @@ are pinned to an immutable identifier, and a download is verified against a
 checksum before it runs. The runner image's base is pinned the same way, to a
 version and the digest of that version's image index, resolved from the registry
 and never guessed; Dependabot's `docker` entry proposes its refreshes.
+The image's GitHub CLI is pinned to one release by the SHA-256 of each architecture's
+package, set in `images/actions-runner/install-gh.sh` only; the
+[image README](../../images/actions-runner/README.md#the-github-cli) holds the accepted
+signing key and how the pin is refreshed by hand.
 [`.agents/setup`](../../.agents/setup) verifies its mise download against a
 checksum, and [`mise.toml`](../../mise.toml) pins every tool to an exact version.
 [`mise.lock`](../../mise.lock), with the npm dependency locks it references under
@@ -200,11 +204,17 @@ place the version is set, through
 a file that is anything but one exact `X.Y.Z`. `--locked` makes Cargo build the
 tool's own published `Cargo.lock`, and Cargo checks the crate archive and each
 locked dependency against the checksums in the crates.io index, so the trust rests
-on that index over HTTPS, as for any crate. What this repository does not record is
-a hash of the tool's own archive, so it is not checksum-pinned like the tools above;
-W4's tool job, which signs update archives, commits one that moves with the pin once
-it lands. The
-install goes to `$RUNNER_TEMP`, uses no cache, and so compiles on every run: a cache
+on that index over HTTPS, as for any crate. These installs record no hash of the
+tool's own archive, so they are not checksum-pinned like the tools above. The update
+signer is the exception: W4's `update-tool` job, staged in
+[`.github/staged/release-feed.yaml`](../../.github/staged/release-feed.yaml) until the
+release run takes it, builds it from the archive whose SHA-256
+[`app/tauri-cli.crate.sha256`](../../app/tauri-cli.crate.sha256) commits, refuses any
+other, builds with `--locked`, and runs the pinned `cargo-deny` advisories check on the
+archive's own lockfile with the pinned `jdx/mise-action`, `cache: false` and only
+`cargo-deny` selected. The checksum moves with the pin, and a check in `mise run check`
+fails when their versions differ. The
+`cargo install` goes to `$RUNNER_TEMP`, uses no cache, and so compiles on every run: a cache
 would be a trust boundary for a job that builds code and runs the tool. It runs in
 the Windows and macOS app jobs of `merge-checks.yaml` and, since W1's installer pull
 request, in the Windows leg of [`release-build.yaml`](../../.github/workflows/release-build.yaml), which builds the released app.
@@ -309,7 +319,26 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   the agent. Its `derive_builder` macros bring a second version of the `darling`
   crates beside the one the tree already has. Its development-only dependencies are
   Tauri's `test` feature, and on Windows `interprocess`, which a test uses to squat on
-  the agent's channel. For updates (see [Updates Come Only From the Signed
+  the agent's channel. On macOS, `smappservice-rs` 0.1.3 (MIT), which registers
+  the app's own bundle as its login item through Apple's `SMAppService` main-app item
+  (M4, [#90](https://github.com/axross/runners/issues/90)); it wraps
+  `objc2-service-management` 0.3, whose calls are `unsafe`, behind a safe interface,
+  so the app's own code stays without `unsafe`, and it adds that crate and
+  `objc2-security` 0.3, which are MIT, Zlib or Apache-2.0. It adds no helper, launch
+  agent or property list to the bundle. Also on macOS, `objc2-foundation` `=0.3.2`,
+  the version the tree already links through Tauri's window crates. The manifest line turns
+  its defaults off and requests `std`, `NSAppleEventManager`, `NSAppleEventDescriptor` and
+  `objc2-core-services`, which are what reading the open-application Apple Event's
+  login-item mark needs, so a launch from the login item shows only the icon (M4,
+  [#90](https://github.com/axross/runners/issues/90)). The compiled feature set is larger,
+  because `smappservice-rs` requests the crate with its defaults and Tauri's window crates
+  request more; the defaults already include `std`, `NSAppleEventManager` and
+  `NSAppleEventDescriptor`. The one real addition is the `objc2-core-services` feature,
+  which brings `objc2-core-services` 0.3.2 (Zlib, Apache-2.0 or MIT), from the repository
+  and commit the other `objc2` crates come from. It takes `dispatch2`, `objc2` and
+  `objc2-core-foundation`, which the tree already has, and `objc2-security`, which
+  `smappservice-rs` adds as above, and no procedural macro. Those calls are safe, so the
+  app's own code stays without `unsafe`. For updates (see [Updates Come Only From the Signed
   Feed](./app-trust.md#updates-come-only-from-the-signed-feed)): `tauri-plugin-updater`, pinned to
   `=2.14.1`, on Windows only, with its defaults off and only `rustls-tls` on, so it
   links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on

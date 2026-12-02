@@ -39,10 +39,11 @@ The image carries a Docker client at a pinned version, which `build` installs fr
 Docker's apt repository after checking its signing key. The Docker runtime mounts no
 Docker socket into a job container, so the client reaches no engine here; the image
 has it for the axmc host, whose job VMs mount their own. The image contract version
-is 2 with it, so an image built before the release that carries contract 2 is refused
-until the image is built once; [CLI](../marshal-cli/runner-images.md#the-image-contract) has the check.
+is 3, so an image built before the release that carries contract 3 is refused
+until the image is built once; [CLI](../marshal-cli/runner-images.md#the-image-contract) has the check
+and says what contract 3 adds, the GitHub CLI among it.
 
-The Android NDK contract, Java/SDK/Gradle inputs, and Build sections of the
+The GitHub CLI, Android NDK contract, Java/SDK/Gradle inputs, and Build sections of the
 [image README](../../images/actions-runner/README.md) own version/checksum
 maintenance, the consumer fallback contract, and additional image-build costs.
 

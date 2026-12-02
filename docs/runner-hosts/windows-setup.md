@@ -86,7 +86,9 @@ image build, whenever Marshal builds the image, also reaches the Ubuntu package 
 that the base image's apt sources name, over port 80 or 443 (by default
 `archive.ubuntu.com` and `security.ubuntu.com`; check the base image's sources
 before filtering). It also needs HTTPS to `download.docker.com` for the Docker
-client's signing key and its apt package, which every build installs. Linux x64 tool
+client's signing key and its apt package, and to `github.com` and
+`release-assets.githubusercontent.com` for the checksum-pinned GitHub CLI package,
+which every build installs on every architecture. Linux x64 tool
 provisioning also needs HTTPS to
 `dl.google.com` for the checksum-pinned Android SDK/NDK/CMake archives,
 `github.com` and `release-assets.githubusercontent.com` for Temurin, and

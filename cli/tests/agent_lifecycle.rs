@@ -527,10 +527,11 @@ async fn an_edit_at_a_revision_read_before_a_setting_change_is_refused_as_change
     .await;
 }
 
-/// the Mac profile has no `[lifecycle]`: an applied reload or edit takes no setting
-/// and writes no sign-in item.
+/// the Mac profile takes `[lifecycle]` as the Windows one does: an applied reload or edit
+/// puts the file's settings in effect, so the snapshot shows the file's `keep_awake = false`
+/// and, on a running agent, the keep-awake hold ends.
 #[tokio::test(flavor = "current_thread")]
-async fn on_the_mac_profile_an_applied_reload_or_edit_changes_no_setting() {
+async fn on_the_mac_profile_an_applied_reload_or_edit_puts_the_files_lifecycle_in_effect() {
     for launch in [Launch::Stopped, Launch::Running] {
         for via in Via::BOTH {
             let rig = Rig::new("");
@@ -546,13 +547,26 @@ async fn on_the_mac_profile_an_applied_reload_or_edit_changes_no_setting() {
             rig.drive(launch, |conn| async move {
                 if launch == Launch::Running {
                     running(&conn, rig).await;
+                    assert!(rig.signals.is_held());
                 }
-                rig.write_toml(&format!("# a hand edit\n{config}"));
+                rig.write_toml(&format!(
+                    "# a hand edit\n{config}\n[lifecycle]\nkeep_awake = false\n"
+                ));
                 via.send(&conn, false).await.unwrap();
-                let snapshot = conn.status().await;
-                assert!(snapshot.lifecycle.is_none(), "{via:?} {launch:?}");
-                assert!(rig.sign_in.command.borrow().is_none());
-                assert!(rig.in_effect.get().is_none());
+                if launch == Launch::Running && matches!(via, Via::Edit) {
+                    until_applied(&conn).await;
+                }
+                let lifecycle = conn.status().await.lifecycle.unwrap();
+                let keep_awake = lifecycle.settings["keep_awake"];
+                assert!(
+                    !keep_awake.on && !keep_awake.defaulted,
+                    "{via:?} {launch:?}: {keep_awake:?}"
+                );
+                if launch == Launch::Running {
+                    conn.eventually("the hold ended", || !rig.signals.is_held())
+                        .await;
+                }
+                assert!(rig.in_effect.get().is_some(), "{via:?} {launch:?}");
                 conn.ok("quit").await;
             })
             .await;

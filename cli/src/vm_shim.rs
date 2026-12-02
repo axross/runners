@@ -50,7 +50,6 @@ pub fn cleanup_budget() -> Duration {
 /// client `program`; the `PATH` is this process's, as the CLI gave it. A VM of a
 /// diagnostics-enabled pool, named by `diagnostic_pool`, that the shim deletes
 /// because the CLI is gone loses whatever evidence it holds, which the shim reports.
-#[must_use]
 pub fn run(vm: &str, program: &OsStr, diagnostic_pool: Option<&str>) -> ExitCode {
     let runtime = match crate::start::single_threaded_runtime() {
         Ok(runtime) => runtime,
