@@ -202,16 +202,20 @@ fn build_sends_one_docker_build_with_both_labels_the_temporary_tag_and_the_defin
     assert_eq!(build.len(), 10);
 
     let definition = repository_root().join("images/actions-runner");
-    let expected: Vec<(String, Vec<u8>)> =
-        ["Dockerfile", "install-ndks.sh", "runner-diagnostics.cpp"]
-            .iter()
-            .map(|path| {
-                (
-                    (*path).to_string(),
-                    fs::read(definition.join(path)).unwrap(),
-                )
-            })
-            .collect();
+    let expected: Vec<(String, Vec<u8>)> = [
+        "Dockerfile",
+        "install-gh.sh",
+        "install-ndks.sh",
+        "runner-diagnostics.cpp",
+    ]
+    .iter()
+    .map(|path| {
+        (
+            (*path).to_string(),
+            fs::read(definition.join(path)).unwrap(),
+        )
+    })
+    .collect();
     let first = contexts(&host).remove(0);
     assert_eq!(archive_files(&first), expected);
 

@@ -1,5 +1,5 @@
 //! the management CLI for the runner hosts in this repository; see
-//! `docs/operations/cli.md`.
+//! `docs/marshal-cli/entry-points.md`.
 
 pub mod affinity;
 pub mod agent;
@@ -24,6 +24,7 @@ pub mod macos;
 pub mod private;
 pub mod profile;
 pub mod runtime;
+pub mod scaleset;
 #[cfg(unix)]
 pub mod shim;
 pub mod start;

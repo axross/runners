@@ -13,6 +13,7 @@ mise.lock
 # npm generates the release tooling's lockfile, and Dependabot rewrites it.
 release/package-lock.json
 
+.claude/settings.json
 .claude/settings.local.json
 
 # raw fixtures whose exact bytes are the test: invalid JSON, a byte order mark,

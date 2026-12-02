@@ -15,6 +15,8 @@ pub enum Key {
     Budget,
     Owner,
     Repository,
+    Organization,
+    RunnerGroup,
     Name,
     Slots,
     TokenPath,
@@ -32,6 +34,7 @@ pub enum Key {
     /// the keys below exist only in a format whose file carries settings of its own.
     SchemaVersion,
     RoutingLabel,
+    ScaleSet,
     Lifecycle,
     StartAtLogin,
     StartRunnersOnLaunch,
@@ -41,12 +44,14 @@ pub enum Key {
 }
 
 impl Key {
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 30] = [
         Self::ImageName,
         Self::Repositories,
         Self::Budget,
         Self::Owner,
         Self::Repository,
+        Self::Organization,
+        Self::RunnerGroup,
         Self::Name,
         Self::Slots,
         Self::TokenPath,
@@ -63,6 +68,7 @@ impl Key {
         Self::MountPath,
         Self::SchemaVersion,
         Self::RoutingLabel,
+        Self::ScaleSet,
         Self::Lifecycle,
         Self::StartAtLogin,
         Self::StartRunnersOnLaunch,
@@ -76,8 +82,11 @@ impl Key {
     pub fn is_file_setting(self) -> bool {
         matches!(
             self,
-            Self::SchemaVersion
+            Self::Organization
+                | Self::RunnerGroup
+                | Self::SchemaVersion
                 | Self::RoutingLabel
+                | Self::ScaleSet
                 | Self::Lifecycle
                 | Self::StartAtLogin
                 | Self::StartRunnersOnLaunch
@@ -158,6 +167,11 @@ pub struct Location {
 pub enum Kind {
     /// a required key is absent or `null`.
     Missing,
+    BothTargets,
+    NeitherTarget,
+    RunnerGroupRequired,
+    OnlyWithOrganization,
+    NotAllowedWithOrganization,
     /// the value is not what the text describes, such as `a list`.
     MustBe(&'static str),
     MustBeIntegerUpTo(u32),
@@ -180,6 +194,9 @@ pub enum Kind {
         os: Option<Os>,
     },
     DuplicateLabel(String),
+    ScaleSetCollision {
+        other: usize,
+    },
     VolumesUnsupported,
     /// a pool whose operating system the host cannot run.
     OsUnsupported(Os),
@@ -210,6 +227,17 @@ pub enum Kind {
     },
     AmbiguousRouting {
         labels: String,
+        other: usize,
+    },
+    OrganizationRoutingOverlap {
+        labels: String,
+        other: usize,
+        /// whether the shared labels include the file's `routing_label`.
+        routing_label_shared: bool,
+    },
+    /// the later, on-demand pool's scale-set name is a label of an earlier
+    /// organisation pool of its owner, so the name is the key to change.
+    ScaleSetOrganizationLabel {
         other: usize,
     },
     MacosVmsOverLimit {
@@ -308,6 +336,11 @@ pub fn rule_text<'k>(kind: &'k Kind, wording: &Wording) -> RuleText<'k> {
     } = wording;
     let per_pool = key_name(Key::Slots);
     let text = match kind {
+        Kind::BothTargets => "names both repository and organization".to_string(),
+        Kind::NeitherTarget => "names neither repository nor organization".to_string(),
+        Kind::RunnerGroupRequired => "required with organization".to_string(),
+        Kind::OnlyWithOrganization => "only with organization".to_string(),
+        Kind::NotAllowedWithOrganization => "not allowed with organization".to_string(),
         Kind::MustBeIntegerUpTo(max) => format!("must be an integer from 1 to {max}"),
         Kind::CpuCountOutOfRange => CPU_RANGE.to_string(),
         Kind::CpuCountRoundsToZero => format!(
@@ -324,6 +357,10 @@ pub fn rule_text<'k>(kind: &'k Kind, wording: &Wording) -> RuleText<'k> {
             "'{label}' is a platform label that a {os} pool on {host} cannot provide, so list only non-platform labels"
         ),
         Kind::DuplicateLabel(label) => format!("duplicate label '{label}'"),
+        Kind::ScaleSetCollision { other } => format!(
+            "scale-set routing or cleanup identity collides with {}; use a distinct scale-set name",
+            entry_path(*other)
+        ),
         Kind::VolumesUnsupported => {
             format!("not supported on {host}, because VM pools keep no volumes")
         }
@@ -339,6 +376,25 @@ pub fn rule_text<'k>(kind: &'k Kind, wording: &Wording) -> RuleText<'k> {
         Kind::InsideCheckout => "must be outside the checkout".to_string(),
         Kind::AmbiguousRouting { labels, other } => format!(
             "ambiguous same-repository routing; labels '{labels}' also appear at {}",
+            entry_path(*other)
+        ),
+        Kind::OrganizationRoutingOverlap {
+            labels,
+            other,
+            routing_label_shared,
+        } => {
+            let advice = if *routing_label_shared {
+                "set distinct explicit labels on each pool instead of the shared routing_label"
+            } else {
+                "give each pool its own labels"
+            };
+            format!(
+                "ambiguous routing for pools that may serve the same repository; labels '{labels}' also appear at {}; {advice}",
+                entry_path(*other)
+            )
+        }
+        Kind::ScaleSetOrganizationLabel { other } => format!(
+            "ambiguous routing for pools that may serve the same repository; this scale-set name is also a label at {}; choose a scale-set name that no organization pool of the same owner uses as a label",
             entry_path(*other)
         ),
         Kind::MacosVmsOverLimit { total, limit } => format!(

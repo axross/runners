@@ -2,13 +2,12 @@
 //! configuration is and whether it is the one in use, and that closing the window
 //! keeps Marshal running.
 
-use marshal_cli::agent::snapshot::{
-    ConfigurationInfo, ImageInfo, ImageLine, ImageWarning, WarningKind,
-};
+use marshal_cli::agent::snapshot::{ImageInfo, ImageLine, ImageWarning, WarningKind};
 use serde::Serialize;
 
 use crate::banner::built_just_before_the_stop;
 use crate::host::HostWords;
+use crate::next_step::{NextStep, migration_is};
 use crate::state::Context;
 use crate::text::{MIGRATE_ON_NEXT_START, plain};
 
@@ -137,14 +136,7 @@ fn version(warning: &ImageWarning) -> String {
 
 /// a freshness warning in the words of the boards, which name no command; `image` is
 /// what the warning is about, such as "golden VM" or M3's "golden macOS VM".
-/// `pinned` is true for an entry named by its own lines, the golden macOS VM, whose
-/// runner never updates itself, since GitHub's JIT configuration disables it.
-fn warning(
-    kind: &WarningKind,
-    warning: &ImageWarning,
-    image: &str,
-    pinned: bool,
-) -> Option<String> {
+fn warning(kind: &WarningKind, warning: &ImageWarning, image: &str) -> Option<String> {
     Some(match kind {
         WarningKind::NotBuiltByMarshal => {
             format!("Warning: the {image} was not built by Marshal, so its build age is unknown.")
@@ -157,13 +149,8 @@ fn warning(
             "Warning: the {image} is {} days old and should be rebuilt.",
             days(warning)
         ),
-        WarningKind::RunnerOld if pinned => format!(
-            "Warning: {} was released {} days ago and never updates itself; update Marshal to get a newer runner, then build the {image} again before GitHub stops sending jobs to it.",
-            version(warning),
-            days(warning)
-        ),
         WarningKind::RunnerOld => format!(
-            "Warning: {} was released {} days ago, so each job's runner likely updates itself at start; update Marshal to get a newer runner, then build the {image} again.",
+            "Warning: {} was released {} days ago and never updates itself; update Marshal to get a newer runner, then build the {image} again before GitHub stops sending jobs to it.",
             version(warning),
             days(warning)
         ),
@@ -181,13 +168,6 @@ fn warning(
         ),
         _ => return None,
     })
-}
-
-fn migration_state(configuration: &ConfigurationInfo) -> Option<&str> {
-    configuration
-        .migration
-        .as_ref()
-        .map(|migration| migration.state.as_str())
 }
 
 /// where the configuration is, and when it was migrated from `config.json` by this
@@ -230,16 +210,17 @@ fn configuration_warnings(context: &Context<'_>) -> Vec<String> {
             _ => format!("is not valid ({})", problems.join("; ")),
         }
     };
+    let after_fix = format!("Fix the file, then {}.", NextStep::of(context).choose());
     match in_use.source.as_str() {
         "last_valid" => warnings.push(format!(
             "Warning: config.toml {}, so Marshal runs the configuration it read {read}. \
-             Fix the file, then choose Stop All and Start All.",
+             {after_fix}",
             file_state()
         )),
         // config.toml appeared after a migration that could not write it
         "json" if configuration.status != "missing" => warnings.push(format!(
             "Warning: config.toml {}, so Marshal runs the configuration of config.json it \
-             read {read}. Fix the file, then choose Stop All and Start All.",
+             read {read}. {after_fix}",
             file_state()
         )),
         "json" => {
@@ -255,7 +236,7 @@ fn configuration_warnings(context: &Context<'_>) -> Vec<String> {
         }
         _ => {}
     }
-    if migration_state(configuration) == Some("pending") {
+    if migration_is(context, "pending") {
         warnings.push(MIGRATE_ON_NEXT_START.to_string());
     }
     warnings
@@ -287,11 +268,10 @@ pub fn footer(context: &Context<'_>) -> Footer {
             } else {
                 plain(&image.name)
             };
-            let pinned = value(&image.lines, "golden-vm-version").is_some();
             image
                 .warnings
                 .iter()
-                .filter_map(move |each| warning(&each.kind(), each, &subject, pinned))
+                .filter_map(move |each| warning(&each.kind(), each, &subject))
         })
         .collect();
     warnings.extend(configuration_warnings(context));

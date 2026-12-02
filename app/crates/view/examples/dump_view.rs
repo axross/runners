@@ -15,6 +15,11 @@
 //! - `--github-feed <unavailable|for-now>`: an agent without the topic, or one with no
 //!   room for the subscription.
 //! - `--ended <pool>`: the pool whose Open run found its job ended.
+//! - `--editor-profile <axpc|axmc>`: include the editor fields of that profile.
+//! - `--agent-offers-editor`: the agent serves the configuration methods, so the
+//!   footer, the Settings tab and the banners name Reload config.toml as the step
+//!   while the runners run, as the window does; without it they name Stop All and
+//!   Start All.
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -103,13 +108,19 @@ fn main() -> Result<(), Failure> {
     let mut tokens = TokenUi::default();
     let mut settled = None;
     let mut keep_snapshot = false;
+    let mut agent_offers_editor = false;
     let mut results = BTreeMap::new();
     let mut github: Option<Option<GithubStatus>> = None;
     let mut feed_word: Option<String> = None;
     let mut ended = BTreeMap::new();
+    let mut editor_profile = None;
     while let Some(flag) = arguments.next() {
         if flag == "--keep-snapshot" {
             keep_snapshot = true;
+            continue;
+        }
+        if flag == "--agent-offers-editor" {
+            agent_offers_editor = true;
             continue;
         }
         let value = arguments.next().ok_or(format!("{flag} needs a value"))?;
@@ -133,6 +144,13 @@ fn main() -> Result<(), Failure> {
             "--ended" => {
                 ended.insert(value, NOW_MS);
             }
+            "--editor-profile" => {
+                editor_profile = Some(match value.as_str() {
+                    "axpc" => marshal_cli::profile::Profile::Axpc,
+                    "axmc" => marshal_cli::profile::Profile::Axmc,
+                    other => return Err(format!("unknown editor profile {other}").into()),
+                });
+            }
             other => return Err(format!("unknown option {other}").into()),
         }
     }
@@ -145,6 +163,7 @@ fn main() -> Result<(), Failure> {
     let shown = (holds_list || keep_snapshot).then_some(&snapshot);
     let mut input = Input::new(connected, shown, Clock::new(NOW_MS, 0))
         .pending(pending_action)
+        .editor(agent_offers_editor)
         .tokens(&tokens)
         .ended_jobs(&ended);
     input = match (feed_word.as_deref(), &github) {
@@ -160,6 +179,10 @@ fn main() -> Result<(), Failure> {
     if let Some(count) = settled {
         input = input.settled(count);
     }
-    println!("{}", serde_json::to_string_pretty(&build(&input))?);
+    let mut view = build(&input);
+    if let Some(profile) = editor_profile {
+        view.window.editor = Some(marshal_view::editor_access(profile, connected, shown));
+    }
+    println!("{}", serde_json::to_string_pretty(&view)?);
     Ok(())
 }

@@ -3,8 +3,11 @@
 //! rule, the job and its Open run, the pool notices, the budget, the pause, the summary's
 //! running jobs, and the announcements, queued and said once each.
 
+use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::github_status::GithubStatus;
-use marshal_view::{BannerKind, Connection, GithubFeed, HIDDEN_NAMES, Input, Tracker, View, build};
+use marshal_view::{
+    BannerKind, Connection, GithubFeed, HIDDEN_NAMES, Input, Tracker, View, build, job_page,
+};
 use serde_json::Value;
 
 use crate::support::{at, clock_at, list, load, load_json, now};
@@ -28,6 +31,63 @@ fn live(status: &GithubStatus) -> GithubFeed<'_> {
 fn view_with(status: &GithubStatus) -> View {
     let snapshot = load("running");
     build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(status)))
+}
+
+fn mixed_snapshot() -> Snapshot {
+    let mut snapshot = load("running");
+    snapshot.pools[0].runners[0].workload = Some("shared".to_string());
+    let pool = &mut snapshot.pools[1];
+    pool.repository.clear();
+    pool.organization = Some("EXAMPLE-ORG".to_string());
+    pool.runner_group = Some("build".to_string());
+    pool.runners_up = 3;
+    for (runner, name) in pool.runners.iter_mut().zip(["shared", "offline", "idle"]) {
+        runner.state = "running".to_string();
+        runner.workload = Some(name.to_string());
+        runner.reason = None;
+        runner.since = at(3, 39, 0);
+    }
+    snapshot.runners_up = 5;
+    snapshot
+}
+
+fn mixed_github(change: impl FnOnce(&mut Value)) -> GithubStatus {
+    github_of(|value| {
+        value["repositories"][0]["runners"][0]["name"] = "shared".into();
+        value["repositories"][1]["runners"][0]["name"] = "shared".into();
+        value["repositories"][1]["runners"][0]["github"] = "idle".into();
+        value["repositories"][1]["job_names"] = "hidden".into();
+        value["organizations"] = serde_json::json!([
+            {
+                "organization": "other-org", "runner_group": "build",
+                "checked_at": at(3, 51, 40), "status": "not_found",
+                "runners": [{"name": "shared", "github": "offline"}]
+            },
+            {
+                "organization": "example-org", "runner_group": "other",
+                "checked_at": at(3, 51, 40), "status": "token_rejected",
+                "runners": [{"name": "shared", "github": "idle"}]
+            },
+            {
+                "organization": "example-org", "runner_group": "Build",
+                "checked_at": at(3, 51, 40), "status": "error",
+                "runners": [{"name": "shared", "github": "offline"}]
+            },
+            {
+                "organization": "example-org", "runner_group": "build",
+                "checked_at": at(3, 51, 40), "status": "ok",
+                "runners": [
+                    {"name": "idle", "github": "idle"},
+                    {"name": "SHARED", "github": "offline"},
+                    {"name": "shared", "github": "busy"},
+                    {"name": "offline", "github": "offline"},
+                    {"name": "not-on-this-host", "github": "busy"},
+                    {"name": "app-2-20261104031530871", "github": "busy"}
+                ]
+            }
+        ]);
+        change(value);
+    })
 }
 
 /// each runner row's container and GitHub words, in list order.
@@ -552,4 +612,596 @@ fn a_cause_this_reader_does_not_know_gives_no_notice() {
         notes(&view, 1),
         ["Job names could not be read: GitHub answered with an error. | Last checked 03:51."]
     );
+}
+
+#[test]
+fn organisation_rows_match_their_own_group_and_name_without_a_job_link() {
+    let mut snapshot = mixed_snapshot();
+    let status = mixed_github(|_| {});
+    let view =
+        build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&status)));
+    let repository = &list(&view).pools[0].runners[0];
+    assert_eq!(repository.job.as_deref(), Some("CI · test (ubuntu-latest)"));
+    assert_eq!(repository.open_run.as_ref().unwrap().label, "Open run");
+    assert_eq!(repository.open_run.as_ref().unwrap().runner, "shared");
+    assert_eq!(
+        job_page(&snapshot, &status, "app", "shared").as_deref(),
+        Some("https://github.com/owner/app/actions/runs/123/job/456")
+    );
+    let organization = &list(&view).pools[1];
+    assert_eq!(
+        organization
+            .runners
+            .iter()
+            .map(|row| row.github.as_deref())
+            .collect::<Vec<_>>(),
+        [
+            Some("GitHub: running a job"),
+            Some("GitHub: offline"),
+            Some("GitHub: idle")
+        ]
+    );
+    assert_eq!(
+        organization.runners[0].job.as_deref(),
+        Some("Job not shown for organisation runners")
+    );
+    assert!(
+        organization.runners[1..]
+            .iter()
+            .all(|row| row.job.is_none())
+    );
+    assert!(
+        organization
+            .runners
+            .iter()
+            .all(|row| row.open_run.is_none())
+    );
+    assert!(notes(&view, 1).is_empty());
+    assert!(list(&view).header.line.ends_with(" · 2 running jobs"));
+    assert_eq!(
+        list(&view).pools[0].runners[1].github.as_deref(),
+        Some("GitHub: idle")
+    );
+    assert_eq!(job_page(&snapshot, &status, "site", "shared"), None);
+    snapshot.pools[1].repository = "owner/app".to_string();
+    assert_eq!(job_page(&snapshot, &status, "site", "shared"), None);
+}
+
+#[test]
+fn organisation_freshness_and_held_values_follow_the_window_and_runner_state() {
+    for (opened, since, word, level, expected, checked) in [
+        (
+            (3, 50, 0),
+            (3, 39, 0),
+            "ok",
+            "normal",
+            "GitHub: running a job",
+            None,
+        ),
+        (
+            (3, 51, 50),
+            (3, 39, 0),
+            "ok",
+            "normal",
+            "GitHub: checking…",
+            None,
+        ),
+        (
+            (3, 50, 0),
+            (3, 51, 40),
+            "ok",
+            "normal",
+            "GitHub: checking…",
+            None,
+        ),
+        (
+            (3, 51, 50),
+            (3, 39, 0),
+            "ok",
+            "paused",
+            "GitHub: running a job",
+            Some("checked 03:51"),
+        ),
+        (
+            (3, 51, 50),
+            (3, 39, 0),
+            "unreachable",
+            "normal",
+            "GitHub: running a job",
+            Some("checked 03:51"),
+        ),
+        (
+            (3, 51, 50),
+            (3, 51, 40),
+            "unreachable",
+            "paused",
+            "GitHub: checking…",
+            None,
+        ),
+        (
+            (3, 51, 50),
+            (3, 39, 0),
+            "new_cause",
+            "normal",
+            "GitHub: checking…",
+            None,
+        ),
+    ] {
+        let mut snapshot = mixed_snapshot();
+        snapshot.pools[1].runners[0].since = at(since.0, since.1, since.2);
+        let status = mixed_github(|value| {
+            value["organizations"][3]["status"] = word.into();
+            value["budget"]["level"] = level.into();
+        });
+        let view = build(
+            &Input::new(Connection::Connected, Some(&snapshot), now()).github(GithubFeed::Live {
+                opened_ms: at(opened.0, opened.1, opened.2),
+                status: Some(&status),
+            }),
+        );
+        let row = &list(&view).pools[1].runners[0];
+        assert_eq!(
+            row.github.as_deref(),
+            Some(expected),
+            "{word}, {level}, {opened:?}, {since:?}"
+        );
+        assert_eq!(row.github_checked.as_deref(), checked);
+        assert_eq!(
+            row.job.as_deref(),
+            (expected == "GitHub: running a job")
+                .then_some("Job not shown for organisation runners")
+        );
+        assert!(row.open_run.is_none());
+    }
+    let snapshot = mixed_snapshot();
+    let status = mixed_github(|_| {});
+    let stale = build(
+        &Input::new(
+            Connection::LostContact {
+                last_heard_ms: at(3, 51, 50),
+                cause: marshal_view::Cause::Dropped,
+            },
+            Some(&snapshot),
+            now(),
+        )
+        .github(live(&status)),
+    );
+    assert!(list(&stale).stale);
+    let row = &list(&stale).pools[1].runners[0];
+    assert_eq!(row.github.as_deref(), Some("GitHub: running a job"));
+    assert_eq!(
+        row.job.as_deref(),
+        Some("Job not shown for organisation runners")
+    );
+    assert!(
+        list(&stale)
+            .pools
+            .iter()
+            .flat_map(|pool| &pool.runners)
+            .all(|row| row.open_run.is_none())
+    );
+}
+
+#[test]
+fn organisation_missing_unknown_and_omitted_values_do_not_borrow_repository_status() {
+    let snapshot = mixed_snapshot();
+    for (field, replacement, omitted, expected) in [
+        (
+            "organization",
+            Value::from("absent-org"),
+            0,
+            "GitHub: checking…",
+        ),
+        (
+            "runner_group",
+            Value::from("absent-group"),
+            0,
+            "GitHub: checking…",
+        ),
+        ("checked_at", Value::Null, 0, "GitHub: checking…"),
+        ("runners", serde_json::json!([]), 0, "GitHub: not listed"),
+        ("runners", serde_json::json!([]), 1, "GitHub: not shown"),
+        (
+            "runners",
+            serde_json::json!([{"name": "shared", "github": "new_state"}]),
+            0,
+            "GitHub: checking…",
+        ),
+    ] {
+        let status = mixed_github(|value| {
+            value["organizations"][3][field] = replacement;
+            value["omitted_runners"] = omitted.into();
+        });
+        let view =
+            build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&status)));
+        let row = &list(&view).pools[1].runners[0];
+        assert_eq!(
+            row.github.as_deref(),
+            Some(expected),
+            "{field}, omitted {omitted}"
+        );
+        assert!(row.job.is_none());
+        assert!(row.open_run.is_none());
+        assert!(notes(&view, 1).is_empty());
+    }
+    let mut snapshot = snapshot;
+    snapshot.pools[1].has_token = false;
+    let status =
+        mixed_github(|value| value["organizations"][3]["status"] = "token_rejected".into());
+    let view =
+        build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&status)));
+    assert!(notes(&view, 1).is_empty());
+    assert!(
+        list(&view).pools[1]
+            .runners
+            .iter()
+            .all(|row| row.github.is_none())
+    );
+}
+
+#[test]
+fn organisation_notices_name_the_organisation_and_keep_token_causes_single() {
+    let snapshot = mixed_snapshot();
+    for (word, text) in [
+        (
+            "token_rejected",
+            "GitHub rejected this organisation's token. Replace it on the Tokens tab.",
+        ),
+        (
+            "token_unreadable",
+            "This organisation's token cannot be read.",
+        ),
+        (
+            "not_found",
+            "GitHub cannot find this organisation with its token.",
+        ),
+        ("moved", "This organisation has moved on GitHub."),
+        ("unreachable", "GitHub could not be reached."),
+        ("error", "GitHub answered with an error."),
+    ] {
+        let status = mixed_github(|value| value["organizations"][3]["status"] = word.into());
+        let view =
+            build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&status)));
+        assert_eq!(notes(&view, 1), [format!("{text} | Last checked 03:51.")]);
+        let attention = list(&view).pools[1].github_notes[0]
+            .attention
+            .as_ref()
+            .unwrap();
+        assert_eq!(
+            attention.key,
+            format!("github:organization:example-org:build:{word}")
+        );
+        assert_eq!(attention.text, format!("example-org: {text}"));
+        let row = &list(&view).pools[1].runners[0];
+        assert_eq!(row.github_checked.as_deref(), Some("checked 03:51"));
+    }
+    let mut rejected = load("token_rejected");
+    rejected.pools[0].repository.clear();
+    rejected.pools[0].organization = Some("example-org".to_string());
+    rejected.pools[0].runner_group = Some("build".to_string());
+    for word in ["token_rejected", "token_unreadable"] {
+        let status = mixed_github(|value| value["organizations"][3]["status"] = word.into());
+        let view =
+            build(&Input::new(Connection::Connected, Some(&rejected), now()).github(live(&status)));
+        assert!(list(&view).pools[0].pill.is_some());
+        assert!(notes(&view, 0).is_empty());
+    }
+}
+
+/// a subscribed scale-set scope deliberately has no repository display entry.
+fn demand_status(change: impl FnOnce(&mut Value)) -> GithubStatus {
+    let mut value = load_json("github/on_demand");
+    change(&mut value);
+    serde_json::from_value(value).expect("a scale-set status")
+}
+
+#[test]
+fn on_demand_cards_show_all_six_listener_states_and_keep_always_on_controls() {
+    let snapshot = load("on_demand");
+    let status = demand_status(|_| {});
+    let view =
+        build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&status)));
+    let cards = &list(&view).pools;
+    let lines: Vec<&str> = cards
+        .iter()
+        .filter_map(|card| {
+            card.on_demand
+                .as_ref()
+                .map(|listener| listener.line.as_str())
+        })
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "On demand · axpc-linux · Listening · 0 assigned",
+            "On demand · axpc-shared · Another listener",
+            "On demand · axpc-labels · Rejected",
+            "On demand · axpc-store · Token store error",
+            "On demand · axpc-retry · Backing off",
+            "On demand · axpc-stopped · Stopped",
+        ]
+    );
+    assert_eq!(
+        cards[2].on_demand.as_ref().unwrap().detail.as_deref(),
+        Some("scale-set label mismatch"),
+        "a label mismatch invents no HTTP status"
+    );
+    assert_eq!(
+        cards[3].on_demand.as_ref().unwrap().detail.as_deref(),
+        Some("Token store: needs_user · code 1312")
+    );
+    assert_eq!(
+        cards[4].on_demand.as_ref().unwrap().detail.as_deref(),
+        Some("service could not be reached")
+    );
+    assert_eq!(
+        cards[5].on_demand.as_ref().unwrap().detail.as_deref(),
+        Some(
+            "runner removal not confirmed · Cleanup incomplete · Runner 1: axpc-stopped-1-20261104031522114 (GitHub ID 42)"
+        )
+    );
+    let without = crate::support::patched("on_demand", |value| {
+        for pool in value["pools"].as_array_mut().unwrap() {
+            pool.as_object_mut().unwrap().remove("on_demand");
+        }
+    });
+    let baseline =
+        build(&Input::new(Connection::Connected, Some(&without), now()).github(live(&status)));
+    assert_eq!(cards[6], list(&baseline).pools[6]);
+    assert!(cards[6].on_demand.is_none());
+    assert_eq!(list(&view).header.controls, list(&baseline).header.controls);
+    assert_eq!(view.menu, baseline.menu);
+    assert_eq!(view.tooltip, baseline.tooltip);
+}
+
+/// the reasons the agent reports are the `Display` of its scale-set client's error, which
+/// already says the status or the refused host the snapshot also carries separately.
+#[test]
+fn a_listener_detail_says_each_status_and_host_once() {
+    let detail_of = |change: &dyn Fn(&mut Value)| {
+        let snapshot = crate::support::patched("on_demand", |value| {
+            let info = &mut value["pools"][2]["on_demand"];
+            for key in ["status", "refused_host", "reason"] {
+                info[key] = Value::Null;
+            }
+            change(info);
+        });
+        let view = crate::support::view_of(&snapshot);
+        let listener = list(&view).pools[2].on_demand.clone().unwrap();
+        assert_eq!(listener.line, "On demand · axpc-labels · Rejected");
+        listener.detail
+    };
+    for (reason, status) in [
+        ("rejected by GitHub (403)", 403),
+        ("rejected by GitHub (401)", 401),
+        ("scale set, session or runner not found (404)", 404),
+        ("scale-set service failure (502)", 502),
+    ] {
+        assert_eq!(
+            detail_of(&|info| {
+                info["reason"] = reason.into();
+                info["status"] = status.into();
+            }),
+            Some(reason.to_string())
+        );
+    }
+    assert_eq!(
+        detail_of(&|info| {
+            info["reason"] = "rejected by GitHub: refused host: service.example.invalid".into();
+            info["refused_host"] = "service.example.invalid".into();
+        }),
+        Some("rejected by GitHub: refused host: service.example.invalid".to_string())
+    );
+    // a reason without the status or host leaves them to be added
+    assert_eq!(
+        detail_of(&|info| {
+            info["reason"] = "scale-set label mismatch".into();
+            info["status"] = 403.into();
+        }),
+        Some("scale-set label mismatch · HTTP 403".to_string())
+    );
+    assert_eq!(
+        detail_of(&|info| {
+            info["status"] = 403.into();
+            info["refused_host"] = "service.example.invalid".into();
+        }),
+        Some("HTTP 403 · Refused host: service.example.invalid".to_string())
+    );
+    // a different status in the reason does not stand for the one in the snapshot
+    assert_eq!(
+        detail_of(&|info| {
+            info["reason"] = "rejected by GitHub (401)".into();
+            info["status"] = 403.into();
+        }),
+        Some("rejected by GitHub (401) · HTTP 403".to_string())
+    );
+}
+
+#[test]
+fn assigned_demand_distinguishes_unknown_zero_and_nonzero_statistics() {
+    let snapshot = load("on_demand");
+    for (assigned, suffix) in [
+        (Value::Null, ""),
+        (0.into(), " · 0 assigned"),
+        (3.into(), " · 3 assigned"),
+    ] {
+        let status = demand_status(|value| value["scale_sets"][0]["assigned"] = assigned);
+        let view =
+            build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&status)));
+        assert_eq!(
+            list(&view).pools[0].on_demand.as_ref().unwrap().line,
+            format!("On demand · axpc-linux · Listening{suffix}")
+        );
+    }
+}
+
+#[test]
+fn assigned_count_requires_subscription_contact_and_all_three_identity_fields() {
+    let snapshot = load("on_demand");
+    let status = demand_status(|_| {});
+    for feed in [
+        GithubFeed::Off,
+        GithubFeed::Unavailable,
+        GithubFeed::UnavailableForNow,
+        GithubFeed::Live {
+            opened_ms: at(3, 50, 0),
+            status: None,
+        },
+    ] {
+        let view = build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(feed));
+        assert_eq!(
+            list(&view).pools[0].on_demand.as_ref().unwrap().line,
+            "On demand · axpc-linux · Listening"
+        );
+    }
+    let stale = build(
+        &Input::new(
+            Connection::LostContact {
+                last_heard_ms: at(3, 51, 50),
+                cause: marshal_view::Cause::Dropped,
+            },
+            Some(&snapshot),
+            now(),
+        )
+        .github(live(&status)),
+    );
+    assert!(list(&stale).stale);
+    assert_eq!(
+        list(&stale).pools[0].on_demand.as_ref().unwrap().line,
+        "On demand · axpc-linux · Listening"
+    );
+    assert!(
+        !stale
+            .attention
+            .iter()
+            .any(|item| item.key.starts_with("listener:"))
+    );
+    for (field, wrong) in [
+        ("pool", "axpc-linux"),
+        ("repository", "owner/other"),
+        ("name", "axpc-linux-other"),
+    ] {
+        let status = demand_status(|value| value["scale_sets"][0][field] = wrong.into());
+        let view =
+            build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&status)));
+        assert_eq!(
+            list(&view).pools[0].on_demand.as_ref().unwrap().line,
+            "On demand · axpc-linux · Listening",
+            "mismatched {field}"
+        );
+    }
+    let empty = demand_status(|value| value["scale_sets"] = serde_json::json!([]));
+    let view =
+        build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&empty)));
+    assert_eq!(
+        list(&view).pools[0].on_demand.as_ref().unwrap().line,
+        "On demand · axpc-linux · Listening"
+    );
+    let case_only = demand_status(|value| {
+        value["scale_sets"][0]["repository"] = "OWNER/APP".into();
+        value["scale_sets"][0]["name"] = "AXPC-LINUX".into();
+    });
+    let view =
+        build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&case_only)));
+    assert!(
+        list(&view).pools[0]
+            .on_demand
+            .as_ref()
+            .unwrap()
+            .line
+            .ends_with(" · 0 assigned")
+    );
+}
+
+#[test]
+fn refusal_store_and_cleanup_details_are_sanitized_and_unknown_states_are_not_success() {
+    let snapshot = crate::support::patched("on_demand", |value| {
+        let listener = &mut value["pools"][2]["on_demand"];
+        listener["reason"] = format!("refused {}{}\u{202e}\u{7}", "ghp_", "x".repeat(24)).into();
+        listener["status"] = 403.into();
+        listener["refused_host"] = "lookalike.example.invalid\u{202e}".into();
+        listener["cleanup_incomplete"] = true.into();
+        value["pools"][0]["on_demand"]["state"] = "ready_in_a_future_version".into();
+    });
+    let view = crate::support::view_of(&snapshot);
+    assert_eq!(
+        list(&view).pools[2]
+            .on_demand
+            .as_ref()
+            .unwrap()
+            .detail
+            .as_deref(),
+        Some(
+            "refused <token> · HTTP 403 · Refused host: lookalike.example.invalid · Cleanup incomplete"
+        )
+    );
+    assert_eq!(
+        list(&view).pools[0].on_demand.as_ref().unwrap().line,
+        "On demand · axpc-linux · Unknown listener state: Ready in a future version"
+    );
+    for kind in ["needs_user", "access_refused", "other"] {
+        let snapshot = crate::support::patched("on_demand", |value| {
+            value["pools"][3]["on_demand"]["store_error_kind"] = kind.into();
+        });
+        let view = crate::support::view_of(&snapshot);
+        assert_eq!(
+            list(&view).pools[3].on_demand.as_ref().unwrap().detail,
+            Some(format!("Token store: {kind} · code 1312"))
+        );
+    }
+}
+
+#[test]
+fn listener_changes_are_announced_once_and_assigned_count_changes_are_silent() {
+    let mut snapshot = load("on_demand");
+    let mut status = demand_status(|_| {});
+    let mut tracker = Tracker::new();
+    let baseline = tracker.update(
+        Input::new(Connection::Connected, Some(&snapshot), clock_at(3, 52, 0))
+            .github(live(&status)),
+    );
+    assert!(baseline.announced.messages.is_empty());
+    for (index, (state, text)) in [
+        ("another_listener", "Another listener"),
+        ("rejected", "Rejected"),
+        ("store_error", "Token store error"),
+        ("backing_off", "Backing off"),
+        ("stopped", "Stopped"),
+        ("listening", "Listening"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        snapshot.pools[0].on_demand.as_mut().unwrap().state = state.to_string();
+        let seconds = u64::try_from(index).unwrap() * 2 + 1;
+        let changed = tracker.update(
+            Input::new(
+                Connection::Connected,
+                Some(&snapshot),
+                clock_at(3, 52, seconds),
+            )
+            .github(live(&status)),
+        );
+        assert_eq!(
+            changed.announced.messages,
+            [format!("Pool app: On demand · axpc-linux · {text}")]
+        );
+        let repeated = tracker.update(
+            Input::new(
+                Connection::Connected,
+                Some(&snapshot),
+                clock_at(3, 52, seconds + 1),
+            )
+            .github(live(&status)),
+        );
+        assert!(repeated.announced.messages.is_empty());
+    }
+    for assigned in [None, Some(0), Some(9)] {
+        status.scale_sets[0].assigned = assigned;
+        let count_only = tracker.update(
+            Input::new(Connection::Connected, Some(&snapshot), clock_at(3, 53, 0))
+                .github(live(&status)),
+        );
+        assert!(count_only.announced.messages.is_empty());
+    }
 }

@@ -131,6 +131,8 @@ pub struct PacedClock {
     /// the real pause in each sleep; a test that must see the state during a wait
     /// lengthens it.
     pub pause: Cell<Duration>,
+    /// real timers keep a losing long-lived refresh timer from advancing fake time.
+    pub real: Cell<bool>,
 }
 
 impl std::ops::Deref for PacedClock {
@@ -143,12 +145,20 @@ impl std::ops::Deref for PacedClock {
 
 impl marshal_cli::runtime::clock::Clock for PacedClock {
     fn now(&self) -> std::time::SystemTime {
-        self.fake.now()
+        if self.real.get() {
+            std::time::SystemTime::now()
+        } else {
+            self.fake.now()
+        }
     }
 
     async fn sleep(&self, duration: Duration) {
-        self.fake.sleep(duration).await;
-        tokio::time::sleep(self.pause.get()).await;
+        if self.real.get() {
+            tokio::time::sleep(duration).await;
+        } else {
+            self.fake.sleep(duration).await;
+            tokio::time::sleep(self.pause.get()).await;
+        }
     }
 }
 
@@ -206,6 +216,7 @@ impl Rig {
             clock: Rc::new(PacedClock {
                 fake: FakeClock::at(START),
                 pause: Cell::new(Duration::from_millis(60)),
+                real: Cell::new(false),
             }),
             registrar,
             github_api: RefCell::new("http://127.0.0.1:9".to_string()),
@@ -292,6 +303,17 @@ impl Rig {
         F: FnOnce(Conn) -> Fut,
         Fut: Future<Output = T>,
     {
+        self.drive_on(&self.backend, launch, script).await
+    }
+
+    /// [`drive`](Self::drive) with `backend` in place of the rig's fake one, as a Tart
+    /// backend on fake processes is.
+    pub async fn drive_on<B, F, Fut, T>(&self, backend: &B, launch: Launch, script: F) -> (Ended, T)
+    where
+        B: marshal_cli::runtime::backend::Backend,
+        F: FnOnce(Conn) -> Fut,
+        Fut: Future<Output = T>,
+    {
         let lock = self
             .lock
             .borrow_mut()
@@ -315,7 +337,7 @@ impl Rig {
                 },
             );
             let resident = Resident {
-                backend: &self.backend,
+                backend,
                 clock: &self.clock,
                 registrar: &self.registrar,
                 reader: &reader,
@@ -329,6 +351,7 @@ impl Rig {
                         .clone()
                         .unwrap_or_else(|| self.store.clone() as Arc<dyn TokenStore>)
                 }),
+                reread_pause: Duration::ZERO,
                 log: &self.log,
                 roots: &self.roots,
                 lock: &lock,
@@ -444,6 +467,39 @@ impl Conn {
 
     pub async fn set_token(&self, repository: &str, token: &str) -> Result<(), CallError> {
         self.client.token_set(repository, token).await
+    }
+
+    /// the revision of `config.toml` that `config_read` names now.
+    pub async fn config_revision(&self) -> String {
+        self.ok("config_read").await["revision"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    /// a `config_reload` at the file's current revision; a check writes nothing.
+    pub async fn reload_config(&self, check: bool) -> Result<Value, CallError> {
+        let revision = self.config_revision().await;
+        self.call(
+            "config_reload",
+            json!({"revision": revision, "check": check}),
+        )
+        .await
+    }
+
+    /// a `config_edit` that sets the first pool's runners to 2, at the file's current
+    /// revision; a check writes nothing.
+    pub async fn edit_first_pool_runners(&self, check: bool) -> Result<Value, CallError> {
+        let revision = self.config_revision().await;
+        self.call(
+            "config_edit",
+            json!({
+                "revision": revision,
+                "check": check,
+                "edits": [{"op": "set", "path": "pool[0].runners", "value": 2}],
+            }),
+        )
+        .await
     }
 
     /// the next push, within 20 s.

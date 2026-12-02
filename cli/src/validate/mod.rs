@@ -1,6 +1,6 @@
 //! host configuration validation: [`validate`] is a pure function from configuration
 //! bytes and a profile to a plan or an ordered list of errors, in the order and under
-//! the rules that `docs/operations/cli.md` states, with message text the shared
+//! the rules that `docs/marshal-cli/json-validation.md` states, with message text the shared
 //! fixtures pin; it reads nothing but its arguments, so a token file is not its
 //! concern.
 
@@ -35,7 +35,7 @@ pub use json_reader::JsonReader;
 pub(crate) use json_reader::key_name as json_key_name;
 pub use limits::{format_cpu_count, format_nanos};
 pub use paths::is_inside_checkout;
-pub use plan::{Budget, Entry, Lifecycle, Plan, PlannedVolume, Settings};
+pub use plan::{Budget, Entry, Lifecycle, Plan, PlannedVolume, PoolTarget, Settings};
 pub use problem::{Key, KeyPath, Kind, Location, Problem, Segment};
 pub use reader::{Format, Reader};
 pub use settings::SCHEMA_VERSION;
@@ -108,6 +108,9 @@ struct Context<'a> {
     at_sink: bool,
     errors: Errors,
     checkout_rule_skipped: bool,
+    /// the root's `routing_label` was already reported as unusable for on-demand
+    /// pools, which one problem covers however many pools set `scale_set`.
+    routing_label_reported: bool,
 }
 
 /// validates a configuration against a profile; `checkout` is the project checkout
@@ -183,6 +186,7 @@ fn validate_tree(
         at_sink,
         errors: Errors::default(),
         checkout_rule_skipped: false,
+        routing_label_reported: false,
     };
     let outcome = match read_root(root, &mut cx) {
         Some(plan) => Ok(plan),
@@ -291,7 +295,7 @@ fn read_repositories(
         }
     }
     if entries.len() > 1 {
-        uniqueness::check_entries(&entries, cx.profile, &mut cx.errors);
+        uniqueness::check_entries(&entries, cx.profile, routing_label, &mut cx.errors);
     }
     entries
 }
@@ -368,10 +372,10 @@ mod tests {
                 ]
             )
         );
-        assert_eq!(
-            field_names::<entry::EntryFields>(),
-            union(Profile::Axpc.entry_fields(), Profile::Axmc.entry_fields())
-        );
+        let mut entry = union(Profile::Axpc.entry_fields(), Profile::Axmc.entry_fields());
+        entry.extend(["organization", "runnerGroup", "scaleSet"].map(String::from));
+        entry.sort();
+        assert_eq!(field_names::<entry::EntryFields>(), entry);
         assert_eq!(
             field_names::<budget::BudgetFields>(),
             union(&budget::BUDGET_FIELDS, &[])

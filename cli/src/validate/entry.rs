@@ -1,4 +1,5 @@
-//! one repository entry: its fields, then whether it takes part in the cross-entry
+//! one pool entry: its fields, its target (a repository, or in a TOML file an
+//! organisation and runner group), then whether it takes part in the cross-entry
 //! checks.
 
 use std::path::Path;
@@ -17,7 +18,7 @@ use super::limits::{
 use super::macos_pool;
 use super::paths;
 use super::patterns;
-use super::plan::{Entry, PlannedVolume};
+use super::plan::{Entry, PlannedVolume, PoolTarget};
 use super::problem::{Key, KeyPath, Kind};
 use super::volumes::volume_definitions;
 
@@ -38,7 +39,13 @@ pub(super) struct EntryFields {
     #[serde(default)]
     repository: Field,
     #[serde(default)]
+    organization: Field,
+    #[serde(default)]
+    runner_group: Field,
+    #[serde(default)]
     name: Field,
+    #[serde(default)]
+    scale_set: Field,
     #[serde(default)]
     slots: Field,
     #[serde(default)]
@@ -77,17 +84,31 @@ pub fn read_entry(
     let path = KeyPath::root().key(Key::Repositories).index(index);
     let node = fields::read_object::<EntryFields>(value, &path, reader, &mut cx.errors)?;
 
-    let (owner, repository) = read_owner_and_repository(&node, &path, cx);
+    let target = read_target(&node, &path, cx);
     let token_path = read_token_path(&node.token_path, &path, cx);
     let os = read_os(&node.os, &path, cx);
-    let labels = registration_labels(
-        &node.labels,
-        &path,
-        routing_label,
-        profile,
-        os,
-        &mut cx.errors,
-    );
+    let scale_set = read_scale_set(&node, &path, os, routing_label, cx);
+    let labels = match &scale_set {
+        Some(name) => {
+            match node.labels.get() {
+                None => {}
+                Some(Value::Array(items)) if items.is_empty() => {}
+                Some(_) => cx.errors.add(
+                    path.key(Key::Labels),
+                    Kind::MustBe("absent or an empty array for an on-demand pool"),
+                ),
+            }
+            Some(vec![name.clone()])
+        }
+        None => registration_labels(
+            &node.labels,
+            &path,
+            routing_label,
+            profile,
+            os,
+            &mut cx.errors,
+        ),
+    };
     let volumes = read_volumes(&node, &path, cx);
     let macos = os == Some(Os::Macos);
     let default_slots = if macos {
@@ -131,8 +152,8 @@ pub fn read_entry(
     }
 
     let os_usable = !has_os(cx) || os.is_some();
-    let (Some(owner), Some(repository), Some(token_path), Some(labels), Some(volumes), Some(slots)) =
-        (owner, repository, token_path, labels, volumes, slots)
+    let (Some(target), Some(token_path), Some(labels), Some(volumes), Some(slots)) =
+        (target, token_path, labels, volumes, slots)
     else {
         return None;
     };
@@ -146,9 +167,9 @@ pub fn read_entry(
     Some(Entry {
         index,
         path: reader.entry_path(index),
-        owner: owner.to_string(),
-        repository: repository.to_string(),
+        target,
         name: name.clone(),
+        scale_set,
         slots,
         token_path: token_path.map(str::to_string),
         labels,
@@ -167,6 +188,59 @@ pub fn read_entry(
         os,
         disk_gb,
     })
+}
+
+/// reads the TOML-only identity without admitting credentials; only a Linux pool takes one.
+fn read_scale_set(
+    node: &EntryFields,
+    path: &KeyPath,
+    os: Option<Os>,
+    routing_label: Option<&str>,
+    cx: &mut Context,
+) -> Option<String> {
+    if !cx.reader.format().carries_settings() {
+        return None;
+    }
+    let value = node.scale_set.get()?;
+    let path = path.key(Key::ScaleSet);
+    if node.organization.get().is_some() {
+        cx.errors.add(path, Kind::NotAllowedWithOrganization);
+        return None;
+    }
+    if os == Some(Os::Macos) {
+        cx.errors.add(
+            path,
+            Kind::MustBe("absent on a macOS pool; only a Linux pool can be on-demand"),
+        );
+        return None;
+    }
+    let routing = routing_label?;
+    if !patterns::has_scale_set_characters(routing) {
+        if !std::mem::replace(&mut cx.routing_label_reported, true) {
+            cx.errors.add(
+                KeyPath::root().key(Key::RoutingLabel),
+                Kind::MustBe(
+                    "ASCII letters, digits, hyphens, underscores or dots for on-demand pools",
+                ),
+            );
+        }
+        return None;
+    }
+    let Value::String(name) = value else {
+        cx.errors.add(path, Kind::MustBe("a scale-set name string"));
+        return None;
+    };
+    let prefix = format!("{}-", routing.to_ascii_lowercase());
+    if !patterns::is_scale_set_name(name)
+        || !name
+            .to_ascii_lowercase()
+            .strip_prefix(&prefix)
+            .is_some_and(|suffix| !suffix.is_empty())
+    {
+        cx.errors.add(path, Kind::MustBe("1 to 45 ASCII letters, digits, hyphens, underscores or dots, starting with routing_label, a hyphen and a nonempty suffix"));
+        return None;
+    }
+    Some(name.clone())
 }
 
 /// reads the token path where the reader's format has one; the outer `None` is a
@@ -197,6 +271,74 @@ fn read_token_path<'a>(
         ),
     }
     .map(Some)
+}
+
+/// preserves JSON's repository contract; TOML cross-key errors accumulate even
+/// when an individual target or group value is invalid.
+fn read_target(node: &EntryFields, path: &KeyPath, cx: &mut Context) -> Option<PoolTarget> {
+    if !cx.reader.format().carries_settings() {
+        return read_repository(node, path, cx);
+    }
+    let organization_present = node.organization.get().is_some();
+    let repository_present = node.repository.get().is_some();
+    match (repository_present, organization_present) {
+        (true, true) => cx.errors.add(path.clone(), Kind::BothTargets),
+        (false, false) => cx.errors.add(path.clone(), Kind::NeitherTarget),
+        _ => {}
+    }
+    let repository = repository_present
+        .then(|| read_repository(node, path, cx))
+        .flatten();
+    let organization = organization_present
+        .then(|| {
+            fields::string(
+                &node.organization,
+                &path.key(Key::Organization),
+                &mut cx.errors,
+                patterns::is_owner,
+                "a GitHub owner name (letters, digits and hyphens)",
+            )
+        })
+        .flatten();
+    let runner_group = if organization_present {
+        if node.runner_group.get().is_none() {
+            cx.errors
+                .add(path.key(Key::RunnerGroup), Kind::RunnerGroupRequired);
+            None
+        } else {
+            fields::string(
+                &node.runner_group,
+                &path.key(Key::RunnerGroup),
+                &mut cx.errors,
+                |text| !text.trim().is_empty() && !text.chars().any(char::is_control),
+                "a non-empty runner group name without control characters",
+            )
+        }
+    } else {
+        if node.runner_group.get().is_some() {
+            cx.errors
+                .add(path.key(Key::RunnerGroup), Kind::OnlyWithOrganization);
+        }
+        None
+    };
+    match (repository_present, organization_present) {
+        (true, false) => repository,
+        (false, true) => Some(PoolTarget::Organization {
+            organization: organization?.to_string(),
+            runner_group: runner_group?.to_string(),
+        }),
+        _ => None,
+    }
+}
+
+/// applies the reader's owner/repository layout without adding organisation rules
+/// to formats that cannot represent an organisation pool.
+fn read_repository(node: &EntryFields, path: &KeyPath, cx: &mut Context) -> Option<PoolTarget> {
+    let (owner, repository) = read_owner_and_repository(node, path, cx);
+    Some(PoolTarget::Repository {
+        owner: owner?.to_string(),
+        repository: repository?.to_string(),
+    })
 }
 
 /// reads the owner and the repository name, from the two keys of a format that has
@@ -296,6 +438,13 @@ fn read_volumes(
     path: &KeyPath,
     cx: &mut Context,
 ) -> Option<Vec<super::volumes::Volume>> {
+    if cx.reader.format().carries_settings() && node.organization.get().is_some() {
+        if node.volumes.get().is_some() {
+            cx.errors
+                .add(path.key(Key::Volumes), Kind::NotAllowedWithOrganization);
+        }
+        return Some(Vec::new());
+    }
     match cx.profile {
         Profile::Axpc => volume_definitions(&node.volumes, path, cx.reader, &mut cx.errors),
         Profile::Axmc => {
