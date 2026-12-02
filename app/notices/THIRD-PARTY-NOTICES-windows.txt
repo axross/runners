@@ -3664,7 +3664,7 @@ SOFTWARE.
 MIT License
 
 Used by:
-  * netdev 0.47.0 - https://github.com/shellrow/netdev
+  * netdev 0.48.0 - https://github.com/shellrow/netdev
 
 MIT License
 
