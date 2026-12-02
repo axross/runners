@@ -114,8 +114,9 @@ Do these once, before the first dispatch:
    done
    ```
 
-   `git describe` returns the nearest tag, so the check starts at the latest `v*`
-   tag merged into main, which was `v0.2.0` at the CLI recovery release.
+   `git describe` returns the nearest `v*` tag reachable from `origin/main`, which is
+   the last release's tag unless a `v*` tag was pushed by hand; the `start:` line
+   below shows which.
 
    The `start:` line names where the check starts. A line that starts with
    `NO PUBLISHED RELEASE` instead means the start is a `v*` tag with no published

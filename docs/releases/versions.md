@@ -61,7 +61,7 @@ breaking-marked:
   and its `chore(deps-dev)` bumps of `release/`.
 
 The repository has one version, so a `feat` or `fix` of any scope, such as
-`feat(host)`, raises the CLI's version. No check enforces titles or bodies, and a
+`feat(host)`, raises that version. No check enforces titles or bodies, and a
 mistitled squash merge, or a stray marker line in a branch commit's message,
 releases the wrong bump or none, so correct the title and read the branch's
 commit messages before merging. While the rule is in place, a stray marker raises
@@ -79,20 +79,23 @@ release a major again. The removal does not itself release `1.0.0`, which needs 
 breaking-marked commit in the unreleased range. Whether and when the project
 leaves `0.x` is the maintainer's decision, not made here.
 
-Five breaking-marked commits follow `v0.1.0` and are in `v0.2.0`: pull requests #93
+Five breaking-marked commits follow `v0.1.0` and fall in the commit range `v0.2.0`
+counted, not necessarily in its files: pull requests #93
 (`2b2393e`), #94 (`1adf7cb`), #117 (`954d349`), #185 (`e35fa5e`) and #213
 (`1c380a7`). Only a `BREAKING CHANGE:` line in the squash-merge body of #185 marks
-that commit. With the rule, they raised a minor, not a major.
+that commit. With the breaking-to-minor rule, they raised a minor, not a major.
 
-The CLI recovery release is `0.2.0`, published from main on 2026-12-02. It has no
-base tag: creating `v0.1.1` on `954d349`, to start the count after #117, was refused
-by a repository rule. semantic-release takes the highest semver `v*` tag merged into
-main as the last release, so it counted from `v0.1.0`, and the rule kept the version
-at `0.2.0`. Without the rule, the breaking-marked commits would have made it `1.0.0`.
-The release's notes list every release-relevant commit since `v0.1.0`, #93 and #94
-included. They describe app and later work as well as the command line, so they are
-not a description of the command-line files, which come from the historical tree
-`dc8e1eb`.
+The CLI recovery release is `0.2.0`, published from main on 2026-12-01 (PST). It has
+no base tag: creating `v0.1.1` on `954d349`, to start the count after #117, was
+refused, and the cause was not established. semantic-release takes the highest
+semver `v*` tag merged into main as the last release, so it counted from `v0.1.0`,
+and the breaking-to-minor rule kept the version at `0.2.0`. Without that rule, the
+breaking-marked commits would have made it `1.0.0`. The release's notes list every
+release-relevant commit since `v0.1.0`, #93 and #94 included. They describe app and
+later work as well as the command line, so they are not a description of the
+command-line files, which come from the historical tree `dc8e1eb`. The maintainer
+added a statement at the top of the notes that says which of the listed changes the
+binaries contain.
 
 The expected version is the last `v*` tag raised by the highest mapping among the
 commits since it. While the rule is in place that is never a major. When a plan job

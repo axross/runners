@@ -20,10 +20,13 @@ maintainer's steps and the version rules, and
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
 records the controls around it.
 
-Since W1's installer pull request a release carries the Windows app, Marshal, and its
-installer, and no command line and no macOS file. The releases before it carry the
-command line; [The Last Command-Line Release](#the-last-command-line-release) identifies
-where their procedures are.
+Since W1's installer pull request, the release workflow builds the Windows app,
+Marshal, and its installer, and no command line and no macOS file. The one release
+cut after that pull request that does carry the command line, with a macOS package,
+is the CLI recovery release, `v0.2.0`, which was built from a historical program
+tree; the releases before the pull request carry the command line too.
+[The Last Command-Line Release](#the-last-command-line-release) identifies where
+their procedures are.
 
 The version is never committed. `cli/Cargo.toml`, `app/Cargo.toml` and their
 lockfiles on main hold the placeholder `0.0.0-dev`, so a local build of the app
@@ -41,7 +44,7 @@ it keeps the CRLF line endings of a Windows checkout. `--locked` then fails if a
 manifest and its lockfile disagree, and the app executable's product version is the
 version from the same field. `mise run test:set-release-version` tests the script.
 
-Each release carries three files, and nothing else:
+Each app release carries three files, and nothing else:
 
 | File                                | Built on         | Compiler host target     |
 | ----------------------------------- | ---------------- | ------------------------ |
@@ -326,26 +329,28 @@ another version as a signed version mismatch.
 
 The last command-line release is the CLI recovery release,
 [`v0.2.0`](https://github.com/axross/runners/releases/tag/v0.2.0), published on
-2026-12-02. It was cut after W1's installer pull request merged, not before it as
+2026-12-01 (PST). It was cut after W1's installer pull request merged, not before it as
 F0's plan required, and the app merges that followed do not satisfy that ordering.
 It releases the complete program tree at `dc8e1ebcc0722997206487f3dcca2ae7e519cf02`,
 W1's first parent, through the release workflow main had at the time. Its five files
-are the Windows CLI executable, the CLI's MSI, the bare macOS CLI, the signed and
-notarized macOS package and `SHA256SUMS`, and none is an app or a test helper:
-`marshal-0.2.0-windows-x64.exe`, `marshal-0.2.0-windows-x64.msi`,
-`marshal-0.2.0-macos-arm64`, `marshal-0.2.0-macos-arm64.pkg` and `SHA256SUMS`.
+are the Windows CLI executable `marshal-0.2.0-windows-x64.exe`, the CLI's MSI
+`marshal-0.2.0-windows-x64.msi`, the bare macOS CLI `marshal-0.2.0-macos-arm64`, the
+signed and notarized macOS package `marshal-0.2.0-macos-arm64.pkg` and `SHA256SUMS`,
+and none is an app or a test helper.
 
 The tag's `docs/operations/cli-recovery.md` opens the command-line guide, which
 links to the procedures for installing and checking the command line on Windows and
 macOS, migrating from a manual install, updating it, uninstalling it and rolling
 back, at the same tag. Open that tag's document on GitHub, at
 [`docs/operations/cli-recovery.md`](https://github.com/axross/runners/blob/v0.2.0/docs/operations/cli-recovery.md),
-and use the procedures there rather than the app's blocks in this document. The same
-form reaches any other file at that tag, such as
+and use the procedures there rather than the app's blocks in this document. Replace
+the path in that link to reach any other file at that tag, such as
 [`docs/marshal-cli/signing.md#reading-a-signature`](https://github.com/axross/runners/blob/v0.2.0/docs/marshal-cli/signing.md#reading-a-signature),
 which holds the commands that read the command line's signed macOS package. The recovery guide
-distinguishes the release's workflow commit from the program commit it built and
-carries the optional check's pins for that release. Its program tree keeps the
+distinguishes the release's workflow commit from the program commit it built. Its
+optional check blocks hold a `REPLACE_WITH_RELEASE_VERSION` placeholder in their
+`version` assignment, which is `0.2.0` for this release, and its rollback blocks stay
+pinned to `0.1.0`. Its program tree keeps the
 command line's runtime documentation and embedded inputs. The commit before W1's
 installer pull request on main, its first parent, holds the command line and
 everything that pull request removed.

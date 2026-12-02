@@ -126,5 +126,5 @@ The contracts F0 owns are these:
 No file of a release is signed until M2's disk-image pull request. The commands that
 read the command line's signed macOS package are in this section of this document at
 the last command-line release's tag. [The Last Command-Line Release](./release-artifacts.md#the-last-command-line-release)
-says how to find that tag's version and open the file there. M2's pull request brings this section back, rewritten for the app
+names that release and its tag and says how to open the file there. M2's pull request brings this section back, rewritten for the app
 and the disk image.
