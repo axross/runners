@@ -28,8 +28,7 @@ W1's installer pull request until M2's or W4's signing job returns, no job decla
 the Environment, and the Environment, its secrets and its variable are kept for that
 job, which then needs them as this step sets them. The other steps were the first
 dispatch's prerequisites. Step 3 records how the base tag `v0.0.0` was pushed for the
-first release. The CLI recovery release had its own base tag, `v0.1.1`, which
-[Version Rules](./versions.md#version-rules) describes.
+first release.
 
 Do these once, before the first dispatch:
 
@@ -105,7 +104,7 @@ Do these once, before the first dispatch:
 
    ```bash
    git fetch origin main --tags
-   last="$(git describe --tags --abbrev=0 --match 'v*' --exclude 'v0.1.1' origin/main)"
+   last="$(git describe --tags --abbrev=0 --match 'v*' origin/main)"
    gh release view "$last" --repo axross/runners --json tagName,isDraft \
      --jq 'if .isDraft then "NO PUBLISHED RELEASE: \(.tagName)" else "start: \(.tagName)" end' \
      || echo "NO PUBLISHED RELEASE: ${last}"
@@ -115,18 +114,13 @@ Do these once, before the first dispatch:
    done
    ```
 
-   `git describe` returns the nearest tag, and `v0.1.1` is the base tag of the
-   recovery release, which has no release behind it. Without `--exclude`, the
-   check would start at `v0.1.1` and skip every commit from `v0.1.0` up to and
-   including `954d349`. With it, the check starts at `v0.1.0` until the recovery
-   release is published, and at that release afterwards. Once a release exists after
-   `v0.1.1`, the exclusion has no effect and may be dropped.
+   `git describe` returns the nearest tag, so the check starts at the latest `v*`
+   tag merged into main, which was `v0.2.0` at the CLI recovery release.
 
    The `start:` line names where the check starts. A line that starts with
-   `NO PUBLISHED RELEASE` instead means the start is a `v*` tag other than
-   `v0.1.1` with no published release, so the check would not start at the last
-   release. Do not dispatch: find out who pushed that tag and why, as for a
-   commit with no merged pull request.
+   `NO PUBLISHED RELEASE` instead means the start is a `v*` tag with no published
+   release, so the check would not start at the last release. Do not dispatch: find
+   out who pushed that tag and why, as for a commit with no merged pull request.
 
    Each line names a commit and the pull request that merged it. A line that ends
    in `NO MERGED PULL REQUEST` is a commit pushed to main directly, which the
@@ -184,7 +178,7 @@ semantic-release pushes the tag `v<version>` and its note,
 `refs/notes/semantic-release-v<version>`, before `@semantic-release/github` creates
 a draft release, uploads the files, and publishes it. If that last part fails, the
 tag is left without a published release. It still counts as the last release, so
-the next dispatch would skip that version. The [release policy](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main) reserves cleanup and dispatch to the maintainer. Before deleting a tag, confirm that the release was never published and that the tag is not the deliberate `v0.1.1` base tag. Then:
+the next dispatch would skip that version. The [release policy](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main) reserves cleanup and dispatch to the maintainer. Before deleting a tag, confirm that the release was never published. Then:
 
 1. Delete the draft release, if there is one, from the repository's Releases page
    or with `gh release delete v<version> --repo axross/runners`.
@@ -198,6 +192,3 @@ the next dispatch would skip that version. The [release policy](../security/rele
 
 A published release is immutable, so this applies only to one that was never
 published.
-
-`v0.1.1` is not a partial release. It is a deliberate base tag with no release, so
-do not delete it. [Version Rules](./versions.md#version-rules) says what it changes and why it stays.

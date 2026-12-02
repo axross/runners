@@ -52,9 +52,8 @@ breaking-marked:
   CLI's crates and the toolchain, so such a bump reaches hosts in a release. Its
   notes list it under Dependencies, through the notes generator's
   `presetConfig.types` in the same file. Dependabot's entry for the app's crates
-  writes the same subject, so until the release carries the app, a bump of a crate
-  only the app links releases a patch that changes nothing in the released
-  `marshal`.
+  writes the same subject, so such a bump releases a patch too, and the release
+  carries the app built with the new crate.
 - Every other unmarked commit releases nothing. That includes `build(deps-dev)`,
   since dev-dependencies are not in the binary, though such a bump can still
   change a crate the binary shares in `Cargo.lock`; the CLI has no
@@ -80,32 +79,20 @@ release a major again. The removal does not itself release `1.0.0`, which needs 
 breaking-marked commit in the unreleased range. Whether and when the project
 leaves `0.x` is the maintainer's decision, not made here.
 
-As of `1c380a7`, five breaking-marked commits follow `v0.1.0`: pull requests #93
+Five breaking-marked commits follow `v0.1.0` and are in `v0.2.0`: pull requests #93
 (`2b2393e`), #94 (`1adf7cb`), #117 (`954d349`), #185 (`e35fa5e`) and #213
 (`1c380a7`). Only a `BREAKING CHANGE:` line in the squash-merge body of #185 marks
-that commit. With the rule, they raise a minor, not a major.
+that commit. With the rule, they raised a minor, not a major.
 
-Before the F0 recovery dispatch, the maintainer pushes `v0.1.1`, a bare tag with no
-release, on `954d349`, as `v0.0.0` was pushed for the first release.
-semantic-release takes the highest semver `v*` tag merged into main as the last
-release, so it reads only the commits after `954d349`. They include the `feat`
-commits #118 and #139, so while the rule is in place the F0 recovery release is
-`0.2.0` from `0.1.1`, and counting from `v0.1.0` gives `0.2.0` too. Without the
-rule, #185 and #213, which follow `954d349`, would make it `1.0.0`. Nothing is
-released as `0.1.1`; the tag only marks where counting starts, and what it still
-changes is the commit range. Deleting it before the recovery release is published
-puts the commits from `v0.1.0` through `954d349` back in the count and in the
-notes. While the rule is in place, the version stays `0.2.0` after such a deletion,
-or after a move to any commit before `1c380a7`, so the read-back of the tag before
-the dispatch shows the change, and the plan's version does not. Moving it past every
-commit that releases a minor, the last being #213 at `1c380a7`, would lower the
-bump, or release nothing. Afterwards it no longer affects the version, and it stays as the record of where
-counting started.
-
-The recovery release's notes list only commits after `954d349`. None of them is in
-the historical tree that release ships, `dc8e1eb`, and #93 and #94, which are in
-that tree, do not appear. The notes describe app and later work, not the contents
-of the command-line files.
+The CLI recovery release is `0.2.0`, published from main on 2026-12-02. It has no
+base tag: creating `v0.1.1` on `954d349`, to start the count after #117, was refused
+by a repository rule. semantic-release takes the highest semver `v*` tag merged into
+main as the last release, so it counted from `v0.1.0`, and the rule kept the version
+at `0.2.0`. Without the rule, the breaking-marked commits would have made it `1.0.0`.
+The release's notes list every release-relevant commit since `v0.1.0`, #93 and #94
+included. They describe app and later work as well as the command line, so they are
+not a description of the command-line files, which come from the historical tree
+`dc8e1eb`.
 
 The expected version is the last `v*` tag raised by the highest mapping among the
 commits since it. While the rule is in place that is never a major. When a plan job

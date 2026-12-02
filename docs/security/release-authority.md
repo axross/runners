@@ -341,14 +341,13 @@ Residual risks, accepted:
   nothing before merge can exercise it. The stand-in suites and the shape check cover the flow,
   not Apple's answers. A failure stops that release before its tag.
 - **Unprotected tags change the next version.** Any account with write access can
-  push, move, or delete a `v*` tag that has no published release, `v0.0.0` and
-  `v0.1.1` included, and that changes what semantic-release works out next. A tag
+  push, move, or delete a `v*` tag that has no published release, `v0.0.0`
+  included, and that changes what semantic-release works out next. A tag
   moved past every commit that releases a minor lowers the bump or releases
   nothing, a tag moved or deleted changes the commit range the release notes list,
-  and a tag with a higher version becomes the new base. Once a release exists after
-  `v0.1.1`, that tag no longer affects the version. The check in
+  and a tag with a higher version becomes the new base. The check in
   [Each Release](../releases/publish.md#each-release) names such a
-  tag only when the check would start at it, and never `v0.1.1`, which it skips.
+  tag only when the check would start at it.
   The maintainer cancels a run whose plan prints a version
   [Version Rules](../releases/versions.md#version-rules) does not expect, which
   catches a move that lowers the bump. A move or deletion that changes only the commit range leaves that version as expected, so only the release notes show it. Immutable releases lock only the tags of published releases.

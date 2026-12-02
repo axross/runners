@@ -324,30 +324,26 @@ another version as a signed version mismatch.
 
 ### The Last Command-Line Release
 
-The last command-line release is the CLI recovery release. It was cut after W1's
-installer pull request merged, not before it as F0's plan required, and the app
-merges that followed do not satisfy that ordering. It releases the complete program
-tree at `dc8e1ebcc0722997206487f3dcca2ae7e519cf02`, W1's first parent, through
-the release workflow main had at the time. The version is the one semantic-release
-worked out from main's history, not a version this document fixes. Its five files
+The last command-line release is the CLI recovery release,
+[`v0.2.0`](https://github.com/axross/runners/releases/tag/v0.2.0), published on
+2026-12-02. It was cut after W1's installer pull request merged, not before it as
+F0's plan required, and the app merges that followed do not satisfy that ordering.
+It releases the complete program tree at `dc8e1ebcc0722997206487f3dcca2ae7e519cf02`,
+W1's first parent, through the release workflow main had at the time. Its five files
 are the Windows CLI executable, the CLI's MSI, the bare macOS CLI, the signed and
-notarized macOS package and `SHA256SUMS`, and none is an app or a test helper.
-
-To find its version, open the [releases page](https://github.com/axross/runners/releases)
-and take the only release that carries a macOS `.pkg`,
-`marshal-<version>-macos-arm64.pkg`. `v0.1.0` has only bare binaries and
-`SHA256SUMS`, and an app release has no package. Its tag is `v<version>`.
+notarized macOS package and `SHA256SUMS`, and none is an app or a test helper:
+`marshal-0.2.0-windows-x64.exe`, `marshal-0.2.0-windows-x64.msi`,
+`marshal-0.2.0-macos-arm64`, `marshal-0.2.0-macos-arm64.pkg` and `SHA256SUMS`.
 
 The tag's `docs/operations/cli-recovery.md` opens the command-line guide, which
 links to the procedures for installing and checking the command line on Windows and
 macOS, migrating from a manual install, updating it, uninstalling it and rolling
 back, at the same tag. Open that tag's document on GitHub, at
-`https://github.com/axross/runners/blob/v<version>/docs/operations/cli-recovery.md`,
-replacing `<version>` with the CLI recovery release's version without the `v`, and use
-the procedures there rather than the app's blocks in this document. The same form
-reaches any other file at that tag, such as
-`docs/marshal-cli/signing.md#reading-a-signature`, which holds the commands that
-read the command line's signed macOS package. The recovery guide
+[`docs/operations/cli-recovery.md`](https://github.com/axross/runners/blob/v0.2.0/docs/operations/cli-recovery.md),
+and use the procedures there rather than the app's blocks in this document. The same
+form reaches any other file at that tag, such as
+[`docs/marshal-cli/signing.md#reading-a-signature`](https://github.com/axross/runners/blob/v0.2.0/docs/marshal-cli/signing.md#reading-a-signature),
+which holds the commands that read the command line's signed macOS package. The recovery guide
 distinguishes the release's workflow commit from the program commit it built and
 carries the optional check's pins for that release. Its program tree keeps the
 command line's runtime documentation and embedded inputs. The commit before W1's
