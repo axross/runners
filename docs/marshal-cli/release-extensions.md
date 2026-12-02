@@ -154,8 +154,9 @@ W1 MUST update the CLI document's Releases and Installers sections, Security's
 release record, Development Workflow's Each Release section, REVIEW.md, the
 glossary and README alongside the scripts, tests and task descriptions. Between
 this pull request and the next signing job, M2's or W4's, no job declares `release`
-and there is no signing approval step. The maintainer's dispatch remains the
-decision; the Environment and its secrets stay in place.
+and there is no signing approval step, apart from the CLI recovery release, `v0.2.0`,
+whose `sign-macos` ran under `release` after this pull request. The maintainer's
+dispatch remains the decision; the Environment and its secrets stay in place.
 
 ### The Restoration Point and Documents Through the Gap
 

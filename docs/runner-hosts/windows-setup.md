@@ -16,7 +16,7 @@ and the trust rules the host is reviewed against are in
 
 **The command line.** Since W1's installer pull request there is no command line: each
 release after the CLI recovery release carries Marshal and its per-user MSI, and the app's menu and window are how a
-host is run. The axpc host still runs its pools with the last command-line release,
+host is run. The axpc host still runs its pools with the command line,
 `marshal`, until it moves to the app. The command line's installation procedures are
 in the guide at the last command-line release's tag, and the program tree that
 release identifies holds its commands, token files and `--config` path, as

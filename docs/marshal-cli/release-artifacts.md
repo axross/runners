@@ -14,7 +14,9 @@ carries its files, such as `v0.1.0`. The maintainer starts one by dispatching
 works out the version from the commits since the last `v*` tag. Releases are never
 prereleases. The run has five jobs, and none of them declares an Environment or
 reads a signing secret: from W1's installer pull request until the next signing job,
-M2's or W4's, joins the chain, the maintainer's dispatch is the only decision.
+M2's or W4's, joins the chain, the maintainer's dispatch is the only decision. The one
+exception is the CLI recovery release, `v0.2.0`, whose `sign-macos` ran under the
+`release` Environment.
 [Development Workflow](../releases/publish.md#cutting-a-release) gives the
 maintainer's steps and the version rules, and
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)

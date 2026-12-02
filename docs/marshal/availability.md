@@ -12,7 +12,7 @@ The app builds, its tests run, and since W1's installer pull request (pull reque
 the release workflow builds it and its per-user MSI, as [Release artifacts and workflow boundaries](../marshal-cli/release-artifacts.md#releases) describes,
 in place of the command line; each release after the CLI recovery release carries them. W1, [#73](https://github.com/axross/runners/issues/73),
 is the child that owns the app. No host has installed it yet: axpc still runs its
-pools with the last command-line release, identified in
+pools with the command line, whose last release is identified in
 [The Last Command-Line Release](../marshal-cli/release-artifacts.md#the-last-command-line-release),
 so this document describes an app that CI builds and tests and the release ships,
 not one a host has run. The same pull request removed the command line: no `marshal`

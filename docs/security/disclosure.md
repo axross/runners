@@ -50,7 +50,8 @@ token files, and private keys so that a local working file cannot be committed b
 accident; it is a backstop, not the control. The workflows read one repository
 secret, `CLAUDE_CODE_OAUTH_TOKEN`, used by `claude-review.yaml` and added by the
 maintainer. The `release` Environment keeps six Environment secrets, held for M2's
-and W4's signing jobs and read by no job until one returns,
+and W4's signing jobs and read by no job until one returns, apart from
+`v0.2.0`'s `sign-macos`,
 `APPLE_APPLICATION_P12_BASE64`, `APPLE_INSTALLER_P12_BASE64`, `APPLE_P12_PASSWORD`,
 `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_TEAM_KEY_ID` and `APPLE_NOTARY_ISSUER_ID`, and one
 Environment variable that is not secret, `APPLE_TEAM_ID`; the maintainer creates

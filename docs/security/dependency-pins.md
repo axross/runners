@@ -160,8 +160,9 @@ The change needs the maintainer's review, since it changes the supply-chain
 surface (see [REVIEW.md](../../REVIEW.md)).
 
 The macOS signing job pins the one certificate it embeds. This pin is held for M2
-and W4: W1's installer pull request removed the job that embeds it, and M2's
-disk-image pull request brings the job back with the pin below. Apple's Developer ID
+and W4: W1's installer pull request removed the job that embeds it, apart from its
+temporary use in the CLI recovery release, `v0.2.0`, and M2's disk-image pull request
+brings the job back with the pin below. Apple's Developer ID
 G2 intermediate certificate is embedded in `sign-macos` as base64, because the runner
 image's trust in it is unknown and the job fetches nothing. The job refuses it
 unless its SHA-256 is

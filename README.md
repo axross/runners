@@ -10,7 +10,7 @@ resident agent runs that library from a Windows machine with Docker Desktop, whi
 each release after the CLI recovery release ships with a per-user MSI. There is no command line: the `marshal`
 command line ended with the
 [last command-line release](./docs/marshal-cli/release-artifacts.md#the-last-command-line-release),
-which the axpc host still runs until it moves to the app.
+though the axpc host still runs the command line until it moves to the app.
 [Windows Runner Host](./docs/runner-hosts/index.md#windows-with-docker-desktop) owns the operator
 procedure, including how a host moves to the app, and states what has and has
 not been verified on a real host. The

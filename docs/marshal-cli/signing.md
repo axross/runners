@@ -8,12 +8,14 @@ description: "Which signatures and identities bind the CLI, package and planned 
 
 ## Signing, Held for M2 and W4
 
-No job of `release.yaml` signs anything from W1's installer pull request until the
-next signing job joins the chain: M2's disk-image pull request brings back
+Apart from the CLI recovery release, `v0.2.0`, whose `sign-macos` ran under the
+`release` Environment, no job of `release.yaml` signs anything from W1's installer
+pull request until the next signing job joins the chain: M2's disk-image pull request brings back
 `sign-macos` and `verify-macos`, rewritten for the app and the disk image, and W4's
 feed pull request adds `update-tool` and `sign-update`. Each joins before
-`assemble-signed`, which then needs it. Until then no job declares the `release`
-Environment, and the Environment and its secrets are kept for those jobs.
+`assemble-signed`, which then needs it. Apart from that release, no job declares
+the `release` Environment in that period, and the Environment and its secrets are
+kept for those jobs.
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
 records that period.
 
@@ -26,8 +28,9 @@ The contracts below stay in force through the gap.
 
 ## The Signing Contracts
 
-These are held for M2 and W4: no job uses them until M2's or W4's signing job
-joins the chain, and they stay in force through the gap. F0 owns these. W1, W4, M2
+These are held for M2 and W4: apart from `v0.2.0`'s `sign-macos`, no job uses them
+until M2's or W4's signing job joins the chain, and they stay in force through the
+gap. F0 owns these. W1, W4, M2
 and M4 consume them. Each is a child of roadmap
 [#72](https://github.com/axross/runners/issues/72), as F0 is:
 
@@ -51,7 +54,8 @@ and M4 consume them. Each is a child of roadmap
 The contracts F0 owns are these:
 
 - **The identifier** is `app.axross.marshal`, and it never changes. One code object
-  carries it: the `marshal` binary until W1's installer pull request, and from M2 on
+  carries it: the `marshal` binary until W1's installer pull request, and in the CLI
+  recovery release, `v0.2.0`, and from M2 on
   the Mac app bundle's signature, through its main executable. F0 proposes that from
   M2 on `verify-macos` reads the designated requirement from the signed app, and M2's
   Keychain trust matches it. F0 also asks M2's plan to compare, at M2's first release, the
@@ -123,7 +127,8 @@ The contracts F0 owns are these:
 
 ## Reading a Signature
 
-No file of a release is signed until M2's disk-image pull request. The commands that
+Apart from the CLI recovery release, `v0.2.0`, no file of a release is signed until
+M2's disk-image pull request. The commands that
 read the command line's signed macOS package are in this section of this document at
 the last command-line release's tag. [The Last Command-Line Release](./release-artifacts.md#the-last-command-line-release)
 names that release and its tag and says how to open the file there. M2's pull request brings this section back, rewritten for the app

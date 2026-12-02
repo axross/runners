@@ -26,7 +26,9 @@ record a change to either workflow, to the build call in
   the chain, no job declares the `release` Environment or any other, and none waits
   for an approval, so in that period the dispatch, after the commit check in
   [Each Release](../releases/publish.md#each-release), is the only
-  decision. The Environment and its secrets are kept for that signing job, as the
+  decision. The one exception is the CLI recovery release, `v0.2.0`, whose
+  `sign-macos` ran under the `release` Environment and waited for the maintainer's
+  approval. The Environment and its secrets are kept for that signing job, as the
   held record below says.
 - **The branch guard is advisory.** Every job in `release.yaml` has
   `if: github.ref == 'refs/heads/main'`. A dispatch on another branch runs that
@@ -87,7 +89,9 @@ record a change to either workflow, to the build call in
 - **Signing is held for M2 and W4.** No job signs, declares an Environment or reads
   a signing secret from W1's installer pull request until M2's disk-image pull
   request brings back `sign-macos` and `verify-macos` or W4's feed pull request adds
-  its signing job. The Signing, Held for M2 and W4 section of
+  its signing job. The one exception is the CLI recovery release, `v0.2.0`, whose
+  `sign-macos` signed and notarized its macOS files under the `release` Environment.
+  The Signing, Held for M2 and W4 section of
   [CLI](../marshal-cli/signing.md#signing-held-for-m2-and-w4) says what returns, and its Signing Contracts stay
   in force. The Environment and its secrets are kept for those jobs, and the
   record below is held for them:
@@ -156,7 +160,8 @@ record a change to either workflow, to the build call in
     W1's installer pull request comes first; M2's disk-image and W4's feed
     pull requests may then merge in either order. From W1's installer pull request
     until the next signing job, M2's or W4's, no job declares `release` and no
-    signing approval step runs. The maintainer's dispatch remains the decision;
+    signing approval step runs, apart from the CLI recovery release, `v0.2.0`, whose
+    `sign-macos` ran under `release`. The maintainer's dispatch remains the decision;
     the Environment and its secrets stay in place. W4's pull request MUST allow
     `release` on `sign-update` as well as `sign-macos` when present. The release
     build's exact-pin `cargo install --locked` use of `tauri-cli` is an exception

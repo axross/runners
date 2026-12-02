@@ -25,7 +25,8 @@ agent relays it.
 
 The `release` Environment's part of this section, step 2, is held for M2 and W4: from
 W1's installer pull request until M2's or W4's signing job returns, no job declares
-the Environment, and the Environment, its secrets and its variable are kept for that
+the Environment, apart from the CLI recovery release, `v0.2.0`, whose `sign-macos`
+ran under it, and the Environment, its secrets and its variable are kept for that
 job, which then needs them as this step sets them. The other steps were the first
 dispatch's prerequisites. Step 3 records how the base tag `v0.0.0` was pushed for the
 first release.
@@ -142,6 +143,8 @@ Do these once, before the first dispatch:
    assembles, attests and releases without waiting for an approval: from W1's
    installer pull request until M2's or W4's signing job returns, no job declares
    the `release` Environment, so step 1's check at the dispatch is the only one. The
+   CLI recovery release, `v0.2.0`, is the exception: its `sign-macos` waited for the
+   maintainer's approval under that Environment. The
    signing job that returns brings back an approval here, with its own checks. A
    failure in `build`, `assemble-signed` or `attest` stops the run before any tag is
    pushed; fix it in a pull request and dispatch again.
