@@ -557,7 +557,7 @@ Apache License 2.0
 
 Used by:
   * dunce 1.0.5 - https://gitlab.com/kornelski/dunce
-  * interprocess 2.4.7 - https://github.com/kotauskas/interprocess
+  * interprocess 2.4.9 - https://github.com/kotauskas/interprocess
   * sync_wrapper 1.0.2 - https://github.com/Actyx/sync_wrapper
 
 Apache License
