@@ -346,8 +346,7 @@ Apply the lens for each kind of file in the diff.
   weakens a pin, drops one of the check block's four checks, or drops the build
   leg's product-version check or its failing run. From W1's installer pull request
   until the next signing job, M2's or W4's, joins the chain, an `environment:` in any
-  job or a signing secret read by any job is a finding, other than in the CLI
-  recovery release's own route; the signing job that returns
+  job or a signing secret read by any job is a finding; the signing job that returns
   brings its rules back to this list, to `check-release-shape.mjs` and to its test in
   the same change, and keeps
   [Security's held record](./docs/security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).

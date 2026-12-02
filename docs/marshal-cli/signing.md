@@ -54,10 +54,9 @@ and M4 consume them. Each is a child of roadmap
 The contracts F0 owns are these:
 
 - **The identifier** is `app.axross.marshal`, and it never changes. One code object
-  carries it: the `marshal` binary until W1's installer pull request, and in the CLI
-  recovery release, `v0.2.0`, and from M2 on
-  the Mac app bundle's signature, through its main executable. F0 proposes that from
-  M2 on `verify-macos` reads the designated requirement from the signed app, and M2's
+  carries it: the `marshal` binary until W1's installer pull request and again in the
+  CLI recovery release, `v0.2.0`, and from M2 on the Mac app bundle's signature,
+  through its main executable. F0 proposes that from M2 on `verify-macos` reads the designated requirement from the signed app, and M2's
   Keychain trust matches it. F0 also asks M2's plan to compare, at M2's first release, the
   app's requirement with the one recorded for `marshal`, and to record any difference.
   M2's plan accepts or answers both. The package's own identifier is the same
