@@ -46,7 +46,7 @@ windows_msi="marshal-${version}-windows-x64.msi"
 macos="marshal-${version}-macos-arm64"
 macos_pkg="${macos}.pkg"
 
-node "${here}/extract-run-scripts.mjs" "$workflow" sign-macos "${work}/scripts"
+node "${here}/extract-job-scripts.mjs" "$workflow" sign-macos "${work}/scripts"
 steps="${work}/scripts/steps.json"
 # the run steps, read once: marker, script, condition and the env pairs of each.
 step_markers=()

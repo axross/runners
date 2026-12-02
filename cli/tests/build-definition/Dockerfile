@@ -1,2 +1,2 @@
-FROM ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4
-LABEL com.github.axross.runners.contract="2" com.github.axross.runners.runner-version="2.337.0" com.github.axross.runners.runner-released="2026-08-26"
+FROM ghcr.io/actions/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300
+LABEL com.github.axross.runners.contract="3" com.github.axross.runners.runner-version="2.338.2" com.github.axross.runners.runner-released="2026-10-26"

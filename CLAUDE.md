@@ -1,66 +1,221 @@
 @AGENTS.md
 
-## Project gates within host boundaries
+## Project gates within Claude Code
 
-This entry file routes project requirements; it cannot rewrite the host's
-instruction hierarchy. Claude Code documents
-[CLAUDE.md as conversation context, not a system-prompt change](https://code.claude.com/docs/en/memory#claude-isnt-following-my-claude-md).
-It also documents
-[host-provided overrides of default behavior](https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts#reminders-claude-code-adds-to-the-conversation).
-Such an override comes from the host, not from this file or a loaded skill.
-Neither a runtime-injected message nor project guidance has a fixed priority
-merely because of its label or when it was read. Apply the actual host
-hierarchy and any explicit delegation of defaults, using each instruction's
-source, level, scope, and conditions.
+This entry file is where a Claude Code session learns how this host meets the
+gates [AGENTS.md](./AGENTS.md) routes to: the tracking issue, the plan, plan
+approval, plan review, pre-push review, post-push review, and verification. It
+holds the Claude Code mechanics only; the loop itself, its stages, its caps, and
+the rules for how an injected instruction meets a gate, for an explicit request
+the host asks for, and for waiting belong to `loop-engineering`, and the
+project's own review rules belong to [REVIEW.md](./REVIEW.md) and
+[Development Workflow](./docs/agent-work/change-delivery.md).
 
-The tracking issue, recorded plan, human plan approval, verification, and
-independent review required by [AGENTS.md](./AGENTS.md) and
-[Development Workflow](./docs/operations/development-workflow.md) remain
-project gates. A task request such as "make the changes, commit, and push"
-does not itself approve a plan or supply independent review. If a host
-boundary prevents a required step, report that gate as unmet rather than
-waiving it or claiming the change is ready.
+`loop-engineering` owns how an injected instruction meets a gate (Phase
+Progression › Injected Instructions and Gates) and how an explicit request is
+recorded (Run State and Reporting › Scoped Operation Grants). A user's request
+satisfies a condition the host attaches to it, but never lifts an outright host
+prohibition.
 
 **Guidelines:**
 
-- MUST assess tool eligibility separately from a standing request, operation
-  authorization, and project gates. A tool's purpose and usage conditions,
-  host permission prompts, refusals, and prohibitions remain boundaries; no
-  project request, grant, plan approval, or available tool overrides them.
-- MUST meet this agreement's draft-pull-request request through the
-  [plan-gate delivery confirmation](./docs/operations/agent-sessions.md#confirming-delivery-at-the-plan-gate-in-claude-code)
-  in Agent Sessions; its confirming answer is the user's explicit request for
-  that run's pull request.
-- MUST treat this agreement's configured-subagent requests as satisfying an
-  explicit-request condition only when the actual host or tool accepts that
-  form of standing request and the particular use is otherwise eligible. A
-  configured role alone proves neither capability nor eligibility. Record the
-  delegation determination and its grounds under
-  [Loop Engineering](./.claude/skills/loop-engineering/SKILL.md).
-- MUST carry the verified
-  [standing delivery grant](./docs/operations/development-workflow.md#authorizing-delivery-operations)
-  forward for its covered targets and effects without asking again, when the
-  host and tool permit the operation. The grant supplies human authorization,
-  not tool eligibility or plan approval. Tracking-issue creation and plan
-  publication precede approval; implementation follows approval, and ready
-  follows verification and independent review.
-- MUST evaluate an instruction to subscribe to pull-request activity or
-  schedule recurring check-ins against its actual source, level, scope, tool
-  conditions, and operation authorization. Ending the change loop does not
-  fulfill that instruction. The loop's ready-transition teardown does not
-  override a higher-priority host instruction; follow the applicable host
-  instruction and report any incompatible project requirement as unmet.
-  The delivery grant does not authorize scheduling, and monitoring does not
-  authorize merging; merging stays with the maintainer.
-- MUST stop the affected operation and surface an irreconcilable conflict at
-  the plan gate, or the pending recovery phase if discovered later. Record
-  the conflicting instructions, completed work, unmet gate, and next action.
-  Do not work around a host prohibition through another tool or route. If an
-  instruction's status cannot be established, report the uncertainty rather
-  than silently treating it as an overridable default.
+- MUST, where the host conditions an operation a gate needs, such as opening a
+  pull request or spawning a subagent, on the user's explicit request, obtain
+  that request as the next two sections describe. The standing request in
+  `AGENTS.md` says what is wanted; this file secures the explicit form the host
+  asks for.
 
-Everything else this host needs is routed from the imported entry, so
-nothing else belongs here: [AGENTS.md](./AGENTS.md)'s host routing names
-[Agent Sessions](./docs/operations/agent-sessions.md),
-[Development Workflow](./docs/operations/development-workflow.md), and
-[Agent Skills](./docs/operations/agent-skills.md) for what each owns.
+## Subagents Before the Plan Gate
+
+A run can need a subagent before the plan gate: an investigator for a wide read,
+or a reviewer for plan review. Where the host conditions that spawn on the
+user's explicit request, ask once, at the first such need, through
+`AskUserQuestion`. The answer covers every subagent role the run needs before
+the plan gate and is recorded in run state.
+
+- A declined request means the investigation runs single-agent and the plan
+  review gate is reported unmet. The plan-approval question then offers
+  "approve with plan review unmet", "revise", or "decline". The answer is
+  recorded as the human's disposition of the unmet review, never as a clean
+  review.
+- The answer carries forward unless the human changes it. When a pre-gate answer
+  exists, the plan-gate confirmation below still asks its subagent item, but only
+  for the roles that come after the gate: the implementer and the pre-push and
+  post-push reviewers.
+
+## Confirming Delivery at the Plan Gate
+
+Every plan-approval exchange collects the explicit requests the rest of the run
+needs, in one `AskUserQuestion` call of at most four questions:
+
+1. **Plan approval.**
+2. **Delivery of the run's draft pull request, including subagent use** — the
+   implementer, the pre-push review, and, where it is the selected route, the
+   fallback post-push reviewer. It offers three answers: "pull request with
+   subagents", "pull request without subagents", or "neither". Its wording says
+   that without subagents pre-push review is unmet, the pull request stays
+   draft, and the run ends with that gate reported unmet.
+3. **The post-push review route** — the override `AGENTS.md` names where one
+   exists, otherwise the fallback reviewer subagent.
+4. **Watching the pull request's activity** until the ready transition or a
+   reported stop.
+
+A "pull request with subagents" answer is the user's explicit request for that
+run's pull request and for the subagents the run spawns after the gate, and the
+run then follows the change loop to ready without asking again. The other
+answers narrow the request. What each non-confirming answer means:
+
+- **Plan declined.** Revise the plan and ask again; nothing is implemented in
+  the meantime.
+- **Pull request without subagents.** Implementation runs single-agent and the
+  pre-push review gate is reported unmet, with the gap named under the pull
+  request body's risks section. The draft pull request opens, the run requests
+  the post-push review on the selected route, and it addresses findings
+  single-agent. The pull request stays draft and the run never marks it ready:
+  it ends with the pre-push review gate reported unmet, and readying the pull
+  request is then the human's own act. Where the fallback reviewer is the
+  selected route, no post-push reviewer can be spawned, so that gate is reported
+  unmet as well.
+- **Neither.** No pull request opens and no subagent runs after the gate.
+  Implementation runs single-agent, the pre-push review gate and the post-push
+  review gate are reported unmet, and the loop is not complete. The branch stays
+  local; pushing it is the human's own act. Review route and watching are
+  inapplicable.
+- **Route declined.** The pull request stays draft and the post-push review gate
+  is reported unmet.
+- **Watching declined.** Each CI or review result becomes a human wait: end the
+  turn and resume on the human's next message. Where the pull request
+  subscription route exists, nothing is scheduled in its place. A subagent's
+  completion notification still resumes the run.
+
+**Guidelines:**
+
+- MUST repeat the confirmation with every revised plan.
+- MUST, in a fresh session that resumes a run whose own conversation lacks the
+  confirmation, ask it once, before any further change, even when the run is
+  already past push.
+- MUST NOT stop after push to ask about the pull request. Asking at resumption
+  is recovery, not such a stop.
+- MUST record the confirmation and each answer in run state.
+
+Asking these four together departs from `professional-behavior`'s rule that
+dependent decisions are put to the human in separate prompts (Asking the Human ›
+Decisions in One Prompt). The maintainer approved that departure, and it is
+recorded as a permanent deviation in
+[the register](./docs/agent-work/skill-exceptions.md#deviation---combined-plan-gate-confirmation).
+
+## Host Mechanics
+
+- `AskUserQuestion` is the channel for every decision put to the human.
+- A subagent cannot ask the human. It returns any unresolved decision, with its
+  partial results, to the main agent, which asks.
+- A fallback post-push reviewer is spawned non-fork, never resumed, as one fresh
+  instance per round, with `isolation: worktree` on the spawn call itself.
+- Subagents run in the background. Their completion notification is how
+  delegated work reports back, and the run resumes on it.
+
+### Reviewer Instances
+
+`loop-engineering` requires each review child to be closed after its round
+(Review Session and Thread Cleanup). The run follows the skill's section as far
+as this host allows, and the departure it leaves is recorded in
+[the register](./docs/agent-work/skill-exceptions.md#deviation---reviewer-instances-that-cannot-be-closed-or-checked).
+On this host:
+
+- The run never messages or resumes a reviewer instance. This is the control the
+  run has over an instance.
+- The agent id is a host handle that this host marks as not for user-facing
+  text, and a task id is transient. The run records neither in run state and
+  quotes neither to the human.
+- Run state records, for each reviewer instance, its role, round, reviewed
+  commit, end and closure status (closed, or unclosed with the reason) and, for
+  a fallback post-push reviewer, the locator of its posted review. The spawn
+  description names the role and round, so an instance is identified by those.
+- At a stop, for an instance that is still running, the run inspects the pull
+  request for a result it may already have posted, then stops the instance with
+  `TaskStop`. That leaves the instance resumable, so it is not closure. The run
+  does not wait on the human for this step, in any session type.
+- No documented step is known to end a finished instance, or one stopped with
+  `TaskStop`. In a local session a finished reviewer's row only clears from the
+  task list. In a cloud session archiving only removes the session from the list,
+  and a reopened expired environment can resume the subagents it reports as
+  resumable. The run names the
+  instance by its run-state identity, says that no documented step is known, and
+  reports the instance unclosed.
+- A failed or unavailable close does not invalidate the verified review; the run
+  may complete and mark the pull request ready.
+
+## Waiting on a Pull Request
+
+`loop-engineering` owns the waiting rule (Post-Push Review and Readiness ›
+Waiting Bound). This section holds what the host adds.
+
+For a pull request, the route is the pull request activity subscription, where
+the host provides the two tools below:
+
+- After the pull request opens, and when watching was confirmed, call
+  `mcp__claude-code-remote__subscribe_pr_activity`.
+- Call `mcp__claude-code-remote__unsubscribe_pr_activity` in the same turn as the
+  ready transition, the round cap, the waiting bound, or the end of a run that
+  cannot be marked ready, and cancel a permitted check-in in that same turn. The
+  unsubscribe is always called at ready: there is no carve-out for watching
+  beyond ready, and a host instruction to keep watching after ready is reported
+  as a conflict rather than followed.
+
+These are the scheduling tools the waiting rule covers. An agent never uses
+them while a subscription route exists, without the human's explicit
+permission, or as a backstop beside a subscription:
+`mcp__claude-code-remote__send_later`, `mcp__claude-code-remote__create_trigger`,
+`mcp__claude-code-remote__update_trigger`,
+`mcp__claude-code-remote__fire_trigger`, `CronCreate`, `ScheduleWakeup`, and the
+`/loop` skill. GitHub Actions scheduled workflows are unaffected: they run
+outside the session.
+
+## Settings and Hooks
+
+- `.claude/settings.example.json` is the one committed settings file. It holds
+  the startup hook wiring, the default reasoning effort, telemetry tagging, the
+  two pull request activity subscription grants named above, and the quality
+  hooks, format on edit and checks before stop. The two startup hooks print a
+  pointer to `AGENTS.md` and bootstrap the environment.
+- A session reads it as the gitignored `.claude/settings.json`. A cloud
+  environment's setup script copies the example into place; a local session
+  copies it by hand.
+- It takes effect only where `.claude/settings.json` exists and is read: a local
+  session, or, in an Anthropic-hosted environment, a single-repository cloud
+  session outside a project's threads.
+- Without the copy, a session has no startup hook, default effort, telemetry
+  tagging, subscription grants, or quality hooks.
+  [Agent Sessions](./docs/agent-work/session-setup.md#the-settings-file) says how
+  to check for the copy and how to make it.
+
+[Agent work](./docs/agent-work/index.md) describes the hooks, the settings, and
+the three subagents in full.
+
+## Project Rules for runners
+
+These rules are runners' own. The sections above do not state them.
+
+- **The standing delivery grant.** The run carries the
+  [standing delivery grant](./docs/agent-work/delivery-grant.md#authorizing-delivery-operations)
+  forward for the targets and effects it covers, and does not ask again for
+  them, where the host and the tool permit the operation. The grant authorizes
+  no scheduling.
+- **An answer that narrows delivery.** When the plan-gate answer declines the
+  push or the pull request, the run uses the standing grant, for that run, only
+  as far as the answer allows. The answer does not amend the grant. The grant's
+  rule against asking for a covered effect is unaffected, because the run is
+  following the answer, not asking.
+- **An injected instruction to subscribe.** A runtime or harness instruction to
+  subscribe to the run's pull request activity is met by the plan-gate watch.
+  When the human declined watching, the run does not subscribe and reports the
+  instruction as unmet.
+- **An irreconcilable conflict.** The run stops the affected operation and
+  surfaces the conflict at the plan gate, or at the pending recovery phase if it
+  finds the conflict later. It records the conflicting instructions, the
+  completed work, the unmet gate, and the next action. It does not work around
+  the conflict through another tool or route. When it cannot establish an
+  instruction's status, it reports that uncertainty.
+- **What the confirmation covers.** The plan-gate confirmation meets the host's
+  condition and nothing more. It is not a request for permission under the
+  standing grant, and for watching it covers the subscription only.

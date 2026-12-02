@@ -2,9 +2,11 @@
 // label toggles it, with its description and state as its accessible description and
 // a note under it when the view gives one.
 //
-// A checkbox that cannot be changed stays focusable and is never dimmed: it reports
+// a checkbox that cannot be changed stays focusable and is never dimmed: it reports
 // itself disabled, the reason is part of its description and its balloon, and a click
-// does not toggle it. The agent writes a change, and the next view shows what it came to.
+// does not toggle it. the agent writes a change, and the next view shows what it came to.
+// on macOS the first setting also shows its login item's state, with a button to Login
+// Items while the state differs from the setting.
 
 import { nextId } from "./controls.js";
 import { h } from "./dom.js";
@@ -29,19 +31,27 @@ function settingRow(row, off, ctx) {
   const offId = off?.id;
   const checkId = nextId("setting");
   const descriptionId = nextId("setting-description");
+  const loginId = row.login_item ? nextId("setting-login") : null;
   const noteId = row.note ? nextId("setting-note") : null;
-  const describedBy = [descriptionId, noteId, offId].filter(Boolean).join(" ");
+  // the balloon is made and removed on hover, so the reason stays on the page as well
+  const fixedId = row.fixed ? nextId("setting-fixed") : null;
+  const describedBy = [descriptionId, loginId, noteId, fixedId, offId]
+    .filter(Boolean)
+    .join(" ");
+  const locked = Boolean(offId || fixedId);
+  // while its change is out, the checkbox keeps the value chosen, whichever view is drawn
+  const checked = ctx.editor?.chosenFor(row.key) ?? row.checked;
   const box = h("input", {
     type: "checkbox",
     class: "check",
     id: checkId,
-    checked: row.checked === true,
+    checked: checked === true,
     "aria-describedby": describedBy,
-    "aria-disabled": offId ? "true" : null,
+    "aria-disabled": locked ? "true" : null,
     "data-key": `setting:${row.key}`,
     on: {
       click: (event) => {
-        if (offId || row.checked === null) {
+        if (locked || checked === null) {
           event.preventDefault();
         }
       },
@@ -49,10 +59,10 @@ function settingRow(row, off, ctx) {
     },
   });
   // a value the view does not know shows neither on nor off
-  box.indeterminate = row.checked === null;
-  const control = off ? h("span", { class: "tipwrap" }, box) : box;
-  if (off) {
-    attachTip(control, () => off.reason);
+  box.indeterminate = checked === null;
+  const control = locked ? h("span", { class: "tipwrap" }, box) : box;
+  if (locked) {
+    attachTip(control, () => (off ? off.reason : row.fixed));
   }
   return h(
     "div",
@@ -68,27 +78,47 @@ function settingRow(row, off, ctx) {
         `${row.description} `,
         h("span", { class: "set-state", text: row.state }),
       ),
+      fixedId ? h("span", { id: fixedId, class: "vh", text: row.fixed }) : null,
     ),
+    loginId
+      ? h(
+          "div",
+          { id: loginId, class: "set-login description wrap" },
+          "Login Items: ",
+          h("b", { text: row.login_item }),
+        )
+      : null,
     row.note ? note(row, noteId) : null,
+    row.open_login_items
+      ? h("button", {
+          type: "button",
+          class: "button neutral set-button",
+          "data-key": `setting:${row.key}:login-items`,
+          text: row.open_login_items,
+          on: { click: () => ctx.openLoginItems() },
+        })
+      : null,
   );
 }
 
 /** the Settings panel. */
 export function settingsPanel(tab, ctx) {
-  const offId = tab.unavailable ? nextId("settings-off") : null;
+  // a reason the view gives takes precedence over the open configuration editor's
+  const unavailable = tab.unavailable ?? ctx.editor?.settingsReason ?? null;
+  const offId = unavailable ? nextId("settings-off") : null;
   // when the intro already says why, it is the reason every checkbox points to
-  const introSaysWhy = tab.reason_in_intro;
+  const introSaysWhy = tab.unavailable && tab.reason_in_intro;
   return [
     h("p", {
       id: introSaysWhy ? offId : null,
       class: `description wrap intro${introSaysWhy ? "" : " low"}`,
       text: tab.intro,
     }),
-    tab.unavailable && !introSaysWhy
+    unavailable && !introSaysWhy
       ? h("p", {
           id: offId,
           class: "description wrap intro",
-          text: tab.unavailable,
+          text: unavailable,
         })
       : null,
     tab.groups.map((group) => {
@@ -101,11 +131,7 @@ export function settingsPanel(tab, ctx) {
           "div",
           { class: "set-list" },
           group.rows.map((row) =>
-            settingRow(
-              row,
-              offId && { id: offId, reason: tab.unavailable },
-              ctx,
-            ),
+            settingRow(row, offId && { id: offId, reason: unavailable }, ctx),
           ),
         ),
       );

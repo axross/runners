@@ -3,7 +3,7 @@
 //! only the CLI holds, closes; a diagnostic container is ended and kept, so its
 //! evidence survives for the next finalisation; only the client gets the JIT
 //! configuration, through the environment the shim inherits, never the removal's
-//! client; see `docs/operations/cli.md`.
+//! client; see `docs/marshal-cli/docker-backend.md`.
 
 use std::ffi::{OsStr, OsString};
 use std::os::fd::AsFd;
@@ -39,7 +39,6 @@ const REMOVAL_FAILED: u8 = 1;
 
 /// runs the shim for the container `name`, whose client is `program` with
 /// `arguments`; with `diagnostic`, in diagnostic mode.
-#[must_use]
 pub fn run(name: &str, diagnostic: bool, program: &OsStr, arguments: &[OsString]) -> ExitCode {
     let runtime = match crate::start::single_threaded_runtime() {
         Ok(runtime) => runtime,
