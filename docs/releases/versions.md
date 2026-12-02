@@ -99,8 +99,9 @@ binaries contain.
 
 The expected version is the last `v*` tag raised by the highest mapping among the
 commits since it. While the rule is in place that is never a major. When a plan job
-prints any other version, the maintainer cancels the run, which is before any job
-pushes a tag, and decides then how to proceed. A `1.0.0` or another major can mean that the rule is missing from the
+prints any other version, the maintainer cancels the run before the release job
+pushes a tag, as Each Release step 4 says, and decides then how to proceed; no
+approval holds the run. A `1.0.0` or another major can mean that the rule is missing from the
 configuration or that a tooling bump changed how it matches. A minor where a patch
 was expected can mean that a breaking marker, such as a stray line in a branch
 commit's message, raised it, or that a `feat` went unnoticed. Any unexpected
@@ -111,8 +112,8 @@ job still takes the version from the commits.
 No pull request check runs the rule. A bump of semantic-release,
 `@semantic-release/commit-analyzer`, `conventional-changelog-conventionalcommits`
 or `conventional-commits-parser` can change how a breaking marker is matched. The
-check that runs on every dispatch is the comparison above, before any job pushes a
-tag. To check such a bump before dispatching, install the bumped `release/`
+check that runs on every dispatch is the comparison above, which the maintainer makes
+from the plan job's log before the release job pushes a tag. To check such a bump before dispatching, install the bumped `release/`
 in a scratch copy with `npm ci --ignore-scripts`, and call commit-analyzer's
 `analyzeCommits` with the commit-analyzer options in `release/.releaserc.json`, one
 commit at a time. `feat(x)!: a`, a `fix: a` whose body has a `BREAKING CHANGE: b`

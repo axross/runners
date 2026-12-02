@@ -6,8 +6,8 @@ runner agent hosts on WSL 2.
 
 The repository holds one runner image, the Rust library `marshal-cli` that runs it
 for several repositories, and Marshal, a Windows notification-area app whose
-resident agent runs that library from a Windows machine with Docker Desktop, which
-each release after the CLI recovery release ships with a per-user MSI. There is no command line: the `marshal`
+resident agent runs that library from a Windows machine with Docker Desktop. Each
+release after the CLI recovery release ships Marshal with a per-user MSI. There is no command line: the `marshal`
 command line ended with the
 [last command-line release](./docs/marshal-cli/release-artifacts.md#the-last-command-line-release),
 though the axpc host still runs the command line until it moves to the app.

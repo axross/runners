@@ -14,9 +14,10 @@ rules the host is reviewed against are in [Security](../security/index.md). The
 Windows equivalent is [Windows Runner Host](./index.md#windows-with-docker-desktop).
 
 **No supported way to run axmc yet.** Since W1's installer pull request no `marshal`
-command line is built from main and no release after the last command-line release carries a
-macOS file, so axmc has no supported way to run its runners until M2's Mac app; the
-maintainer accepted that gap.
+command line is built from main, and the only release since then with a macOS file, the
+last command-line release, came from a temporary recovery route, not a supported command
+line beside the app, so axmc has no supported way to run its runners until M2's Mac
+app; the maintainer accepted that gap.
 A Mac that runs the last command-line release keeps it;
 [The Last Command-Line Release](../marshal-cli/release-artifacts.md#the-last-command-line-release)
 identifies that release. It is built from the program tree at W1's first parent, which

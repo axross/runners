@@ -355,7 +355,7 @@ Residual risks, accepted:
   tag only when the check would start at it.
   The maintainer cancels a run whose plan prints a version
   [Version Rules](../releases/versions.md#version-rules) does not expect, which
-  catches a move that lowers the bump. A move or deletion that changes only the commit range leaves that version as expected, so only the release notes show it. Immutable releases lock only the tags of published releases.
+  catches a move that lowers the bump when the run is cancelled before its release job. A move or deletion that changes only the commit range leaves that version as expected, so only the release notes show it. Immutable releases lock only the tags of published releases.
 - **A weaker install pin.** `--source-ref refs/heads/main` proves that the build
   ran from main, not from a particular tag. `--source-digest` and the reachability
   check still tie the file to one commit on main, but no longer to a version. The
