@@ -359,10 +359,15 @@ function gotoToken(repository) {
 
 /**
  * turns a setting on or off. Focus stays on its checkbox, the agent writes the change,
- * and the next view shows and announces what it came to.
+ * and the next view shows and announces what it came to. the editor waits for the call,
+ * which returns once the change is saved, refused, unanswered or cut off.
  */
 function setSetting(key, on) {
-  run("set_setting", { key, on });
+  editor.whileSettingSaves({ key, on }, () => run("set_setting", { key, on }));
+}
+
+function openLoginItems() {
+  run("open_login_items");
 }
 
 const context = {
@@ -382,6 +387,7 @@ const context = {
   cancelRemoval,
   removeToken,
   setSetting,
+  openLoginItems,
 };
 
 // ---- keys

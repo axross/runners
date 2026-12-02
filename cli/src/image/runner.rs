@@ -1,14 +1,14 @@
 //! the runner releases this CLI has declared: each one's release date and the
 //! SHA-256 of its osx-arm64 archive, the version the Linux image and the macOS
 //! golden VM both install, and the debug-only override of that declaration; see
-//! `docs/operations/cli.md`.
+//! `docs/marshal-cli/macos-pools.md`.
 
 /// the variable that declares another runner in a debug build.
 pub const TEST_RUNNER_VARIABLE: &str = "MARSHAL_TEST_RUNNER";
 
 /// the runner version the CLI declares: the Linux image's base pins it, and the
 /// macOS golden VM installs it.
-pub const DECLARED_RUNNER_VERSION: &str = "2.337.0";
+pub const DECLARED_RUNNER_VERSION: &str = "2.338.2";
 
 /// one runner release the CLI has declared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,11 +23,18 @@ pub struct RunnerRelease {
 
 /// every runner version the CLI has declared; a runner bump adds its entry, with
 /// both values taken from the `actions/runner` release page.
-pub const RUNNER_RELEASES: &[RunnerRelease] = &[RunnerRelease {
-    version: "2.337.0",
-    released: "2026-08-26",
-    osx_arm64_sha256: "5a2cd92908a93d7276a194e1de6008099f3e7946f3f8e14aa7a1a7b4a31fdec2",
-}];
+pub const RUNNER_RELEASES: &[RunnerRelease] = &[
+    RunnerRelease {
+        version: "2.337.0",
+        released: "2026-08-26",
+        osx_arm64_sha256: "5a2cd92908a93d7276a194e1de6008099f3e7946f3f8e14aa7a1a7b4a31fdec2",
+    },
+    RunnerRelease {
+        version: "2.338.2",
+        released: "2026-10-26",
+        osx_arm64_sha256: "25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388",
+    },
+];
 
 /// the record's entry for `version`.
 #[must_use]
