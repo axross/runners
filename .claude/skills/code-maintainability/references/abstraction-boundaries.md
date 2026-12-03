@@ -63,4 +63,5 @@ An import that runs against the tier hierarchy couples layers meant to stay inde
 **Guidelines:**
 
 - MUST keep tier imports pointed the right way: a group-shared or global module MUST NOT import from a specific route's route-local code, so shared code never depends on route-local code. An import that crosses a tier in the wrong direction is the finding.
+- MUST NOT let a component in a declared design-system tier import a feature or route-local module (see [naming-and-organization.md](./naming-and-organization.md#declared-design-system-tier)); features import the tier's components by their own paths, and no barrel is required.
 - SHOULD prefer the project's configured path aliases over deep relative imports (`../../../`) that cross more than two directory levels.

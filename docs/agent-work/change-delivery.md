@@ -38,15 +38,19 @@ address.
 Commit messages and pull request titles follow `conventional-commits`. The pull
 request body follows
 [`.github/pull_request_template.md`](../../.github/pull_request_template.md),
-carries the plan's acceptance criteria in an **Acceptance criteria** section,
-and links the tracking issue with a closing keyword. The closing keyword closes
-the issue if the maintainer later merges the pull request; it does not authorize
-that merge. In a Claude Code cloud session, the body also follows [the GitHub write-fidelity procedure](./github-write-fidelity.md#github-write-fidelity-in-claude-code-cloud-sessions).
+carries the plan's acceptance criteria in an **Acceptance criteria** section
+(a part of a split change carries its own), and links the tracking issue with a
+closing keyword, except that a part of a split change before its last refers to
+the issue with `Part of #N` under
+[the split-change rules](#a-change-delivered-in-several-pull-requests). The closing keyword closes the issue if the maintainer later merges the
+pull request; it does not authorize that merge. In a Claude Code cloud session, the body also follows [the GitHub write-fidelity procedure](./github-write-fidelity.md#github-write-fidelity-in-claude-code-cloud-sessions).
 
 If an existing pull request has no tracking issue and needs fixes:
 
 1. Create the tracking issue.
-2. Link it in the existing pull request body with a closing keyword.
+2. Link it in the existing pull request body with a closing keyword, or, for a
+   part of a split change before its last, with `Part of #N` under
+   [the split-change rules](#a-change-delivered-in-several-pull-requests).
 3. Publish the plan in the issue body.
 4. Obtain human approval for that plan.
 5. Confirm that the head follows the naming rule in [Branches and Merging](./branches.md#branches-and-merging)
@@ -74,7 +78,9 @@ The run MUST, in order:
    pre-push review (or follow [the exception for an unavailable pre-push review](#deliver-a-draft-when-pre-push-review-is-unavailable)), and push the working
    branch;
 2. open the draft pull request from the template, linking the tracking issue
-   with a closing keyword;
+   with a closing keyword, or, for a part of a split change before its last,
+   with `Part of #N` under
+   [the split-change rules](#a-change-delivered-in-several-pull-requests);
 3. start watching the pull request's activity, where the host offers it and
    the run holds authorization for it under [Waiting and Watching](./independent-review.md#waiting-and-watching);
    in Claude Code, that authorization is the plan-gate confirmation;
@@ -153,7 +159,9 @@ reaches the default branch. A slice merged into an intermediate branch still
 needs its changes integrated into the default branch. For a change delivered in
 several pull requests, its tracking issue can be completed only after every part
 of its scope is complete, whether each slice reaches the default branch directly
-or through another pull request. A broader parent with remaining work stays
+or through another pull request; the parts of a split change reach it only
+directly, under [the split-change rules](#a-change-delivered-in-several-pull-requests).
+A broader parent with remaining work stays
 open. An execution-plan issue left open after its completed scope reaches the
 default branch can be closed manually under the same completion condition.
 
@@ -170,6 +178,42 @@ who performs closure. Use Loop Engineering's recovery practice to assess a new
 process assumption before another state write. A narrative correction belongs
 in an append-only comment. A genuinely incorrect closure or a human-requested
 hold can still justify reopening under the applicable authority.
+
+### A change delivered in several pull requests
+
+A **split change** is one change planned as several pull requests, its
+**parts**, under one tracking issue, whether the installed
+[`software-development` pull request size guideline](../../.claude/skills/software-development/references/pull-request-size.md)
+calls for the split or the maintainer chose it. The guideline owns the size
+target, its exceptions and the decision on a change that is not split. The
+[plan gate](#the-change-loop), the change loop (`loop-engineering`) and
+[acceptance evidence](./acceptance-evidence.md#acceptance-criteria-verified-out-of-tree)
+keep their own rules. These rules extend the completion paragraph in
+[Tracking Issue Completion](#tracking-issue-completion), and close its route
+through another pull request for a split change: a part never reaches the
+default branch through another part's branch.
+
+- The approved plan lists the parts in order and the acceptance criteria each
+  part carries. A change to the list is a plan revision.
+- The parts merge into the default branch one at a time, in that order, none
+  stacked on another. The run opens each part against the default branch only
+  after the previous part merged, and takes it through the full change loop to
+  ready.
+- The run for the next part starts from a maintainer message or a fresh session
+  that shows the previous part merged, consistently with
+  [Waiting and Watching](./independent-review.md#waiting-and-watching), which
+  has Claude Code act on a merge only from a human message or a fresh session.
+  No run subscribes to, or schedules a check for, that merge.
+- The run delivering each part asks the
+  [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code)
+  if its own session lacks it.
+- Each part's description carries only that part's acceptance criteria and
+  accounts for the plan's other criteria as carried by another part, as
+  acceptance evidence's accounting for criteria not projected into the body
+  requires. A criterion designated out of tree that another part owns is
+  accounted for the same way.
+- Every part before the last refers to the tracking issue without a closing
+  keyword (`Part of #N`), and the last part closes it.
 
 ## Working Without an Agent
 

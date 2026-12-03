@@ -1,6 +1,6 @@
 ---
 name: software-development
-description: Every task that touches a project — implementing, refactoring, diagnosing failed checks, running a project command, or writing a pull request body. The baseline discipline underneath the specialised skills — keep the change scoped, run the format and lint loop, map what the change puts at risk, and find out how the project is actually run. Applies even when the request never mentions formatting, linting, comments, dependencies, docs, or descriptions, and when you need one of the project's operations — tests, dev server, build, lint, deploy — and must find it documented or ask. Change-loop practices own progression after results; the conduct baseline applies when a session touches nothing.
+description: Every task that touches a project — implementing, planning and sizing a change against the pull request size target, refactoring, diagnosing failed checks, running a project command, or writing a pull request body. The baseline discipline underneath the specialised skills — keep the change scoped, run the format and lint loop, map what the change puts at risk, and find out how the project is actually run. Applies even when the request never mentions formatting, linting, comments, dependencies, docs, or descriptions, and when you need one of the project's operations — tests, dev server, build, lint, deploy — and must find it documented or ask. Change-loop practices own progression after results; the conduct baseline applies when a session touches nothing.
 user-invocable: false
 ---
 
@@ -34,8 +34,9 @@ See [code-quality.md](./references/code-quality.md) for:
 - language compliance and import hygiene
 - what makes text a comment when the carrying format has no comment syntax of its own, and why a field a program reads as data stays out of scope
 - the comment voice — lowercase prose, no all-caps emphasis, and what keeps its real casing
-- the admissibility test a comment must clear — nothing recoverable by reading the code or following it — and deletion rather than rewording as the fix
-- doc-comment and explanatory-comment conventions in source files, including the line-comment form, the ~300-character prose budget on an explanatory comment, and the comment-subject test that keeps either kind describing the code rather than the work that produced it
+- the remedy-first rule — naming, types and structure carry the explanation before any comment is written, and a comment carries only what remains
+- the admissibility test a comment must clear, one recoverability rule for public and private declarations alike — nothing recoverable from the implementation or the project's own named definitions — and deletion rather than rewording as the fix
+- doc-comment and explanatory-comment conventions in source files, including when a declaration or a throw condition owes a comment at all, a project rule or lint that mandates one, the rule for a test identified by a title or a function name, whose identifier is its summary and whose failing assertions owe no throws tag, the line-comment form, the ~300-character prose budget on an explanatory comment, and the comment-subject test that keeps either kind describing the code rather than the work that produced it
 - the `TODO(#123):` convention, the unfinished-code test that earns a site the marker, the tracked follow-up it must resolve to, and the standardized forms that may still carry an identifier or a URL
 - where a specification, a domain term, a decision's rationale, or an incompressible file-local "why" goes once a comment may no longer carry it
 
@@ -101,6 +102,16 @@ See [current-docs.md](./references/current-docs.md) for:
 ## Commit Messages
 
 The commit-message header format — its allowed types, scope and description conventions, breaking-change markers, SemVer correlation, and runnable header validator — is owned by the project's Conventional Commits practices, which govern pull request titles under the same contract. Consult that capability whenever you author a commit message or title a pull request; this skill deliberately does not restate the format.
+
+## Pull Request Size
+
+See [pull-request-size.md](./references/pull-request-size.md) for:
+
+- planning a change expected to be large as several pull requests under one tracking issue
+- how a pull request's size is counted, which changes are left out of the count, and what the description says when one is relied on
+- a large change that is not split, which goes to the human owner rather than being decided by the author
+- merging the parts of a split change in order, and which part closes the tracking issue
+- a project's own size numbers in place of the default
 
 ## Pull Request Descriptions
 
