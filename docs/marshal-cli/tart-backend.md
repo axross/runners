@@ -271,11 +271,12 @@ owns the lines' exact rules.
 | 6 hours pass with a job still running                 | The container steps run, so the VM is stopped and deleted and the job fails, then the agent ends |
 | A sleep or network change during the drain            | The agent ends for the update with the signal's reason, the VM released as by any signal stop    |
 
-`tart_slot.rs` tests the first four rows on the slot with the fake `tart`, and
-`axmc_drain.rs` tests the first three and the agent's `ending` with the resident agent
-on the axmc profile; the bound's 6 hours cannot pass in real time, so the fourth row is
-tested as the stop at the drain's bound on the same backend. `axmc_signals.rs` tests the
-last row with a busy runner.
+`tart_slot.rs` tests the first, second and fourth rows on the slot with the fake `tart`.
+The third row is in `tart_backend.rs`, which reads the unknown activity of a container
+with neither line, and in `axmc_drain.rs`, which tests the first three rows and the
+agent's `ending` with the resident agent on the axmc profile. The bound's 6 hours cannot
+pass in real time, so the fourth row is tested as the stop at the drain's bound on the
+same backend. `axmc_signals.rs` tests the last row with a busy runner.
 
 ## The VM Shim
 

@@ -21,11 +21,15 @@ opened from Applications says why it ended: "The last agent ended because Marsha
 moved". The ending copy leaves an empty marker, `agent-ended-moved`, in
 `~/Library/Application Support/marshal`, and that next copy removes it.
 
-Marshal updates itself from the signed feed once a release carries the Mac's entry:
-it waits for the jobs already running to finish, replaces its own bundle in place and
-opens the new one, as [Updates](../marshal/updates.md#updates) describes. That needs the
-bundle, and the folder it is in, to belong to the user who runs Marshal; otherwise
-nothing is downloaded, and the log says why once for each version. If an update could
+Marshal is designed to update itself from the signed feed once a release carries the
+Mac's entry: it waits for the jobs already running to finish, replaces its own bundle in
+place and opens the new one, as [Updates](../marshal/updates.md#updates) describes. That
+design is tested in CI on a macOS runner against a local feed. It has not been checked
+on a real Mac yet, so the exchange, the relaunch and the absence of an administrator's
+password prompt are expected, not observed; that check, criterion 11, is pending. The
+update needs the bundle, and the folder it is in, to belong to the user who runs
+Marshal; otherwise nothing is downloaded, and the log says why once for each version. A
+copy that runs from outside Applications does not update. If an update could
 not be installed and Marshal left `Marshal (previous version).app` beside it, or in the
 home folder, quit Marshal, move that bundle back to `Marshal.app` in Applications and
 open it; [Updates](../marshal/updates.md#updates) says more, and how to fix a bundle that

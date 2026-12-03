@@ -349,7 +349,8 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   `=2.14.1`, on Windows and on macOS, with its defaults off and only `rustls-tls` on, so
   it links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on
   Windows, the crate the library already uses, to wait on the agent's process without
-  `unsafe` code; `tokio`'s `time` feature on both, for that wait; and `serde_json`,
+  `unsafe` code, whose wait the session's own `Process` default polls with the `tokio` it
+  already builds; and `serde_json`,
   at the version the session builds, which the code `generate_context!` writes for the
   updater's configuration needs. The
   `marshal-feed` crate takes `minisign-verify`, `base64`, `semver`, `url` and `sha2`,
