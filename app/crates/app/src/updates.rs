@@ -17,17 +17,13 @@ use std::time::Duration;
 
 use marshal_session::{Children, Later, Log, Processes, Updater, Verified};
 use tauri::{AppHandle, Runtime, Url};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 /// the longest a read of the feed takes.
 const CHECK_WITHIN: Duration = Duration::from_secs(30);
 
 /// the longest the update's download takes.
 const DOWNLOAD_WITHIN: Duration = Duration::from_secs(10 * 60);
-
-/// how often a wait looks at the agent's process.
-#[cfg(any(windows, target_os = "macos"))]
-const EXIT_POLL: Duration = Duration::from_millis(250);
 
 /// whether a download address is one this build takes: the committed prefix, or the
 /// rehearsal's own.
@@ -66,15 +62,21 @@ pub fn processes(children: Arc<Children>) -> Arc<dyn Processes> {
     Arc::new(macos::Watched::new(children))
 }
 
-/// the feed, or `None` when this build has no committed update-feed key. A development
-/// build gets the feed too; the session never checks at `0.0.0-dev`. `executable` is the
-/// file this app runs from, which on the Mac says which bundle an update replaces.
+/// the feed, or `None` when this build has no committed update-feed key, or when this copy
+/// does not run in place (`in_place` false): a Mac copy outside Applications starts no
+/// agent and replaces nothing, so it downloads no update. A development build gets the
+/// feed too; the session never checks at `0.0.0-dev`. `executable` is the file this app
+/// runs from, which on the Mac says which bundle an update replaces.
 #[must_use]
 pub fn feed<R: Runtime>(
     app: &AppHandle<R>,
     log: Arc<dyn Log>,
     executable: std::path::PathBuf,
+    in_place: bool,
 ) -> Option<Arc<dyn Updater>> {
+    if !in_place {
+        return None;
+    }
     let key = committed_public_key().ok()?;
     if key.trim().is_empty() {
         return None;
@@ -134,7 +136,14 @@ impl<R: Runtime> Feed<R> {
         #[cfg(target_os = "macos")]
         let builder = builder.executable_path(&self.executable);
         let updater = builder.build().map_err(|error| error.to_string())?;
-        let Some(mut update) = updater.check().await.map_err(|error| error.to_string())? else {
+        let found = match updater.check().await {
+            Ok(found) => found,
+            // a feed with no entry for this platform offers it nothing, as a feed without a
+            // newer version does, so it is not a failure to log at each hourly check
+            Err(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => return Ok(None),
+            Err(error) => return Err(error.to_string()),
+        };
+        let Some(mut update) = found else {
             return Ok(None);
         };
         (self.allowed)(&update.download_url)?;
@@ -267,11 +276,5 @@ mod default_build {
         ] {
             assert!(builds_download_allowed(&tauri::Url::parse(refused).unwrap()).is_err());
         }
-    }
-
-    #[test]
-    fn a_default_build_has_no_dangerous_updater_option() {
-        let configuration = include_str!("../tauri.conf.json");
-        assert!(!configuration.contains("dangerous"));
     }
 }

@@ -76,8 +76,6 @@ tokio = { version = "1.54.1", default-features = false, features = ["rt", "time"
 # in without a feature.
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls"] }
-# the wait's timer; the version the session already builds, so this adds no crate.
-tokio = { version = "1.54.1", default-features = false, features = ["time"] }
 
 # the handle the app waits on for the agent's process to exit, without unsafe code, as
 # the library already does.

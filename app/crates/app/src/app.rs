@@ -130,9 +130,10 @@ fn update_seams(
     log: &Arc<dyn Log>,
     executable: &std::path::Path,
     children: Arc<Children>,
+    in_place: bool,
 ) -> (Option<Arc<dyn Updater>>, Arc<dyn Processes>) {
     (
-        crate::updates::feed(app, Arc::clone(log), executable.to_path_buf()),
+        crate::updates::feed(app, Arc::clone(log), executable.to_path_buf(), in_place),
         crate::updates::processes(children),
     )
 }
@@ -143,6 +144,7 @@ fn update_seams(
     _log: &Arc<dyn Log>,
     _executable: &std::path::Path,
     _children: Arc<Children>,
+    _in_place: bool,
 ) -> (Option<Arc<dyn Updater>>, Arc<dyn Processes>) {
     (None, Arc::new(marshal_session::NoUpdates))
 }
@@ -232,7 +234,7 @@ fn start(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     // leaves it for that copy
     let moved = MarkerFile::new(roots.config_directory().join(MOVED_FILE));
     let after_moved = cfg!(target_os = "macos") && in_place && moved.take();
-    let (updater, processes) = update_seams(app, &log, &executable, children);
+    let (updater, processes) = update_seams(app, &log, &executable, children, in_place);
     let watch = Arc::new(Mutex::new(Watch::new()));
     let latest = Arc::new(Latest::default());
     let screen = Screen::new(

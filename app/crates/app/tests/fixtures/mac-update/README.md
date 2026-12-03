@@ -11,6 +11,11 @@ one small app archive, for the Mac updater tests in `src/updates/tests.rs`.
   over the same archive for 1.3.0, which a 1.4.0 entry must refuse.
 - `unrelated-1.4.0.sig` is a 1.4.0 signature by a key whose public half is not here, so
   `key.pub` refuses it.
+- `not-an-archive.bin` is a payload that is not a gzip-compressed tar archive.
+  `not-an-archive.pub` is a second throwaway public key, and `not-an-archive.sig` its
+  signature over the payload for 1.4.0, so the payload passes the updater's signature
+  check and its install then fails. It tests that a failed install after the signature
+  leaves the bundle in place.
 
 No release key is here, and the private keys were not kept. They were made once with
 Python's `cryptography` package (Ed25519) and `hashlib`'s BLAKE2b-512, following the

@@ -10,21 +10,30 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::time::Duration;
 
-use marshal_session::{Children, Later, Process, Processes};
+use marshal_session::{Children, Process, Processes};
 use tauri_plugin_updater::Error;
 
-use super::EXIT_POLL;
-
-/// the bundle an executable runs from, `<bundle>/Contents/MacOS/<executable>`.
+/// the bundle an executable runs from, `<bundle>/Contents/MacOS/<executable>`, by the
+/// plugin's own rule: the executable sits in `Contents/MacOS` of a folder named `*.app`.
 pub(super) fn bundle_of(executable: &Path) -> Result<PathBuf, String> {
-    executable
-        .ancestors()
-        .nth(3)
-        .filter(|path| path.extension().is_some_and(|extension| extension == "app"))
-        .map(Path::to_path_buf)
-        .ok_or_else(|| format!("{} is not inside an app bundle", executable.display()))
+    let mut up = executable.ancestors().skip(1);
+    let (Some(macos), Some(contents), Some(bundle)) = (up.next(), up.next(), up.next()) else {
+        return Err(not_in_a_bundle(executable));
+    };
+    let named = |path: &Path, name: &str| path.file_name().is_some_and(|found| found == name);
+    let is_bundle = bundle
+        .extension()
+        .is_some_and(|extension| extension == "app");
+    if named(macos, "MacOS") && named(contents, "Contents") && is_bundle {
+        Ok(bundle.to_path_buf())
+    } else {
+        Err(not_in_a_bundle(executable))
+    }
+}
+
+fn not_in_a_bundle(executable: &Path) -> String {
+    format!("{} is not inside an app bundle", executable.display())
 }
 
 /// `Ok` when this user can exchange `bundle`: an entry can be made in its folder, and the
@@ -95,18 +104,34 @@ pub(super) fn open_after_exit(opener: &Path, pid: u32, bundle: &Path) -> Result<
 }
 
 /// when the process `pid` started, as `/bin/ps` gives it, or `None` when no such process
-/// runs.
+/// runs. `ps` is run in the C locale and UTC, so the text it gives for one process is the
+/// same at every look, whatever the time zone or its rules do in between.
 fn started(pid: u32) -> Result<Option<String>, String> {
     let output = Command::new("/bin/ps")
         .args(["-o", "lstart=", "-p"])
         .arg(pid.to_string())
+        .env("TZ", "UTC")
+        .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
         .map_err(|error| format!("/bin/ps could not be run: {error}"))?;
     let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    // `ps` exits with 1 and prints nothing when no process has the ID
-    Ok((output.status.success() && !text.is_empty()).then_some(text))
+    answer(pid, output.status.code(), text)
+}
+
+/// what `ps` said of `pid`: it exits with 0 and prints the start of a process that runs,
+/// and with 1 and nothing when no process has the ID. Any other outcome is no answer, so
+/// that a `ps` that cannot be asked never reads as a process that has gone.
+pub(super) fn answer(pid: u32, code: Option<i32>, text: String) -> Result<Option<String>, String> {
+    match (code, text.is_empty()) {
+        (Some(0), false) => Ok(Some(text)),
+        (Some(1), true) => Ok(None),
+        _ => Err(format!(
+            "/bin/ps gave no answer for process {pid}: exit {}, output {text:?}",
+            code.map_or_else(|| "by a signal".to_string(), |code| code.to_string())
+        )),
+    }
 }
 
 /// watches the agent's process: the child this app started, whose end its own wait
@@ -126,13 +151,20 @@ impl Processes for Watched {
         if let Some(child) = self.children.get(pid) {
             return Ok(Some(child));
         }
-        Ok(started(pid)?.map(|start| Arc::new(Watch { pid, start }) as Arc<dyn Process>))
+        Ok(started(pid)?.map(|start| Arc::new(Watch::at(pid, start)) as Arc<dyn Process>))
     }
 }
 
-struct Watch {
+pub(super) struct Watch {
     pid: u32,
     start: String,
+}
+
+impl Watch {
+    /// the process `pid` that started at `start`, as `ps` gave it.
+    pub(super) fn at(pid: u32, start: String) -> Self {
+        Self { pid, start }
+    }
 }
 
 impl Process for Watch {
@@ -140,20 +172,5 @@ impl Process for Watch {
     /// `ps` cannot be asked about is taken as still running.
     fn has_exited(&self) -> bool {
         started(self.pid).is_ok_and(|start| start.as_deref() != Some(self.start.as_str()))
-    }
-
-    fn wait(self: Arc<Self>, limit: Duration) -> Later<bool> {
-        Box::pin(async move {
-            let until = tokio::time::Instant::now() + limit;
-            loop {
-                if self.has_exited() {
-                    return true;
-                }
-                if tokio::time::Instant::now() >= until {
-                    return false;
-                }
-                tokio::time::sleep(EXIT_POLL).await;
-            }
-        })
     }
 }

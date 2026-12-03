@@ -2,12 +2,9 @@
 //! unsafe code.
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
-use marshal_session::{Later, Process, Processes};
+use marshal_session::{Process, Processes};
 use winsafe::{self as w, co, guard::CloseHandleGuard};
-
-use super::EXIT_POLL;
 
 /// opens processes by ID with the right to wait on them.
 pub struct Handles;
@@ -36,20 +33,5 @@ impl Process for Handle {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         matches!(handle.WaitForSingleObject(Some(0)), Ok(co::WAIT::OBJECT_0))
-    }
-
-    fn wait(self: Arc<Self>, limit: Duration) -> Later<bool> {
-        Box::pin(async move {
-            let until = tokio::time::Instant::now() + limit;
-            loop {
-                if self.has_exited() {
-                    return true;
-                }
-                if tokio::time::Instant::now() >= until {
-                    return false;
-                }
-                tokio::time::sleep(EXIT_POLL).await;
-            }
-        })
     }
 }

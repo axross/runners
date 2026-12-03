@@ -20,14 +20,16 @@ use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use marshal_session::{Children, Log, Processes};
+use marshal_session::{Children, Log, Process, Processes};
 use serde_json::json;
 use tauri::test::{MockRuntime, mock_builder, mock_context, noop_assets};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use super::macos::{Watched, bundle_of, install_failure, open_after_exit, replaceable};
-use super::{Allowed, Downloaded, Feed, builds_download_allowed};
+use super::macos::{
+    Watch, Watched, answer, bundle_of, install_failure, open_after_exit, replaceable,
+};
+use super::{Allowed, Downloaded, Feed, builds_download_allowed, feed};
 
 const ARCHIVE_NAME: &str = "marshal-1.4.0-macos-arm64.app.tar.gz";
 const ARCHIVE: &[u8] =
@@ -36,6 +38,12 @@ const KEY: &str = include_str!("../../tests/fixtures/mac-update/key.pub");
 const SIGNED: &str = include_str!("../../tests/fixtures/mac-update/signed-1.4.0.sig");
 const SIGNED_FOR_OLDER: &str = include_str!("../../tests/fixtures/mac-update/signed-1.3.0.sig");
 const OTHER_KEYS: &str = include_str!("../../tests/fixtures/mac-update/unrelated-1.4.0.sig");
+/// a payload that is no archive, signed for 1.4.0 by a key of its own, so that the
+/// signature verifies and the install is what fails.
+const NOT_AN_ARCHIVE: &[u8] = include_bytes!("../../tests/fixtures/mac-update/not-an-archive.bin");
+const NOT_AN_ARCHIVE_KEY: &str = include_str!("../../tests/fixtures/mac-update/not-an-archive.pub");
+const NOT_AN_ARCHIVE_SIGNED: &str =
+    include_str!("../../tests/fixtures/mac-update/not-an-archive.sig");
 
 /// the version the mock app says it is.
 const INSTALLED: &str = "1.0.0";
@@ -158,13 +166,18 @@ async fn offering(version: &str, signature: &str, served: &[u8]) -> Local {
 /// the mock app, with the updater plugin set as the app's own configuration is but for the
 /// feed's address, the key and plain HTTP, which only a test allows.
 fn app(feed: &str) -> tauri::App<MockRuntime> {
+    app_trusting(feed, KEY)
+}
+
+/// the same, trusting the public key `key`.
+fn app_trusting(feed: &str, key: &str) -> tauri::App<MockRuntime> {
     let mut context = mock_context(noop_assets());
     context.package_info_mut().version = INSTALLED.parse().unwrap();
     context.config_mut().plugins.0.insert(
         "updater".to_string(),
         json!({
             "endpoints": [feed],
-            "pubkey": KEY.trim(),
+            "pubkey": key.trim(),
             "requireSignedVersion": true,
             "dangerousInsecureTransportProtocol": true,
         }),
@@ -377,8 +390,13 @@ async fn a_feed_without_an_entry_for_this_machine_gives_nothing() {
     let lines = Arc::new(Lines::default());
     let taken = feed_of(&app, &applications, &lines, anywhere).fetch().await;
     assert!(
-        !matches!(taken, Ok(Some(_))),
-        "a feed without this machine's entry was taken"
+        matches!(taken, Ok(None)),
+        "a feed without this machine's entry is no failure and no update"
+    );
+    assert!(
+        lines.all().is_empty(),
+        "nothing is logged for it: {:?}",
+        lines.all()
     );
     assert_eq!(applications.running(), INSTALLED_EXECUTABLE);
 }
@@ -424,12 +442,22 @@ async fn a_bundle_in_a_folder_that_cannot_be_changed_is_neither_downloaded_nor_e
         "{told:?}"
     );
 
-    // another version is told again
+    // another version is told again, by the same feed: the version the last line was for
+    // is what it compares with. Its updater reads another address, so it is built on
+    // another app, and only what the feed remembers carries over.
     let next = offering("1.5.0", SIGNED, ARCHIVE).await;
     let app = self::app(&next.feed_address());
-    let feed = feed_of(&app, &applications, &lines, anywhere);
+    let mut again = feed_of(&app, &applications, &lines, anywhere);
+    again.told = Arc::clone(&feed.told);
+    for _ in 0..2 {
+        assert!(matches!(again.fetch().await, Ok(None)));
+    }
+    let told = lines.all();
+    assert_eq!(told.len(), 2, "{told:?}");
+    assert!(told[1].contains("1.5.0"), "{told:?}");
+    // and the version before it is told again too, as it is no longer the last
     assert!(matches!(feed.fetch().await, Ok(None)));
-    assert_eq!(lines.all().len(), 2, "{:?}", lines.all());
+    assert_eq!(lines.all().len(), 3, "{:?}", lines.all());
 }
 
 #[tokio::test]
@@ -470,6 +498,26 @@ fn a_bundle_that_is_not_there_is_not_replaceable() {
 }
 
 #[test]
+fn a_copy_that_does_not_run_in_place_gets_no_updater() {
+    let applications = Applications::new("outside");
+    let app = app("http://127.0.0.1:1/latest.json");
+    let log = Arc::new(Lines::default());
+    let updater = |in_place| {
+        feed(
+            app.handle(),
+            Arc::clone(&log) as Arc<dyn Log>,
+            applications.executable(),
+            in_place,
+        )
+    };
+    assert!(updater(false).is_none());
+    assert!(
+        updater(true).is_some(),
+        "the same build has an updater in place"
+    );
+}
+
+#[test]
 fn the_bundle_is_the_app_directory_three_levels_above_the_executable() {
     assert_eq!(
         bundle_of(Path::new(
@@ -481,7 +529,46 @@ fn the_bundle_is_the_app_directory_three_levels_above_the_executable() {
     assert!(why.contains("is not inside an app bundle"), "{why}");
 }
 
+#[test]
+fn a_path_that_only_has_an_app_folder_three_levels_up_is_not_a_bundle_executable() {
+    for path in [
+        "/Applications/Marshal.app/Resources/helpers/marshal-app",
+        "/Applications/Marshal.app/Contents/Helpers/marshal-app",
+        "/Applications/Marshal.app/Other/MacOS/marshal-app",
+        "marshal-app",
+    ] {
+        let why = bundle_of(Path::new(path)).unwrap_err();
+        assert!(why.contains("is not inside an app bundle"), "{path}: {why}");
+    }
+}
+
 // ---- when the install fails
+
+#[tokio::test]
+async fn an_install_that_fails_after_the_signature_verified_leaves_the_bundle_in_place() {
+    let applications = Applications::new("install-fails");
+    let local = offering("1.4.0", NOT_AN_ARCHIVE_SIGNED, NOT_AN_ARCHIVE).await;
+    let app = app_trusting(&local.feed_address(), NOT_AN_ARCHIVE_KEY);
+    let lines = Arc::new(Lines::default());
+    let downloaded = feed_of(&app, &applications, &lines, anywhere)
+        .fetch()
+        .await
+        .unwrap()
+        .expect("the signature verifies, so the update is taken");
+
+    let why = downloaded.exchange().unwrap_err();
+
+    assert!(
+        !why.contains("verification") && !why.contains("different key"),
+        "the install failed on the signature, not after it: {why}"
+    );
+    assert_eq!(applications.running(), INSTALLED_EXECUTABLE);
+    assert_eq!(
+        applications.entries(),
+        ["Marshal.app"],
+        "a half-made bundle or a backup was left beside it"
+    );
+}
 
 #[test]
 fn a_previous_version_that_was_not_restored_is_reported_with_where_it_is_and_how_to_restore_it() {
@@ -505,6 +592,35 @@ fn any_other_failure_is_reported_in_the_updaters_words() {
         install_failure(error, Path::new("/Applications/Marshal.app")),
         words
     );
+}
+
+#[test]
+fn ps_is_taken_as_asked_only_by_its_own_two_answers() {
+    let when = "Thu Dec  3 12:00:00 2026".to_string();
+    assert_eq!(
+        answer(7, Some(0), when.clone()),
+        Ok(Some(when.clone())),
+        "a process that runs"
+    );
+    assert_eq!(
+        answer(7, Some(1), String::new()),
+        Ok(None),
+        "no process has the ID"
+    );
+    // anything else is no answer, which the watch must not read as an exit
+    for (code, text) in [
+        (Some(0), String::new()),
+        (Some(1), when.clone()),
+        (Some(2), String::new()),
+        (Some(127), String::new()),
+        (None, String::new()),
+        (None, when),
+    ] {
+        assert!(
+            answer(7, code, text.clone()).is_err(),
+            "{code:?} with {text:?}"
+        );
+    }
 }
 
 // ---- opening the new bundle
@@ -559,4 +675,14 @@ async fn a_process_the_app_did_not_start_is_seen_to_exit_by_its_start_time_and_a
     other.wait().unwrap();
     assert!(process.wait(Duration::from_secs(5)).await);
     assert!(watched.open(other.id()).unwrap().is_none());
+}
+
+#[test]
+fn a_running_process_with_another_recorded_start_has_exited() {
+    let mut other = Command::new("/bin/sleep").arg("30").spawn().unwrap();
+    // a reused ID: some process runs under it, but it did not start when the agent did
+    let reused = Watch::at(other.id(), "Thu Jan  1 00:00:00 1970".to_string());
+    assert!(reused.has_exited());
+    other.kill().unwrap();
+    other.wait().unwrap();
 }

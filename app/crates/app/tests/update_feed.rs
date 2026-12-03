@@ -90,46 +90,46 @@ fn assert_refused_by_minisign(refusal: &Error, wording: &str) {
 #[test]
 #[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
 fn the_installed_old_key_accepts_the_transition_signature() {
-    let (update, msi) = update("latest.json", "update.pub");
-    update.verify(&msi).unwrap();
+    let (update, file) = update("latest.json", "update.pub");
+    update.verify(&file).unwrap();
 }
 
 #[test]
 #[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
-fn a_changed_msi_is_refused() {
-    let (update, mut msi) = update("latest.json", "update.pub");
-    let last = msi.last_mut().expect("the MSI is not empty");
+fn a_changed_update_file_is_refused() {
+    let (update, mut file) = update("latest.json", "update.pub");
+    let last = file.last_mut().expect("the update file is not empty");
     *last ^= 1;
-    assert_refused_by_minisign(&update.verify(&msi).unwrap_err(), VERIFICATION_FAILED);
+    assert_refused_by_minisign(&update.verify(&file).unwrap_err(), VERIFICATION_FAILED);
 }
 
 #[test]
 #[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
 fn the_installed_old_key_refuses_the_new_keys_signature() {
-    let (update, msi) = update("latest-another-key.json", "update.pub");
-    assert_refused_by_minisign(&update.verify(&msi).unwrap_err(), DIFFERENT_KEY);
+    let (update, file) = update("latest-another-key.json", "update.pub");
+    assert_refused_by_minisign(&update.verify(&file).unwrap_err(), DIFFERENT_KEY);
 }
 
 #[test]
 #[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
 fn the_installed_new_key_accepts_the_subsequent_signature() {
-    let (update, msi) = update("latest-another-key.json", "other.pub");
-    update.verify(&msi).unwrap();
+    let (update, file) = update("latest-another-key.json", "other.pub");
+    update.verify(&file).unwrap();
 }
 
 #[test]
 #[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
 fn the_installed_new_key_refuses_the_old_keys_signature() {
-    let (update, msi) = update("latest.json", "other.pub");
-    assert_refused_by_minisign(&update.verify(&msi).unwrap_err(), DIFFERENT_KEY);
+    let (update, file) = update("latest.json", "other.pub");
+    assert_refused_by_minisign(&update.verify(&file).unwrap_err(), DIFFERENT_KEY);
 }
 
 #[test]
 #[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
 fn a_signature_for_another_version_is_refused() {
-    let (update, msi) = update("latest-another-version.json", "update.pub");
+    let (update, file) = update("latest-another-version.json", "update.pub");
     assert!(matches!(
-        update.verify(&msi),
+        update.verify(&file),
         Err(Error::SignedVersionMismatch { .. })
     ));
 }

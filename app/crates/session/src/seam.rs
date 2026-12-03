@@ -285,12 +285,30 @@ pub trait Processes: Send + Sync + 'static {
     fn open(&self, pid: u32) -> Result<Option<Arc<dyn Process>>, String>;
 }
 
+/// how often the default `wait` looks at whether a process has exited.
+const EXIT_POLL: Duration = Duration::from_millis(250);
+
 /// a handle to a process, which stays the same process while the handle is open.
 pub trait Process: Send + Sync + 'static {
     fn has_exited(&self) -> bool;
 
-    /// waits at most `limit` for the process to exit; `true` when it has.
-    fn wait(self: Arc<Self>, limit: Duration) -> Later<bool>;
+    /// waits at most `limit` for the process to exit; `true` when it has. It looks at
+    /// `has_exited` every 250 ms; a handle that is told of the exit may wait on that
+    /// instead.
+    fn wait(self: Arc<Self>, limit: Duration) -> Later<bool> {
+        Box::pin(async move {
+            let until = tokio::time::Instant::now() + limit;
+            loop {
+                if self.has_exited() {
+                    return true;
+                }
+                if tokio::time::Instant::now() >= until {
+                    return false;
+                }
+                tokio::time::sleep(EXIT_POLL).await;
+            }
+        })
+    }
 }
 
 /// where the app does not update itself: no process is watched and no record is kept.

@@ -8,15 +8,11 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use marshal_cli::agent::Launch;
 use marshal_cli::agent::executable::{Executable, Look};
 
-use crate::seam::{Later, Launcher, Log, Process};
-
-/// how often a wait looks at whether a child has exited.
-const CHILD_POLL: Duration = Duration::from_millis(100);
+use crate::seam::{Launcher, Log, Process};
 
 /// the agents this app started, by process ID, and whether each has exited: the launcher
 /// waits on its own child anyway, so the app can tell the end of an agent it started from
@@ -58,21 +54,6 @@ struct Child {
 impl Process for Child {
     fn has_exited(&self) -> bool {
         self.exited.load(Ordering::SeqCst)
-    }
-
-    fn wait(self: Arc<Self>, limit: Duration) -> Later<bool> {
-        Box::pin(async move {
-            let until = tokio::time::Instant::now() + limit;
-            loop {
-                if self.has_exited() {
-                    return true;
-                }
-                if tokio::time::Instant::now() >= until {
-                    return false;
-                }
-                tokio::time::sleep(CHILD_POLL).await;
-            }
-        })
     }
 }
 
