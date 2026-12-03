@@ -22,8 +22,10 @@ maintainer's steps and the version rules, and
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
 records the controls around it.
 
-Since W1's installer pull request, the release workflow builds the Windows app,
-Marshal, and its installer, and no command line and no macOS file. The one release
+Since W1's installer pull request, a release carries the Windows app, Marshal, and
+its installer, and no command line and no macOS file. Its build also makes the
+unsigned Mac app and disk image, described below, which no release carries until
+M2's pull request 3. The one release
 cut after that pull request that does carry the command line, with a macOS package,
 is the CLI recovery release, `v0.2.0`, which was built from a historical program
 tree; the releases before the pull request carry the command line too.
