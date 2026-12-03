@@ -138,9 +138,10 @@ requirement_clauses() {
 }
 
 # app_files <bundle>: every path in it with its type, sorted, apart from the
-# signature's own folder.
+# signature's own folder. a file the owner can execute is `x`, any other file `f`,
+# so an app that lost its executable bit differs from one that kept it.
 app_files() {
-  (cd "$1" && find . \( -path ./Contents/_CodeSignature -prune \) -o \( -type l -exec printf 'l %s\n' {} + \) -o \( -type d -exec printf 'd %s\n' {} + \) -o \( -type f -exec printf 'f %s\n' {} + \)) |
+  (cd "$1" && find . \( -path ./Contents/_CodeSignature -prune \) -o \( -type l -exec printf 'l %s\n' {} + \) -o \( -type d -exec printf 'd %s\n' {} + \) -o \( -type f -perm -100 -exec printf 'x %s\n' {} + \) -o \( -type f -exec printf 'f %s\n' {} + \)) |
     LC_ALL=C sort
 }
 

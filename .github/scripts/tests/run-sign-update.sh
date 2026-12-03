@@ -17,6 +17,7 @@
 # `${{ }}` this script does not know fails it. SIGN_WORKFLOW
 # names another file, and SIGN_SYSTEM_BIN, when set, is handed to the
 # scripts as SYSTEM_BIN, so a test can put stand-ins in place of system tools.
+# a symbolic link given as the update archive is copied as a link, so a test can hand one over.
 # the signatures end up in <work directory>/job/signature, and the script prints
 # their paths, one per input file in the same order and then the archive's.
 set -euo pipefail
@@ -45,7 +46,7 @@ runner_temp="${work}/runner-temp"
 scripts="${work}/scripts"
 mkdir -p "${job}/unsigned" "${job}/update" "${runner_temp}/update-tools"
 cp -- "${files[@]}" "${job}/unsigned/"
-cp -- "$archive" "${job}/update/"
+cp -P -- "$archive" "${job}/update/"
 cp -- "$sums" "${job}/unsigned/SHA256SUMS"
 cp -- "$tool" "${runner_temp}/update-tools/cargo-tauri"
 

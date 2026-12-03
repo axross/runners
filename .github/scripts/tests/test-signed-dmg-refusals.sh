@@ -5,12 +5,13 @@
 # not stapled or that spctl rejects or does not call notarized, a notary log of
 # another submission, another volume name, an extra file on the volume, an
 # Applications that is not a link to /Applications, an app whose files or
-# Info.plist differ from the unsigned archive's, an unsigned, ad-hoc, misnamed,
-# other team's app or one without the hardened runtime, a designated requirement
+# Info.plist differ from the unsigned archive's or that lost an executable bit, an
+# unsigned, ad-hoc, misnamed, other team's app or one without the hardened runtime, a designated requirement
 # that is not the default one (another team, an extra clause, an alternative),
 # an app spctl rejects, a malformed team ID, and an update archive that is not an
-# archive, holds an entry outside Marshal.app/ or an AppleDouble entry, or whose app
-# has other files, another Info.plist, another code directory hash or requirement
+# archive, holds an entry outside Marshal.app/, an AppleDouble entry or an entry that
+# climbs out of the folder, or whose app has other files or a file that lost its
+# executable bit, another Info.plist, another code directory hash or requirement
 # than the disk image's app, or is unsigned, ad-hoc, of another team or identifier or
 # without the hardened runtime. a positive control passes first,
 # so each refusal is shown to be the check named and not a failure the script
@@ -196,6 +197,7 @@ make_app() {
   mkdir -p "$1/Contents/MacOS" "$1/Contents/Resources"
   printf '{"CFBundleIdentifier": "%s", "CFBundleVersion": "%s"}\n' "$identifier" "$version" >"$1/Contents/Info.plist"
   printf 'binary\n' >"$1/Contents/MacOS/marshal-app"
+  chmod 755 "$1/Contents/MacOS/marshal-app"
   printf 'icon\n' >"$1/Contents/Resources/icon.icns"
 }
 
@@ -228,6 +230,8 @@ run_case() {
     "" | not-an-archive) ;;
     extra-entry) printf 'x\n' >"${update_source}/README" && update_extra=(README) ;;
     appledouble) printf 'x\n' >"${update_source}/Marshal.app/Contents/._Info.plist" ;;
+    climbing) printf 'x\n' >"${update_source}/escaped" && update_extra=(Marshal.app/../escaped) ;;
+    lost-exec) chmod 644 "${update_source}/Marshal.app/Contents/MacOS/marshal-app" ;;
     app-file) printf 'x\n' >"${update_source}/Marshal.app/Contents/Resources/extra" ;;
     plist) printf '{"CFBundleIdentifier": "%s", "CFBundleVersion": "9.9.9"}\n' "$identifier" >"${update_source}/Marshal.app/Contents/Info.plist" ;;
     *) echo "error: unknown update change ${update_change}" >&2; exit 1 ;;
@@ -235,7 +239,8 @@ run_case() {
   if [[ "$update_change" == not-an-archive ]]; then
     printf 'not an archive\n' >"${directory}/update.tar.gz"
   else
-    tar -czf "${directory}/update.tar.gz" -C "$update_source" Marshal.app ${update_extra[@]+"${update_extra[@]}"}
+    # -P keeps a member name such as Marshal.app/../escaped, which tar otherwise rewrites.
+    tar -czf "${directory}/update.tar.gz" -P -C "$update_source" Marshal.app ${update_extra[@]+"${update_extra[@]}"}
   fi
   ln -s /Applications "${directory}/volume/Applications"
   case "$volume_change" in
@@ -245,6 +250,7 @@ run_case() {
     folder) rm "${directory}/volume/Applications" && mkdir "${directory}/volume/Applications" ;;
     elsewhere) rm "${directory}/volume/Applications" && ln -s /tmp "${directory}/volume/Applications" ;;
     app-file) printf 'x\n' >"${directory}/volume/Marshal.app/Contents/Resources/extra" ;;
+    lost-exec) chmod 644 "${directory}/volume/Marshal.app/Contents/MacOS/marshal-app" ;;
     plist) printf '{"CFBundleIdentifier": "%s", "CFBundleVersion": "9.9.9"}\n' "$identifier" >"${directory}/volume/Marshal.app/Contents/Info.plist" ;;
     *) echo "error: unknown change ${volume_change}" >&2; exit 1 ;;
   esac
@@ -327,6 +333,8 @@ volume_change=elsewhere
 run_case "an Applications that links elsewhere" 1 "Applications links to /Applications" yes
 volume_change=app-file
 run_case "an app with a file the archive lacks" 1 "the signed app's files are the unsigned app's" yes
+volume_change=lost-exec
+run_case "an app that lost an executable bit" 1 "the signed app's files are the unsigned app's" yes
 volume_change=plist
 run_case "an app whose Info.plist differs" 1 "Info.plist values are the unsigned app's" yes
 app_meta=$'#@ app_valid=0\n'
@@ -356,6 +364,10 @@ update_change=extra-entry
 run_case "an update archive with an entry outside Marshal.app/" 1 "entries that do not start with Marshal.app/: README" yes
 update_change=appledouble
 run_case "an update archive with an AppleDouble entry" 1 "the update archive has AppleDouble entries: Marshal.app/Contents/._Info.plist" yes
+update_change=climbing
+run_case "an update archive with an entry that climbs out of the folder" 1 "the update archive has entries that climb out of the folder: Marshal.app/../escaped" yes
+update_change=lost-exec
+run_case "an update archive whose app lost an executable bit" 1 "the update archive's app's files are the disk image's app's" yes
 update_change=app-file
 run_case "an update archive whose app has a file the disk image's app lacks" 1 "the update archive's app's files are the disk image's app's" yes
 update_change=plist

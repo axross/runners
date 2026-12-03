@@ -5,8 +5,8 @@
 # archive, made by the hash-checked signer under unshare with the two secrets in its
 # environment and nowhere in the output; and a refusal, before the signer runs, of a
 # changed MSI, an MSI the build's SHA256SUMS does not list once, an update archive
-# whose hash is not the one sign-macos output (changed, or not a hash at all), a changed
-# signer, and an empty key or password. a two-file list signs both files and the archive,
+# that is a symbolic link or whose hash is not the one sign-macos output (changed, or
+# not a hash at all), a changed signer, and an empty key or password. a two-file list signs both files and the archive,
 # and corruption of any refuses the whole list before any signer runs. merge-checks.yaml's
 # update-feed job runs the same scripts with the real signer and a throwaway key.
 # the extractor's --job form refuses, each as a case: the wrong number of arguments
@@ -262,6 +262,12 @@ printf 'changed\n' >>"${work}/changed-archive/${archive}"
 archive_path="${work}/changed-archive/${archive}"
 run_case changed-archive "${work}/SHA256SUMS" -- "${work}/${msi}"
 expect_refusal "an update archive that differs from the hash sign-macos output" "${archive} has SHA-256"
+# a link to the right archive has the right hash, so only the regular-file guard refuses it.
+mkdir -p "${work}/linked-archive"
+ln -s "${work}/${archive}" "${work}/linked-archive/${archive}"
+archive_path="${work}/linked-archive/${archive}"
+run_case linked-archive "${work}/SHA256SUMS" -- "${work}/${msi}"
+expect_refusal "an update archive that is a symbolic link" "update/${archive} is not a regular file"
 archive_path="${work}/${archive}"
 run_case other-archive-hash "${work}/SHA256SUMS" SIGN_MACOS_UPDATE_SHA256="$(printf '0%.0s' {1..64})" -- "${work}/${msi}"
 expect_refusal "a sign-macos hash that is not the archive's" "not the $(printf '0%.0s' {1..64}) that sign-macos output"

@@ -1008,6 +1008,12 @@ expect_fail "a \${{ }} inside a sign-macos script" "release.yaml sign-macos: ste
   "$release" "$mac_hash_marker" "$mac_hash_marker"$'          echo "${{ github.ref }}"\n'
 expect_fail "a sign-macos script that names another job's marker" "does not start with a \"# sign-macos: <name>\" marker line" \
   "$release" "$mac_hash_marker" $'          # sign-update: hash\n'
+# a marker's name is lowercase words joined by single hyphens, as update-archive is.
+mac_archive_marker=$'          # sign-macos: update-archive\n'
+for malformed in update--archive -update-archive update-archive-; do
+  expect_fail "a sign-macos script marked with the malformed name ${malformed}" "does not start with a \"# sign-macos: <name>\" marker line" \
+    "$release" "$mac_archive_marker" $'          # sign-macos: '"${malformed}"$'\n'
+done
 expect_fail "a sign-macos without its notarize step" "release.yaml sign-macos must have exactly one \"# sign-macos: notarize\" step" \
   "$release" $'          # sign-macos: notarize\n' $'          # sign-macos: submit\n'
 expect_fail "a sign-macos with two keychain steps" "release.yaml sign-macos must have exactly one \"# sign-macos: keychain\" step" \
