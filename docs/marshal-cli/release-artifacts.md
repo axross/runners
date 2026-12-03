@@ -415,9 +415,9 @@ and `merge-checks.yaml` in `.github/workflows/`; anything under
 `.github/scripts/` or `app/crates/feed/`; the `app/tauri-cli.*` files; `app/Cargo.lock`; or,
 in `app/crates/app/`, `Cargo.toml`, `tauri.conf.json`, `src/updates.rs`, anything
 under `src/updates/`, and `tests/update_feed.rs`. On others the other four jobs are
-skipped, so no required check waits. None reaches an Environment or holds a secret. The
-timeouts of the three new jobs are provisional until the first runs' whole-job times
-are measured. `update-feed` builds
+skipped, so no required check waits. None reaches an Environment or holds a secret. Each
+job's timeout is twice its longest measured whole-job time, rounded up to 5 minutes, as
+the workflow's comments record. `update-feed` builds
 the tools with `build-update-tools.sh`, the script `update-tool` runs, then
 [`feed-round-trip.sh`](../../.github/scripts/tests/feed-round-trip.sh) makes a throwaway
 key for the run, and

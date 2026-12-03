@@ -270,8 +270,8 @@ jobs:
   update-feed-scope:
     name: Decide Whether The Round Trip Runs
     runs-on: ubuntu-latest
-    # provisional, until the first runs' whole-job times are measured; then twice the
-    # longest, rounded up to 5 minutes.
+    # twice the longest whole-job time measured, 7 s in run 47208504712, rounded up
+    # to 5 minutes.
     timeout-minutes: 5
     permissions:
       contents: read
@@ -314,9 +314,9 @@ jobs:
     needs: [update-feed-scope, release-build]
     if: needs.update-feed-scope.outputs.run == 'true'
     runs-on: macos-latest
-    # provisional, until the first runs' whole-job times are measured; then twice the
-    # longest, rounded up to 5 minutes.
-    timeout-minutes: 10
+    # twice the longest whole-job time measured, 9 s in run 47208504712, rounded up
+    # to 5 minutes.
+    timeout-minutes: 5
     permissions:
       contents: read
     outputs:
@@ -372,8 +372,8 @@ jobs:
     if: needs.update-feed-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     # twice the longest whole-job time measured, 6 min 59 s in run 46947392252,
-    # rounded up to 5 minutes. that run signed the MSI only; the archive adds a
-    # signature, so the value is provisional until the first runs' times are measured.
+    # rounded up to 5 minutes. that run signed the MSI only; run 47208504712, which
+    # also signs the archive, took 5 min 30 s.
     timeout-minutes: 15
     permissions:
       contents: read
@@ -462,9 +462,9 @@ jobs:
     needs: [update-feed-scope, update-feed]
     if: needs.update-feed-scope.outputs.run == 'true'
     runs-on: macos-latest
-    # provisional, until the first runs' whole-job times are measured; then twice the
-    # longest, rounded up to 5 minutes.
-    timeout-minutes: 20
+    # twice the longest whole-job time measured, 1 min 38 s in run 47208504712,
+    # rounded up to 5 minutes.
+    timeout-minutes: 5
     permissions:
       contents: read
     defaults:
