@@ -23,14 +23,12 @@ record a change to either workflow, to the build call in
 - **A manual dispatch is the only trigger.** `release.yaml` runs on
   `workflow_dispatch` and on nothing else: no push, tag, pull request, schedule, or
   `workflow_run` trigger. The dispatch is the maintainer's decision to release.
-  From W1's installer pull request until the next signing job, M2's or W4's, joins
-  the chain, no job declares the `release` Environment or any other, and none waits
-  for an approval, so in that period the dispatch, after the commit check in
-  [Each Release](../releases/publish.md#each-release), is the only
-  decision. The one exception is the CLI recovery release, `v0.2.0`, whose
-  `sign-macos` ran under the `release` Environment and waited for the maintainer's
-  approval. The Environment and its secrets are kept for that signing job, as the
-  held record below says.
+  Only one job declares an Environment, W4's `sign-update`, which declares `release`
+  and waits for the maintainer's approval, so besides the dispatch, after the commit
+  check in [Each Release](../releases/publish.md#each-release), that approval is the
+  one other decision. The CLI recovery release, `v0.2.0`, was the other exception:
+  its `sign-macos` ran under `release` and waited for the same approval. M2's signing
+  job joins the same record when it returns, as the held record below says.
 - **The branch guard is advisory.** Every job in `release.yaml` has
   `if: github.ref == 'refs/heads/main'`. A dispatch on another branch runs that
   branch's own copy of the file, which could drop the guard, so it binds only the
@@ -50,6 +48,9 @@ record a change to either workflow, to the build call in
   - the plan job holds `contents: write`, for the `git push --dry-run` that
     semantic-release's dry run makes, and runs the npm tree;
   - the build job holds `contents: read`;
+  - `update-tool` holds `contents: read` alone and declares no Environment, and
+    `sign-update` holds `contents: read` alone and declares `release`; neither runs
+    the npm tree;
   - `assemble-signed` holds `contents: read` alone, declares no Environment, and
     does not run the npm tree;
   - the attest job holds `id-token: write` and `attestations: write`, and nothing
@@ -74,9 +75,10 @@ record a change to either workflow, to the build call in
 - **The files are checked twice before they are used.** The attest job, and the
   release gate [`verify-release.sh`](../../.github/scripts/verify-release.sh) that
   semantic-release runs before it tags anything, each refuse unless the files are
-  exactly the app executable and the MSI named for the version and `SHA256SUMS`,
-  `SHA256SUMS` lists exactly those two, and `sha256sum --check --strict` passes. The
-  attest job attests the two files `SHA256SUMS` lists. The MSI is a per-user package
+  exactly the app executable and the MSI named for the version, `latest.json` and
+  `SHA256SUMS`, `SHA256SUMS` lists exactly the other three, and
+  `sha256sum --check --strict` passes. The
+  attest job attests the three files `SHA256SUMS` lists. The MSI is a per-user package
   that the build leg packs the release app into unchanged and tests; it is not
   signed. Its only custom actions that run code are the start of the installed app,
   only when the `msiexec` line sets `AUTOLAUNCHAPP=True`, and at an uninstall the
@@ -87,15 +89,15 @@ record a change to either workflow, to the build call in
   its own run.
   `@semantic-release/github` skips an asset that is missing rather than failing, so
   the gate is what holds the file set.
-- **Signing is held for M2 and W4.** No job signs, declares an Environment or reads
-  a signing secret from W1's installer pull request until M2's disk-image pull
-  request brings back `sign-macos` and `verify-macos` or W4's feed pull request adds
-  its signing job. The one exception is the CLI recovery release, `v0.2.0`, whose
-  `sign-macos` signed and notarized its macOS files under the `release` Environment.
-  The Signing, Held for M2 and W4 section of
-  [CLI](../marshal-cli/signing.md#signing-held-for-m2-and-w4) says what returns, and its Signing Contracts stay
-  in force. The Environment and its secrets are kept for those jobs, and the
-  record below is held for them:
+- **Signing: the update feed's is in the release run, the Mac app's is held for M2.** From W1's
+  installer pull request until W4's feed pull request, no job signed, declared an
+  Environment or read a signing secret, apart from the CLI recovery release,
+  `v0.2.0`, whose `sign-macos` signed and notarized its macOS files under the
+  `release` Environment. Now `sign-update` signs the update feed's MSI under it,
+  and M2's disk-image pull request brings back `sign-macos` and `verify-macos`.
+  The Signing, Held for M2 section of
+  [CLI](../marshal-cli/signing.md#signing-held-for-m2) says what returns, and its Signing Contracts stay
+  in force. The record below covers both:
   - **The Environment `release`** is created and maintained by the maintainer.
     Deployment branches are selected branches, `main` only and no tags. Required
     reviewers are the maintainer, with "Prevent self-review" off, because the
@@ -111,8 +113,7 @@ record a change to either workflow, to the build call in
     added for signing. W4's `sign-update` adds two more Environment secrets,
     `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD`, which the
     maintainer creates before the first release with the feed. They reach only its
-    signing step, through `env:` and never a command line, and no job reads them
-    until that job is in the release run.
+    signing step, through `env:` and never a command line.
   - **The signing identifier** `app.axross.marshal` and the team are fixed and
     checked at each release, so the designated requirement of the code object that
     carries it stays the same. Changing either breaks the Keychain trust that later
@@ -121,22 +122,22 @@ record a change to either workflow, to the build call in
     comes before `release`, no job continues past a failure, and the notarization
     result is read from the status, not the exit code.
   - **Pull requests never sign or reach the Environment.** The dry run builds
-    unsigned, and no workflow declares an Environment.
+    unsigned, and no workflow but `release.yaml` declares an Environment.
     [`check-release-shape.mjs`](../../.github/scripts/check-release-shape.mjs) in
     `mise run check` fails if any job or step in any workflow declares an
-    Environment or reads a signing secret, so the signing job that returns changes
-    it in the same pull request.
+    Environment other than `release.yaml`'s `sign-update` job, or reads a signing
+    secret other than in that job's sign step, so the signing job that returns
+    changes it in the same pull request.
     The What the Release Tests Cover section of [CLI](../marshal-cli/release-artifacts.md#what-the-release-tests-cover)
     lists its rules. A pull
     request can edit it, so it guards against mistakes, not against a hostile pull
     request, and [CLI](../marshal-cli/release-extensions.md#extending-the-release-workflows) names
     what it does not read. What keeps pull requests away is the branch rule on the
-    Environment and that `release.yaml` runs only on a dispatch. W4's feed jobs are
-    [staged](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)
-    in a file that is not a workflow, so its `environment: release` reaches nothing
-    and the shape check does not read it. The `update-feed` jobs of
+    Environment and that `release.yaml` runs only on a dispatch. The `update-feed` jobs of
     `merge-checks.yaml` hold `contents: read`, reach no Environment and read no
-    secret; they run the staged signing scripts with a throwaway key made for the run.
+    secret; they run `sign-update`'s own scripts, extracted from `release.yaml`
+    ([CLI](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)), with
+    a throwaway key made for the run.
   - **No secret is printed.** In a signing job, secret values reach the scripts through `env:` and
     files written with mode 0600 under the runner's temporary directory, and each
     line of the `.p8` is masked. The keychain and those files are deleted whether the
@@ -157,14 +158,14 @@ record a change to either workflow, to the build call in
     job checks the binary it receives against the SHA-256 that the tool job outputs,
     before it runs it. The job also has one `sudo sysctl` step, recorded in
     [Security](./workflow-permissions.md#feed-signing-lifts-ubuntus-user-namespace-restriction).
-    These are contracts for later pull requests, not jobs already implemented.
-    W1's installer pull request comes first; M2's disk-image and W4's feed
-    pull requests may then merge in either order. From W1's installer pull request
-    until the next signing job, M2's or W4's, no job declares `release` and no
-    signing approval step runs, apart from the CLI recovery release, `v0.2.0`, whose
-    `sign-macos` ran under `release`. The maintainer's dispatch remains the decision;
-    the Environment and its secrets stay in place. W4's pull request MUST allow
-    `release` on `sign-update` as well as `sign-macos` when present. The release
+    W4's `sign-update` is implemented in `release.yaml`; M2's jobs are staged and
+    wired in by a later pull request. W1's installer pull request came first, then
+    M2's pull request 2, which added the Mac app job's rules to the shape check, and
+    W4's feed pull request followed and added its jobs to the rules M2 extended; M2's
+    pull request 3 then adds `sign-macos` alongside `sign-update`, keeping each shared
+    rule's case for each job.
+    The maintainer's dispatch remains the decision, and `sign-update`'s approval the
+    other. The release
     build's exact-pin `cargo install --locked` use of `tauri-cli` is an exception
     under the Pinning Convention, with no cache and Cargo's checks against the
     crates.io index checksums.
@@ -248,19 +249,18 @@ record a change to either workflow, to the build call in
 - **Context values reach a script through `env:`**, never expanded into `run:`.
 - **Pins.** `actions/checkout`, `actions/setup-node`, `actions/upload-artifact`,
   `actions/download-artifact`, and `actions/attest` stay on major tags, under
-  [`actions/*` Stays on Major Tags](./dependency-pins.md#actions-stays-on-major-tags). Neither release
-  workflow uses a third-party action, and the one tool the
+  [`actions/*` Stays on Major Tags](./dependency-pins.md#actions-stays-on-major-tags). `release.yaml`'s
+  `update-tool` is the one job of the release workflows that uses a third-party
+  action, below; `release-build.yaml` uses none, and the one tool the
   build fetches besides the recorded Rust toolchain and `tauri-cli` exceptions is WiX,
   pinned under [Pinning Convention](./dependency-pins.md#pinning-convention).
   `jdx/mise-action` was rejected for
   Node here: by default it caches, installs every mise tool, and receives the job
-  token. W4's staged `update-tool` job and the `update-feed` job of
+  token. `release.yaml`'s `update-tool` job and the `update-feed` job of
   `merge-checks.yaml` run `v5.4.0` (`3277a0f272901982804abc53abd93520db809be4`), only to
   install `cargo-deny`, with `install_args: cargo-deny` and
   `cache: false`. The job token the action receives there is the job's `contents: read` token,
-  and neither job holds the Environment or a secret. Once the staged `update-tool` moves
-  into `release.yaml`, it is the one job those two workflows declare that uses a
-  third-party action.
+  and neither job holds the Environment or a secret.
   `actions/setup-node` installs Node `24.21.0`, the version
   in `mise.toml`, and the Node download is trusted under the same joint-trust
   decision, not by a checksum; see [Pinning Convention](./dependency-pins.md#pinning-convention).
@@ -357,19 +357,19 @@ Residual risks, accepted:
   dispatching needs only that access. That is the account the agents run as. The rule
   above is the only control on agents. The maintainer accepted this in choosing a
   manual dispatch with no ruleset.
-- **A hostile change on main gets signed if it is approved (held for M2 and W4).**
-  Once a signing job returns, it signs whatever the dispatched commit builds, with the maintainer's Developer ID. The
+- **A hostile change on main gets signed if it is approved (in the release run for `sign-update`, and for M2's job when it returns).**
+  `sign-update` signs whatever MSI the dispatched commit builds, with the update-feed key, and M2's signing job, when it returns, adds the maintainer's Developer ID. The
   control is the check in
   [Each Release](../releases/publish.md#each-release), before each
   dispatch and before the approval, that every commit on main since the last
   published release came from a merged pull request. A stronger option is a rule on main that
   requires a pull request, which is the maintainer's choice and is not in place.
-- **One identity can dispatch and approve (held for M2 and W4).** The Environment allows self-approval,
+- **One identity can dispatch and approve (in the release run for `sign-update`).** The Environment allows self-approval,
   because the roadmap requires it and the maintainer is the only reviewer, and agents
   share the maintainer's GitHub identity. A session could therefore dispatch and
   approve a signed release. The rule above, which now covers approving a deployment,
   is the control, and a second reviewer is not an option here.
-- **A certificate or membership lapse stops signing (held for M2 and W4).** The
+- **A certificate or membership lapse stops signing (held for M2).** The
   Developer ID certificates are expected to last one year, which the maintainer
   confirms from the certificates' dates, and the signing job refuses an expired one and warns within 90 days.
   Signatures made with a secure timestamp stay valid after the certificate expires.
@@ -379,19 +379,20 @@ Residual risks, accepted:
   no new certificate. [Development
   Workflow](../releases/signing-renewal.md#renewing-the-certificates) records
   the dates and the renewal.
-- **An early dispatch creates an empty Environment (held for M2 and W4).** Once a
-  signing job declares it again, a dispatch before the maintainer creates the
+- **An early dispatch creates an empty Environment (in the release run for `sign-update`).** A
+  signing job declares it, so a dispatch before the maintainer creates the
   `release` Environment makes GitHub create one with no protection rules and no
-  secrets. The signing job refuses on the empty secrets before it imports
+  secrets. The signing job refuses on the empty secrets before it signs
   anything, and [Before the First
   Release](../releases/publish.md#before-the-first-release) creates the
   Environment first. Until the maintainer reports its settings, nothing in the
   repository shows that its branch rule and reviewer are in place.
-- **The first signed release after signing returns is its first run (held for M2
-  and W4).** The last command-line release ran F0's signing; M2's or W4's
-  signing job first runs for real at the first release after its pull request, and
-  nothing before merge can exercise it. The stand-in suites and the shape check cover the flow,
-  not Apple's answers. A failure stops that release before its tag.
+- **The first release with a signing job is its first run (in the release run for `sign-update`).**
+  The last command-line release ran F0's signing; `sign-update` first runs for real
+  at the first release after W4's feed pull request, with the real key, and M2's
+  signing job at the first release after its own. Nothing before merge can exercise
+  them. The stand-in suites, the merge checks' round trip and the shape check cover the flow,
+  not Apple's answers or the real key. A failure stops that release before its tag.
 - **Unprotected tags change the next version.** Any account with write access can
   push, move, or delete a `v*` tag that has no published release, `v0.0.0`
   included, and that changes what semantic-release works out next. A tag

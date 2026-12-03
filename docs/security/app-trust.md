@@ -162,10 +162,10 @@ runs; these are the rules it is reviewed against.
   key or bypass the signature, signed-version, build-hash or release-address
   checks. Only the merge checks use the throwaway-key override; the rotation
   procedure is in [Updates](../marshal/updates.md#the-update-feed-key). The feed
-  check and its tests exist; the release run does not use them until W4's last pull
-  request adds the feed to it. That pull request also adds the release shape check's
-  exact-text guard for this rule; until then `--public-key` exists only for the merge
-  checks' throwaway-key round trip, and no release workflow step calls the feed check.
+  check and its tests exist, and `assemble-signed` runs the check on every release's
+  feed before `SHA256SUMS` is written. The release shape check holds the exact-text
+  guard for this rule, so `--public-key` stays confined to the merge checks'
+  throwaway-key round trip.
 - **Only newer, only from this repository.** The app takes a release only when its
   version is newer than its own, and only when the download address is `https`, on
   `github.com` with no port or credentials, under

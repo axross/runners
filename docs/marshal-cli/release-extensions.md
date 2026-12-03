@@ -8,14 +8,15 @@ description: "Which roadmap slice may extend the release graph, and what else mu
 
 ## Extending the Release Workflows
 
-F0 owns the release workflows' structure. W1, W4, M2 and M4 MUST follow the
-extension contracts below in their own pull requests. W1 implements the
-[three-file, five-job app release](../marshal-cli/release-artifacts.md#releases); M2, W4 and M4 are requirements
+F0 owns the release workflows' structure. W1, M2 and M4 MUST follow the
+extension contracts below in their own pull requests, and W4's pull requests
+followed them. W1 implemented the app release, and W4's feed pull request made it the
+[four-file, seven-job app release](../marshal-cli/release-artifacts.md#releases); M2 and M4 are requirements
 for later changes, not jobs already implemented.
 
-The first of M2's and W4's pull requests gives `assemble-release.sh` a mode, as its
-first argument: `unsigned` for `release-build.yaml` and `signed` for
-`assemble-signed`, which requires the signed-only files. A pull request that changes
+W4's feed pull request gave `assemble-release.sh` a mode, as its first argument:
+`unsigned` for `release-build.yaml` and `signed` for `assemble-signed`, which
+requires the signed-only files. A pull request that changes
 the release set changes every place that encodes it in the same change: the
 workflows, `assemble-release.sh`, `verify-release.sh` and their tests,
 `.releaserc.json`, the shape check and its test, `mise.toml` descriptions, the
@@ -41,7 +42,11 @@ two versions differ.
 ### Release Sets and Job Dependencies
 
 W1's installer pull request MUST merge before M2's disk-image pull request.
-M2's disk-image and W4's feed pull requests may then merge in either order. The file names
+M2's disk-image and W4's feed pull requests could merge in either order, and
+whichever of them merges second adds its signing job to the other's rules. M2's pull
+request 2 merged first, so W4's feed pull request added its jobs to the rules M2
+extended. The order was a risk: W4 had to be merged onto the rules M2 extended, and a
+merge that drops one silently weakens the check. The file names
 keep the `marshal-<version>-<target><suffix>` pattern; the version distinguishes a
 command-line release from an app release. Each stage's release set is:
 
@@ -53,8 +58,8 @@ command-line release from an app release. Each stage's release set is:
 | W4's feed pull request       | adds `latest.json`, in the signed set only                                                                                                                   |
 
 From W1's installer pull request, `marshal-release` is the unsigned build and dry-run
-set: the two Windows files and `SHA256SUMS`. `marshal-release-signed` adds the disk
-image and feed only when their signing jobs exist. The bare executable MUST retain
+set: the two Windows files and `SHA256SUMS`. `marshal-release-signed` adds the feed,
+which `sign-update` signs, and will add the disk image when M2's signing job exists. The bare executable MUST retain
 the build's bytes, and the MSI MUST install it unchanged. Every release's
 `SHA256SUMS` MUST list every other release file, computed after all signing;
 `attest` MUST attest every file that list names.
@@ -69,8 +74,9 @@ The required job dependencies are:
 - **With M2:** `sign-macos` and `verify-macos` return between `build` and
   `assemble-signed`, which MUST wait for them.
 - **With W4:** `update-tool` needs `plan`; `sign-update` needs `plan`, `build` and
-  `update-tool`; `assemble-signed` MUST also need `update-tool` and `sign-update`.
-  These dependencies coexist with M2's when both extensions are present.
+  `update-tool`; `assemble-signed` also needs `update-tool` and `sign-update`.
+  M2's dependencies join these, and the two sets coexist when both extensions are
+  present.
 - **Always:** every job except `plan` MUST need `plan` directly and carry
   `if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''`.
   `attest` and `release` MUST download only `marshal-release-signed`. Neither
@@ -84,13 +90,14 @@ Every extension MUST keep `verify-macos` bounded at 20 minutes when present and
 - `update-tool`'s checksum-verified crate archive.
 
 W1 MUST change `assemble-release.sh` to take the version, the directory and the
-build's two SHA-256 values. The first of M2's and W4's pull requests MUST give it an
-`unsigned` or `signed` mode as its first argument. `release-build.yaml` uses the
-unsigned mode, which refuses signed-only files; `assemble-signed` uses the signed
-mode, which requires every listed signed-only file and refuses unlisted files.
-Each extension adds its file to that list. The disk image's expected SHA-256 comes
-from `sign-macos`, checked by `verify-macos`; `assemble-signed` writes `latest.json`
-itself and checks it before writing `SHA256SUMS`.
+build's two SHA-256 values. W4's feed pull request gave it an `unsigned` or `signed`
+mode as its first argument. `release-build.yaml` uses the unsigned mode, which
+refuses signed-only files; `assemble-signed` uses the signed mode, which requires
+every listed signed-only file and refuses unlisted files. W4's pull request added
+`latest.json` to that list, and M2 MUST add its disk image. The disk image's
+expected SHA-256 comes from `sign-macos`, checked by `verify-macos`;
+`assemble-signed` writes `latest.json` itself and checks it before writing
+`SHA256SUMS`.
 
 A change to the release set MUST update every place that encodes it in the same
 pull request: `release-build.yaml`, `release.yaml`, `assemble-release.sh`,
@@ -153,7 +160,7 @@ the migration from command line to app.
 W1 MUST update the CLI document's Releases and Installers sections, Security's
 release record, Development Workflow's Each Release section, REVIEW.md, the
 glossary and README alongside the scripts, tests and task descriptions. Between
-this pull request and the next signing job, M2's or W4's, no job declares `release`
+this pull request and W4's last feed pull request, no job declared `release`
 and there is no signing approval step, apart from the CLI recovery release, `v0.2.0`,
 whose `sign-macos` ran under `release` after this pull request. The maintainer's
 dispatch remains the decision; the Environment and its secrets stay in place.
@@ -167,7 +174,7 @@ SHA. W1's PR body MUST list what it removes. M2's body MUST cite that SHA and sh
 its diff against it. M2 reapplies the jobs, rules and tests onto `main` as it then
 is, rather than replacing newer shared rules with an old file wholesale.
 
-The following documents MUST remain through the gap, marked as held for M2 and W4:
+The following documents MUST remain through the gap, marked as held for M2:
 
 - The Signing Contracts: identifier, designated requirement, team, Environment,
   secrets and certificate lifetime;
@@ -234,30 +241,35 @@ first release, M2 compares it with the recorded `marshal` requirement. The disk
 image's identifier is not the app's Keychain identity; that trust uses only
 `app.axross.marshal` on the main executable.
 
-If W4 merged first, M2 MUST retain W4's Environment rule, secret rule, job lists
-and chain rules, adding `sign-macos` alongside `sign-update`. Each shared rule
-keeps a case for each job. M2 also updates the signed release set and restores the
+M2's pull request 2 merged first, and W4's feed pull request added its jobs to the
+rules M2 extended, so M2's pull request 3, which wires the staged jobs into
+`release.yaml`, MUST retain W4's Environment rule, secret rule, job lists and chain
+rules, adding `sign-macos` alongside `sign-update`. Each shared rule keeps a case for
+each job. M2 also updates the signed release set and restores the
 documents named above, without restoring the command-line package.
 
 ### W4's Feed Pull Request and M4's Archive
 
-W4's feed work lands in two pull requests, and the requirements below are the last
-one's, which reviews whatever the release graph then needs.
+W4's feed work landed in two pull requests, and this section describes the last
+one, which put the feed's jobs into `release.yaml`.
 [The update feed's tools and checks](./release-artifacts.md#the-update-feeds-tools-and-checks)
-describes what the first one added and staged, and what exists now.
+describes what exists now.
 
-W4 MUST add `update-tool` on `ubuntu-latest`, with `contents: read`, no Environment,
-no secret or cache, and a checkout with `persist-credentials: false`. It runs W4's
-tool script, also run by the merge checks, and uploads the built `tauri-cli` and
-feed checker with their SHA-256 outputs. Its timeout is twice its first
-successful run's wall-clock time, rounded up to a whole five minutes.
+W4's feed pull request added `update-tool` on `ubuntu-latest`, with
+`contents: read`, no Environment, no secret or cache, and a checkout with
+`persist-credentials: false`. It runs W4's tool script, also run by the merge
+checks, and uploads the built `tauri-cli` and feed checker with their SHA-256
+outputs. Its timeout is 15 minutes: twice the whole time of the merge checks'
+`update-feed` job, which runs the same steps and whose longest run measured took
+6 min 59 s (run 46947392252), rounded up to a whole five minutes. A release run's own time replaces the
+figure when one has been measured.
 
-`sign-update` MUST run on `ubuntu-latest`, with `environment: release`,
+It added `sign-update`, which runs on `ubuntu-latest`, with `environment: release`,
 `contents: read`, no checkout and only the download and upload artifact actions.
 Every `run:` starts with `# sign-update: <name>`, with no `${{ }}` inside it.
 Before the signing step, a guarded `userns` step
 [lifts Ubuntu's user namespace restriction](../security/workflow-permissions.md#feed-signing-lifts-ubuntus-user-namespace-restriction).
-Before signing, the job MUST refuse unless all three conditions hold:
+Before signing, the job refuses unless all three conditions hold:
 
 - the MSI matches its `SHA256SUMS` line in `marshal-release`;
 - the tool matches `update-tool`'s SHA-256 output;
@@ -267,23 +279,24 @@ It runs the tool by its absolute path under `$RUNNER_TEMP`, passes
 the two secrets through `env:` only to that signing step, uploads only the
 signature and has a 15-minute timeout.
 
-`assemble-signed` MUST write `latest.json` from the signature, with a URL naming
+`assemble-signed` writes `latest.json` from the signature, with a URL naming
 `marshal-<version>-windows-x64.msi` under that release's tag. Before writing
 `SHA256SUMS`, it checks the feed checker against `update-tool`'s output and runs
-it. W4's pull request updates the signed set and its checks, as well as Security's
+it. W4's pull request updated the signed set and its checks, as well as Security's
 secret statement and Before the First Release: the maintainer adds
 `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD` to `release`
 before the first release with the feed.
 
-W4 MUST extend the shape check to allow `release` on `sign-update` and close the
-secret-detection gap: in `release.yaml` and `release-build.yaml`, any secret read
-outside a signing job fails; `sign-update` may read its secrets only in the
-`signer sign` step. `sign-macos` stays checked per job because more than one step
-reads its secrets. Across every workflow, the signing-secret rule MUST also
-recognize both feed secret names. Other workflows retain the name-specific rule,
-so the review workflow's unrelated token still passes. The new rules
-MUST enforce the job requirements above for `update-tool` and `sign-update`, with
-a test case for each rule and each signing job when M2 is already present.
+W4's pull request extended the shape check to allow `release` on `sign-update` and
+closed the secret-detection gap: in `release.yaml` and `release-build.yaml`, any
+secret read outside a signing job fails; `sign-update` may read its secrets only in
+the `signer sign` step. `sign-macos` stays checked per job because more than one
+step reads its secrets. Across every workflow, the signing-secret rule also
+recognizes both feed secret names. Other workflows retain the name-specific rule,
+so the review workflow's unrelated token still passes. The new rules enforce the
+job requirements above for `update-tool` and `sign-update`, with a test case for
+each rule. M2 MUST add the same rules for `sign-macos`, each with a case for its
+signing job.
 
 M4's Mac update archive's app MUST be signed and notarized in `sign-macos` using
 M2's steps. Its feed signature is made in `sign-update`; if M4 signs that archive
@@ -297,7 +310,29 @@ own pull request, under REVIEW.md's release lens and the maintainer's review, an
 allows its signing job the Environment there. The shape check guards against
 mistakes. A pull request can edit it, so it is not the control against a hostile
 one: what keeps pull requests away from the Environment is the maintainer's branch
-rule and that `release.yaml` runs only on a dispatch. It does not see a write to
-`SHA256SUMS` in `release-build.yaml`'s `assemble` job other than by a redirection,
-`tee`, `cp` or `mv`, or a step condition in `attest` or `release` that skips a step,
-such as `if: false`.
+rule and that `release.yaml` runs only on a dispatch. It reads the commands a
+signing script runs, a trap's body included, but not what its commands are told to
+do, so these can still run code it does not see:
+
+- the program of `awk`, and the operands of a `[[ ]]` test, of which it
+  reads only the command substitutions;
+- an option or variable name built at run time, such as `find "$option"`,
+  `read -r "$name"` or `printf -v "$name"`, and an option spelled with an escape
+  inside `$'...'`, such as `find . $'\x2dexec'`;
+- an assignment through `${PATH:=...}`, and any environment variable other than
+  `PATH`, `BASH_ENV`, `ENV`, `SYSTEM_BIN` and `SYSTEM_SBIN`;
+- in `assemble-signed`, `eval`, a sourced file, an indirect variable name, and
+  control flow that skips the feed check run, such as an earlier `exit` or an
+  enclosing condition. The check finds the run line once, after the hashing block,
+  and does not see whether it executes. It does pin what follows the run, which is
+  the feed's hash and the signed-mode call and nothing else, so a rewrite of
+  `latest.json` after the check fails. A step that is an action, not a script,
+  after the script is not read.
+
+The check pins the one `$SYSTEM_BIN/unshare` line of `sign-update`, the signer call,
+and refuses any other use of `unshare` in the job, so `unshare` is not among the
+commands whose arguments go unread.
+
+It also does not see a write to `SHA256SUMS` in `release-build.yaml`'s `assemble`
+job other than by a redirection, `tee`, `cp` or `mv`, or a step condition in
+`attest` or `release` that skips a step, such as `if: false`.

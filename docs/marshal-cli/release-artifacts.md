@@ -12,11 +12,11 @@ A release is a `v<version>` tag on the default branch and the GitHub release tha
 carries its files, such as `v0.1.0`. The maintainer starts one by dispatching
 [`release.yaml`](../../.github/workflows/release.yaml) on main, and semantic-release
 works out the version from the commits since the last `v*` tag. Releases are never
-prereleases. The run has five jobs, and none of them declares an Environment or
-reads a signing secret: from W1's installer pull request until the next signing job,
-M2's or W4's, joins the chain, the maintainer's dispatch is the only decision. The one
-exception is the CLI recovery release, `v0.2.0`, whose `sign-macos` ran under the
-`release` Environment.
+prereleases. The run has seven jobs. Only `sign-update` declares an Environment,
+`release`, and only its sign step reads a secret, the update-feed signing key and its
+password; until M2's signing job joins the chain, every other decision is the
+maintainer's dispatch. The CLI recovery release, `v0.2.0`, was the other exception:
+its `sign-macos` ran under the `release` Environment.
 [Development Workflow](../releases/publish.md#cutting-a-release) gives the
 maintainer's steps and the version rules, and
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
@@ -48,18 +48,20 @@ it keeps the CRLF line endings of a Windows checkout. `--locked` then fails if a
 manifest and its lockfile disagree, and the app executable's product version is the
 version from the same field. `mise run test:set-release-version` tests the script.
 
-Each app release carries three files, and nothing else:
+Each app release carries four files, and nothing else:
 
 | File                                | Built on         | Compiler host target     |
 | ----------------------------------- | ---------------- | ------------------------ |
 | `marshal-<version>-windows-x64.exe` | `windows-latest` | `x86_64-pc-windows-msvc` |
 | `marshal-<version>-windows-x64.msi` | `windows-latest` | -                        |
+| `latest.json`                       | `ubuntu-latest`  | -                        |
 | `SHA256SUMS`                        | `ubuntu-latest`  | -                        |
 
 The `.exe` is the bytes of the built `marshal-app.exe`, a bare file, not an archive,
 and the `.msi` is the installer that holds it unchanged. `SHA256SUMS` is in the
-`sha256sum` format, one line for each of the other two files. Neither file is
-code-signed: Windows signing is deferred until a need arises, such as Smart App
+`sha256sum` format, one line for each of the other three files. `latest.json` is the
+update feed ([The Update Feed's Tools and Checks](#the-update-feeds-tools-and-checks)).
+Neither the executable nor the MSI is code-signed: Windows signing is deferred until a need arises, such as Smart App
 Control being On, so the MSI raises the prompts that [Installing](./install-on-windows.md#installing)
 describes. A file name keeps the pattern `marshal-<version>-<target><suffix>`, and the
 version tells an app file from a command-line one.
@@ -102,14 +104,16 @@ minutes.
 
 An assemble job then downloads the leg's files and runs
 [`assemble-release.sh`](../../.github/scripts/assemble-release.sh) with the version,
-the directory and the two handed-over SHA-256 values. The script fails unless the
-files are exactly the two expected ones and each SHA-256 matches its handed-over
-value, writes `SHA256SUMS` with a line for each in a fixed order, checks it with
-`sha256sum --check --strict`, and the job uploads the three files as one artifact,
-`marshal-release`. That artifact is the unsigned build set: the dry run uploads it,
-and a release's `assemble-signed` job starts from it and calls the same script, so
-one implementation writes every `SHA256SUMS`. `mise run test:assemble-release` tests
-it.
+the mode, the directory and the handed-over SHA-256 values. In the `unsigned` mode,
+which the build workflow uses, the script fails unless the files are exactly the
+executable and the MSI and each SHA-256 matches its handed-over value. In the `signed`
+mode, which `assemble-signed` uses, the set also holds `latest.json` and a third value
+is handed over. Either way the script writes `SHA256SUMS` with a line for each file in a
+fixed order, the executable, the MSI and then `latest.json`, checks it with
+`sha256sum --check --strict`, and the job uploads the files as one artifact. The
+build's artifact, `marshal-release`, is the unsigned build set: the dry run uploads
+it, and a release's `assemble-signed` job starts from it, so one implementation writes
+every `SHA256SUMS`. `mise run test:assemble-release` tests both modes.
 
 A second job, `app-macos`, builds the unsigned Mac app on `macos-latest`. It holds
 `contents: read`, reads no secret and declares no Environment. It fails unless
@@ -235,11 +239,12 @@ workflow on every pull request and every push to the default branch, as the dry
 run, with the version `0.0.0-dryrun.<run number>`: the build leg, the Mac app job and
 the assemble job run, the app must carry the product version
 `0.0.0-dryrun.<run number>`, the MSI is built and tested, and the `marshal-release`
-artifact, with all three files, is uploaded to the run, as is `marshal-macos-app`,
-but nothing is attested or published, and no job references an Environment. The `Install Blocks` job then runs the documented install blocks against
+artifact, with its `SHA256SUMS` and its two files, is uploaded to the run, as is
+`marshal-macos-app`, but nothing is attested or published, and no job references an
+Environment. The `Install Blocks` job then runs the documented install blocks against
 that artifact, as [What the Install Tests Cover](./install-on-windows.md#what-the-install-tests-cover)
 describes. [`release.yaml`](../../.github/workflows/release.yaml) runs only on a
-manual dispatch on main, in five jobs on the dispatched commit. Every job but `plan`
+manual dispatch on main, in seven jobs on the dispatched commit. Every job but `plan`
 needs `plan` directly and runs only when the plan job handed out a version:
 
 1. `plan` runs semantic-release as a dry run. Its gate,
@@ -250,25 +255,30 @@ needs `plan` directly and runs only when the plan job handed out a version:
    skipped.
 2. `build` is the build workflow, which builds and assembles the unsigned files at
    that version into `marshal-release`.
-3. `assemble-signed`, where every file of the release meets, needs `plan` and
-   `build`. On `ubuntu-latest` with `contents: read` and no Environment, it checks
-   each file against its single line in the build's `SHA256SUMS`, writes
-   `SHA256SUMS` again with `assemble-release.sh`, and uploads the files as
-   `marshal-release-signed`. Until a signing job joins, that set is the build's.
-4. `attest` downloads `marshal-release-signed` and fails unless it holds exactly
-   that version's three files, `SHA256SUMS` lists exactly the app and the MSI, and
-   `sha256sum --check --strict` passes. It then attests the build provenance of every
-   file `SHA256SUMS` lists with `actions/attest`. It checks nothing out and installs
-   no npm package.
-5. `release` downloads `marshal-release-signed` and runs semantic-release. The gate
+3. `update-tool` needs `plan`. It builds the signer and the feed check with no
+   Environment and no secret.
+4. `sign-update` needs `plan`, `build` and `update-tool`. It signs the build's MSI
+   under the `release` Environment.
+5. `assemble-signed`, where every file of the release meets, needs `plan`, `build`,
+   `update-tool` and `sign-update`. On `ubuntu-latest` with `contents: read` and no
+   Environment, it checks each file against its single line in the build's
+   `SHA256SUMS`, writes `latest.json` from the signature and checks it, writes
+   `SHA256SUMS` again over the executable, the MSI and `latest.json` with
+   `assemble-release.sh`, and uploads the files as `marshal-release-signed`.
+6. `attest` downloads `marshal-release-signed` and fails unless it holds exactly
+   that version's four files, `SHA256SUMS` lists exactly the other three, and
+   `sha256sum --check --strict` passes. It then attests the build provenance of the
+   executable, the MSI and `latest.json` with `actions/attest`. It checks nothing out
+   and installs no npm package.
+7. `release` downloads `marshal-release-signed` and runs semantic-release. The gate
    makes the same check for the version semantic-release worked out in that run,
    before anything is tagged. semantic-release then pushes the tag and its note, and
    `@semantic-release/github` creates a draft release with the generated notes,
-   uploads the three files, and publishes it. `mise run test:verify-release` tests
+   uploads the four files, and publishes it. `mise run test:verify-release` tests
    the gate.
 
 A failure of any job stops the run before any tag is pushed. The jobs and their
-`needs` chain are the contract that W4 and M2, other children of roadmap
+`needs` chain are the contract that M2 and M4, other children of roadmap
 [#72](https://github.com/axross/runners/issues/72), extend
 ([Extending the Release Workflows](./release-extensions.md#extending-the-release-workflows)), and
 `mise run check:release-shape` fails if they drift from it.
@@ -286,40 +296,36 @@ release-verification trust rules, and
 [the extension contracts](./release-extensions.md#w4s-feed-pull-request-and-m4s-archive)
 own what the feed adds to the release graph.
 
-The release run does not publish `latest.json` yet, because no release job signs or
-writes it. The jobs that will are staged in
-[`.github/staged/release-feed.yaml`](../../.github/staged/release-feed.yaml), outside
-`.github/workflows/`, so GitHub never runs it, its `environment: release` reaches no
-Environment and `check-release-shape.mjs` does not read it. The first of W4's two feed
-pull requests staged it and changed no release workflow, `release/.releaserc.json`,
-`verify-release.sh` or release rule of the shape check.
-W4's last pull request moves the staged text into `release.yaml`,
-deletes the file and points the merge checks' extraction at `release.yaml`. The file holds:
+The release run signs the build's MSI and publishes `latest.json`, the update feed,
+in three jobs of [`release.yaml`](../../.github/workflows/release.yaml):
 
 - **`update-tool`** builds `cargo-tauri` and `marshal-feed-check` with
   [`build-update-tools.sh`](../../.github/scripts/build-update-tools.sh), the script
   the merge checks also run. [Dependency pins](../security/dependency-pins.md#pinning-convention)
   owns how the `tauri-cli` archive is pinned and checked.
-  Its `timeout-minutes` is a placeholder until W4's last pull request sets it from
-  the job's first successful release run.
-- **`sign-update`** signs the build's MSI under the `release` Environment with the
-  scripts in the staged file, each marked `# sign-update: <name>`.
+  Its `timeout-minutes` is 15: twice the whole time of the merge checks'
+  `update-feed` job, which runs the same checkout, toolchain, `cargo-deny` and
+  script; its longest run measured took 6 min 59 s (run 46947392252), and twice that
+  is rounded up to 5 minutes.
+- **`sign-update`** signs the build's MSI under the `release` Environment with its
+  scripts, each marked `# sign-update: <name>`.
   [The extension contracts](./release-extensions.md#w4s-feed-pull-request-and-m4s-archive)
   own its checks and limits, and
   [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
   owns its secrets.
 - **`assemble-signed`'s feed steps** write `latest.json` with
   [`write-update-feed.sh`](../../.github/scripts/write-update-feed.sh), one
-  `<platform>=<file>=<signature>` argument per signed file, and run the feed check on
-  it. These steps call `assemble-release.sh` in a `signed` mode that does not exist
-  yet; the last pull request adds it, and M4
+  `<platform>=<file>=<signature>` argument per signed file, check that
+  `marshal-feed-check` is the binary `update-tool` built, run it on the feed against
+  the committed release-verification key, and then call `assemble-release.sh` in its
+  `signed` mode, so `latest.json` is in `SHA256SUMS` and the attestation. M4
   ([#90](https://github.com/axross/runners/issues/90)) adds `darwin-aarch64` as one more
   argument.
 
 **The round trip in the merge checks.** The `Update Feed Round Trip` job of
 `merge-checks.yaml` needs the release build's dry run. It runs on a push to main and on
 pull requests that change any of these: the workflows `release.yaml`, `release-build.yaml`
-and `merge-checks.yaml` in `.github/workflows/`; anything under `.github/staged/`,
+and `merge-checks.yaml` in `.github/workflows/`; anything under
 `.github/scripts/` or `app/crates/feed/`; the `app/tauri-cli.*` files; `app/Cargo.lock`; or
 the four files `Cargo.toml`, `tauri.conf.json`, `src/updates.rs` and
 `tests/update_feed.rs` of `app/crates/app/`. On others it reports success without
@@ -328,13 +334,13 @@ the tools with `build-update-tools.sh`, the script `update-tool` runs, then
 [`feed-round-trip.sh`](../../.github/scripts/tests/feed-round-trip.sh) makes a throwaway
 key for the run, and
 [`run-sign-update.sh`](../../.github/scripts/tests/run-sign-update.sh) runs `sign-update`'s
-own scripts, extracted from the staged file with
+own scripts, extracted from `release.yaml` with
 [`extract-run-scripts.mjs`](../../.github/scripts/tests/extract-run-scripts.mjs), on the
 dry run's MSI with that key. The feed check passes the feed `write-update-feed.sh`
 writes, and refuses, with the diagnostic for each cause, a changed MSI, another key's
 signature, a signature for another version, and the throwaway signature against the
 release-verification key; the job's output is searched for the key and its password. The
-staged `update-tool` and `assemble-signed` text is not extracted: the round trip runs
+`update-tool` and `assemble-signed` text is not extracted: the round trip runs
 the scripts those steps call. `Update Feed In The App On Windows` then runs the app's
 `tests/update_feed.rs`, which gives the same feed and MSI to the updater plugin's own
 `Update::verify` under the app's updater configuration with the throwaway key: it accepts
@@ -386,8 +392,8 @@ secret:
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `mise run check:release-shape`      | Reads the `.yaml` and `.yml` workflows and fails unless the rules listed under this table hold.                                                                                                                          |
 | `mise run test:release-shape`       | Runs that check against the unchanged workflows, then against copies altered one change at a time, and expects each to fail.                                                                                             |
-| `mise run test:assemble-release`    | Runs `assemble-release.sh` against temporary directories: the two lines in order, and a refusal for another file set or a changed file.                                                                                  |
-| `mise run test:verify-release`      | Runs the release gate against temporary directories, and checks that `.releaserc.json`'s asset globs match exactly the three files the gate passes.                                                                      |
+| `mise run test:assemble-release`    | Runs `assemble-release.sh` against temporary directories: both modes, the two or three lines in order, and a refusal for another file set, a changed file, a wrong hash or a wrong argument count.                       |
+| `mise run test:verify-release`      | Runs the release gate against temporary directories, and checks that `.releaserc.json`'s asset globs match exactly the four files the gate passes.                                                                       |
 | `mise run test:set-release-version` | Runs the version stamp against copies of the CLI's and the app's manifests and lockfiles, and the committed ones: only the versions they own change, and a file that does not hold the placeholder is refused unchanged. |
 
 `mise run check:release-shape` enforces these rules. They apply to every `.yaml` and
@@ -395,31 +401,60 @@ secret:
 a workflow that cannot be read or a missing `release.yaml` or `release-build.yaml`
 fails it too.
 
-- **The Environment.** No job and no step declares an `environment`, until the next
-  signing job's pull request allows its own.
+- **The Environment.** Only `release.yaml`'s `sign-update` declares one, at job level,
+  and it declares `release`. No step does, and no job of another workflow does.
 - **Triggers.** `release.yaml` is triggered by `workflow_dispatch` alone. A workflow
   that `pull_request` or `pull_request_target` triggers calls only local workflows
   (`./.github/workflows/...`), so the rule above covers what it calls.
-- **The signing secrets.** No workflow reads one, whether by `secrets.APPLE_*`,
-  `secrets[...]`, `toJSON(secrets)` or `secrets: inherit`.
+- **The secrets.** No workflow reads a signing secret, whether by `secrets.APPLE_*`,
+  `secrets.UPDATE_FEED_*`, `secrets[...]`, `toJSON(secrets)` or `secrets: inherit`,
+  except the two update-feed entries of `sign-update`'s sign step. No job of the
+  release workflows reads any secret but `sign-update`, and `sign-update` reads one
+  only in its sign step.
 - **The chain.** Every job of `release.yaml` but `plan` needs `plan` directly and
   carries `if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''`.
-  `assemble-signed` needs `plan` and `build`, `attest` needs `plan` and
-  `assemble-signed`, and `release` needs `plan` and `attest`.
+  `update-tool` needs `plan`, `sign-update` needs `plan`, `build` and `update-tool`,
+  `assemble-signed` needs `plan`, `build`, `update-tool` and `sign-update`, `attest`
+  needs `plan` and `assemble-signed`, and `release` needs `plan` and `attest`.
+- **`sign-update`.** It runs on `ubuntu-latest`, holds exactly `contents: read`, sets
+  `timeout-minutes` to at most 15, and sets no `shell:` and no `defaults.run.shell`. It
+  checks out nothing, and its only actions are `actions/download-artifact` and
+  `actions/upload-artifact`, each on a major tag with no `repository`, `run-id` or
+  `github-token` input. Every `run:` starts with `# sign-update: <name>` and holds no
+  `${{ }}`; the scripts run only system tools by `$SYSTEM_BIN` path, no package
+  manager, fetcher or interpreter, and refer to no file of the repository, to
+  `GITHUB_PATH`, `GITHUB_ENV` or `GITHUB_OUTPUT`, and assign none of `PATH`, `BASH_ENV`
+  and `ENV`. Exactly one `# sign-update: sign` step runs the signer, as
+  `"$SYSTEM_BIN/unshare" --map-root-user --net`, on one line pinned as written, which
+  is the job's only use of `$SYSTEM_BIN/unshare`, and it reads exactly the two secrets
+  into `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Exactly one
+  `# sign-update: userns` step comes immediately before it and is the one `sudo`, in
+  the text the release record pins: guarded by the limit file existing and not being 0.
+- **`update-tool`.** It runs on `ubuntu-latest`, holds exactly `contents: read`, sets
+  `timeout-minutes` to at most 15, checks out with `persist-credentials: false`, uses
+  `jdx/mise-action` with `cache: false` and no `actions/cache`, runs
+  `build-update-tools.sh`, and sets no `shell:`.
 - **`assemble-signed`.** It runs on `ubuntu-latest`, holds exactly `contents: read`,
   sets `timeout-minutes` to at most 10, checks out with `persist-credentials: false`,
-  calls `assemble-release.sh`, and no step of it carries an `if`.
+  calls `assemble-release.sh` in its `signed` mode and `write-update-feed.sh`, and no
+  step of it carries an `if`. The feed check binary is hashed against the
+  `update-tool` output by a block pinned as written and run once, after it, against the
+  committed key, with `unsigned/SHA256SUMS` among its arguments and no override. After
+  that run the script ends with the hash of `latest.json` and the `signed` call of
+  `assemble-release.sh`, with nothing between or after them, and no line before the
+  run names `latest.json` unless it writes it with `write-update-feed.sh`.
 - **`attest` and `release`.** `attest` holds exactly `id-token: write` and
-  `attestations: write`. Each downloads exactly one artifact,
+  `attestations: write`, and its `subject-path` lists exactly the executable, the MSI
+  and `latest.json`. Each downloads exactly one artifact,
   `marshal-release-signed`, and no step of `release` reads `needs.build`.
 - **No way past a failure.** No job or step of `release.yaml` sets
   `continue-on-error`, and no job-level or step `if` uses `always()`, `failure()` or
   `cancelled()`, whatever their case and inner spaces. A step condition of `attest`
   or `release` that skips a step, such as `if: false`, is not seen.
-- **The environment of `release.yaml`.** None of `PATH`, `BASH_ENV` and `ENV` is an
-  `env:` key at any level.
+- **The environment of `release.yaml`.** None of `PATH`, `BASH_ENV`, `ENV`,
+  `SYSTEM_BIN` and `SYSTEM_SBIN` is an `env:` key at any level.
 - **The dry run's `assemble`.** Its checkouts set `persist-credentials: false`, a
-  script calls `assemble-release.sh`, and none writes `SHA256SUMS` itself, which means
+  script calls `assemble-release.sh` in its `unsigned` mode, and none writes `SHA256SUMS` itself, which means
   a `>` or `>>` redirection to it, `tee`, or `cp` or `mv` with it as the destination;
   reading it, as `cat` or `sha256sum -c` does, is not a write.
 - **The Mac app job.** `app-macos` in `release-build.yaml` runs on `macos-latest` with

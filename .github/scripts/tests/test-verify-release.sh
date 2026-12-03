@@ -2,7 +2,9 @@
 # runs verify-release.sh, the release gate, against temporary release
 # directories, and checks that the asset globs in release/.releaserc.json match
 # exactly the files the gate passes, so the upload and the gate agree on the
-# names. each case checks the exit status and the cause the script names.
+# names. the release set is the app executable, the MSI, latest.json and a
+# SHA256SUMS that lists the other three. each case checks the exit status and
+# the cause the script names.
 set -euo pipefail
 
 gate="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/verify-release.sh"
@@ -13,7 +15,8 @@ trap 'rm -rf -- "$work"' EXIT
 version=1.2.3
 windows="marshal-${version}-windows-x64.exe"
 windows_msi="marshal-${version}-windows-x64.msi"
-all_files="${windows}, ${windows_msi} and SHA256SUMS"
+all_files="${windows}, ${windows_msi}, latest.json and SHA256SUMS"
+listed_files="${windows}, ${windows_msi} and latest.json"
 
 # release_files <directory> [<executable name> [<msi name>]]
 release_files() {
@@ -21,7 +24,8 @@ release_files() {
   mkdir -p "$directory"
   printf 'windows app\n' >"${directory}/${windows_name}"
   printf 'windows installer\n' >"${directory}/${msi_name}"
-  (cd "$directory" && sha256sum "$windows_name" "$msi_name" >SHA256SUMS)
+  printf '{"version":"1.2.3"}\n' >"${directory}/latest.json"
+  (cd "$directory" && sha256sum "$windows_name" "$msi_name" latest.json >SHA256SUMS)
 }
 
 failures=0
@@ -67,7 +71,8 @@ expect "the release phase with the exact files" 0 "are complete and match SHA256
   release "$version" "${work}/exact"
 
 # the asset globs @semantic-release/github uploads, relative to release/, must
-# each match one file and together the app executable, the MSI and SHA256SUMS.
+# each match one file and together the app executable, the MSI, latest.json and
+# SHA256SUMS.
 expect_assets() {
   local directory="$1" pattern hits names=() problem=""
   local -a assets
@@ -76,8 +81,8 @@ expect_assets() {
     const github = config.plugins.find((plugin) => [].concat(plugin)[0] === "@semantic-release/github");
     for (const asset of github[1].assets) console.log(typeof asset === "string" ? asset : asset.path);
   ' "$config")
-  if [[ ${#assets[@]} -ne 3 ]]; then
-    problem="${config} lists ${#assets[@]} asset globs, not 3"
+  if [[ ${#assets[@]} -ne 4 ]]; then
+    problem="${config} lists ${#assets[@]} asset globs, not 4"
   fi
   for pattern in "${assets[@]}"; do
     [[ -z "$problem" ]] || break
@@ -92,7 +97,7 @@ expect_assets() {
     fi
     names+=("$hits")
   done
-  if [[ -z "$problem" && "$(printf '%s\n' "${names[@]}" | sort)" != "$(printf '%s\n' SHA256SUMS "$windows" "$windows_msi" | sort)" ]]; then
+  if [[ -z "$problem" && "$(printf '%s\n' "${names[@]}" | sort)" != "$(printf '%s\n' SHA256SUMS latest.json "$windows" "$windows_msi" | sort)" ]]; then
     problem="the asset globs match ${names[*]}, not ${all_files}"
   fi
   if [[ -n "$problem" ]]; then
@@ -113,6 +118,11 @@ release_files "${work}/missing-msi"
 rm "${work}/missing-msi/${windows_msi}"
 expect "a missing MSI" 1 "are not exactly ${all_files}" \
   release "$version" "${work}/missing-msi"
+
+release_files "${work}/missing-feed"
+rm "${work}/missing-feed/latest.json"
+expect "a missing latest.json" 1 "are not exactly ${all_files}" \
+  release "$version" "${work}/missing-feed"
 
 release_files "${work}/extra"
 printf 'helper\n' >"${work}/extra/fake-docker"
@@ -144,20 +154,41 @@ mkdir "${work}/directory/${windows}"
 expect "an executable that is a directory" 1 "${windows} is not a regular file" \
   release "$version" "${work}/directory"
 
+release_files "${work}/directory-feed"
+rm "${work}/directory-feed/latest.json"
+mkdir "${work}/directory-feed/latest.json"
+expect "a latest.json that is a directory" 1 "latest.json is not a regular file" \
+  release "$version" "${work}/directory-feed"
+
 release_files "${work}/one-listed"
 (cd "${work}/one-listed" && sha256sum "$windows" >SHA256SUMS)
-expect "a SHA256SUMS that lists only the executable" 1 "SHA256SUMS does not list exactly ${windows} and ${windows_msi}" \
+expect "a SHA256SUMS that lists only the executable" 1 "SHA256SUMS does not list exactly ${listed_files}" \
   release "$version" "${work}/one-listed"
 
 release_files "${work}/no-installers-listed"
 (cd "${work}/no-installers-listed" && sha256sum "$windows_msi" >SHA256SUMS)
-expect "a SHA256SUMS that lists only the MSI" 1 "SHA256SUMS does not list exactly ${windows} and ${windows_msi}" \
+expect "a SHA256SUMS that lists only the MSI" 1 "SHA256SUMS does not list exactly ${listed_files}" \
   release "$version" "${work}/no-installers-listed"
+
+release_files "${work}/feed-unlisted"
+(cd "${work}/feed-unlisted" && sha256sum "$windows" "$windows_msi" >SHA256SUMS)
+expect "a SHA256SUMS that does not list latest.json" 1 "SHA256SUMS does not list exactly ${listed_files}" \
+  release "$version" "${work}/feed-unlisted"
+
+release_files "${work}/feed-listed-twice"
+(cd "${work}/feed-listed-twice" && sha256sum "$windows" "$windows_msi" latest.json latest.json >SHA256SUMS)
+expect "a SHA256SUMS that lists latest.json twice" 1 "SHA256SUMS does not list exactly ${listed_files}" \
+  release "$version" "${work}/feed-listed-twice"
 
 release_files "${work}/mismatch"
 printf 'tampered\n' >>"${work}/mismatch/${windows}"
 expect "a checksum mismatch" 1 "a release file does not match SHA256SUMS" \
   release "$version" "${work}/mismatch"
+
+release_files "${work}/mismatch-feed"
+printf 'tampered\n' >>"${work}/mismatch-feed/latest.json"
+expect "a latest.json checksum mismatch" 1 "a release file does not match SHA256SUMS" \
+  release "$version" "${work}/mismatch-feed"
 
 release_files "${work}/mismatch-installer"
 printf 'tampered\n' >>"${work}/mismatch-installer/${windows_msi}"

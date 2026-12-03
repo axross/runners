@@ -102,12 +102,13 @@ Ubuntu 24.04 and later restrict unprivileged user namespaces through AppArmor
 fails on `ubuntu-latest` with `write failed /proc/self/uid_map`. The signer runs
 under `unshare --map-root-user --net` to keep it off the network, and the
 maintainer chose to keep that isolation and lift the restriction, as the review
-workflow's isolation step already does. `sign-update`, staged in
-[`.github/staged/release-feed.yaml`](../../.github/staged/release-feed.yaml), has a
+workflow's isolation step already does. `sign-update`, in
+[`release.yaml`](../../.github/workflows/release.yaml), has a
 marked step, `# sign-update: userns`, directly before its signing step. It runs
 `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` only where that
 file exists and holds something other than 0, so a runner without the restriction
-never calls `sudo`. The merge checks' round trip extracts and runs the same step,
+never calls `sudo`. The shape check pins the step's text and allows `sudo` in no other
+step. The merge checks' round trip extracts and runs the same step,
 so `update-feed` carries no copy. The VM is ephemeral and GitHub-hosted, and the
 step runs before the signing step, which alone receives the secrets. Once lifted,
 the limit stays lifted for every process in that VM, the signer included, until

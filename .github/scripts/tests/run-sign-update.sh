@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# runs the `run:` scripts of the staged sign-update job in order, outside
-# GitHub Actions, the way the job runs them: extracted from the staged file
-# .github/staged/release-feed.yaml, not copied, each with only the environment
+# runs the `run:` scripts of release.yaml's sign-update job in order, outside
+# GitHub Actions, the way the job runs them: extracted from
+# .github/workflows/release.yaml, not copied, each with only the environment
 # its own step declares, in a working directory laid out as the job's download
 # steps lay it out. merge-checks.yaml's update-feed job runs it with the real
 # cargo-tauri and a throwaway key, and test-sign-update.sh with a stand-in
@@ -29,7 +29,7 @@ shift 3
 files=("$@")
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-workflow="${SIGN_WORKFLOW:-${here}/../../staged/release-feed.yaml}"
+workflow="${SIGN_WORKFLOW:-${here}/../../workflows/release.yaml}"
 
 refuse() {
   echo "error: $*" >&2
