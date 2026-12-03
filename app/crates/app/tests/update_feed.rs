@@ -1,11 +1,11 @@
-//! the last step of the feed round trip in merge-checks.yaml's update-feed-app job: the
-//! feed and the dry-run MSI that the release run's own signing scripts signed with a
-//! throwaway key are accepted by the updater plugin's own verification, under the app's
-//! updater configuration with that key, and a changed file, another key's signature and a
-//! signature for another version are refused. the job hands the files over in the
-//! directory `MARSHAL_UPDATE_FEED_DIR` names, so these tests are ignored by default and
-//! fail when run without it.
-#![cfg(windows)]
+//! the last step of the feed round trip in merge-checks.yaml's update-feed-app jobs: the
+//! feed and the dry-run update file (the MSI on Windows, the app archive on the Mac) that
+//! the release run's own signing scripts signed with a throwaway key are accepted by the
+//! updater plugin's own verification, under the app's updater configuration with that key,
+//! and a changed file, another key's signature and a signature for another version are
+//! refused. the job hands the files over in the directory `MARSHAL_UPDATE_FEED_DIR` names,
+//! so these tests are ignored by default and fail when run without it.
+#![cfg(any(windows, target_os = "macos"))]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -19,8 +19,11 @@ use serde_json::Value;
 use tauri::test::{mock_builder, mock_context, noop_assets};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
-/// the platform entry the app reads on Windows.
+/// the platform entry the app reads on this system.
+#[cfg(windows)]
 const PLATFORM: &str = "windows-x86_64";
+#[cfg(target_os = "macos")]
+const PLATFORM: &str = "darwin-aarch64";
 
 /// minisign's wording for a file that does not match its signature.
 const VERIFICATION_FAILED: &str = "The signature verification failed";
@@ -41,7 +44,7 @@ fn read(name: &str) -> Vec<u8> {
 }
 
 /// the update the plugin restores from `feed`, a feed file of the round trip, and the
-/// bytes of the MSI its entry names. the app's own updater configuration is used, with
+/// bytes of the file its entry names. the app's own updater configuration is used, with
 /// the throwaway public key in place of the committed one; any version counts as newer,
 /// since the dry run's version is below a mock app's.
 fn update(feed: &str, installed_key: &str) -> (Update, Vec<u8>) {
@@ -61,7 +64,7 @@ fn update(feed: &str, installed_key: &str) -> (Update, Vec<u8>) {
         .build(context)
         .unwrap();
     let feed: Value = serde_json::from_slice(&read(feed)).unwrap();
-    let msi = feed["platforms"][PLATFORM]["url"]
+    let file = feed["platforms"][PLATFORM]["url"]
         .as_str()
         .and_then(|url| url.rsplit('/').next())
         .unwrap_or_else(|| panic!("{feed} has no {PLATFORM} address"))
@@ -74,7 +77,7 @@ fn update(feed: &str, installed_key: &str) -> (Update, Vec<u8>) {
         .restore_update(feed)
         .unwrap()
         .expect("the feed offers an update");
-    (update, read(&msi))
+    (update, read(&file))
 }
 
 /// the plugin's signature check refused, in minisign's wording for why, which tells a

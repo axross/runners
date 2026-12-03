@@ -7,9 +7,9 @@ use marshal_cli::instance::roots::Roots;
 use marshal_modes::{LaunchEvent, describe_launch_event};
 use marshal_modes::{Overrides, is_sign_in};
 use marshal_session::{
-    AppLog, Ended, Library, Log, LoginItem, MAX_FILE_BYTES, MOVED_FILE, MarkerFile, OwnExecutable,
-    Processes, RECORD_FILE, RecordFile, Seams, Session, TimeSource, Updater, WallClock,
-    may_control_agent,
+    AppLog, Children, Ended, Library, Log, LoginItem, MAX_FILE_BYTES, MOVED_FILE, MarkerFile,
+    OwnExecutable, Processes, RECORD_FILE, RecordFile, Seams, Session, TimeSource, Updater,
+    WallClock, may_control_agent,
 };
 use marshal_tray::{Look, SIZES, Watch, utc_offset_minutes};
 use marshal_view::{GlyphColour, IconState};
@@ -122,15 +122,28 @@ impl Log for Discard {
     fn warn(&self, _line: &str) {}
 }
 
-/// where the app updates itself, Windows, the feed and the agent's process handles;
-/// elsewhere neither.
-#[cfg(windows)]
-fn update_seams(app: &AppHandle) -> (Option<Arc<dyn Updater>>, Arc<dyn Processes>) {
-    (crate::updates::feed(app), Arc::new(crate::updates::Handles))
+/// where the app updates itself, Windows and the Mac, the feed and a watch on the agent's
+/// process, which on the Mac knows the agents this app started; elsewhere neither.
+#[cfg(any(windows, target_os = "macos"))]
+fn update_seams(
+    app: &AppHandle,
+    log: &Arc<dyn Log>,
+    executable: &std::path::Path,
+    children: Arc<Children>,
+) -> (Option<Arc<dyn Updater>>, Arc<dyn Processes>) {
+    (
+        crate::updates::feed(app, Arc::clone(log), executable.to_path_buf()),
+        crate::updates::processes(children),
+    )
 }
 
-#[cfg(not(windows))]
-fn update_seams(_app: &AppHandle) -> (Option<Arc<dyn Updater>>, Arc<dyn Processes>) {
+#[cfg(not(any(windows, target_os = "macos")))]
+fn update_seams(
+    _app: &AppHandle,
+    _log: &Arc<dyn Log>,
+    _executable: &std::path::Path,
+    _children: Arc<Children>,
+) -> (Option<Arc<dyn Updater>>, Arc<dyn Processes>) {
     (None, Arc::new(marshal_session::NoUpdates))
 }
 
@@ -193,7 +206,9 @@ fn start(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     }
     let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
     let login_item = login_item(&roots, &executable, home.as_deref());
-    let launcher = OwnExecutable::at(executable, Arc::clone(&log));
+    let children = Arc::new(Children::default());
+    let launcher = OwnExecutable::at(executable.clone(), Arc::clone(&log))
+        .with_children(Arc::clone(&children));
     let version = env!("CARGO_PKG_VERSION");
     let time = Arc::new(WallClock::new(utc_offset_minutes));
     // every launch removes the record kept across an update; a launch of the update's
@@ -217,7 +232,7 @@ fn start(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     // leaves it for that copy
     let moved = MarkerFile::new(roots.config_directory().join(MOVED_FILE));
     let after_moved = cfg!(target_os = "macos") && in_place && moved.take();
-    let (updater, processes) = update_seams(app);
+    let (updater, processes) = update_seams(app, &log, &executable, children);
     let watch = Arc::new(Mutex::new(Watch::new()));
     let latest = Arc::new(Latest::default());
     let screen = Screen::new(
@@ -311,14 +326,17 @@ pub fn run() -> ExitCode {
         .plugin(opener())
         .setup(|app| start(app.handle()));
     // only the app mode runs this, so only it registers the updater
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let built = built.plugin(crate::updates::plugin());
     #[cfg(target_os = "macos")]
     let built = built.on_menu_event(|app, event| crate::app_menu::on_menu_event(app, &event));
+    let context = tauri::generate_context!();
+    #[cfg(feature = "rehearsal")]
+    let context = crate::updates::rehearsal::configured(context);
     let built = built
         .on_window_event(on_window_event)
         .invoke_handler(commands::handler())
-        .build(tauri::generate_context!());
+        .build(context);
     match built {
         Ok(app) => {
             app.run(|handle, event| {

@@ -351,3 +351,46 @@ fn no_window_is_granted_an_updater_command() {
         );
     }
 }
+
+fn files_under(directory: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(directory).expect("a folder") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() {
+            files.extend(files_under(&path));
+        } else {
+            files.push(path);
+        }
+    }
+    files
+}
+
+#[test]
+fn no_default_feature_workflow_or_task_enables_the_rehearsal_build() {
+    let manifest =
+        std::fs::read_to_string(format!("{}/../app/Cargo.toml", env!("CARGO_MANIFEST_DIR")))
+            .expect("the app crate's manifest");
+    let features: Vec<&str> = manifest
+        .split("\n[features]\n")
+        .nth(1)
+        .expect("a features table")
+        .lines()
+        .take_while(|line| !line.starts_with('['))
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .collect();
+    assert_eq!(
+        features,
+        ["fake-engine = []", "rehearsal = []"],
+        "each feature is declared alone, so no default or other feature turns the rehearsal on"
+    );
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let mut files = files_under(&root.join(".github"));
+    files.push(root.join("mise.toml"));
+    for file in files {
+        let text = String::from_utf8_lossy(&std::fs::read(&file).expect("the file")).into_owned();
+        for word in ["rehearsal", "all-features"] {
+            assert!(!text.contains(word), "{} names {word}", file.display());
+        }
+    }
+}
