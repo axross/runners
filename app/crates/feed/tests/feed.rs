@@ -389,8 +389,50 @@ fn no_default_feature_workflow_or_task_enables_the_rehearsal_build() {
     files.push(root.join("mise.toml"));
     for file in files {
         let text = String::from_utf8_lossy(&std::fs::read(&file).expect("the file")).into_owned();
-        for word in ["rehearsal", "all-features"] {
-            assert!(!text.contains(word), "{} names {word}", file.display());
-        }
+        assert!(
+            !turns_on_the_rehearsal(&text),
+            "{} turns on the rehearsal build",
+            file.display()
+        );
+    }
+}
+
+/// whether a workflow or task file builds with the rehearsal feature: a flag that turns
+/// every feature on, the package's feature path, or a feature flag on a command that
+/// names the rehearsal. A prose mention of the rehearsal, as in a comment, is not one.
+/// A command continued with a backslash is read as one line.
+fn turns_on_the_rehearsal(text: &str) -> bool {
+    text.replace("\\\n", " ").lines().any(|line| {
+        let flag = |token: &str| {
+            token.starts_with("--features") || token.starts_with("-F") || token == "--all-features"
+        };
+        line.contains("marshal-app/rehearsal")
+            || line
+                .split_whitespace()
+                .any(|token| token == "--all-features")
+            || (line.contains("rehearsal") && line.split_whitespace().any(flag))
+    })
+}
+
+#[test]
+fn the_rehearsal_scan_flags_each_form_of_turning_it_on_and_not_a_mention() {
+    for on in [
+        "cargo build --features rehearsal",
+        "cargo build --features=rehearsal,fake-engine",
+        "cargo build -F rehearsal",
+        "cargo build -Frehearsal",
+        "cargo build --features marshal-app/rehearsal",
+        "cargo build -p marshal-app --all-features",
+        "cargo build --features \\\n  rehearsal",
+    ] {
+        assert!(turns_on_the_rehearsal(on), "{on}");
+    }
+    for off in [
+        "# the rehearsal build is made by hand on the Mac",
+        "cargo test --features fake-engine",
+        "cargo build -p marshal-app --locked",
+        "name: Rehearsal notes",
+    ] {
+        assert!(!turns_on_the_rehearsal(off), "{off}");
     }
 }
