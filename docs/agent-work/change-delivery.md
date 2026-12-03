@@ -39,14 +39,18 @@ Commit messages and pull request titles follow `conventional-commits`. The pull
 request body follows
 [`.github/pull_request_template.md`](../../.github/pull_request_template.md),
 carries the plan's acceptance criteria in an **Acceptance criteria** section,
-and links the tracking issue with a closing keyword. The closing keyword closes
-the issue if the maintainer later merges the pull request; it does not authorize
-that merge. In a Claude Code cloud session, the body also follows [the GitHub write-fidelity procedure](./github-write-fidelity.md#github-write-fidelity-in-claude-code-cloud-sessions).
+and links the tracking issue with a closing keyword, except that a part of a
+change delivered in several pull requests refers to the issue without one until
+its last part, as [the split-change rules](#a-change-delivered-in-several-pull-requests)
+say. The closing keyword closes the issue if the maintainer later merges the
+pull request; it does not authorize that merge. In a Claude Code cloud session, the body also follows [the GitHub write-fidelity procedure](./github-write-fidelity.md#github-write-fidelity-in-claude-code-cloud-sessions).
 
 If an existing pull request has no tracking issue and needs fixes:
 
 1. Create the tracking issue.
-2. Link it in the existing pull request body with a closing keyword.
+2. Link it in the existing pull request body with a closing keyword, or, for a
+   part of a split change that is not the last, without one, under
+   [the split-change rules](#a-change-delivered-in-several-pull-requests).
 3. Publish the plan in the issue body.
 4. Obtain human approval for that plan.
 5. Confirm that the head follows the naming rule in [Branches and Merging](./branches.md#branches-and-merging)
@@ -74,7 +78,9 @@ The run MUST, in order:
    pre-push review (or follow [the exception for an unavailable pre-push review](#deliver-a-draft-when-pre-push-review-is-unavailable)), and push the working
    branch;
 2. open the draft pull request from the template, linking the tracking issue
-   with a closing keyword;
+   with a closing keyword, or, for a part of a split change that is not the
+   last, referring to it without one under
+   [the split-change rules](#a-change-delivered-in-several-pull-requests);
 3. start watching the pull request's activity, where the host offers it and
    the run holds authorization for it under [Waiting and Watching](./independent-review.md#waiting-and-watching);
    in Claude Code, that authorization is the plan-gate confirmation;
@@ -156,6 +162,34 @@ of its scope is complete, whether each slice reaches the default branch directly
 or through another pull request. A broader parent with remaining work stays
 open. An execution-plan issue left open after its completed scope reaches the
 default branch can be closed manually under the same completion condition.
+
+<a id="a-change-delivered-in-several-pull-requests"></a>
+
+A change planned as several pull requests, because the installed
+[`software-development` pull request size guideline](../../.claude/skills/software-development/references/pull-request-size.md)
+says it would otherwise be too large for one, is delivered under one tracking
+issue and these rules, which extend the paragraph above. The guideline owns the
+size target, its exceptions and the decision on a change that is not split; the
+[plan gate](#the-change-loop), the change loop (`loop-engineering`) and
+[acceptance evidence](./acceptance-evidence.md#acceptance-criteria-verified-out-of-tree)
+keep their own rules.
+
+- The approved plan lists the parts in order. A change to the list is a plan
+  revision.
+- The parts merge into the default branch one at a time, in that order, none
+  stacked on another. The run opens each part against the default branch only
+  after the previous part merged, and takes it through the full change loop to
+  ready.
+- The run for the next part starts from a maintainer message or a fresh session
+  that shows the previous part merged. No run subscribes to, or schedules a
+  check for, that merge.
+- The run delivering each part asks the
+  [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code)
+  if its own session lacks it.
+- Each part's description carries only that part's acceptance criteria and
+  accounts for the plan's other criteria as not carried by it.
+- Every part before the last refers to the tracking issue without a closing
+  keyword (`Part of #N`), and the last part closes it.
 
 Ready ends activity watching. A later integration report calls for a bounded
 check of the tracking scope and its integration, rather than persistent
