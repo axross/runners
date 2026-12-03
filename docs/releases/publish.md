@@ -23,11 +23,10 @@ agent relays it.
 
 ### Before the First Release
 
-The `release` Environment's part of this section, step 2, is held for M2 and W4: from
-W1's installer pull request until M2's or W4's signing job returns, no job declares
-the Environment, apart from the CLI recovery release, `v0.2.0`, whose `sign-macos`
-ran under it, and the Environment, its secrets and its variable are kept for that
-job, which then needs them as this step sets them. The other steps were the first
+The `release` Environment's part of this section, step 2, is needed by `sign-update`,
+which declares the Environment, for the update-feed secrets and the settings below;
+its Apple secrets and variable are held for M2's signing job, which then needs them
+as this step sets them. The other steps were the first
 dispatch's prerequisites. Step 3 records how the base tag `v0.0.0` was pushed for the
 first release.
 
@@ -46,7 +45,8 @@ Do these once, before the first dispatch:
      because the maintainer is the only reviewer and approves runs they started.
    - **Allow administrators to bypass:** off.
    - **Secrets**, Environment secrets and not repository secrets:
-     `APPLE_APPLICATION_P12_BASE64`, `APPLE_INSTALLER_P12_BASE64`,
+     `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD`, which
+     `sign-update` reads, and, for M2's signing job, `APPLE_APPLICATION_P12_BASE64`, `APPLE_INSTALLER_P12_BASE64`,
      `APPLE_P12_PASSWORD`, `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_TEAM_KEY_ID` and
      `APPLE_NOTARY_ISSUER_ID`.
    - **Variable**, not a secret: `APPLE_TEAM_ID`, the team ID of both certificates:
@@ -61,6 +61,11 @@ Do these once, before the first dispatch:
    - A team API key for notarization, from App Store Connect, with its key ID and
      the issuer ID. Which role the key needs rests on forum reports, not on Apple's
      pages, and the first signed release is the first to show it.
+
+   The update-feed key is the private half of the `tauri-cli` signer key pair whose
+   public half, `app/crates/feed/release-public-key.txt`, is committed.
+   [Updates](../marshal/updates.md#the-update-feed-key) describes the key, its
+   rotation and its offline backup.
 
    Never write a secret value into a file, an issue, a pull request or a session.
    Record each certificate's expiry date and the membership's renewal date in the
@@ -140,16 +145,14 @@ Do these once, before the first dispatch:
 4. When there is something to release, read the version in the plan job's log
    ("The next release is <version>."). If [Version Rules](./versions.md#version-rules) does not expect
    it, cancel the run before the release job tags it. Otherwise the run builds,
-   assembles, attests and releases without waiting for an approval: from W1's
-   installer pull request until M2's or W4's signing job returns, no job declares
-   the `release` Environment, so step 1's check at the dispatch is the only one. The
-   CLI recovery release, `v0.2.0`, is the exception: its `sign-macos` waited for the
-   maintainer's approval under that Environment. The
-   signing job that returns brings back an approval here, with its own checks. A
-   failure in `build`, `assemble-signed` or `attest` stops the run before any tag is
-   pushed; fix it in a pull request and dispatch again.
+   assembles, attests and releases; `sign-update` is the one job that waits for an
+   approval, under the `release` Environment, so the run pauses there until the
+   maintainer approves it, and step 1's check at the dispatch comes before both.
+   M2's signing job brings back its own approval here, with its own checks. A
+   failure in `build`, `update-tool`, `sign-update`, `assemble-signed` or `attest` stops
+   the run before any tag is pushed; fix it in a pull request and dispatch again.
 5. After a green run, check that the release exists and carries exactly the app
-   executable, the MSI and `SHA256SUMS`:
+   executable, the MSI, `latest.json` and `SHA256SUMS`:
 
    ```bash
    gh release view v<version> --repo axross/runners --json isDraft,assets --jq '{isDraft, assets: [.assets[].name]}'

@@ -327,14 +327,14 @@ Apply the lens for each kind of file in the diff.
   [Security](./docs/security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
   A publish or attest step outside `release.yaml`, a job that both runs the npm tree
   and holds `id-token: write`, an asset other than the app executable
-  `marshal-<v>-windows-x64.exe`, the MSI `marshal-<v>-windows-x64.msi` and
-  `SHA256SUMS`, such as a helper binary or a command-line file, an MSI custom action
+  `marshal-<v>-windows-x64.exe`, the MSI `marshal-<v>-windows-x64.msi`, the update
+  feed `latest.json` and `SHA256SUMS`, such as a helper binary or a command-line file, an MSI custom action
   that runs code other than the start of the installed app under
   `AUTOLAUNCHAPP=True` and the uninstall's deletion of the HKCU Run value `Marshal`,
   an MSI that asks for elevation, writes `PATH`, or shares the command line's upgrade
   code or a component code, a download that is none of the pinned WiX package, the
   recorded Rust toolchain exception, the recorded `tauri-cli` exception installed at
-  the pin `tauri-cli-version.sh` reads, the `tauri-cli` crate archive that the staged
+  the pin `tauri-cli-version.sh` reads, the `tauri-cli` crate archive that
   `update-tool` refuses unless it matches `app/tauri-cli.crate.sha256`, the pinned
   `cargo-deny` that the pinned `jdx/mise-action` installs in `update-tool`, with
   `install_args: cargo-deny` and `cache: false` (recorded under Security's release
@@ -344,27 +344,24 @@ Apply the lens for each kind of file in the diff.
   verification is optional for the installer, so a document or comment that presents
   the check block as required of an operator is a finding, and so is a change that
   weakens a pin, drops one of the check block's four checks, or drops the build
-  leg's product-version check or its failing run. From W1's installer pull request
-  until the next signing job, M2's or W4's, joins the chain, an `environment:` in any
-  job or a signing secret read by any job is a finding; the signing job that returns
-  brings its rules back to this list, to `check-release-shape.mjs` and to its test in
-  the same change, and keeps
+  leg's product-version check or its failing run. An `environment:` in any
+  job but `release.yaml`'s `sign-update`, or in a step, a `.yml` workflow or a workflow
+  a pull request runs, and a signing secret read by any job or step but `sign-update`'s
+  sign step, are findings. Until M2's signing job joins the chain, `sign-update` is the
+  only job that holds either; M2's job brings its rules to this list, to
+  `check-release-shape.mjs` and to its test in the same change, and keeps
   [Security's held record](./docs/security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
   A job or step that a later job can pass without, such as `continue-on-error`, a
   job-level `always()`, `!cancelled()` or `failure()`, a step condition in
-  `assemble-signed`, in the staged `update-tool` or `sign-update`, or one in `attest`
+  `assemble-signed`, `update-tool` or `sign-update`, or one in `attest`
   or `release` that skips a step, which the shape check does not see, and an attest
   or release job that reads the unsigned set are findings. A change to the identifier `app.axross.marshal`, the team pin, or the
   G2 intermediate's pin without its source and the record's update is a finding.
-  The update feed's jobs are staged in `.github/staged/release-feed.yaml` until W4's
-  last pull request moves them into `release.yaml`, and the staged text is reviewed as
-  the jobs it will become. These are findings: a release-run feed job (`update-tool`,
-  `sign-update` or `assemble-signed`'s feed steps), or `latest.json` in the release set,
-  in `release.yaml` or `release-build.yaml` before that pull request. The
-  `merge-checks.yaml` dry runs `update-feed` and `update-feed-app` are not release-run
-  jobs, and are findings only if they declare an `environment:`, read a secret or
-  publish. Also findings: an `environment:` on any
-  job but `sign-update` in the staged file; an
+  The update feed's jobs in `release.yaml` are `update-tool`, `sign-update` and
+  `assemble-signed`'s feed steps. The `merge-checks.yaml` dry runs `update-feed` and
+  `update-feed-app` are not release-run jobs, and are findings only if they declare an
+  `environment:`, read a secret or publish. Also findings: a feed job in
+  `release-build.yaml`; an
   update-feed secret read outside `sign-update`'s sign step; a checkout,
   another action, a package manager or a download in `sign-update`; the signer run
   other than by its hash-checked path under `unshare --net`; a privileged

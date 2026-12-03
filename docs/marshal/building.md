@@ -58,8 +58,7 @@ never reaches `cargo install`. The Windows `app` job and the macOS `app-macos` j
 `cargo install tauri-cli --version "=<pin>" --locked` under `$RUNNER_TEMP`, with no
 cache, so the tool compiles on every run. The release build that W1's installer pull
 request (pull request 3) adds reads the same file the same way, and so does W4's
-`update-tool` job, staged in `.github/staged/release-feed.yaml` until the release run
-takes it, which builds the update signer from the crate archive whose SHA-256
+`update-tool` job in `release.yaml`, which builds the update signer from the crate archive whose SHA-256
 [`app/tauri-cli.crate.sha256`](../../app/tauri-cli.crate.sha256) commits. Do not
 write the version anywhere else. To move it:
 

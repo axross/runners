@@ -16,8 +16,8 @@ the rules the update path is reviewed against, and
 [CLI](../marshal-cli/agent-lifecycle.md#the-update-drain) holds the agent's drain.
 
 The maintainer's update-feed public key, minisign key ID `6F39E3131E21E1E4`, is
-committed in `tauri.conf.json`. Until the release run publishes the feed, which W4's
-last pull request adds, a check finds no feed and changes nothing; an app with no
+committed in `tauri.conf.json`. A release published before the one that first carries
+the feed has no `latest.json`, so a check finds no feed and changes nothing; an app with no
 committed key, or a development build at `0.0.0-dev`, never reads the feed.
 
 **Checking.** The app reads
@@ -104,11 +104,12 @@ key in `tauri.conf.json`; [Security](../security/app-trust.md#updates-come-only-
 owns that rule. `--public-key` selects a throwaway key for the merge checks' round
 trip. Its tests use throwaway keys in `app/crates/feed/tests/fixtures/`.
 
-**Where the feed stands.** The scripts that sign and write the feed and the merge checks
-that run them are in place; the release run does not publish `latest.json` yet, and the
-first release after W4's last pull request is the first to carry a feed. [The update
+**Where the feed stands.** The release run signs the build's MSI, writes `latest.json`,
+checks it with the feed check against the committed release-verification key, and
+publishes it, attested, with `SHA256SUMS` listing it. The first release after W4's last
+pull request is the first to carry a feed. [The update
 feed's tools and checks](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)
-owns the staging and the scripts.
+owns the jobs and the scripts.
 
 ### The Update-Feed Key
 
@@ -129,7 +130,7 @@ The maintainer manages the key as follows:
 - **The two secrets.** The maintainer stores the private key, the whole text of the
   file `tauri signer generate` wrote, as the `release` Environment secret
   `UPDATE_FEED_SIGNING_KEY`, and its password as `UPDATE_FEED_SIGNING_KEY_PASSWORD`.
-  No job reads them until the feed's last pull request adds `sign-update`.
+  Only `sign-update`'s sign step reads them.
 - **The offline backup.** The maintainer keeps a copy of the key file and of the
   password offline, the two stored apart, and reports on the tracking issue that the
   secrets and the backup exist before the first release after the feed lands.

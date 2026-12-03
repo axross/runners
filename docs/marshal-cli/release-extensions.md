@@ -9,8 +9,9 @@ description: "Which roadmap slice may extend the release graph, and what else mu
 ## Extending the Release Workflows
 
 F0 owns the release workflows' structure. W1, W4, M2 and M4 MUST follow the
-extension contracts below in their own pull requests. W1 implements the
-[three-file, five-job app release](../marshal-cli/release-artifacts.md#releases); M2, W4 and M4 are requirements
+extension contracts below in their own pull requests. W1 implemented the
+app release, and W4's last pull request made it the
+[four-file, seven-job app release](../marshal-cli/release-artifacts.md#releases); M2 and M4 are requirements
 for later changes, not jobs already implemented.
 
 The first of M2's and W4's pull requests gives `assemble-release.sh` a mode, as its
@@ -153,7 +154,7 @@ the migration from command line to app.
 W1 MUST update the CLI document's Releases and Installers sections, Security's
 release record, Development Workflow's Each Release section, REVIEW.md, the
 glossary and README alongside the scripts, tests and task descriptions. Between
-this pull request and the next signing job, M2's or W4's, no job declares `release`
+this pull request and W4's last feed pull request, no job declared `release`
 and there is no signing approval step, apart from the CLI recovery release, `v0.2.0`,
 whose `sign-macos` ran under `release` after this pull request. The maintainer's
 dispatch remains the decision; the Environment and its secrets stay in place.
@@ -167,7 +168,7 @@ SHA. W1's PR body MUST list what it removes. M2's body MUST cite that SHA and sh
 its diff against it. M2 reapplies the jobs, rules and tests onto `main` as it then
 is, rather than replacing newer shared rules with an old file wholesale.
 
-The following documents MUST remain through the gap, marked as held for M2 and W4:
+The following documents MUST remain through the gap, marked as held for M2:
 
 - The Signing Contracts: identifier, designated requirement, team, Environment,
   secrets and certificate lifetime;
@@ -217,16 +218,18 @@ documents named above, without restoring the command-line package.
 
 ### W4's Feed Pull Request and M4's Archive
 
-W4's feed work lands in two pull requests, and the requirements below are the last
-one's, which reviews whatever the release graph then needs.
+W4's feed work landed in two pull requests, and the requirements below are the last
+one's, which put the feed's jobs into `release.yaml`.
 [The update feed's tools and checks](./release-artifacts.md#the-update-feeds-tools-and-checks)
-describes what the first one added and staged, and what exists now.
+describes what exists now.
 
 W4 MUST add `update-tool` on `ubuntu-latest`, with `contents: read`, no Environment,
 no secret or cache, and a checkout with `persist-credentials: false`. It runs W4's
 tool script, also run by the merge checks, and uploads the built `tauri-cli` and
-feed checker with their SHA-256 outputs. Its timeout is twice its first
-successful run's wall-clock time, rounded up to a whole five minutes.
+feed checker with their SHA-256 outputs. Its timeout is 15 minutes: twice
+the whole time of the merge checks' `update-feed` job, which runs the same steps and
+took 5 to 7 minutes in the runs measured, rounded up to a whole five minutes. A
+release run's own time replaces the figure when one has been measured.
 
 `sign-update` MUST run on `ubuntu-latest`, with `environment: release`,
 `contents: read`, no checkout and only the download and upload artifact actions.

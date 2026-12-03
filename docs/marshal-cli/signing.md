@@ -6,16 +6,15 @@ description: "Which signatures and identities bind the CLI, package and planned 
 
 # Release signing identities
 
-## Signing, Held for M2 and W4
+## Signing, Held for M2
 
 Apart from the CLI recovery release, `v0.2.0`, whose `sign-macos` ran under the
-`release` Environment, no job of `release.yaml` signs anything from W1's installer
-pull request until the next signing job joins the chain: M2's disk-image pull request brings back
-`sign-macos` and `verify-macos`, rewritten for the app and the disk image, and W4's
-feed pull request adds `update-tool` and `sign-update`. Each joins before
-`assemble-signed`, which then needs it. Apart from that release, no job declares
-the `release` Environment in that period, and the Environment and its secrets are
-kept for those jobs.
+`release` Environment, no job of `release.yaml` signed anything from W1's installer
+pull request until W4's feed pull request added `update-tool` and `sign-update`, which
+signs the update feed's MSI under `release` with the update-feed key. M2's
+disk-image pull request brings back `sign-macos` and `verify-macos`, rewritten for the
+app and the disk image, before `assemble-signed`, which then needs them. The Apple
+secrets and the macOS signing contracts below are kept for that job.
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
 records that period.
 
@@ -28,8 +27,8 @@ The contracts below stay in force through the gap.
 
 ## The Signing Contracts
 
-These are held for M2 and W4: apart from `v0.2.0`'s `sign-macos`, no job uses them
-until M2's or W4's signing job joins the chain, and they stay in force through the
+These are held for M2: apart from `v0.2.0`'s `sign-macos`, no job uses them
+until M2's signing job joins the chain, and they stay in force through the
 gap. F0 owns these. W1, W4, M2
 and M4 consume them. Each is a child of roadmap
 [#72](https://github.com/axross/runners/issues/72), as F0 is:

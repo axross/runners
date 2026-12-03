@@ -8,7 +8,7 @@ description: Replace expiring signing certificates and verify the credentials us
 
 ## Renewing the Certificates
 
-This section is held for M2 and W4: no job signs from W1's installer pull request
+This section is held for M2: no job uses the Apple certificates from W1's installer pull request
 until M2's `sign-macos` returns, apart from the CLI recovery release, `v0.2.0`, whose
 `sign-macos` used the certificates on 2026-12-01 (PST). This yearly work applies from
 that use, not only from M2.

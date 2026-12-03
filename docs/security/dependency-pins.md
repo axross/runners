@@ -159,8 +159,8 @@ WiX. To bump it:
 The change needs the maintainer's review, since it changes the supply-chain
 surface (see [REVIEW.md](../../REVIEW.md)).
 
-The macOS signing job pins the one certificate it embeds. This pin is held for M2
-and W4: W1's installer pull request removed the job that embeds it, apart from its
+The macOS signing job pins the one certificate it embeds. This pin is held for M2:
+W1's installer pull request removed the job that embeds it, apart from its
 temporary use in the CLI recovery release, `v0.2.0`, and M2's disk-image pull request
 brings the job back with the pin below. Apple's Developer ID
 G2 intermediate certificate is embedded in `sign-macos` as base64, because the runner
@@ -207,9 +207,8 @@ tool's own published `Cargo.lock`, and Cargo checks the crate archive and each
 locked dependency against the checksums in the crates.io index, so the trust rests
 on that index over HTTPS, as for any crate. These installs record no hash of the
 tool's own archive, so they are not checksum-pinned like the tools above. The update
-signer is the exception: W4's `update-tool` job, staged in
-[`.github/staged/release-feed.yaml`](../../.github/staged/release-feed.yaml) until the
-release run takes it, builds it from the archive whose SHA-256
+signer is the exception: W4's `update-tool` job in
+[`release.yaml`](../../.github/workflows/release.yaml) builds it from the archive whose SHA-256
 [`app/tauri-cli.crate.sha256`](../../app/tauri-cli.crate.sha256) commits, refuses any
 other, builds with `--locked`, and runs the pinned `cargo-deny` advisories check on the
 archive's own lockfile with the pinned `jdx/mise-action`, `cache: false` and only
