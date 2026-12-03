@@ -367,8 +367,8 @@ description = "Run the Amp quality-hooks plugin's smoke test with Node's test ru
 run = "node --test .amp/tests/quality-hooks.test.ts"
 
 [tasks."check:claude"]
-description = "Test the registered Claude SessionStart commands in a disposable checkout"
-run = "node --test .claude/tests/session-start.test.mjs"
+description = "Test the registered Claude SessionStart commands in disposable checkouts and the check-before-stop hook in a scratch repository, and that every example hook command quotes its $CLAUDE_PROJECT_DIR path"
+run = "node --test .claude/tests/session-start.test.mjs .claude/tests/check-hook.test.mjs"
 
 [tasks."check:skills"]
 description = "Check that skills-lock.json and .claude/skills/ list the same skills"
@@ -398,6 +398,10 @@ run = "bash .github/scripts/tests/test-set-release-version.sh"
 description = "Check the release gate that semantic-release runs before it tags and publishes"
 run = "bash .github/scripts/tests/test-verify-release.sh"
 
+[tasks."test:read-head"]
+description = "Check the Claude CI review workflow's head-reading boundary and review behaviour, and the command and copy step behind it; the tests that need a root-owned directory run as root or with passwordless sudo, skip with a note elsewhere, and fail on GitHub Actions"
+run = "bash .github/scripts/tests/test-read-head.sh"
+
 [tasks."test:installer-version"]
 description = "Check the script that maps a release version to the version its MSI carries"
 run = "bash .github/scripts/tests/test-installer-version.sh"
@@ -406,9 +410,21 @@ run = "bash .github/scripts/tests/test-installer-version.sh"
 description = "Check that the WiX fetch refuses a package whose SHA-256 differs from the pin"
 run = "bash .github/scripts/tests/test-fetch-wix.sh"
 
+[tasks."test:cpu-smoke-removal"]
+description = "Check the CPU smoke test's removal check against a stand-in docker: a bounded wait for an ordinary container, a strict check for a diagnostic one, and a separate failure for each way it can fail"
+run = "pwsh -NoProfile -File images/actions-runner/tests/test-cpu-smoke-removal.ps1"
+
 [tasks."test:assemble-release"]
 description = "Check the script that writes SHA256SUMS for the release's app executable and MSI and refuses another file set or a changed file"
 run = "bash .github/scripts/tests/test-assemble-release.sh"
+
+[tasks."test:sign-update"]
+description = "Run the staged release feed file's sign-update scripts against a stand-in signer: a signature for the build's MSI, a refusal of a changed MSI, a changed signer and an empty secret, the userns step's sudo call with the limit file at 1, at 0 and absent, and the extractor's --job refusals"
+run = "bash .github/scripts/tests/test-sign-update.sh"
+
+[tasks."test:update-tools"]
+description = "Check the update tools' scripts: the committed tauri-cli checksum against the pin, the refusal of another crate archive, a relative output directory, the feed write-update-feed.sh writes, and which changed paths make the update-feed job build"
+run = "bash .github/scripts/tests/test-update-tools.sh"
 
 [tasks."check:release-shape"]
 description = "Check that the release workflows keep the shape the release record describes: no job in an Environment or reading a signing secret, and each job's place in the chain"
@@ -427,7 +443,7 @@ description = "Run the staged verify-macos disk image check against stand-ins an
 run = "bash .github/scripts/tests/test-signed-dmg-refusals.sh"
 
 [tasks.check]
-description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin and Claude SessionStart tests, release script tests, release shape check and its test, assemble test, the staged Mac app signing and disk image tests, installer version and WiX fetch tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
+description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin, Claude SessionStart and check-before-stop hook tests, release script tests, the update signing and feed tests, release shape check and its test, assemble test, head-reader tests, the staged Mac app signing and disk image tests, installer version, WiX fetch and CPU smoke removal tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
 depends = [
   "format:check",
   "lint",
@@ -439,12 +455,16 @@ depends = [
   "test:set-release-version",
   "test:verify-release",
   "test:assemble-release",
+  "test:sign-update",
+  "test:update-tools",
+  "test:read-head",
   "check:release-shape",
   "test:release-shape",
   "test:staged-sign-macos",
   "test:staged-signed-dmg",
   "test:installer-version",
   "test:fetch-wix",
+  "test:cpu-smoke-removal",
   "test:rust",
   "deny:rust",
   "check:app-pins",

@@ -39,7 +39,6 @@ const REMOVAL_FAILED: u8 = 1;
 
 /// runs the shim for the container `name`, whose client is `program` with
 /// `arguments`; with `diagnostic`, in diagnostic mode.
-#[must_use]
 pub fn run(name: &str, diagnostic: bool, program: &OsStr, arguments: &[OsString]) -> ExitCode {
     let runtime = match crate::start::single_threaded_runtime() {
         Ok(runtime) => runtime,

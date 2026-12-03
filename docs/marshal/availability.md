@@ -9,10 +9,10 @@ description: "Which parts of Marshal exist, and what has been tested on a host?"
 ## What Exists
 
 The app builds, its tests run, and since W1's installer pull request (pull request 3)
-each release carries it and its per-user MSI, as [Release artifacts and workflow boundaries](../marshal-cli/release-artifacts.md#releases) describes,
-in place of the command line. W1, [#73](https://github.com/axross/runners/issues/73),
+the release workflow builds it and its per-user MSI, as [Release artifacts and workflow boundaries](../marshal-cli/release-artifacts.md#releases) describes,
+in place of the command line; each release after the CLI recovery release carries them. W1, [#73](https://github.com/axross/runners/issues/73),
 is the child that owns the app. No host has installed it yet: axpc still runs its
-pools with the last command-line release, identified in
+pools with the command line, whose last release is identified in
 [The Last Command-Line Release](../marshal-cli/release-artifacts.md#the-last-command-line-release),
 so this document describes an app that CI builds and tests and the release ships,
 not one a host has run. The same pull request removed the command line: no `marshal`
@@ -26,6 +26,7 @@ binary is built on any operating system, and the app is the only way to run a ho
 | The installer, the release, the [install layout](../marshal/rollback.md#install-layout) | Built and tested by the release build on every pull request; see [the installer contract](../marshal-cli/release-artifacts.md#installers). The Mac's unsigned dry-run disk image is built by `release-build.yaml`; its signed release disk image comes with M2's pull request 3 |
 | Updates                                                                                 | The app's side, with the committed public key; the feed comes with W4's last pull request                                                                                                                                                                                       |
 | The command line's removal                                                              | Done in W1's installer pull request; the last command-line release keeps it                                                                                                                                                                                                     |
+| On-demand pools                                                                         | The Windows resident agent, and the Mac agent for Linux pools, in source; no published release contains them and they are not verified on a real host. A native macOS pool cannot be on-demand; see [On-demand pools](../marshal-cli/on-demand-pools.md)                        |
 | Verification on axpc                                                                    | Not done; see [Verification Status](#verification-status)                                                                                                                                                                                                                       |
 
 ## Verification Status

@@ -27,11 +27,11 @@ agent relays it.
 
 The `release` Environment's part of this section, step 2, is held for M2 and W4: from
 W1's installer pull request until M2's or W4's signing job returns, no job declares
-the Environment, and the Environment, its secrets and its variable are kept for that
+the Environment, apart from the CLI recovery release, `v0.2.0`, whose `sign-macos`
+ran under it, and the Environment, its secrets and its variable are kept for that
 job, which then needs them as this step sets them. The other steps were the first
 dispatch's prerequisites. Step 3 records how the base tag `v0.0.0` was pushed for the
-first release. The CLI recovery release had its own base tag, `v0.1.1`, which
-[Version Rules](./versions.md#version-rules) describes.
+first release.
 
 Do these once, before the first dispatch:
 
@@ -76,10 +76,12 @@ Do these once, before the first dispatch:
    ```
 
    semantic-release counts from the last `v*` tag, and a bare tag with no release
-   is enough. `d33d097` is the only commit that works. On an earlier commit, the
-   breaking `refactor(cli)!` of #54 would come after the tag, and the first release
-   would be `1.0.0`. The next commit, `82f74ca`, holds the tag-triggered
-   `release.yaml` of #53, so a tag there would start that workflow and give a red
+   is enough. `d33d097` was the only commit that worked under the default mapping
+   in force when the tag was pushed. On an earlier commit, the breaking
+   `refactor(cli)!` of #54 would have come after the tag and made the first release
+   `1.0.0`. The breaking-to-minor rule in [Version Rules](./versions.md#version-rules)
+   came later and does not move the tag. The next commit, `82f74ca`, holds
+   the tag-triggered `release.yaml` of #53, so a tag there would start that workflow and give a red
    run. A tag on any later commit would put this flow's own `feat(release)` commit
    inside `v0.0.0`, so it would not count toward a release. On `d33d097`, the first
    release is `0.1.0`.
@@ -105,7 +107,7 @@ Do these once, before the first dispatch:
 
    ```bash
    git fetch origin main --tags
-   last="$(git describe --tags --abbrev=0 --match 'v*' --exclude 'v0.1.1' origin/main)"
+   last="$(git describe --tags --abbrev=0 --match 'v*' origin/main)"
    gh release view "$last" --repo axross/runners --json tagName,isDraft \
      --jq 'if .isDraft then "NO PUBLISHED RELEASE: \(.tagName)" else "start: \(.tagName)" end' \
      || echo "NO PUBLISHED RELEASE: ${last}"
@@ -115,18 +117,14 @@ Do these once, before the first dispatch:
    done
    ```
 
-   `git describe` returns the nearest tag, and `v0.1.1` is the base tag of the
-   recovery release, which has no release behind it. Without `--exclude`, the
-   check would start at `v0.1.1` and skip every commit from `v0.1.0` up to and
-   including `954d349`. With it, the check starts at `v0.1.0` until the recovery
-   release is published, and at that release afterwards. Once a release exists after
-   `v0.1.1`, the exclusion has no effect and may be dropped.
+   `git describe` returns the nearest `v*` tag reachable from `origin/main`, which is
+   the last release's tag unless a `v*` tag was pushed by hand; the `start:` line
+   below shows which.
 
    The `start:` line names where the check starts. A line that starts with
-   `NO PUBLISHED RELEASE` instead means the start is a `v*` tag other than
-   `v0.1.1` with no published release, so the check would not start at the last
-   release. Do not dispatch: find out who pushed that tag and why, as for a
-   commit with no merged pull request.
+   `NO PUBLISHED RELEASE` instead means the start is a `v*` tag with no published
+   release, so the check would not start at the last release. Do not dispatch: find
+   out who pushed that tag and why, as for a commit with no merged pull request.
 
    Each line names a commit and the pull request that merged it. A line that ends
    in `NO MERGED PULL REQUEST` is a commit pushed to main directly, which the
@@ -147,6 +145,8 @@ Do these once, before the first dispatch:
    assembles, attests and releases without waiting for an approval: from W1's
    installer pull request until M2's or W4's signing job returns, no job declares
    the `release` Environment, so step 1's check at the dispatch is the only one. The
+   CLI recovery release, `v0.2.0`, is the exception: its `sign-macos` waited for the
+   maintainer's approval under that Environment. The
    signing job that returns brings back an approval here, with its own checks. A
    failure in `build`, `assemble-signed` or `attest` stops the run before any tag is
    pushed; fix it in a pull request and dispatch again.
@@ -184,7 +184,7 @@ semantic-release pushes the tag `v<version>` and its note,
 `refs/notes/semantic-release-v<version>`, before `@semantic-release/github` creates
 a draft release, uploads the files, and publishes it. If that last part fails, the
 tag is left without a published release. It still counts as the last release, so
-the next dispatch would skip that version. The [release policy](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main) reserves cleanup and dispatch to the maintainer. Before deleting a tag, confirm that the release was never published and that the tag is not the deliberate `v0.1.1` base tag. Then:
+the next dispatch would skip that version. The [release policy](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main) reserves cleanup and dispatch to the maintainer. Before deleting a tag, confirm that the release was never published. Then:
 
 1. Delete the draft release, if there is one, from the repository's Releases page
    or with `gh release delete v<version> --repo axross/runners`.
@@ -198,6 +198,3 @@ the next dispatch would skip that version. The [release policy](../security/rele
 
 A published release is immutable, so this applies only to one that was never
 published.
-
-`v0.1.1` is not a partial release. It is a deliberate base tag with no release, so
-do not delete it. [Version Rules](./versions.md#version-rules) says what it changes and why it stays.

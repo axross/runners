@@ -90,7 +90,7 @@ for check in hdiutil-arguments requirement-form-a requirement-form-b requirement
   echo "ok   the staged-file checks refuse an altered copy: ${check}"
 done
 
-node "${here}/extract-run-scripts.mjs" "$workflow" sign-macos "${work}/scripts"
+node "${here}/extract-job-scripts.mjs" "$workflow" sign-macos "${work}/scripts"
 steps="${work}/scripts/steps.json"
 # the run steps, read once: marker, script, condition and the env pairs of each.
 step_markers=()
@@ -932,7 +932,7 @@ run_case "a keychain that security cannot delete" pass "security could not delet
 
 # --- verify-macos's hash step --------------------------------------------------
 
-node "${here}/extract-run-scripts.mjs" "$workflow" verify-macos "${work}/verify-scripts"
+node "${here}/extract-job-scripts.mjs" "$workflow" verify-macos "${work}/verify-scripts"
 verify_steps="${work}/verify-scripts/steps.json"
 
 # run_verify_hash <case name>: lays out the files the download steps would and runs

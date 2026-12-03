@@ -14,16 +14,21 @@ carries its files, such as `v0.1.0`. The maintainer starts one by dispatching
 works out the version from the commits since the last `v*` tag. Releases are never
 prereleases. The run has five jobs, and none of them declares an Environment or
 reads a signing secret: from W1's installer pull request until the next signing job,
-M2's or W4's, joins the chain, the maintainer's dispatch is the only decision.
+M2's or W4's, joins the chain, the maintainer's dispatch is the only decision. The one
+exception is the CLI recovery release, `v0.2.0`, whose `sign-macos` ran under the
+`release` Environment.
 [Development Workflow](../releases/publish.md#cutting-a-release) gives the
 maintainer's steps and the version rules, and
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
 records the controls around it.
 
-Since W1's installer pull request a release carries the Windows app, Marshal, and its
-installer, and no command line and no macOS file. The releases before it carry the
-command line; [The Last Command-Line Release](#the-last-command-line-release) identifies
-where their procedures are.
+Since W1's installer pull request, the release workflow builds the Windows app,
+Marshal, and its installer, and no command line and no macOS file. The one release
+cut after that pull request that does carry the command line, with a macOS package,
+is the CLI recovery release, `v0.2.0`, which was built from a historical program
+tree; the releases before the pull request carry the command line too.
+[The Last Command-Line Release](#the-last-command-line-release) identifies where
+their procedures are.
 
 The version is never committed. `cli/Cargo.toml`, `app/Cargo.toml` and their
 lockfiles on main hold the placeholder `0.0.0-dev`, so a local build of the app
@@ -41,7 +46,7 @@ it keeps the CRLF line endings of a Windows checkout. `--locked` then fails if a
 manifest and its lockfile disagree, and the app executable's product version is the
 version from the same field. `mise run test:set-release-version` tests the script.
 
-Each release carries three files, and nothing else:
+Each app release carries three files, and nothing else:
 
 | File                                | Built on         | Compiler host target     |
 | ----------------------------------- | ---------------- | ------------------------ |
@@ -67,8 +72,8 @@ cross-compilation and no cache action, and:
 2. writes the version with `set-release-version.sh`, and maps the installer's
    version, as [Installers](#installers) describes;
 3. runs the CLI's base-address, instance-roots, build-definition, release-overrides,
-   and agent-overrides tests and the app's mode-dispatch tests with `--release` and
-   `MARSHAL_EXPECT_RELEASE=1`, the same tests the merge checks run in the release
+   agent-overrides, and scale-set client tests and the app's mode-dispatch tests
+   with `--release` and `MARSHAL_EXPECT_RELEASE=1`, the same tests the merge checks run in the release
    profile, on the target itself;
 4. installs `tauri-cli` with `cargo install tauri-cli --version =<pin> --locked`
    into a directory under `$RUNNER_TEMP`, with the pin read from
@@ -270,34 +275,96 @@ The runner image's definition is embedded in the library (see [Build](./build-im
 change to it, such as a runner bump, reaches a host only through a new release and
 an update.
 
+### The Update Feed's Tools and Checks
+
+[Updates](../marshal/updates.md#updates), under The Update-Feed Key, owns the installed
+app's behavior and the key procedure.
+[Security](../security/app-trust.md#updates-come-only-from-the-signed-feed) owns the
+release-verification trust rules, and
+[the extension contracts](./release-extensions.md#w4s-feed-pull-request-and-m4s-archive)
+own what the feed adds to the release graph.
+
+The release run does not publish `latest.json` yet, because no release job signs or
+writes it. The jobs that will are staged in
+[`.github/staged/release-feed.yaml`](../../.github/staged/release-feed.yaml), outside
+`.github/workflows/`, so GitHub never runs it, its `environment: release` reaches no
+Environment and `check-release-shape.mjs` does not read it. The first of W4's two feed
+pull requests staged it and changed no release workflow, `release/.releaserc.json`,
+`verify-release.sh` or release rule of the shape check.
+W4's last pull request moves the staged text into `release.yaml`,
+deletes the file and points the merge checks' extraction at `release.yaml`. The file holds:
+
+- **`update-tool`** builds `cargo-tauri` and `marshal-feed-check` with
+  [`build-update-tools.sh`](../../.github/scripts/build-update-tools.sh), the script
+  the merge checks also run. [Dependency pins](../security/dependency-pins.md#pinning-convention)
+  owns how the `tauri-cli` archive is pinned and checked.
+  Its `timeout-minutes` is a placeholder until W4's last pull request sets it from
+  the job's first successful release run.
+- **`sign-update`** signs the build's MSI under the `release` Environment with the
+  scripts in the staged file, each marked `# sign-update: <name>`.
+  [The extension contracts](./release-extensions.md#w4s-feed-pull-request-and-m4s-archive)
+  own its checks and limits, and
+  [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
+  owns its secrets.
+- **`assemble-signed`'s feed steps** write `latest.json` with
+  [`write-update-feed.sh`](../../.github/scripts/write-update-feed.sh), one
+  `<platform>=<file>=<signature>` argument per signed file, and run the feed check on
+  it. These steps call `assemble-release.sh` in a `signed` mode that does not exist
+  yet; the last pull request adds it, and M4
+  ([#90](https://github.com/axross/runners/issues/90)) adds `darwin-aarch64` as one more
+  argument.
+
+**The round trip in the merge checks.** The `Update Feed Round Trip` job of
+`merge-checks.yaml` needs the release build's dry run. It runs on a push to main and on
+pull requests that change any of these: the workflows `release.yaml`, `release-build.yaml`
+and `merge-checks.yaml` in `.github/workflows/`; anything under `.github/staged/`,
+`.github/scripts/` or `app/crates/feed/`; the `app/tauri-cli.*` files; `app/Cargo.lock`; or
+the four files `Cargo.toml`, `tauri.conf.json`, `src/updates.rs` and
+`tests/update_feed.rs` of `app/crates/app/`. On others it reports success without
+building. It reaches no Environment and holds no secret. It builds
+the tools with `build-update-tools.sh`, the script `update-tool` runs, then
+[`feed-round-trip.sh`](../../.github/scripts/tests/feed-round-trip.sh) makes a throwaway
+key for the run, and
+[`run-sign-update.sh`](../../.github/scripts/tests/run-sign-update.sh) runs `sign-update`'s
+own scripts, extracted from the staged file with
+[`extract-run-scripts.mjs`](../../.github/scripts/tests/extract-run-scripts.mjs), on the
+dry run's MSI with that key. The feed check passes the feed `write-update-feed.sh`
+writes, and refuses, with the diagnostic for each cause, a changed MSI, another key's
+signature, a signature for another version, and the throwaway signature against the
+release-verification key; the job's output is searched for the key and its password. The
+staged `update-tool` and `assemble-signed` text is not extracted: the round trip runs
+the scripts those steps call. `Update Feed In The App On Windows` then runs the app's
+`tests/update_feed.rs`, which gives the same feed and MSI to the updater plugin's own
+`Update::verify` under the app's updater configuration with the throwaway key: it accepts
+them, refuses a changed MSI and another key as signature check failures, and refuses
+another version as a signed version mismatch.
+
 ### The Last Command-Line Release
 
-The last command-line release is the CLI recovery release. It was cut after W1's
-installer pull request merged, not before it as F0's plan required, and the app
-merges that followed do not satisfy that ordering. It releases the complete program
-tree at `dc8e1ebcc0722997206487f3dcca2ae7e519cf02`, W1's first parent, through
-the release workflow main had at the time. The version is the one semantic-release
-worked out from main's history, not a version this document fixes. Its five files
-are the Windows CLI executable, the CLI's MSI, the bare macOS CLI, the signed and
-notarized macOS package and `SHA256SUMS`, and none is an app or a test helper.
-
-To find its version, open the [releases page](https://github.com/axross/runners/releases)
-and take the only release that carries a macOS `.pkg`,
-`marshal-<version>-macos-arm64.pkg`. `v0.1.0` has only bare binaries and
-`SHA256SUMS`, and an app release has no package. Its tag is `v<version>`.
+The last command-line release is the CLI recovery release,
+[`v0.2.0`](https://github.com/axross/runners/releases/tag/v0.2.0), published on
+2026-12-01 (PST). It was cut after W1's installer pull request merged, not before it as
+F0's plan required, and the app merges that followed do not satisfy that ordering.
+It releases the complete program tree at `dc8e1ebcc0722997206487f3dcca2ae7e519cf02`,
+W1's first parent, through the release workflow main had at the time. Its five files
+are the Windows CLI executable `marshal-0.2.0-windows-x64.exe`, the CLI's MSI
+`marshal-0.2.0-windows-x64.msi`, the bare macOS CLI `marshal-0.2.0-macos-arm64`, the
+signed and notarized macOS package `marshal-0.2.0-macos-arm64.pkg` and `SHA256SUMS`,
+and none is an app or a test helper.
 
 The tag's `docs/operations/cli-recovery.md` opens the command-line guide, which
 links to the procedures for installing and checking the command line on Windows and
 macOS, migrating from a manual install, updating it, uninstalling it and rolling
 back, at the same tag. Open that tag's document on GitHub, at
-`https://github.com/axross/runners/blob/v<version>/docs/operations/cli-recovery.md`,
-replacing `<version>` with the CLI recovery release's version without the `v`, and use
-the procedures there rather than the app's blocks in this document. The same form
-reaches any other file at that tag, such as
-`docs/marshal-cli/signing.md#reading-a-signature`, which holds the commands that
-read the command line's signed macOS package. The recovery guide
-distinguishes the release's workflow commit from the program commit it built and
-carries the optional check's pins for that release. Its program tree keeps the
+[`docs/operations/cli-recovery.md`](https://github.com/axross/runners/blob/v0.2.0/docs/operations/cli-recovery.md),
+and use the procedures there rather than the app's blocks in this document. Replace
+the path in that link to reach any other file at that tag, such as
+[`docs/marshal-cli/signing.md#reading-a-signature`](https://github.com/axross/runners/blob/v0.2.0/docs/marshal-cli/signing.md#reading-a-signature),
+which holds the commands that read the command line's signed macOS package. The recovery guide
+distinguishes the release's workflow commit from the program commit it built. Its
+optional check blocks hold a `REPLACE_WITH_RELEASE_VERSION` placeholder in their
+`version` assignment, which is `0.2.0` for this release, and its rollback blocks stay
+pinned to `0.1.0`. Its program tree keeps the
 command line's runtime documentation and embedded inputs. The commit before W1's
 installer pull request on main, its first parent, holds the command line and
 everything that pull request removed.

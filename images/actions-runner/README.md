@@ -18,6 +18,8 @@ a registry.
   pre-created keeps a fresh volume writable.
 - The [Docker client](#docker-client), `docker-ce-cli` at an exact version, on
   every architecture.
+- The [GitHub CLI](#the-github-cli), the `gh` package at an exact release, on
+  every architecture.
 - On Linux x64, Android NDK `27.0.12077973` (r27) and `27.1.12297006` (r27b)
   under `/home/runner/.android/sdk/ndk`, owned by `runner`. Both
   `ANDROID_HOME` and `ANDROID_SDK_ROOT` select that SDK root. Other base-image
@@ -105,9 +107,56 @@ there. The axmc host's job VMs mount their own VM's socket,
 so `runner` can use it;
 [Security](../../docs/security/vm-isolation.md#the-vm-local-docker-socket) says why that
 needs no `--group-add`. The Dockerfile fails the build if the base's group has another
-id. The image contract version is 2 with this
-client and group; [CLI](../../docs/marshal-cli/runner-images.md#the-image-contract) says what
-that means for a built image.
+id. The image contract version is 3; this client and group came with
+contract 2, and [CLI](../../docs/marshal-cli/runner-images.md#the-image-contract) says
+what the contract means for a built image and what contract 3 adds.
+
+## The GitHub CLI
+
+[`install-gh.sh`](./install-gh.sh) installs the `gh` package at one exact release on
+both architectures, so a job finds `gh` at `/usr/bin/gh`. The script holds the version
+and the SHA-256 of each architecture's package, and nothing else does: the smoke test
+reads the version from it. It downloads the package from the release's assets on
+`github.com`, which redirects to `release-assets.githubusercontent.com`, not from
+GitHub's apt repository, because that repository indexes only the newest release, so
+a version pinned there would stop installing at GitHub CLI's next release. The
+transfer stays on HTTPS through every redirect, is capped at 64 MiB, and gets 600 s
+per attempt and 3 retries.
+
+The install stops before downloading when the architecture is neither amd64 nor arm64
+or the `git` package, which `gh` depends on, is missing. It verifies the SHA-256 before
+anything is installed, installs the file with `dpkg -i`, and fails unless the installed
+package set differs by exactly `gh`. It then removes the download and itself, and fails
+unless `/usr/bin/gh` reports the pinned version and belongs to the `gh` package. It
+configures no authentication: a job supplies its own token.
+
+[CLI](../../docs/marshal-cli/runner-images.md#the-image-contract) says who owns
+`/usr/bin/gh`, what `sudo` can still change, and why contract 3 relies on it; the
+smoke test below checks it. The Dockerfile adds no sudo rule and changes no group.
+
+To refresh the pin, change the version and both hashes together, under the maintainer's
+review:
+
+1. Read the newest version from the `Package: gh` entry of the apt repository's
+   `Packages` index for amd64 and for arm64,
+   `https://cli.github.com/packages/dists/stable/main/binary-<arch>/Packages`. The
+   GitHub API may be unreachable, and the index is read for the signature in step 3.
+2. Download both `.deb` assets,
+   `https://github.com/cli/cli/releases/download/v<version>/gh_<version>_linux_<arch>.deb`,
+   and compute their SHA-256.
+3. Check each value against the release's checksum file,
+   `https://github.com/cli/cli/releases/download/v<version>/gh_<version>_checksums.txt`,
+   and against the `SHA256` of the same package in the `Packages` index. The index
+   counts only after
+   `https://cli.github.com/packages/dists/stable/InRelease` verifies, with a temporary
+   keyring built from `https://cli.github.com/packages/githubcli-archive-keyring.gpg`,
+   as signed by the key `7F38BBB59D064DBCB3D84D725612B36462313325`, and the `Packages`
+   file matches the hash that `InRelease` lists for it. A signature by any other key,
+   including an expired one that the keyring still holds, stops the refresh for the
+   maintainer's decision.
+4. Edit `gh_version`, `gh_amd64_sha256` and `gh_arm64_sha256` in `install-gh.sh`,
+   keep the build-cost figure under Build in step with the new package sizes, and run
+   the checks below.
 
 ## Android NDK contract
 
@@ -264,6 +313,8 @@ From the repository root:
 ```bash
 bash images/actions-runner/tests/diagnostics-test.sh
 bash images/actions-runner/tests/check-download.sh
+bash images/actions-runner/tests/check-gh-install.sh
+pwsh -NoProfile -File images/actions-runner/tests/test-cpu-smoke-removal.ps1
 docker build --tag actions-runner:test images/actions-runner
 bash images/actions-runner/tests/smoke-test.sh actions-runner:test
 ```
@@ -278,6 +329,11 @@ container lifecycle checks without production registration or networking. That
 command needs PowerShell 7 (`pwsh`) on the Linux test host for the real private
 export path; the existing hosted image job supplies it.
 
+The removal check test needs `pwsh` and `bash` on Linux or macOS, but no Docker
+daemon or image. It checks the CPU smoke test's wait for an ordinary container's
+removal against a stand-in `docker`. CI runs it once, in the Check job through
+`mise run check`, not in the image jobs.
+
 CI runs these checks on every pull request without pushing the result, once on
 linux/amd64 and once on linux/arm64. The smoke test uses no network or mounts and
 checks, on both architectures:
@@ -286,6 +342,12 @@ checks, on both architectures:
   package and is a binary of the image's own architecture, that the repository
   source and key are gone, that no Docker socket is present, and that `runner`
   belongs to the `docker` group with the id the golden VM gives its own.
+- The GitHub CLI: that `gh` resolves to `/usr/bin/gh`, reports the version
+  `install-gh.sh` pins, and belongs to the `gh` package at that version; that it and
+  `/`, `/usr` and `/usr/bin` are owned by root and writable by neither group nor others;
+  that no `gh` configuration, installer, package download or apt package index remains;
+  and, for contract 3, that `git` and `namei` are present, that `runner` is in the
+  `sudo` group, and that `sudo -n true` succeeds.
 - Absence of image-declared volumes and entrypoints.
 - Actual host launch-contract CPU affinity for ordinary, diagnostic, and raw
   modes, compared with a quota-only control. It verifies requested Docker settings,
@@ -313,6 +375,16 @@ NDK input before extraction and checks that non-x64 NDK installation is skipped.
 The new tool provisioning also skips non-x64 architectures before download or
 execution, and the arm64 smoke checks that nothing of it is installed there.
 
+The GitHub CLI install check runs the shipped `install-gh.sh` against stand-in `curl`,
+`dpkg` and `dpkg-query` tools. It shows the install stopping before anything is
+installed for a corrupt download, a failed download, an unsupported architecture, named
+in the message, and a missing `git`, and failing when the install adds a package other
+than `gh`. It also checks that `curl` is asked only for the pinned `github.com` package
+of the build's architecture, with HTTPS-only transfers and the size, time and retry
+bounds. CI runs it before the amd64 image build, with no Docker daemon needed. The
+version and ownership checks after the install, and the install itself, run only in the
+image build and the smoke test.
+
 Windows Docker Desktop verification remains the maintainer's post-merge
 responsibility. The [historical Linux SDK interoperability evidence](https://github.com/axross/runners/issues/13#issuecomment-5963049851)
 includes ordinary requests for both installed packages with networking disabled;
@@ -333,6 +405,9 @@ download figures are not measured job-time or CPU savings.
 The operator rebuild and image rollback
 procedure is in the Building the Runner Image section of
 [Windows Runner Host](../../docs/runner-hosts/windows-image.md#building-the-runner-image).
+
+Each image build also downloads the GitHub CLI package: 15.18 MB on amd64 or
+13.80 MB on arm64, at most 16 MB.
 
 The [initial image size/build-cost evidence](https://github.com/axross/runners/issues/13#issuecomment-5963050240)
 records the exact source/image identities, raw layer bytes, uncached timings,

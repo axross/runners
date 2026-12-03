@@ -32,6 +32,10 @@ description: Choose the host procedure, from startup through delivery and verifi
 
 [Codex Delivery Authorization](../agent-work/host-permissions.md#codex-delivery-authorization)
 
+## The Settings File
+
+[The Settings File](../agent-work/session-setup.md#the-settings-file)
+
 ## The Session-Start Hook
 
 [The Session-Start Hook](../agent-work/session-setup.md#the-session-start-hook)

@@ -210,11 +210,11 @@ Both the reads and the POST keep the outbound limits and secret handling above.
 
 ### Names and the Slot Loop
 
-A runner is named `<pool>-<slot>-<yyyyMMddHHmmssfff>` in UTC, and its container has
+An always-on runner is named `<pool>-<slot>-<yyyyMMddHHmmssfff>` in UTC, and its container has
 the same name. A name is recognised as a pool's own only when it is the
 pool's name, a hyphen, a slot number, a hyphen, and exactly 17 ASCII digits.
 
-A slot loops until it is asked to stop. Each attempt checks the image, then prepares
+An always-on slot loops until it is asked to stop. Each attempt checks the image, then prepares
 the job host, then probes the CPUs, then registers, then runs the container, then,
 for a diagnostics-enabled pool, exports it, and finally releases the host. An image
 that cannot run jobs, or a check Docker does not answer, registers nothing and goes
@@ -280,7 +280,10 @@ and a release run twice at once. `tart_diagnostics.rs` and `axmc_diagnostics.rs`
 diagnostic VM cases listed under [Diagnostics](./diagnostics.md#diagnostics). `vm_shim.rs` runs the VM shim as a real process,
 for a job VM and for a build VM, and `tart_slot.rs` runs the slot loop on the
 backend with the fake programs, for the order of a cycle and what each failure does
-to the VM and the registration. Both are Unix only. `real_docker.rs` runs a container and the
+to the VM and the registration. `tart_on_demand.rs` runs an on-demand Linux pool's
+runner against the same fakes: its binding to the VM of its configured pool and slot,
+the stop and release, a runner whose name has the form of a job VM's, and the
+start-time cleanup against other pools' and lookalike VMs. All three are Unix only. `real_docker.rs` runs a container and the
 probe through a real Docker daemon on Linux, and exports a container's small
 `metrics.txt` through the exporter child from a real `docker cp` stream; it is
 `#[ignore]`d for a local `cargo test`, and CI runs it in its own step, where it

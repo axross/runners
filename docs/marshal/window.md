@@ -35,8 +35,13 @@ is none, keeps the agent's reason on its card, and its repository's row shows th
 store's words, such as "The token store failed: access was refused (kind
 access_refused, code 5).", instead of "No token", with no "No repository has a token
 yet" banner; Set Token stays, since a save goes through the same store and says if it
-fails too. A token save or removal the agent has not answered says so, and the row
-then follows the snapshot, since the agent may still do it.
+fails too. A pool skipped because the agent knows the token is stored but could not read
+it, which the agent says as "the token is stored but could not be read", keeps that
+reason on its card; its repository's row still reads "Token set", so it offers Replace
+Token and not Set Token, and saving through Replace Token is how the pool is admitted
+again. The announcement of a save names such a pool beside those skipped for want of a
+token. A token save or removal the agent has not answered says so, and the row then
+follows the snapshot, since the agent may still do it.
 
 | File                                                | Holds                                                                                                                                  |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,9 +72,11 @@ the web view reports the page hidden, a second route; the form stays open and em
 
 From `app/`, `cargo run -p marshal-view --example dump_view -- <fixture.json>` prints a
 recorded snapshot's view as JSON, with options to set the connection, a pending
-action, an open token form, a token result, the settled count, and a recorded `github`
-value or an agent without one, which the example's header comment lists, so the pages
-can be rendered outside the app.
+action, an open token form, a token result, the settled count, a recorded `github`
+value or an agent without one, and whether the agent offers the configuration editor
+(`--agent-offers-editor`, which decides the step the window names after a fix to
+`config.toml`), which the example's header comment lists, so the pages can be rendered
+outside the app.
 
 ### Fonts and Colours
 

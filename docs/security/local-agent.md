@@ -119,12 +119,19 @@ named and used.
 
 Residual risks, accepted on a single-user host:
 
-- A same-user client can create store entries for any well-formed key, one token of
-  at most 1280 units each, and the agent never removes one it did not hear of. The
-  agent's in-memory record of which keys have a token also gains an entry for each
-  new name a request names, until the next configuration read replaces it; each key
-  is bounded by its form, `owner/name` for a repository or a login for an
-  organization.
+- A same-user client can create store entries for any well-formed key, one token of at
+  most 1280 units each, and the agent never removes one it did not hear of. The
+  agent's in-memory record of which keys have a token also gains an entry for each new
+  name a request names, until the next configuration read replaces it; each key is
+  bounded by its form, `owner/name` for a repository or a login for an organization.
+  The agent also keeps, for the life of the process, a record of what it has learned
+  about each key for its [re-reads](../marshal-cli/token-store.md#re-reading-a-miss),
+  and a configuration read does not replace it as it does the record above. A save or
+  a removal the store accepts adds an entry for the key it names, as does an admission
+  or a presence read of a configured key. Apart from a failed save, which drops its
+  key's entry, only the end of the process clears the record. Each entry is bounded by
+  its key's form and holds one of two states, but the number of entries is not
+  bounded.
 - Another process of the same user that connects to the channel can set or remove
   a token, stop the runners or quit the agent, as it can for `start`'s
   commands.
@@ -185,7 +192,10 @@ path; these are the properties it keeps.
 
 - The TOML format has no key for a token or a token file. `token_path` is an
   undefined key, and the conversion from JSON leaves `tokenPath` behind, so a file in
-  this format cannot name a token's location.
+  this format cannot name a token's location. A test,
+  `no_key_the_schema_defines_holds_a_credential` in
+  `cli/src/validate/toml_schema.rs`, fails when a key the schema defines is named for
+  a credential.
 - A syntax error and a wrong-type problem carry only the key path, the line, the
   column, and fixed text. The reader never uses the parser's display text, which
   quotes the source line, so a token pasted into a value, or on a line of its own, is
@@ -217,7 +227,9 @@ Residual risks, accepted on a single-user host:
 
 The agent's `config_read`, `config_edit` and `config_reload` methods change the
 configuration, which decides the repositories runners register to, their labels and
-the folder diagnostics are exported to. [CLI](../marshal-cli/config-protocol.md#editing-the-configuration)
+the folder diagnostics are exported to, and an applied edit or reload also puts the
+file's `[lifecycle]` settings in effect, such as the Run key value and keep-awake.
+[CLI](../marshal-cli/config-protocol.md#editing-the-configuration)
 owns the methods; these are the properties they keep.
 
 - Only the agent's own user reaches the channel, under

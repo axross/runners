@@ -27,7 +27,9 @@ record a change to either workflow, to the build call in
   the chain, no job declares the `release` Environment or any other, and none waits
   for an approval, so in that period the dispatch, after the commit check in
   [Each Release](../releases/publish.md#each-release), is the only
-  decision. The Environment and its secrets are kept for that signing job, as the
+  decision. The one exception is the CLI recovery release, `v0.2.0`, whose
+  `sign-macos` ran under the `release` Environment and waited for the maintainer's
+  approval. The Environment and its secrets are kept for that signing job, as the
   held record below says.
 - **The branch guard is advisory.** Every job in `release.yaml` has
   `if: github.ref == 'refs/heads/main'`. A dispatch on another branch runs that
@@ -88,7 +90,9 @@ record a change to either workflow, to the build call in
 - **Signing is held for M2 and W4.** No job signs, declares an Environment or reads
   a signing secret from W1's installer pull request until M2's disk-image pull
   request brings back `sign-macos` and `verify-macos` or W4's feed pull request adds
-  its signing job. The Signing, Held for M2 and W4 section of
+  its signing job. The one exception is the CLI recovery release, `v0.2.0`, whose
+  `sign-macos` signed and notarized its macOS files under the `release` Environment.
+  The Signing, Held for M2 and W4 section of
   [CLI](../marshal-cli/signing.md#signing-held-for-m2-and-w4) says what returns, and its Signing Contracts stay
   in force. The Environment and its secrets are kept for those jobs, and the
   record below is held for them:
@@ -104,7 +108,11 @@ record a change to either workflow, to the build call in
     `APPLE_NOTARY_TEAM_KEY_ID` and `APPLE_NOTARY_ISSUER_ID`, and its variable is
     `APPLE_TEAM_ID`, which is not secret. A job reads them only if it declares the
     Environment, and only after the reviewer approves it. No repository secret is
-    added for signing.
+    added for signing. W4's `sign-update` adds two more Environment secrets,
+    `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD`, which the
+    maintainer creates before the first release with the feed. They reach only its
+    signing step, through `env:` and never a command line, and no job reads them
+    until that job is in the release run.
   - **The signing identifier** `app.axross.marshal` and the team are fixed and
     checked at each release, so the designated requirement of the code object that
     carries it stays the same. Changing either breaks the Keychain trust that later
@@ -123,7 +131,12 @@ record a change to either workflow, to the build call in
     request can edit it, so it guards against mistakes, not against a hostile pull
     request, and [CLI](../marshal-cli/release-extensions.md#extending-the-release-workflows) names
     what it does not read. What keeps pull requests away is the branch rule on the
-    Environment and that `release.yaml` runs only on a dispatch.
+    Environment and that `release.yaml` runs only on a dispatch. W4's feed jobs are
+    [staged](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)
+    in a file that is not a workflow, so its `environment: release` reaches nothing
+    and the shape check does not read it. The `update-feed` jobs of
+    `merge-checks.yaml` hold `contents: read`, reach no Environment and read no
+    secret; they run the staged signing scripts with a throwaway key made for the run.
   - **No secret is printed.** In a signing job, secret values reach the scripts through `env:` and
     files written with mode 0600 under the runner's temporary directory, and each
     line of the `.p8` is masked. The keychain and those files are deleted whether the
@@ -142,12 +155,14 @@ record a change to either workflow, to the build call in
     `signer sign`, built with `--locked` in a tool job without the Environment from a
     crate archive whose SHA-256 equals one committed in the repository. The signing
     job checks the binary it receives against the SHA-256 that the tool job outputs,
-    before it runs it.
+    before it runs it. The job also has one `sudo sysctl` step, recorded in
+    [Security](./workflow-permissions.md#feed-signing-lifts-ubuntus-user-namespace-restriction).
     These are contracts for later pull requests, not jobs already implemented.
     W1's installer pull request comes first; M2's disk-image and W4's feed
     pull requests may then merge in either order. From W1's installer pull request
     until the next signing job, M2's or W4's, no job declares `release` and no
-    signing approval step runs. The maintainer's dispatch remains the decision;
+    signing approval step runs, apart from the CLI recovery release, `v0.2.0`, whose
+    `sign-macos` ran under `release`. The maintainer's dispatch remains the decision;
     the Environment and its secrets stay in place. W4's pull request MUST allow
     `release` on `sign-update` as well as `sign-macos` when present. The release
     build's exact-pin `cargo install --locked` use of `tauri-cli` is an exception
@@ -234,11 +249,19 @@ record a change to either workflow, to the build call in
 - **Pins.** `actions/checkout`, `actions/setup-node`, `actions/upload-artifact`,
   `actions/download-artifact`, and `actions/attest` stay on major tags, under
   [`actions/*` Stays on Major Tags](./dependency-pins.md#actions-stays-on-major-tags). Neither release
-  workflow uses a third-party action, and the one tool the build fetches besides
-  the recorded Rust toolchain and `tauri-cli` exceptions is WiX, pinned under
-  [Pinning Convention](./dependency-pins.md#pinning-convention). `jdx/mise-action` was rejected for Node
-  here: at this repository's pin it caches by default, installs every mise tool, and
-  receives the job token. `actions/setup-node` installs Node `24.21.0`, the version
+  workflow uses a third-party action, and the one tool the
+  build fetches besides the recorded Rust toolchain and `tauri-cli` exceptions is WiX,
+  pinned under [Pinning Convention](./dependency-pins.md#pinning-convention).
+  `jdx/mise-action` was rejected for
+  Node here: by default it caches, installs every mise tool, and receives the job
+  token. W4's staged `update-tool` job and the `update-feed` job of
+  `merge-checks.yaml` run `v5.4.0` (`3277a0f272901982804abc53abd93520db809be4`), only to
+  install `cargo-deny`, with `install_args: cargo-deny` and
+  `cache: false`. The job token the action receives there is the job's `contents: read` token,
+  and neither job holds the Environment or a secret. Once the staged `update-tool` moves
+  into `release.yaml`, it is the one job those two workflows declare that uses a
+  third-party action.
+  `actions/setup-node` installs Node `24.21.0`, the version
   in `mise.toml`, and the Node download is trusted under the same joint-trust
   decision, not by a checksum; see [Pinning Convention](./dependency-pins.md#pinning-convention).
   `release/package.json` names an exact version of semantic-release and of each
@@ -252,11 +275,13 @@ record a change to either workflow, to the build call in
   name. `release.yaml`'s group is `release`, and it does not cancel in progress, so
   a run is never stopped between pushing the tag and publishing.
 - **The version comes from the commits, and main keeps a placeholder.**
-  semantic-release picks the version from the Conventional Commit subjects since
-  the last `v*` tag. Its `releaseRules` add a patch for `build(deps)`, the prefix
-  Dependabot writes for the runner image and the CLI's crates and toolchain, and
-  Dependabot's `npm` entry writes `chore`, which releases nothing.
-  [Cutting a Release](../releases/publish.md#cutting-a-release)
+  semantic-release picks the version from the Conventional Commits since the last
+  `v*` tag: each commit's title and any breaking marker in its body. Its
+  `releaseRules` map a breaking-marked commit to a minor, so releases stay on
+  `0.x`, and add a patch for `build(deps)`, the prefix Dependabot writes for the
+  runner image and the CLI's crates and toolchain. Dependabot's `npm` entry writes
+  `chore`, which releases nothing.
+  [Version Rules](../releases/versions.md#version-rules)
   states the rules. Nothing is committed back: `cli/Cargo.toml`, `app/Cargo.toml` and
   their lockfiles on main hold `0.0.0-dev`, and
   [`set-release-version.sh`](../../.github/scripts/set-release-version.sh) writes
@@ -368,14 +393,16 @@ Residual risks, accepted:
   nothing before merge can exercise it. The stand-in suites and the shape check cover the flow,
   not Apple's answers. A failure stops that release before its tag.
 - **Unprotected tags change the next version.** Any account with write access can
-  push, move, or delete a `v*` tag that has no published release, `v0.0.0` and
-  `v0.1.1` included, and that changes the version semantic-release works out next.
-  Once a release exists after `v0.1.1`, that tag no longer affects the version; before
-  one did, moving `v0.1.1` to another commit, or deleting it, could make the next plan
-  print `1.0.0`, as [Version Rules](../releases/versions.md#version-rules) records. The check in
+  push, move, or delete a `v*` tag that has no published release, `v0.0.0`
+  included, and that changes what semantic-release works out next. A tag
+  moved past every commit that releases a minor lowers the bump or releases
+  nothing, a tag moved or deleted changes the commit range the release notes list,
+  and a tag with a higher version becomes the new base. The check in
   [Each Release](../releases/publish.md#each-release) names such a
-  tag only when the check would start at it, and never `v0.1.1`, which it skips.
-  Immutable releases lock only the tags of published releases.
+  tag only when the check would start at it.
+  The maintainer cancels a run whose plan prints a version
+  [Version Rules](../releases/versions.md#version-rules) does not expect, which
+  catches a move that lowers the bump when the run is cancelled before its release job. A move or deletion that changes only the commit range leaves that version as expected, so only the release notes show it. Immutable releases lock only the tags of published releases.
 - **A weaker install pin.** `--source-ref refs/heads/main` proves that the build
   ran from main, not from a particular tag. `--source-digest` and the reachability
   check still tie the file to one commit on main, but no longer to a version. The
@@ -397,8 +424,11 @@ Residual risks, accepted:
   release, so the next dispatch skips that version. The clean-up is the
   maintainer's, in
   [Cutting a Release](../releases/publish.md#cutting-a-release).
-- **Versions follow commit subjects.** A mistitled squash merge releases the wrong
-  bump, or none, and no check catches it.
+- **Versions follow commit titles and bodies.** A mistitled squash merge, or a
+  stray breaking marker line in a body, releases the wrong bump, or none, and no
+  check catches it. A stray marker raises a minor, which is less conspicuous than
+  `1.0.0`, so the maintainer compares the plan's version with the expected one that
+  [Version Rules](../releases/versions.md#version-rules) works out.
 - **Node can come from nodejs.org.** When the `actions/node-versions` manifest
   lacks `24.21.0` or cannot be fetched, `actions/setup-node` downloads Node from
   nodejs.org with no checksum, outside the joint-trust argument in
@@ -413,7 +443,11 @@ Residual risks, accepted:
 - **No pull request runs semantic-release.** Neither `mise run check` nor Merge
   Checks loads `release/.releaserc.json`, so a Dependabot bump in `release/` that
   breaks the plan job merges green and fails only on the next dispatch, before any
-  tag or release is made.
+  tag or release is made. A bump that changes how the commit analyzer matches a
+  breaking marker merges green too, and shows only in the version a plan job
+  prints, which the maintainer compares with the one
+  [Version Rules](../releases/versions.md#version-rules) expects. Version Rules
+  also says how to check such a bump before a dispatch.
 - **An installer opened without the check runs before anything has checked it.**
   The maintainer chose opening the installer as the main install procedure and the
   check as optional. The release job's npm tree can replace published files (the

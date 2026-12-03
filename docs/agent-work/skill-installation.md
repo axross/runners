@@ -42,21 +42,21 @@ changes.
 
 Adopting a new skill means naming it explicitly, and `--skill` takes exactly one
 skill per flag: repeat the flag (`--skill a --skill b`) rather than passing a
-comma-separated list. A comma-separated value matches nothing, installs nothing,
-writes no lockfile, and reports an available-skill list that reads like ordinary
-help rather than a failure, so a refresh can appear to succeed while doing
-nothing at all.
+comma-separated list. Agent Skill Management's
+[Distributable Skills: Install and Refresh](../../.claude/skills/agent-skill-management/SKILL.md#distributable-skills-install-and-refresh)
+covers a comma-separated value, and its
+[The Lockfile](../../.claude/skills/agent-skill-management/SKILL.md#the-lockfile)
+covers a CLI that fails to resolve; the first also covers how the installed
+directories are generated and committed, and the second how the lockfile is
+regenerated and committed.
 
-`npx skills` can also fail to resolve the CLI in a fresh container or against a
-stale npx cache, aborting with `npm error could not determine executable to run`.
-Retry that one case with an explicit specifier, `npx --yes skills@latest add ...`,
-rather than pinning `@latest` on every run.
+Agent Skill Management's
+[Route the finding, not an immediate edit](../../.claude/skills/agent-skill-management/references/installed-rule-changes.md#route-the-finding-not-an-immediate-edit)
+section treats each installed copy as generated.
 
-Every directory under `.claude/skills/` MUST be treated as a generated artifact.
-Editing one is pointless, since the next install discards it, so a change to a
-skill goes upstream to the library as an issue or pull request there. The
-regenerated skill directories and `skills-lock.json` MUST be committed together,
-and a skill MUST NOT be added to `.claude/skills/` while it is absent from
+A change to a
+skill goes upstream to the library as an issue or pull request there. A skill
+MUST NOT be added to `.claude/skills/` while it is absent from
 `skills-lock.json`: the lockfile describes the directory's entire contents, and
 that correspondence is what makes drift detectable at all.
 

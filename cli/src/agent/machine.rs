@@ -5,6 +5,7 @@
 //! that would start another transition is `busy`.
 
 use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::{Future, pending};
 use std::pin::{Pin, pin};
 use std::sync::Arc;
@@ -26,7 +27,7 @@ use crate::instance::lifecycle::{
 use crate::instance::restart::{RestartPolicy, Verdict};
 use crate::instance::resume::Resume;
 use crate::instance::steps::{self, Steps};
-use crate::lifecycle_settings::{Current, InEffect};
+use crate::lifecycle_settings::Current;
 use crate::macos::count::ConfiguredPool;
 use crate::macos::network::NetworkReading;
 use crate::profile::Profile;
@@ -36,7 +37,7 @@ use crate::runtime::clock::Clock;
 use crate::runtime::image::check_image;
 use crate::runtime::log::Log;
 use crate::runtime::pool::image_name;
-use crate::runtime::registration::Registrar;
+use crate::runtime::registration::{HttpLimits, Registrar};
 use crate::runtime::scrub::scrub_error_text;
 use crate::runtime::secret::Secret;
 use crate::runtime::worker::sleep_or_stop;
@@ -47,6 +48,7 @@ use crate::windows_host::run_key::{SignIn, SignInItem};
 use super::api::{ApiError, ApiResult, Call, Method};
 use super::builder::ImageBuilder;
 use super::core::{AgentCore, ApplyOrder};
+use super::on_demand::{SessionRecovery, View as ListenerView};
 use super::snapshot::{BuildInfo, MAX_SNAPSHOT_BYTES, Snapshot};
 use super::state::{Action, Drain, Inner, Phase, Reason};
 use super::tokens::StoreTokens;
@@ -57,6 +59,7 @@ mod configure;
 mod lifecycle;
 
 use configure::{Mode, Request};
+use lifecycle::settings_of;
 pub use lifecycle::{NOT_STARTED_AT_LAUNCH, RESUME_NO_GATEWAY, RESUME_WAITING};
 
 /// the reason the agent ends when asked to by a client.
@@ -182,7 +185,13 @@ pub struct Agent<'a, B, K, R, D, M = NoMonitor> {
     /// the revision of `config.toml` as the agent last read or wrote it, which
     /// `lifecycle_set` refuses a file changed since.
     read_revision: RefCell<Option<String>>,
+    /// true while an edit or a reload waits for the check of a new image, when
+    /// `lifecycle_set` is refused as busy.
+    checking_image: Cell<bool>,
     board: Board,
+    scale_set_client: Result<crate::scaleset::Client, crate::scaleset::Error>,
+    listeners: watch::Sender<BTreeMap<String, ListenerView>>,
+    session_recovery: RefCell<SessionRecovery>,
     inner: RefCell<Inner>,
     /// the containers a stop could not remove.
     left: RefCell<Vec<String>>,
@@ -303,7 +312,14 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
             resume: RefCell::new(Resume::new()),
             resume_note: Cell::new(None),
             read_revision: RefCell::new(None),
+            checking_image: Cell::new(false),
             board: Board::default(),
+            scale_set_client: crate::scaleset::Client::new(
+                seams.registrar.base_override(),
+                HttpLimits::default(),
+            ),
+            listeners: watch::Sender::new(BTreeMap::new()),
+            session_recovery: RefCell::new(BTreeMap::new()),
             inner: RefCell::new(Inner::new(phase)),
             left: RefCell::new(Vec::new()),
             snapshots: seams.snapshots,
@@ -323,6 +339,10 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
         };
         agent.publish();
         agent
+    }
+
+    pub(crate) fn listeners(&self) -> watch::Receiver<BTreeMap<String, ListenerView>> {
+        self.listeners.subscribe()
     }
 
     /// runs the agent until it is asked to end, answering every call that reaches
@@ -404,6 +424,7 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
             board: &self.board,
             retained: self.backend.retained(),
             tokens: self.tokens,
+            listeners: &self.listeners.borrow(),
             left: &left,
             now: self.clock.now(),
         }
@@ -557,15 +578,8 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
             .as_ref()
             .filter(|in_use| in_use.origin != Origin::LastValid)
         {
-            // `config.json`, used after a failed migration, has no table, so it takes
-            // the defaults
-            let lifecycle = in_use
-                .plan
-                .settings
-                .as_ref()
-                .map(|settings| settings.lifecycle)
-                .unwrap_or_default();
-            self.take_settings(InEffect::windows(lifecycle));
+            // `config.json`, used after a failed migration, has no table
+            self.take_settings(settings_of(&in_use.plan));
         } else if loaded.in_use.is_some() {
             // the settings in effect stay, and the sign-in item is still put in step
             self.sync_sign_in();
@@ -646,12 +660,19 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
 
     /// refreshes presence only; a registration still reads its secret from the store.
     fn refresh_tokens(&self, plan: &Plan) {
-        let keys: Vec<TokenKey> = plan
+        // a key shared by several pools is read once, with its re-reads, per check
+        let keys: BTreeSet<TokenKey> = plan
             .entries
             .iter()
             .map(|entry| TokenKey::for_pool(&entry.target))
+            .chain(
+                self.listeners
+                    .borrow()
+                    .values()
+                    .map(|view| TokenKey::for_pool(&view.target())),
+            )
             .collect();
-        self.tokens.refresh(&keys);
+        self.tokens.refresh(&keys, self.log);
     }
 
     fn core(&self) -> AgentCore<'_, B, K, R> {
@@ -667,6 +688,10 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
             times: self.settings.times,
             steps: self.steps(),
             applied: &self.applied,
+            client: &self.scale_set_client,
+            listeners: &self.listeners,
+            session_recovery: &self.session_recovery,
+            host: self.settings.profile.name(),
         }
     }
 

@@ -23,13 +23,17 @@ explains how contributors choose new terms.
 
 **Host Configuration** — The machine-local configuration outside the repository. Its image and pools are validated for the host profile. The agent uses TOML; legacy hosts and migration also have a JSON representation. [TOML and legacy configuration](./marshal-cli/toml-configuration.md).
 
-**Execution Pool** — A configured group of **Slots** sharing a registration target, routing labels and a resource namespace. Each **Slot** is one concurrent runner position. When a job ends the slot starts a fresh runner. [Pool resources and slot lifecycle](./marshal-cli/pool-runtime.md#names-and-the-slot-loop).
+**Execution Pool** — A configured group of **Slots** sharing a registration target, routing labels and a resource namespace. Each **Slot** is one concurrent runner position. In an always-on pool, when a job ends the slot starts a fresh runner; in an **On-Demand Pool**, a slot starts a runner only for demand a **Runner Scale Set** reports, up to the pool's `runners`. [Pool resources and slot lifecycle](./marshal-cli/pool-runtime.md#names-and-the-slot-loop).
+
+**Runner Scale Set** — A repository-level GitHub Actions routing identity with a name and a message session that supplies job demand to an **On-Demand Pool**. [Listening and admission](./marshal-cli/on-demand-pools.md#listening-and-admission).
+
+**On-Demand Pool** — An **Execution Pool** with the optional TOML `scale_set` setting, whose **Resident Agent** starts **Ephemeral Runners** in response to demand from a **Runner Scale Set**. An **Organisation Pool** is never on-demand. [On-demand pool contract](./marshal-cli/on-demand-pools.md).
 
 **Target Repository** — The GitHub repository served by a repository pool. Its pools use the same repository-scoped token. Foreground configurations may name a token file; the resident agent uses the OS credential store. [Token scope](./security/pool-isolation.md#a-token-carries-only-its-pool-kinds-permissions).
 
 **Organisation Pool** — An execution pool whose TOML `organization` and `runner_group` select a **Runner Group**. This GitHub group admits repositories to runners. Marshal requires a selected-repositories, non-default, non-inherited group with public access disabled. Its pools use the organisation token and have no persistent volumes. [Runner group trust](./security/pool-isolation.md#organisation-pools-share-a-runner-groups-trust-boundary).
 
-**Routing Label** — A `runs-on` label selecting a pool. In JSON, missing or empty host `labels` falls back to the host label; an explicit list replaces it. TOML requires `routing_label`. A **Custom Label** adds a pool-specific choice alongside the runner’s platform labels. [Label selection](./marshal-cli/toml-configuration.md#schema-version-1).
+**Routing Label** — A `runs-on` label selecting a pool. For an always-on pool, in JSON, missing or empty host `labels` falls back to the host label; an explicit list replaces it. TOML requires `routing_label`. A **Custom Label** adds a pool-specific choice alongside the runner’s platform labels. [Label selection](./marshal-cli/toml-configuration.md#schema-version-1).
 
 **Runner Image** — The container image carrying the runner and job tools, built from a Dockerfile under `images/<name>/`. Its **Image Contract Version** is the positive integer in `com.github.axross.runners.contract`. The CLI compares it with the embedded Dockerfile’s contract before accepting the launcher, arguments and labels. [Image compatibility](./marshal-cli/runner-images.md#the-image-contract).
 
@@ -44,6 +48,8 @@ explains how contributors choose new terms.
 **Supervisor** — The host process that keeps slots filled by requesting JIT credentials and starting a fresh runner after each job. This is the resident agent in Marshal or the foreground `start` in command-line releases. [Registration and the slot loop](./marshal-cli/pool-runtime.md#names-and-the-slot-loop).
 
 **Resident Agent** — The long-running supervisor controlled over the local channel. It starts and stops runners, builds images and can remain up after a configuration, image or pool failure. It shares the foreground instance’s lock, channel and log directory, so they cannot run together. [Resident agent lifecycle](./marshal-cli/resident-agent.md#the-agent).
+
+**Update Drain** — The resident agent’s wait, at the Marshal App’s request, for the jobs already running to finish before an update installs. [The update drain](./marshal-cli/agent-lifecycle.md#the-update-drain).
 
 **Marshal App** — The desktop client and its executable under `app/`. On Windows the notification-area menu opens the main window. The executable’s `agent` mode runs the resident agent as a separate process that outlives the window. The client uses protocol version 2; the agent owns configuration, credentials and runner operations. [Executable and process roles](./marshal/session.md#the-executable-and-its-modes).
 
@@ -83,13 +89,15 @@ explains how contributors choose new terms.
 
 ### Release names
 
-**Marshal Release** — A `v<version>` tag on main and its GitHub release. The maintainer dispatches `release.yaml`; semantic-release chooses the version from commit subjects since the previous `v*` tag. A release carries the Windows app executable, the unsigned per-user MSI that holds it and `SHA256SUMS`, except `v0.1.0` and the CLI recovery release, the last command-line release, which carry the CLI binaries and, for the recovery release, its MSI and macOS pkg. [Release record](./security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
+**Marshal Release** — A `v<version>` tag on main and its GitHub release. The maintainer dispatches `release.yaml`; semantic-release chooses the version from the commits since the previous `v*` tag, as [Version Rules](./releases/versions.md#version-rules) describes. A release carries the Windows app executable, the unsigned per-user MSI that holds it and `SHA256SUMS`, except `v0.1.0` and the CLI recovery release, the last command-line release, which carry the CLI binaries and, for the recovery release, its MSI and macOS pkg. [Release record](./security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
 
 **Marshal Installer** — In the app installation procedure, the unsigned, per-user Windows MSI containing `marshal-app.exe`, its licence notices and a Start menu entry. Its version is the release’s `X.Y.Z` or `0.0.0` for a dry run. [App installer](./marshal-cli/install-on-windows.md#installing).
 
 **Check Block** — An optional download-verification block. The app MSI check verifies checksums, the tag commit on main, attestation and the app inside the MSI without installing anything. A failure reports `refused:` and its cause. The guide at the last command-line release’s tag has the block for a CLI artifact. [App download checks](./marshal-cli/install-on-windows.md#checking-the-download).
 
-**Release Environment** — The GitHub Environment `release`, which holds macOS signing secrets and `APPLE_TEAM_ID`. It admits main and requires the maintainer’s approval for each run. No job declares it from W1’s installer pull request until M2’s or W4’s signing job returns; it and its secrets are kept for that job. The maintainer controls its settings. [Signing contracts](./marshal-cli/signing.md#the-signing-contracts).
+**Release Environment** — The GitHub Environment `release`, which holds macOS signing secrets and `APPLE_TEAM_ID`. It admits main and requires the maintainer’s approval for each run. No job declares it from W1’s installer pull request until M2’s or W4’s signing job returns, apart from the CLI recovery release’s `sign-macos`; it and its secrets are kept for that job. W4’s `sign-update` will use it for [the update-feed key’s two secrets](./security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main), once that job is in the release run. The maintainer controls its settings. [Signing contracts](./marshal-cli/signing.md#the-signing-contracts).
+
+**Update Feed** — The file `latest.json` that names a release’s version and, for each platform, the address of the file to install and its minisign signature. The Marshal App reads it from the latest release. No release publishes it until W4’s last pull request adds it to the release run. [Signed updates](./marshal/updates.md#updates).
 
 **Signing Identifier** — The identifier `app.axross.marshal` used for the CLI’s macOS binary and package in the command-line releases and for the Mac app once it ships. The fixed identifier and team give the designated requirement continuity across releases, including the trust decision used for keychain items. [Signing contracts](./marshal-cli/signing.md#the-signing-contracts).
 
@@ -107,7 +115,7 @@ explains how contributors choose new terms.
 
 **Tracking Issue** — The GitHub issue whose body holds the change plan. The plan gate is the maintainer’s approval of that plan. [Change loop](./agent-work/change-delivery.md#the-change-loop).
 
-**Plan-Gate Delivery Confirmation** — The answer a Claude Code session collects with each plan-approval question about delivering the draft pull request, requesting Claude CI review each round and watching the pull request for activity. [Claude Code delivery confirmation](./agent-work/host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code).
+**Plan-Gate Delivery Confirmation** — The `AskUserQuestion` call of at most four questions that a Claude Code session makes at each plan-approval exchange, collecting plan approval, delivery of the draft pull request with subagent use, the post-push review route, and watching the pull request’s activity. [Claude Code confirmation](../CLAUDE.md#confirming-delivery-at-the-plan-gate).
 
 **Amp Review Child Thread** — A fresh Amp thread for one post-push review round. It posts directly on the pull request. Archiving depends on the plan-gate archive confirmation. [Amp review](./agent-work/amp-review.md#amp-review-child-thread-from-amp).
 
@@ -117,7 +125,7 @@ explains how contributors choose new terms.
 
 **Run State** — The recoverable record that lets a fresh session resume a change loop at its pending phase. [Resume checkpoints](./agent-work/run-state.md#retrieve-state-on-resume).
 
-**Review Coverage Evidence** — The distinct facts a run can establish about the policy available, input consumed by the post-push reviewer, findings reported and result published. [Coverage and limits](./agent-work/independent-review.md#review-coverage-evidence).
+**Review Coverage Evidence** — The distinct facts a run can establish about policy availability, observable provider input, execution completion and published output of the post-push review. [Coverage and limits](./agent-work/independent-review.md#review-coverage-evidence).
 
 **Branch Naming Rule** — A working branch identifies the issue that sourced the change or marks that it has none. The name identifies the origin of the change independently of the authoring host. [Branch convention](./agent-work/branches.md#branches-and-merging).
 

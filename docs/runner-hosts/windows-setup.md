@@ -14,9 +14,9 @@ host configuration, with the reference for every field, is under
 and the trust rules the host is reviewed against are in
 [Security](../security/index.md).
 
-**The command line.** Since W1's installer pull request there is no command line: a
-release carries Marshal and its per-user MSI, and the app's menu and window are how a
-host is run. The axpc host still runs its pools with the last command-line release,
+**The command line.** Since W1's installer pull request there is no command line: each
+release after the CLI recovery release carries Marshal and its per-user MSI, and the app's menu and window are how a
+host is run. The axpc host still runs its pools with the command line,
 `marshal`, until it moves to the app. The command line's installation procedures are
 in the guide at the last command-line release's tag, and the program tree that
 release identifies holds its commands, token files and `--config` path, as
@@ -80,19 +80,27 @@ Run this host only on a network you would trust the listed repositories'
 workflows with. The [LAN egress policy](../security/pool-isolation.md#lan-egress-from-runner-containers-accepted-risk) records the accepted risk.
 
 The machine needs outbound HTTPS to `github.com` and `api.github.com`,
-`*.actions.githubusercontent.com`, `ghcr.io` and its blob storage (the base image
+`actions.githubusercontent.com` and `*.actions.githubusercontent.com`, `ghcr.io` and its blob storage (the base image
 pull), and whatever each repository's jobs reach on a GitHub-hosted runner. The
 image build, whenever Marshal builds the image, also reaches the Ubuntu package archives
 that the base image's apt sources name, over port 80 or 443 (by default
 `archive.ubuntu.com` and `security.ubuntu.com`; check the base image's sources
 before filtering). It also needs HTTPS to `download.docker.com` for the Docker
-client's signing key and its apt package, which every build installs. Linux x64 tool
+client's signing key and its apt package, and to `github.com` and
+`release-assets.githubusercontent.com` for the checksum-pinned GitHub CLI package,
+which every build installs on every architecture. Linux x64 tool
 provisioning also needs HTTPS to
 `dl.google.com` for the checksum-pinned Android SDK/NDK/CMake archives,
 `github.com` and `release-assets.githubusercontent.com` for Temurin, and
 `services.gradle.org` for the Gradle distribution, including its redirects to
 GitHub release-asset storage. The Dockerfile itself needs no access to Docker
 Hub. No inbound port is needed.
+
+The resident on-demand listener also uses the returned Actions service host and
+`broker.actions.githubusercontent.com` for its long poll. This is outbound-only;
+it needs no inbound listener on the network. The on-demand outbound allowlist and
+credential rules are in
+[Security](../security/pool-isolation.md#on-demand-scale-sets-keep-repository-and-host-boundaries).
 
 ## Installing Marshal
 
@@ -168,6 +176,10 @@ command line:
 
 Not yet verified on axpc, each for the reason given:
 
+- the resident agent's on-demand pools, including live job delivery, the cap,
+  stop/restart, crash cleanup and the window's added listener states; the earlier
+  scale-set probe establishes protocol feasibility, not product validation, and
+  WSL checks do not establish native-Windows behavior;
 - Marshal's MSI install, the optional check block with its extraction, the
   uninstall block, and the prompts an unsigned MSI from a browser download raises,
   which have not run on axpc. CI runs the blocks against the release dry run's MSI in

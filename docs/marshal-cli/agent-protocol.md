@@ -73,26 +73,26 @@ such method is covered without a check of its own.
 
 Errors have a stable `code`, an open set, and a `message` in plain text:
 
-| Code                   | Meaning                                                                                                                                  |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `unsupported_protocol` | The first line was not a `hello` that lists version 2; `versions` lists what the agent serves                                            |
-| `busy`                 | The agent is in a transition that does not take the method, or has its most connections                                                  |
-| `unknown_method`       | The agent has no such method                                                                                                             |
-| `invalid_request`      | The params are not what the method takes, or the message is not a request; a malformed request with a readable `id` is answered under it |
-| `subscription_limit`   | The agent has its most subscriptions                                                                                                     |
-| `not_subscribed`       | A `renew` on a connection that holds no subscription to the topic, such as one that ended for want of renewal; subscribe again           |
-| `token_invalid`        | The token is empty or too long                                                                                                           |
-| `store_failed`         | The token store could not do it; `store` holds `kind` and `code`                                                                         |
-| `refused`              | The agent's state does not allow the method                                                                                              |
-| `config_changed`       | `config.toml` no longer holds the bytes of the `revision` the request names                                                              |
-| `config_invalid`       | The result breaks the rules; `problems` lists each with its `path`, `line` and `message`                                                 |
-| `config_unusable`      | The file is missing, unreadable or not TOML, or the migration of `config.json` failed or is pending                                      |
-| `config_unwritable`    | `config.toml` could not be replaced, for example while another program holds it open on Windows                                          |
-| `config_refused`       | An edit touches `schema_version` or `lifecycle`                                                                                          |
-| `config_file_form`     | The file is written in a form the write path does not edit, such as an inline table over several lines; fix it in a text editor          |
-| `config_applying`      | An edit is being checked or applied while the runners run                                                                                |
-| `runtime_restarting`   | The runtime core waits to restart after a failure                                                                                        |
-| `image_unusable`       | The image a change names is missing or unusable on a running agent                                                                       |
+| Code                   | Meaning                                                                                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unsupported_protocol` | The first line was not a `hello` that lists version 2; `versions` lists what the agent serves                                                                    |
+| `busy`                 | The agent is in a transition that does not take the method, or has its most connections; for `lifecycle_set`, also while an edit applies or its image is checked |
+| `unknown_method`       | The agent has no such method                                                                                                                                     |
+| `invalid_request`      | The params are not what the method takes, or the message is not a request; a malformed request with a readable `id` is answered under it                         |
+| `subscription_limit`   | The agent has its most subscriptions                                                                                                                             |
+| `not_subscribed`       | A `renew` on a connection that holds no subscription to the topic, such as one that ended for want of renewal; subscribe again                                   |
+| `token_invalid`        | The token is empty or too long                                                                                                                                   |
+| `store_failed`         | The token store could not do it; `store` holds `kind` and `code`                                                                                                 |
+| `refused`              | The agent's state does not allow the method                                                                                                                      |
+| `config_changed`       | `config.toml` no longer holds the bytes of the `revision` the request names                                                                                      |
+| `config_invalid`       | The result breaks the rules; `problems` lists each with its `path`, `line` and `message`                                                                         |
+| `config_unusable`      | The file is missing, unreadable or not TOML, or the migration of `config.json` failed or is pending                                                              |
+| `config_unwritable`    | `config.toml` could not be replaced, for example while another program holds it open on Windows                                                                  |
+| `config_refused`       | An edit touches `schema_version` or `lifecycle`                                                                                                                  |
+| `config_file_form`     | The file is written in a form the write path does not edit, such as an inline table over several lines; fix it in a text editor                                  |
+| `config_applying`      | An edit is being checked or applied while the runners run                                                                                                        |
+| `runtime_restarting`   | The runtime core waits to restart after a failure                                                                                                                |
+| `image_unusable`       | The image a change names is missing or unusable on a running agent                                                                                               |
 
 A subscription gets the snapshot at once as an event with `seq` 1, then an event
 with the whole snapshot after each change, at most one per 250 ms: changes within a
@@ -171,26 +171,33 @@ from local state the agent already keeps; it reads nothing from Docker or GitHub
 never holds a token or a JIT configuration. Every field is optional for a reader, and
 a reader ignores one it does not know.
 
-| Field                                          | Holds                                                                                                                                                       |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent`                                        | `version`, `state`, `reason` (`code`, `message`), `since`, `build`, `restart_due`, `update`                                                                 |
-| `agent.update`                                 | While a drain for an update runs: `version`, `waiting`, `deadline`, `pid`                                                                                   |
-| `agent.build`                                  | `started`, `outcome` (`building`, `ready`, `failed`, `cancelled`), `finished`, `message`                                                                    |
-| `configuration`                                | `path`, `problems` (at most 100), `status`, `in_use`, `migration` and `last_apply`                                                                          |
-| `configuration.last_apply`                     | Absent until an edit applies; else `revision`, `at`, `outcome` (`applying`, `applied`, `abandoned`, `failed`) and `reason`                                  |
-| `configuration.status`                         | What the latest read of `config.toml` found: `valid`, `invalid`, `missing` or `unreadable`                                                                  |
-| `configuration.in_use`                         | Absent when none is in use; else `source` (`file`, `last_valid` or `json`) and `read_at`                                                                    |
-| `configuration.migration`                      | Absent when none applies; else `state` (`migrated`, `failed`, `pending`), `at` and `reason`                                                                 |
-| `runners_up`, `runners_wanted`                 | Totals over the listed pools, kept when rows are left out; 0 while `restart_due` is set                                                                     |
-| `repositories`                                 | Each repository (`owner/name` in lower case), `has_token` and its pools                                                                                     |
-| `organizations`                                | Each organisation login in lower case, `has_token` and its pools                                                                                            |
-| `pools`                                        | `name`, `repository`, `state`, `reason`, `has_token`, `runners_up`, `slots`, `runners`, `diagnostics`                                                       |
-| `pools[].organization`, `pools[].runner_group` | Present only for an organisation pool, which has no `repository` field                                                                                      |
-| `pools[].runners`                              | `slot`, `state`, `workload`, `workload_kind`, `reason`, `since`                                                                                             |
-| `pools[].diagnostics`                          | `limit`, `written`, `in_sink`, `containers`, `findings`, `manual_recovery`                                                                                  |
-| `leftovers`                                    | What a stop could not remove (`kind` `container`), and on axmc each counted job VM of an unconfigured pool (`kind` `vm_unconfigured_pool`), with its `name` |
-| `images`                                       | Each image the agent tracks (the runner image, and on axmc the golden macOS VM): `name`, `lines`, `warnings`                                                |
-| `omitted`                                      | How many `runners`, `problems`, `pools`, `repositories`, `organizations`, `leftovers` and `images` it left out                                              |
+| Field                                                    | Holds                                                                                                                                                       |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent`                                                  | `version`, `state`, `reason` (`code`, `message`), `since`, `build`, `restart_due`, `update`                                                                 |
+| `agent.update`                                           | While a drain for an update runs: `version`, `waiting`, `deadline`, `pid`                                                                                   |
+| `agent.build`                                            | `started`, `outcome` (`building`, `ready`, `failed`, `cancelled`), `finished`, `message`                                                                    |
+| `configuration`                                          | `path`, `problems` (at most 100), `status`, `in_use`, `migration` and `last_apply`                                                                          |
+| `configuration.last_apply`                               | Absent until an edit applies; else `revision`, `at`, `outcome` (`applying`, `applied`, `abandoned`, `failed`) and `reason`                                  |
+| `configuration.status`                                   | What the latest read of `config.toml` found: `valid`, `invalid`, `missing` or `unreadable`                                                                  |
+| `configuration.in_use`                                   | Absent when none is in use; else `source` (`file`, `last_valid` or `json`) and `read_at`                                                                    |
+| `configuration.migration`                                | Absent when none applies; else `state` (`migrated`, `failed`, `pending`), `at` and `reason`                                                                 |
+| `runners_up`, `runners_wanted`                           | Totals over the listed pools, kept when rows are left out; 0 while `restart_due` is set                                                                     |
+| `repositories`                                           | Each repository (`owner/name` in lower case), `has_token` and its pools                                                                                     |
+| `organizations`                                          | Each organisation login in lower case, `has_token` and its pools                                                                                            |
+| `pools`                                                  | `name`, `repository`, `state`, `reason`, `has_token`, `runners_up`, `slots`, `runners`, `diagnostics`                                                       |
+| `pools[].organization`, `pools[].runner_group`           | Present only for an organisation pool, which has no `repository` field                                                                                      |
+| `pools[].runners`                                        | `slot`, `state`, `workload`, `workload_kind`, `reason`, `since`                                                                                             |
+| `pools[].diagnostics`                                    | `limit`, `written`, `in_sink`, `containers`, `findings`, `manual_recovery`                                                                                  |
+| `pools[].on_demand`                                      | On-demand pools only: `name`, `state`, `status`, `refused_host`, `reason`, `store_error_kind`, `store_error_code`, `cleanup_incomplete`, `registrations`    |
+| `pools[].on_demand.name`                                 | The configured scale-set name, not the logical pool name                                                                                                    |
+| `pools[].on_demand.state`                                | `listening`, `another_listener`, `rejected`, `store_error`, `backing_off` or `stopped`                                                                      |
+| `pools[].on_demand.status`, `refused_host`, `reason`     | Non-secret HTTP status, refused host or explanation where applicable; label mismatch has a reason, not a fabricated status                                  |
+| `pools[].on_demand.store_error_kind`, `store_error_code` | The store's `needs_user`, `access_refused` or `other` kind and platform code where supplied                                                                 |
+| `pools[].on_demand.cleanup_incomplete`                   | Boolean: some session or registration cleanup has not been confirmed; a stopped runtime does not clear it                                                   |
+| `pools[].on_demand.registrations[]`                      | Exact pending non-secret registration identity: `slot`, `runner_id` (null if unknown), `name`; no session credential or URL                                 |
+| `leftovers`                                              | What a stop could not remove (`kind` `container`), and on axmc each counted job VM of an unconfigured pool (`kind` `vm_unconfigured_pool`), with its `name` |
+| `images`                                                 | Each image the agent tracks (the runner image, and on axmc the golden macOS VM): `name`, `lines`, `warnings`                                                |
+| `omitted`                                                | How many `runners`, `problems`, `pools`, `repositories`, `organizations`, `leftovers` and `images` it left out                                              |
 
 When the runtime core fails, the agent starts it again after 10, 30 and 60 s for the
 first, second and third failure within 10 minutes, and stops for `restart_limit` at the

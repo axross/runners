@@ -13,13 +13,12 @@ Select the provider under [the post-push review gate](./independent-review.md#th
 The Amp route follows
 [Loop Engineering's review workflow](../../.claude/skills/loop-engineering/references/review-workflow.md)
 with this project's choices. Each round runs in a new Amp thread that the run
-starts and owns; no thread is reused across rounds, and the child is not a
-handoff of the authoring thread.
+starts and owns.
 
-1. Start the child with a neutral assignment that names the repository, the
-   pull request, the reviewed head commit, [`REVIEW.md`](../../REVIEW.md), and
-   the pull request body's acceptance criteria. Beyond what Loop Engineering's
-   review workflow excludes, carry none of the author's claimed verdicts. Tell
+1. Start the child with the neutral assignment that
+   [Loop Engineering's review workflow](../../.claude/skills/loop-engineering/references/review-workflow.md#post-push-review-route)
+   describes. Beyond what that workflow excludes, carry none of the author's
+   claimed verdicts. Tell
    the child to read the actual change and surrounding code, not to edit, push,
    or delegate, to post its review itself, and to report the review's URL, the
    reviewed commit, which of those limits its host enforced, and any
@@ -46,11 +45,11 @@ not correlate are failures of the selected route, which block the review gate as
 once the child has settled or been stopped, archive that round's child too when
 the plan-gate archive confirmation allows it.
 
-A child left unarchived does not invalidate a verified review. When the
-maintainer declined the plan-gate archive confirmation, the archive fails, or a
+When the maintainer declined the plan-gate archive confirmation, the archive fails, or a
 failed round's child is still working when the run stops, give the maintainer
 the thread's URL, the reason it remains, and the steps: open it on ampcode.com
 and choose **Archive** in its More Actions menu, or run `amp threads archive`
-with its thread ID. Report the remaining thread. On
-resume, check what each recorded child posted and whether it is archived before
-starting another child or counting another round.
+with its thread ID. Loop Engineering's
+[Review Session and Thread Cleanup](../../.claude/skills/loop-engineering/references/review-workflow.md#review-session-and-thread-cleanup)
+states what a child left unarchived does to a verified review, what to report
+about the remaining thread, and what to check on resume.

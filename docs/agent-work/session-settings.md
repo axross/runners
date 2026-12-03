@@ -8,16 +8,19 @@ description: Choose operator-specific session settings and distinguish them from
 
 ## Telemetry Tagging
 
-[`.claude/settings.json`](../../.claude/settings.json) carries an `env` block
-setting two OpenTelemetry variables, so this project's usage separates from every
-other repository sharing an account or a cloud environment.
+[`.claude/settings.example.json`](../../.claude/settings.example.json) carries an
+`env` block setting two OpenTelemetry variables, so this project's usage
+separates from every other repository sharing an account or a cloud environment.
 `OTEL_RESOURCE_ATTRIBUTES` stamps `repository=runners` onto the resource Claude
 Code exports; `OTEL_METRICS_INCLUDE_ENTRYPOINT` adds the session's launch surface
 to metric datapoints. They are two mechanisms rather than one: the resource
 describes what is emitting, and the datapoint attribute describes one emission.
 The block configures nothing else, no endpoint, no credential, and no
 `CLAUDE_CODE_ENABLE_TELEMETRY`, so a contributor who has never set telemetry up
-sees no behavior change from it.
+sees no behavior change from it. The block takes effect only where the checkout
+holds the copy that Claude Code reads;
+[The Settings File](./session-setup.md#the-settings-file) says where that is and
+how to make it.
 
 Verifying a change to that block is the catch: Claude Code does not pass `OTEL_*`
 variables to the subprocesses it spawns, so `echo $OTEL_RESOURCE_ATTRIBUTES`
@@ -46,6 +49,5 @@ to the environment.
 
 Neither variable belongs in a committed settings file: a cost-saving behavior one
 contributor wants is not something to impose on another, which is also why
-neither is added to [`.claude/settings.json`](../../.claude/settings.json) or
-[`.claude/settings.local-example.json`](../../.claude/settings.local-example.json)
+neither is added to [`.claude/settings.example.json`](../../.claude/settings.example.json)
 here.
