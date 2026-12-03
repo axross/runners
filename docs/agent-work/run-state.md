@@ -11,10 +11,10 @@ description: Publish recoverable state without altering the approved plan and id
 A run with a tracking issue MUST save recoverable state as append-only status
 comments on that issue. The issue body stays the canonical plan; keeping state
 in comments avoids changing its approval identity. A delivery pull request
-already links that issue through its closing keyword, or, for a part of a split
-change that is not the last, refers to it as
+already links that issue through its closing keyword or, for a part of a split
+change before its last, through the plain reference
 [the split-change rules](./change-delivery.md#a-change-delivered-in-several-pull-requests)
-say, so a fresh executor can find the state from either target.
+give it, so a fresh executor can find the state from either target.
 
 For review-only recovery without a tracking issue, the run MUST instead append
 dated entries under a separate **Run state** heading in the existing pull
