@@ -290,7 +290,8 @@ in three jobs of [`release.yaml`](../../.github/workflows/release.yaml):
   owns how the `tauri-cli` archive is pinned and checked.
   Its `timeout-minutes` is 15: twice the whole time of the merge checks'
   `update-feed` job, which runs the same checkout, toolchain, `cargo-deny` and
-  script and took 5 to 7 minutes in the runs measured, rounded up to 5 minutes.
+  script; its longest run measured took 6 min 59 s (run 46947392252), and twice that
+  is rounded up to 5 minutes.
 - **`sign-update`** signs the build's MSI under the `release` Environment with its
   scripts, each marked `# sign-update: <name>`.
   [The extension contracts](./release-extensions.md#w4s-feed-pull-request-and-m4s-archive)

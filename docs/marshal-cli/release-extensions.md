@@ -43,8 +43,10 @@ two versions differ.
 
 W1's installer pull request MUST merge before M2's disk-image pull request.
 M2's disk-image and W4's feed pull requests could merge in either order, and
-whichever of them merges second adds its signing job to the other's rules. W4's
-merged first, so M2 adds its job to the rules W4 extended. The file names
+whichever of them merges second adds its signing job to the other's rules. W4's feed
+pull request merged first, so M2 adds its job to the rules W4 extended. The order is a
+risk: M2 must be rebased onto the rules W4 extended, and a rebase that drops one
+silently weakens the check. The file names
 keep the `marshal-<version>-<target><suffix>` pattern; the version distinguishes a
 command-line release from an app release. Each stage's release set is:
 
@@ -232,8 +234,8 @@ W4's feed pull request added `update-tool` on `ubuntu-latest`, with
 `persist-credentials: false`. It runs W4's tool script, also run by the merge
 checks, and uploads the built `tauri-cli` and feed checker with their SHA-256
 outputs. Its timeout is 15 minutes: twice the whole time of the merge checks'
-`update-feed` job, which runs the same steps and took 5 to 7 minutes in the runs
-measured, rounded up to a whole five minutes. A release run's own time replaces the
+`update-feed` job, which runs the same steps and whose longest run measured took
+6 min 59 s (run 46947392252), rounded up to a whole five minutes. A release run's own time replaces the
 figure when one has been measured.
 
 It added `sign-update`, which runs on `ubuntu-latest`, with `environment: release`,
@@ -286,10 +288,11 @@ rule and that `release.yaml` runs only on a dispatch. It reads the commands a
 signing script runs, a trap's body included, but not what its commands are told to
 do, so these can still run code it does not see:
 
-- the programs of `awk` and `sed`, and the operands of a `[[ ]]` test, of which it
+- the program of `awk`, and the operands of a `[[ ]]` test, of which it
   reads only the command substitutions;
 - an option or variable name built at run time, such as `find "$option"`,
-  `read -r "$name"` or `printf -v "$name"`;
+  `read -r "$name"` or `printf -v "$name"`, and an option spelled with an escape
+  inside `$'...'`, such as `find . $'\x2dexec'`;
 - an assignment through `${PATH:=...}`, and any environment variable other than
   `PATH`, `BASH_ENV`, `ENV`, `SYSTEM_BIN` and `SYSTEM_SBIN`;
 - in `assemble-signed`, `eval`, a sourced file, an indirect variable name, and
