@@ -84,8 +84,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''
     runs-on: ubuntu-latest
     # twice the whole time of the merge checks' update-feed job, which runs the
-    # same checkout, toolchain, cargo-deny and build: it took 5 to 7 minutes in the
-    # runs measured, so 15.
+    # same checkout, toolchain, cargo-deny and build: its longest run measured took
+    # 6 min 59 s (run 46947392252), so 15.
     timeout-minutes: 15
     permissions:
       contents: read

@@ -326,7 +326,8 @@ jobs:
     name: Update Feed Round Trip
     needs: release-build
     runs-on: ubuntu-latest
-    # twice the longest whole-job time measured, 6 min 53 s, rounded up to 5 minutes.
+    # twice the longest whole-job time measured, 6 min 59 s in run 46947392252,
+    # rounded up to 5 minutes.
     timeout-minutes: 15
     permissions:
       contents: read
@@ -404,7 +405,7 @@ jobs:
     needs: update-feed
     if: needs.update-feed.outputs.run == 'true'
     runs-on: windows-latest
-    # twice the longest whole-job time measured, 4 min 10 s in run 46782869357,
+    # twice the longest whole-job time measured, 4 min 27 s in run 46772391574,
     # rounded up to 5 minutes.
     timeout-minutes: 10
     permissions:
