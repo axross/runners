@@ -222,8 +222,8 @@ jobs:
 
   # the hashes are handed over as job outputs, apart from the artifact, so a file
   # that changed between the build and here fails the check. assemble-release.sh
-  # compares them and writes SHA256SUMS, as release.yaml's assemble-signed job
-  # does for the signed set.
+  # compares them and writes SHA256SUMS in its unsigned mode, as release.yaml's
+  # assemble-signed job does in its signed mode for the signed set.
   assemble:
     name: Assemble The Release Files
     needs: build
@@ -246,7 +246,7 @@ jobs:
           VERSION: ${{ inputs.version }}
           WINDOWS_SHA256: ${{ needs.build.outputs.windows_x64_sha256 }}
           WINDOWS_MSI_SHA256: ${{ needs.build.outputs.windows_x64_msi_sha256 }}
-        run: bash .github/scripts/assemble-release.sh "$VERSION" dist "$WINDOWS_SHA256" "$WINDOWS_MSI_SHA256"
+        run: bash .github/scripts/assemble-release.sh unsigned "$VERSION" dist "$WINDOWS_SHA256" "$WINDOWS_MSI_SHA256"
       # dist holds exactly the two files and SHA256SUMS, which the script checked.
       - name: Upload The Release Files
         uses: actions/upload-artifact@v7
