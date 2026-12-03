@@ -195,7 +195,7 @@ signature rules the plugin applies, and builds `marshal-feed-check`, which the r
 run is to use on the feed it writes before anything is published:
 
 ```text
-marshal-feed-check [--public-key <file>] <latest.json> <version> <SHA256SUMS> <platform>=<file>...
+marshal-feed-check [--public-key <file>] <latest.json> <version> <SHA256SUMS> <platform>=<file>... [--recorded <file>=<sha256>]...
 ```
 
 It checks the feed's version, that it has exactly the given platforms, each entry's
@@ -204,7 +204,20 @@ signature, and lists every problem. Without `--public-key` it checks against the
 release-verification public key embedded when it is built, which is separate from the
 key in `tauri.conf.json`; [Security](../security/app-trust.md#updates-come-only-from-the-signed-feed)
 owns that rule. `--public-key` selects a throwaway key for the merge checks' round
-trip. Its tests use throwaway keys in `app/crates/feed/tests/fixtures/`.
+trip, and stays the first argument when it is given. Its tests use throwaway keys in
+`app/crates/feed/tests/fixtures/`.
+
+`SHA256SUMS` is the build's, and cannot list a file that a job after the build made,
+such as the Mac's update archive, which `sign-macos` packs. `--recorded <file>=<sha256>`
+hands over that file's hash instead, taken from the job's output and not from an
+artifact. The option may be repeated and may stand anywhere after `--public-key`. A
+file it names is not looked up in `SHA256SUMS`, and is checked against the hash it
+carries. The check refuses:
+
+- an entry that is not a file name and 64 lower-case hexadecimal digits;
+- a name given twice;
+- a name that `SHA256SUMS` lists too, so that no file has two recorded hashes;
+- an entry that names none of the `<platform>=<file>` arguments.
 
 **Where the feed stands.** The release run signs the build's MSI, writes `latest.json`,
 checks it with the feed check against the committed release-verification key, and
