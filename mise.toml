@@ -415,7 +415,7 @@ description = "Check the CPU smoke test's removal check against a stand-in docke
 run = "pwsh -NoProfile -File images/actions-runner/tests/test-cpu-smoke-removal.ps1"
 
 [tasks."test:assemble-release"]
-description = "Check the script that writes SHA256SUMS in its unsigned and signed modes, for the app executable and MSI and, signed, latest.json, and refuses another file set, another number of hashes or a changed file"
+description = "Check the script that writes SHA256SUMS in its unsigned and signed modes, for the app executable and MSI and, signed, the Mac disk image and latest.json, and refuses another file set, another number of hashes or a changed file"
 run = "bash .github/scripts/tests/test-assemble-release.sh"
 
 [tasks."test:sign-update"]
@@ -427,23 +427,23 @@ description = "Check the update tools' scripts: the committed tauri-cli checksum
 run = "bash .github/scripts/tests/test-update-tools.sh"
 
 [tasks."check:release-shape"]
-description = "Check that the release workflows keep the shape the release record describes: only sign-update in the release Environment and only its sign step reading a secret, what sign-update, update-tool and assemble-signed may hold and run, and each job's place in the chain"
+description = "Check that the release workflows keep the shape the release record describes: sign-update and sign-macos as the two jobs in the release Environment, each reading only its own secrets, what sign-update, sign-macos, verify-macos, update-tool and assemble-signed may hold and run, and each job's place in the chain"
 run = "node .github/scripts/check-release-shape.mjs"
 
 [tasks."test:release-shape"]
 description = "Run the release shape check against altered copies of the workflows, one change at a time, and expect each to fail with its own message"
 run = "bash .github/scripts/tests/test-release-shape.sh"
 
-[tasks."test:staged-sign-macos"]
-description = "Run the staged Mac app signing steps in .github/staged/release-macos-app.yaml against recording stand-ins of the macOS signing tools: every refusal, the flags, hdiutil's retries, the clean-up, verify-macos's hash step, that no workflow names the file, and that its disk image arguments and tools match the app job's"
-run = "bash .github/scripts/tests/test-staged-sign-macos.sh"
+[tasks."test:sign-macos"]
+description = "Run release.yaml's sign-macos steps against recording stand-ins of the macOS signing tools: every refusal, the flags, hdiutil's retries, the clean-up, verify-macos's hash step, and that the jobs' disk image arguments and tools match the app job's"
+run = "bash .github/scripts/tests/test-sign-macos.sh"
 
-[tasks."test:staged-signed-dmg"]
-description = "Run the staged verify-macos disk image check against stand-ins and produce each of its refusals"
+[tasks."test:signed-dmg"]
+description = "Run release.yaml's verify-macos disk image check against stand-ins and produce each of its refusals"
 run = "bash .github/scripts/tests/test-signed-dmg-refusals.sh"
 
 [tasks.check]
-description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin, Claude SessionStart and check-before-stop hook tests, release script tests, the update signing and feed tests, release shape check and its test, assemble test, head-reader tests, the staged Mac app signing and disk image tests, installer version, WiX fetch and CPU smoke removal tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
+description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin, Claude SessionStart and check-before-stop hook tests, release script tests, the update signing and feed tests, release shape check and its test, assemble test, head-reader tests, the Mac app signing and disk image tests, installer version, WiX fetch and CPU smoke removal tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
 depends = [
   "format:check",
   "lint",
@@ -460,8 +460,8 @@ depends = [
   "test:read-head",
   "check:release-shape",
   "test:release-shape",
-  "test:staged-sign-macos",
-  "test:staged-signed-dmg",
+  "test:sign-macos",
+  "test:signed-dmg",
   "test:installer-version",
   "test:fetch-wix",
   "test:cpu-smoke-removal",

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# checks the signed macOS disk image that the staged sign-macos job produces,
+# checks the signed macOS disk image that release.yaml's sign-macos job produces,
 # against the unsigned app archive the app job made, on a runner that holds no
-# signing identity. the staged verify-macos job in
-# .github/staged/release-macos-app.yaml runs it, after it has checked the archive
+# signing identity. release.yaml's verify-macos job runs it, after it has checked the archive
 # against app_sha256 and the disk image against sign-macos's hash; it first runs
 # for real at the first release, because a dry run cannot sign.
 # test-signed-dmg-refusals.sh runs it against stand-ins and produces each refusal.
