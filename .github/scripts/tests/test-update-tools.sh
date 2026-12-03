@@ -186,7 +186,8 @@ scope_case() {
 }
 scope_case pull_request app/crates/feed/release-public-key.txt true
 scope_case pull_request .github/workflows/release.yaml true
-# the old staging directory is gone, and a path under it covers nothing.
+# the feed's jobs left the staging directory; what M2's staged Mac jobs keep there covers
+# nothing of the feed.
 scope_case pull_request .github/staged/anything false
 scope_case pull_request .github/scripts/write-update-feed.sh true
 scope_case pull_request app/tauri-cli.crate.sha256 true
