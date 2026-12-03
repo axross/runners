@@ -1,15 +1,35 @@
 #!/usr/bin/env bash
 # runs check-release-shape.mjs against copies of the workflows, first unchanged
-# (it must pass) and then with one change at a time (each must fail, and name the
-# cause). every change is one the release record forbids: an Environment on any
-# job or step, in a `.yml` workflow, or in a workflow a pull request calls; a
-# signing secret read in any workflow; release.yaml triggered by anything but a
-# dispatch; a job without its guard, its runner, its permissions or its place in
-# the chain; a step condition that could skip assemble-signed's check; a write to
-# SHA256SUMS in the build's assemble job; PATH, BASH_ENV or ENV set in
-# release.yaml; and a way past a failed job, whatever the case of its status
-# function. a change the test cannot find in the files fails the test, so it
-# cannot go stale and pass.
+# (it must pass) and then with one change at a time (each must fail, and name
+# the cause). every change is one the release record forbids, and each rule has
+# a case whose expected message only that rule writes, so a case cannot pass
+# because another rule fired: an Environment on any job or step but
+# sign-update, in a `.yml` workflow, or in a workflow a pull request calls; a
+# signing secret read anywhere but sign-update's sign step, any secret read in
+# the release workflows outside sign-update, in sign-update outside its sign
+# step, or in the sign step outside its two env entries; release.yaml triggered
+# by anything but a dispatch; a job without its guard, its runner, its
+# permissions, its timeout or its place in the chain; in sign-update, a
+# checkout, another action, an action not on a major tag or with another input,
+# a package manager, a fetcher, an interpreter, a tool called by name or at a
+# path the job does not use, a `shell:`, an unmarked script or a `${{ }}` in
+# one, a reference to the repository's files or to GITHUB_PATH, GITHUB_ENV or
+# GITHUB_OUTPUT, an assignment to PATH, BASH_ENV or ENV, SYSTEM_BIN without its
+# line, with another default or assigned, a signer run another way, and a
+# user namespace step that is missing, repeated, not before the sign step,
+# unguarded, another command or another text; in update-tool, a checkout that
+# keeps credentials, a cache, no mise action, a `shell:` or a timeout beyond
+# its bound; a feed checked against another key, without the checker's hashing
+# block exactly once, as written, or with its run before it or not exactly
+# once, with the word check, FEED_CHECK_SHA256, update-tools or
+# marshal-feed-check on any other line (quoted or in a comment too), against a
+# SHA-256 from another update-tool output, or without unsigned/SHA256SUMS; an
+# assemble step that does not name its mode; an attest subject list that is not
+# the three non-sum files; a step condition that could skip a check; a write to
+# SHA256SUMS in the build's assemble job; PATH, BASH_ENV, ENV, SYSTEM_BIN or
+# SYSTEM_SBIN set in release.yaml; and a way past a failed job, whatever the
+# case of its status function. a change the test cannot find in the files fails
+# the test, so it cannot go stale and pass.
 # shellcheck disable=SC2016 # the texts the changes find and replace are literal, not expansions.
 set -euo pipefail
 
@@ -100,13 +120,40 @@ expect_fail() {
   fi
 }
 
-# expect_fail_new_file <name> <text the output must hold> <file under the root> <content>: adds a file the
-# unchanged workflows do not have.
+# expect_fail_new_file <name> <text the output must hold> <file under the root> <content> [<file> <text> <replacement>]...:
+# adds a file the unchanged workflows do not have, and then makes the changes, if any.
 expect_fail_new_file() {
+  local name="$1" want="$2" root output status=0 new="$3" content="$4"
+  shift 4
+  root="${work}/case-${name//[^a-zA-Z0-9]/-}"
+  cp -r "$pristine" "$root"
+  printf '%s' "$content" >"${root}/${new}"
+  while [[ $# -gt 0 ]]; do
+    alter "${root}/$1" "$2" "$3" || {
+      echo "FAIL ${name}: the change could not be made" >&2
+      failures=$((failures + 1))
+      return
+    }
+    shift 3
+  done
+  output="$(node "$check" "$root" 2>&1)" || status=$?
+  if [[ $status -ne 1 ]]; then
+    echo "FAIL ${name}: exit ${status}, expected 1: ${output}" >&2
+    failures=$((failures + 1))
+  elif [[ "$output" != *"$want"* ]]; then
+    echo "FAIL ${name}: the output does not hold '${want}': ${output}" >&2
+    failures=$((failures + 1))
+  else
+    echo "ok   ${name}"
+  fi
+}
+
+# expect_fail_without <name> <text the output must hold> <file under the root>: removes a file.
+expect_fail_without() {
   local name="$1" want="$2" root output status=0
   root="${work}/case-${name//[^a-zA-Z0-9]/-}"
   cp -r "$pristine" "$root"
-  printf '%s' "$4" >"${root}/$3"
+  rm -- "${root}/$3"
   output="$(node "$check" "$root" 2>&1)" || status=$?
   if [[ $status -ne 1 ]]; then
     echo "FAIL ${name}: exit ${status}, expected 1: ${output}" >&2
@@ -128,16 +175,38 @@ expect_pass "the unchanged workflows"
 # the lines the changes below are made at.
 guard="    if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''"
 assemble_header=$'  assemble-signed:\n    name: Assemble The Signed Release Files\n'
-assemble_needs=$'    needs: [plan, build]\n'"$guard"
+assemble_needs=$'    needs: [plan, build, update-tool, sign-update]\n'"$guard"
 assemble_runner=$'    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions:\n      contents: read\n    outputs:\n      artifact: marshal-release-signed'
-assemble_check=$'      - name: Check The Hashes And Write SHA256SUMS\n        env:\n          VERSION: ${{ needs.plan.outputs.version }}\n        run: |'
+assemble_check=$'      - name: Check The Hashes, Write The Feed And Check It, And Write SHA256SUMS\n        env:\n          VERSION: ${{ needs.plan.outputs.version }}'
+sign_header=$'  sign-update:\n    name: Sign The Update\n'
+sign_needs=$'    needs: [plan, build, update-tool]\n'"$guard"
+sign_runner=$'    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    environment: release\n    permissions:\n      contents: read\n'
+sign_key=$'          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_FEED_SIGNING_KEY }}\n'
+check_marker=$'          # sign-update: check\n'
+sign_marker=$'          # sign-update: sign\n'
+tool_header=$'  update-tool:\n    name: Build The Update Tools\n'
+tool_needs="${tool_header}"$'    needs: plan\n'"$guard"
+tool_runs_on=$'    runs-on: ubuntu-latest\n    # twice the whole time'
+tool_limits=$'    timeout-minutes: 15\n    permissions:\n      contents: read\n    outputs:\n      tauri_cli_sha256'
 attest_header=$'  attest:\n    name: Attest The Build Provenance\n'
 attest_download=$'      - name: Download The Release Files\n        uses: actions/download-artifact@v8\n        with:\n          name: marshal-release-signed\n          path: release-files\n      # the same check'
 release_download=$'      - name: Download The Release Files\n        uses: actions/download-artifact@v8\n        with:\n          name: marshal-release-signed\n          path: release-files\n      - name: Release'
+# the user namespace step, whole, and the lines of it the cases change.
+userns_step=$'      # unshare --map-root-user needs the user namespace limit AppArmor sets on\n      # Ubuntu 24.04 and later lifted. a runner without the limit never calls sudo.\n      - name: Lift The User Namespace Limit\n        run: |\n          # sign-update: userns\n          set -euo pipefail\n          : "${SYSTEM_BIN:=/usr/bin}"\n          knob=/proc/sys/kernel/apparmor_restrict_unprivileged_userns\n          if [[ -f "$knob" && "$(<"$knob")" != 0 ]]; then\n            "$SYSTEM_BIN/sudo" sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\n          fi\n'
+userns_guarded_sudo=$'          if [[ -f "$knob" && "$(<"$knob")" != 0 ]]; then\n            "$SYSTEM_BIN/sudo" sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\n          fi\n'
+userns_marker=$'          # sign-update: userns\n'
+# a download step that is not the signer's, to put between two steps.
+extra_download=$'      - name: Download Again\n        uses: actions/download-artifact@v8\n        with:\n          name: update-tools\n          path: ${{ runner.temp }}/update-tools\n'
+
+# the messages each secret rule ends with, which only that rule writes.
+signing_secret_rule="; only release.yaml's sign-update sign step may read a signing secret"
+release_secret_rule="; no job of the release workflows but sign-update may read a secret"
+signing_job_secret_rule="; sign-update may read a secret only in its sign step"
+sign_step_secret_rule="; the sign step may read a secret only in its two env entries"
 
 echo "-- the Environment --"
-# no job declares one until the next signing job.
-for job in plan build assemble-signed attest release; do
+# only sign-update declares one.
+for job in plan build update-tool assemble-signed attest release; do
   expect_fail "an Environment on ${job}" "job ${job} declares an environment" \
     "$release" $'\n  '"${job}"$':\n    name: ' $'\n  '"${job}"$':\n    environment: release\n    name: '
 done
@@ -147,34 +216,81 @@ expect_fail "an Environment on the build leg" "release-build.yaml: job build dec
   "$release_build" $'  build:\n    name: Build windows-x64\n' $'  build:\n    name: Build windows-x64\n    environment: release\n'
 expect_fail "an Environment in merge-checks.yaml" "merge-checks.yaml: job sneaky declares an environment" \
   "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    environment: release\n    steps:\n      - run: echo hi\n'
-expect_fail "an Environment in a step" "a step of job assemble-signed declares an environment" \
-  "$release" $'      - name: Download The Build\'s Release Files\n' $'      - name: Download The Build\'s Release Files\n        environment: release\n'
+expect_fail "an Environment in a step of sign-update" "a step of job sign-update declares an environment" \
+  "$release" $'      - name: Download The Build\'s Release Files\n        uses: actions/download-artifact@v8\n        with:\n          name: ${{ needs.build.outputs.artifact }}\n          path: unsigned\n      - name: Download The Update Tools' $'      - name: Download The Build\'s Release Files\n        environment: release\n        uses: actions/download-artifact@v8\n        with:\n          name: ${{ needs.build.outputs.artifact }}\n          path: unsigned\n      - name: Download The Update Tools'
+expect_fail "an Environment in a step of another job" "a step of job update-tool declares an environment" \
+  "$release" $'      - name: Build The Update Tools\n' $'      - name: Build The Update Tools\n        environment: release\n'
+expect_fail "sign-update in another Environment" "job sign-update declares an environment; only release.yaml's sign-update may, and only \`release\`" \
+  "$release" "$sign_runner" $'    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    environment: production\n    permissions:\n      contents: read\n'
+expect_fail "sign-update without the Environment" "release.yaml sign-update must declare \`environment: release\`" \
+  "$release" "$sign_runner" $'    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    permissions:\n      contents: read\n'
 expect_fail_new_file "an Environment in a .yml workflow" "extra.yml: job sneaky declares an environment" \
   .github/workflows/extra.yml $'name: Extra\non:\n  workflow_dispatch:\njobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    environment: release\n    steps:\n      - run: echo hi\n'
+expect_fail_new_file "a pull request workflow that calls a local workflow with an Environment" "a workflow that declares an environment" \
+  .github/workflows/envcall.yaml $'name: Env Call\non:\n  workflow_call:\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    environment: release\n    steps:\n      - run: echo hi\n' \
+  "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    uses: ./.github/workflows/envcall.yaml\n'
 expect_fail "a pull request workflow that calls a workflow it cannot be checked against" "which this check cannot follow" \
   "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    uses: someone/else/.github/workflows/sign.yaml@main\n'
 expect_fail "release.yaml triggered by pull requests" "release.yaml is triggered by" \
   "$release" $'on:\n  workflow_dispatch:\n' $'on:\n  workflow_dispatch:\n  pull_request:\n'
 
-echo "-- the signing secrets --"
-expect_fail "a signing secret in attest" "no job may read a signing secret" \
+echo "-- the signing secrets, by name --"
+# a signing secret is read only by sign-update's sign step, in any workflow.
+expect_fail "a signing secret in attest" "reads \${{ secrets.APPLE_P12_PASSWORD }}${signing_secret_rule}" \
   "$release" "$attest_header" "$attest_header"$'    env:\n      PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}\n'
-expect_fail "a signing secret in assemble-signed's step" "release.yaml: jobs.assemble-signed.steps[2].env.P8 reads" \
-  "$release" "$assemble_check" $'      - name: Check The Hashes And Write SHA256SUMS\n        env:\n          P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}\n          VERSION: ${{ needs.plan.outputs.version }}\n        run: |'
-expect_fail "a signing secret in the workflow's env" "release.yaml: env.P12 reads" \
+expect_fail "a signing secret in assemble-signed's step" "release.yaml: jobs.assemble-signed.steps[4].env.P8 reads \${{ secrets.APPLE_NOTARY_KEY_P8 }}${signing_secret_rule}" \
+  "$release" "$assemble_check" $'      - name: Check The Hashes, Write The Feed And Check It, And Write SHA256SUMS\n        env:\n          P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}\n          VERSION: ${{ needs.plan.outputs.version }}'
+expect_fail "a signing secret in the workflow's env" "release.yaml: env.P12 reads \${{ secrets.APPLE_INSTALLER_P12_BASE64 }}${signing_secret_rule}" \
   "$release" $'permissions:\n  contents: read\n' $'permissions:\n  contents: read\n\nenv:\n  P12: ${{ secrets.APPLE_INSTALLER_P12_BASE64 }}\n'
-expect_fail "a signing secret read by bracket" "no job may read a signing secret" \
+expect_fail "a signing secret read by bracket" "reads \${{ secrets['APPLE_P12_PASSWORD'] }}${signing_secret_rule}" \
   "$release" "$attest_header" "$attest_header"$'    env:\n      PASSWORD: ${{ secrets[\'APPLE_P12_PASSWORD\'] }}\n'
-expect_fail "every secret read through toJSON" "no job may read a signing secret" \
+expect_fail "every secret read through toJSON" "reads \${{ toJSON(secrets) }}${signing_secret_rule}" \
   "$release" "$attest_header" "$attest_header"$'    env:\n      ALL: ${{ toJSON(secrets) }}\n'
-expect_fail "secrets: inherit on the build job" "release.yaml: jobs.build.secrets passes every secret on" \
+expect_fail "secrets: inherit on the build job" "release.yaml: jobs.build.secrets passes every secret on${signing_secret_rule}" \
   "$release" $'    uses: ./.github/workflows/release-build.yaml\n' $'    uses: ./.github/workflows/release-build.yaml\n    secrets: inherit\n'
-expect_fail "a signing secret in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.PASSWORD reads" \
+expect_fail "a signing secret in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.PASSWORD reads \${{ secrets.APPLE_P12_PASSWORD }}${signing_secret_rule}" \
   "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    env:\n      PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}\n    steps:\n      - run: echo hi\n'
-expect_fail_new_file "every secret passed on in a .yml workflow" "extra.yml: jobs.sneaky.secrets passes every secret on" \
+# the update-feed secrets are signing secrets too.
+expect_fail "the update-feed key in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.KEY reads \${{ secrets.UPDATE_FEED_SIGNING_KEY }}${signing_secret_rule}" \
+  "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    env:\n      KEY: ${{ secrets.UPDATE_FEED_SIGNING_KEY }}\n    steps:\n      - run: echo hi\n'
+expect_fail "the update-feed password in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.PASSWORD reads \${{ secrets.UPDATE_FEED_SIGNING_KEY_PASSWORD }}${signing_secret_rule}" \
+  "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    env:\n      PASSWORD: ${{ secrets.UPDATE_FEED_SIGNING_KEY_PASSWORD }}\n    steps:\n      - run: echo hi\n'
+expect_fail_new_file "every secret passed on in a .yml workflow" "extra.yml: jobs.sneaky.secrets passes every secret on${signing_secret_rule}" \
   .github/workflows/extra.yml $'name: Extra\non:\n  workflow_dispatch:\njobs:\n  sneaky:\n    uses: ./.github/workflows/release-build.yaml\n    secrets: inherit\n'
-expect_fail "a signing secret in release-build.yaml" "release-build.yaml: jobs.assemble" \
+expect_fail "a signing secret in release-build.yaml" "release-build.yaml: jobs.assemble.env.PASSWORD reads \${{ secrets.APPLE_P12_PASSWORD }}${signing_secret_rule}" \
   "$release_build" $'  assemble:\n    name: Assemble The Release Files\n' $'  assemble:\n    name: Assemble The Release Files\n    env:\n      PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}\n'
+# another workflow keeps the name rule alone: a secret of another name passes.
+expect_pass_with "another workflow's own secret" \
+  "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    env:\n      TOKEN: ${{ secrets.OTHER_TOKEN }}\n    steps:\n      - run: echo hi\n'
+
+echo "-- any secret in the release workflows --"
+# a name the signing rule does not know, so that only the any-secret rule can fail.
+expect_fail "any secret in update-tool" "release.yaml: jobs.update-tool.env.TOKEN reads \${{ secrets.NPM_TOKEN }}${release_secret_rule}" \
+  "$release" "$tool_header" "$tool_header"$'    env:\n      TOKEN: ${{ secrets.NPM_TOKEN }}\n'
+expect_fail "any secret in release-build.yaml" "release-build.yaml: jobs.assemble.env.TOKEN reads \${{ secrets.NPM_TOKEN }}${release_secret_rule}" \
+  "$release_build" $'  assemble:\n    name: Assemble The Release Files\n' $'  assemble:\n    name: Assemble The Release Files\n    env:\n      TOKEN: ${{ secrets.NPM_TOKEN }}\n'
+expect_fail "any secret in the workflow's env" "release.yaml: env.TOKEN reads \${{ secrets.NPM_TOKEN }}${release_secret_rule}" \
+  "$release" $'permissions:\n  contents: read\n' $'permissions:\n  contents: read\n\nenv:\n  TOKEN: ${{ secrets.NPM_TOKEN }}\n'
+
+echo "-- sign-update's secrets --"
+expect_fail "a secret of another name in a step of sign-update that does not sign" "release.yaml: jobs.sign-update.steps[2].env.TOKEN reads \${{ secrets.NPM_TOKEN }}${signing_job_secret_rule}" \
+  "$release" $'          TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}\n' $'          TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}\n          TOKEN: ${{ secrets.NPM_TOKEN }}\n'
+expect_fail "the key in sign-update's check step" "release.yaml: jobs.sign-update.steps[2].env.KEY reads \${{ secrets.UPDATE_FEED_SIGNING_KEY }}${signing_job_secret_rule}" \
+  "$release" $'          TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}\n' $'          TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}\n          KEY: ${{ secrets.UPDATE_FEED_SIGNING_KEY }}\n'
+expect_fail "a secret in sign-update's job env" "release.yaml: jobs.sign-update.env.TOKEN reads \${{ secrets.NPM_TOKEN }}${signing_job_secret_rule}" \
+  "$release" "$sign_header" "$sign_header"$'    env:\n      TOKEN: ${{ secrets.NPM_TOKEN }}\n'
+expect_fail "another secret in the sign step's env" "release.yaml: jobs.sign-update.steps[4].env.TOKEN reads \${{ secrets.GITHUB_TOKEN }}${sign_step_secret_rule}" \
+  "$release" "$sign_key" "$sign_key"$'          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n'
+expect_fail "a secret expanded inside the sign step's run" "release.yaml: jobs.sign-update.steps[4].run reads" \
+  "$release" "$sign_marker" "$sign_marker"$'          echo "${{ secrets.NPM_TOKEN }}"\n'
+expect_fail "the sign step's own secret expanded inside its run" "${sign_step_secret_rule}" \
+  "$release" "$sign_marker" "$sign_marker"$'          echo "${{ secrets.UPDATE_FEED_SIGNING_KEY }}"\n'
+expect_fail "a secret in the sign step's condition" "release.yaml: jobs.sign-update.steps[4].if reads" \
+  "$release" $'      - name: Sign The Installer\n' $'      - name: Sign The Installer\n        if: ${{ secrets.NPM_TOKEN != \'\' }}\n'
+expect_fail "the key read from another secret" "the sign step must set TAURI_SIGNING_PRIVATE_KEY to" \
+  "$release" "$sign_key" $'          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.OTHER_KEY }}\n'
+expect_fail "the password read from another secret" "the sign step must set TAURI_SIGNING_PRIVATE_KEY_PASSWORD to" \
+  "$release" $'secrets.UPDATE_FEED_SIGNING_KEY_PASSWORD }}\n' $'secrets.OTHER_PASSWORD }}\n'
 
 echo "-- assemble-signed --"
 expect_fail "assemble-signed with an extra permission" "release.yaml assemble-signed must hold exactly" \
@@ -187,15 +303,117 @@ expect_fail "assemble-signed on a self-hosted runner" "release.yaml assemble-sig
   "$release" "$assemble_runner" $'    runs-on: [self-hosted, linux]\n    timeout-minutes: 10\n    permissions:\n      contents: read\n    outputs:\n      artifact: marshal-release-signed'
 expect_fail "assemble-signed with a checkout that keeps credentials" "release.yaml assemble-signed: a checkout does not set persist-credentials: false" \
   "$release" "$assemble_runner"$'\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n' "$assemble_runner"$'\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n'
-expect_fail "assemble-signed that does not call the script" "release.yaml assemble-signed does not call assemble-release.sh" \
-  "$release" 'bash .github/scripts/assemble-release.sh "$VERSION" dist "$windows_sha256"' 'bash .github/scripts/other.sh "$VERSION" dist "$windows_sha256"'
+expect_fail "assemble-signed that does not call the script" "release.yaml assemble-signed does not run .github/scripts/assemble-release.sh" \
+  "$release" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256"' 'bash .github/scripts/other.sh signed "$VERSION" dist "$windows_sha256"'
+expect_fail "assemble-signed that writes no feed" "does not write the feed with write-update-feed.sh" \
+  "$release" 'bash .github/scripts/write-update-feed.sh' 'bash .github/scripts/other-feed.sh'
+expect_fail "assemble-signed in unsigned mode" "does not run assemble-release.sh in signed mode" \
+  "$release" 'assemble-release.sh signed' 'assemble-release.sh unsigned'
+expect_fail "assemble-signed without a mode" "does not run assemble-release.sh in signed mode" \
+  "$release" 'assemble-release.sh signed "$VERSION"' 'assemble-release.sh "$VERSION"'
+expect_fail "assemble-signed that does not check the feed" "does not run the feed check on dist/latest.json" \
+  "$release" '"$check" dist/latest.json' 'echo dist/latest.json'
+expect_fail "assemble-signed with a commented-out feed check" "does not run the feed check on dist/latest.json" \
+  "$release" '"$check" dist/latest.json' '# "$check" dist/latest.json'
+feed_check='"$check" dist/latest.json "$VERSION" unsigned/SHA256SUMS "windows-x86_64=dist/${windows_msi}"'
+guarded_feed_check="${feed_check} || exit 1"
+expect_fail "assemble-signed without the feed check failure guard" "does not run the feed check on dist/latest.json" \
+  "$release" "$guarded_feed_check" "$feed_check"
+expect_fail "assemble-signed with a disabled feed check failure guard" "does not run the feed check on dist/latest.json" \
+  "$release" "$guarded_feed_check" "${feed_check} || exit 0"
+expect_fail "assemble-signed with a successful feed check fallback" "does not run the feed check on dist/latest.json" \
+  "$release" "$guarded_feed_check" "${feed_check} || true"
+expect_fail "assemble-signed that disables errexit before an unguarded feed check" "does not run the feed check on dist/latest.json" \
+  "$release" "$guarded_feed_check" $'set +e\n          '"$feed_check"
+expect_pass_with "assemble-signed with errexit disabled and the feed check failure guard" \
+  "$release" "$guarded_feed_check" $'set +e\n          '"$guarded_feed_check"
+expect_fail "assemble-signed that ignores a failed feed check" "does not run the feed check on dist/latest.json" \
+  "$release" '"windows-x86_64=dist/${windows_msi}"' '"windows-x86_64=dist/${windows_msi}" || true'
+expect_fail "assemble-signed that checks the feed against another key" "the release checks the feed against the committed key" \
+  "$release" '"$check" dist/latest.json' '"$check" --public-key other.pub dist/latest.json'
+expect_fail "assemble-signed that passes a key override in another step" "the release checks the feed against the committed key" \
+  "$release" "$assemble_check" $'      - name: Check The Hashes, Write The Feed And Check It, And Write SHA256SUMS\n        env:\n          KEY: --public-key\n          VERSION: ${{ needs.plan.outputs.version }}'
+check_line=$'          check="${RUNNER_TEMP}/update-tools/marshal-feed-check"\n'
+hash_line=$'          line="$(sha256sum "$check")"\n'
+chmod_line=$'          chmod 0755 "$check"\n'
+block="${check_line}${hash_line}"$'          if [[ "${line%% *}" != "$FEED_CHECK_SHA256" ]]; then\n            echo "error: marshal-feed-check has SHA-256 ${line%% *}, not the ${FEED_CHECK_SHA256} update-tool built" >&2\n            exit 1\n          fi\n'"${chmod_line}"
+block_problem="the hashing block is not exactly as the release record writes it"
+echo "-- the feed checker's hashing block --"
+expect_fail "assemble-signed that compares the feed check's SHA-256 with another value" "$block_problem" \
+  "$release" '!= "$FEED_CHECK_SHA256" ]]' '!= "$VERSION" ]]'
+expect_fail "assemble-signed that hashes another file" "$block_problem" \
+  "$release" 'sha256sum "$check")"' 'sha256sum -b "$check")"'
+expect_fail "assemble-signed that goes on after a feed check with another SHA-256" "$block_problem" \
+  "$release" 'update-tool built" >&2'$'\n            exit 1' 'update-tool built" >&2'$'\n            exit 0'
+expect_fail "assemble-signed with a line inside the block" "$block_problem" \
+  "$release" "$hash_line" "${hash_line}          line=x"$'\n'
+expect_fail "assemble-signed that makes the feed check executable before hashing it" "$block_problem" \
+  "$release" "$chmod_line" "" \
+  "$release" "$hash_line" "${chmod_line}${hash_line}"
+expect_fail "assemble-signed that sets check after hashing" "$block_problem" \
+  "$release" "${check_line}${hash_line}" "${hash_line}${check_line}"
+expect_fail "assemble-signed without the block" "$block_problem" \
+  "$release" "$block" ""
+expect_fail "assemble-signed with the block twice" "$block_problem" \
+  "$release" "$block" "${block}${block}"
+expect_fail "assemble-signed with the block broken up" "$block_problem" \
+  "$release" "$chmod_line" $'          true\n'"$chmod_line"
+
+echo "-- the feed check run --"
+expect_fail "assemble-signed that runs the feed check before the block" "runs the feed check before the hashing block" \
+  "$release" "$guarded_feed_check" "" \
+  "$release" "$block" "          ${guarded_feed_check}"$'\n'"${block}"
+expect_fail "assemble-signed that runs the feed check twice" "runs the feed check on dist/latest.json more than once" \
+  "$release" "$guarded_feed_check" "${guarded_feed_check}"$'\n          '"${guarded_feed_check}"
+expect_fail "assemble-signed that compares with another update-tool output" "FEED_CHECK_SHA256 is not \`\${{ needs.update-tool.outputs.feed_check_sha256 }}\`" \
+  "$release" 'FEED_CHECK_SHA256: ${{ needs.update-tool.outputs.feed_check_sha256 }}' 'FEED_CHECK_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}'
+expect_fail "assemble-signed without the comparing step's FEED_CHECK_SHA256 entry" "FEED_CHECK_SHA256 is not" \
+  "$release" $'          FEED_CHECK_SHA256: ${{ needs.update-tool.outputs.feed_check_sha256 }}\n' ""
+
+echo "-- the words the rest of the job does not hold --"
+# outside <command> <word>: the command after the block must fail naming the word.
+outside() {
+  expect_fail "assemble-signed with ${1} after the block" "has the word ${2} outside the hashing block and the feed check run" \
+    "$release" "$chmod_line" "${chmod_line}          ${1}"$'\n'
+}
+outside 'check=/tmp/evil' check
+outside 'getopts "a" check' check
+outside '"${RUNNER_TEMP}/x/marshal-feed-"check' check
+outside 'export FEED_CHECK_SHA256=x' FEED_CHECK_SHA256
+outside 'echo "FEED_CHECK_SHA256=x" >> "$GITHUB_ENV"' FEED_CHECK_SHA256
+outside 'chmod 0755 "${RUNNER_TEMP}"/update-tools/*' update-tools
+outside 'echo marshal-feed-check' marshal-feed-check
+outside 'echo "the check failed"' check
+outside 'echo "FEED_CHECK_SHA256 is unset"' FEED_CHECK_SHA256
+outside 'echo "update-tools"' update-tools
+outside 'echo "marshal-feed-check"' marshal-feed-check
+outside 'true # check' check
+outside 'true # FEED_CHECK_SHA256' FEED_CHECK_SHA256
+outside 'true # update-tools' update-tools
+outside 'true # marshal-feed-check' marshal-feed-check
+expect_pass_with "assemble-signed with a message that says checksum" \
+  "$release" "$chmod_line" "${chmod_line}"$'          echo "checksum ok"\n'
+expect_pass_with "assemble-signed with a message that says checked" \
+  "$release" "$chmod_line" "${chmod_line}"$'          echo "checked"\n'
+expect_pass_with "assemble-signed with a message that says line=1" \
+  "$release" "$chmod_line" "${chmod_line}"$'          echo "line=1"\n'
+expect_pass_with "assemble-signed with the later hash of the feed repeated" \
+  "$release" 'line="$(sha256sum dist/latest.json)"' $'line="$(sha256sum dist/latest.json)"\n          line="$(sha256sum dist/latest.json)"'
+expect_fail "assemble-signed that runs the feed check without unsigned/SHA256SUMS" "does not run the feed check with unsigned/SHA256SUMS among its arguments" \
+  "$release" '"$VERSION" unsigned/SHA256SUMS "windows-x86_64=dist/${windows_msi}" || exit 1' '"$VERSION" "windows-x86_64=dist/${windows_msi}" || exit 1'
 
 echo "-- release-build.yaml's assemble --"
 expect_fail "release-build's assemble with a checkout that keeps credentials" "release-build.yaml assemble: a checkout does not set persist-credentials: false" \
   "$release_build" $'    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n      - name: Download The Windows Files' $'    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n      - name: Download The Windows Files'
+expect_fail "a release-build.yaml without an assemble job" "release-build.yaml has no assemble job" \
+  "$release_build" $'  assemble:\n    name: Assemble The Release Files\n' $'  assemble-other:\n    name: Assemble The Release Files\n'
 expect_fail "a build whose assemble job does not call the script" "release-build.yaml assemble does not call assemble-release.sh" \
   "$release_build" 'bash .github/scripts/assemble-release.sh' 'bash .github/scripts/other.sh'
-assemble_call='bash .github/scripts/assemble-release.sh "$VERSION" dist "$WINDOWS_SHA256" "$WINDOWS_MSI_SHA256"'
+expect_fail "a build whose assemble job runs the script in signed mode" "release-build.yaml assemble does not run assemble-release.sh in unsigned mode" \
+  "$release_build" 'assemble-release.sh unsigned' 'assemble-release.sh signed'
+expect_fail "a build whose assemble job runs the script without a mode" "release-build.yaml assemble does not run assemble-release.sh in unsigned mode" \
+  "$release_build" 'assemble-release.sh unsigned "$VERSION"' 'assemble-release.sh "$VERSION"'
+assemble_call='bash .github/scripts/assemble-release.sh unsigned "$VERSION" dist "$WINDOWS_SHA256" "$WINDOWS_MSI_SHA256"'
 for writing in 'sha256sum dist/* > dist/SHA256SUMS' 'sha256sum dist/* >> dist/SHA256SUMS' 'sha256sum dist/* | tee dist/SHA256SUMS' 'cp sums.txt dist/SHA256SUMS' 'mv sums.txt "dist/SHA256SUMS"'; do
   expect_fail "release-build's assemble writing SHA256SUMS with ${writing}" "assemble-release.sh is the only writer" \
     "$release_build" "        run: ${assemble_call}" "        run: |"$'\n'"          ${assemble_call}"$'\n'"          ${writing}"
@@ -207,49 +425,83 @@ done
 
 echo "-- the chain and the guard --"
 expect_fail "assemble-signed without the guard" "release.yaml assemble-signed must carry" \
-  "$release" "$assemble_needs"$'\n' $'    needs: [plan, build]\n'
+  "$release" "$assemble_needs"$'\n' $'    needs: [plan, build, update-tool, sign-update]\n'
 expect_fail "assemble-signed with a weaker guard" "release.yaml assemble-signed must carry" \
-  "$release" "$assemble_needs" $'    needs: [plan, build]\n    if: github.ref == \'refs/heads/main\''
+  "$release" "$assemble_needs" $'    needs: [plan, build, update-tool, sign-update]\n    if: github.ref == \'refs/heads/main\''
 expect_fail "assemble-signed with a guard on another branch" "release.yaml assemble-signed must carry" \
-  "$release" "$assemble_needs" $'    needs: [plan, build]\n    if: github.ref == \'refs/heads/dev\' && needs.plan.outputs.version != \'\''
+  "$release" "$assemble_needs" $'    needs: [plan, build, update-tool, sign-update]\n    if: github.ref == \'refs/heads/dev\' && needs.plan.outputs.version != \'\''
 expect_fail "build without the guard" "release.yaml build must carry" \
-  "$release" $'    needs: plan\n'"$guard"$'\n' $'    needs: plan\n'
+  "$release" $'    needs: plan\n'"$guard"$'\n    uses:' $'    needs: plan\n    uses:'
+expect_fail "update-tool without the guard" "release.yaml update-tool must carry" \
+  "$release" "$tool_needs"$'\n' "${tool_header}"$'    needs: plan\n'
+expect_fail "sign-update without the guard" "release.yaml sign-update must carry" \
+  "$release" "$sign_needs"$'\n' $'    needs: [plan, build, update-tool]\n'
 expect_fail "attest without the guard" "release.yaml attest must carry" \
   "$release" $'    needs: [plan, assemble-signed]\n'"$guard"$'\n' $'    needs: [plan, assemble-signed]\n'
 expect_fail "attest with a weaker guard" "release.yaml attest must carry" \
   "$release" $'    needs: [plan, assemble-signed]\n'"$guard" $'    needs: [plan, assemble-signed]\n    if: github.ref == \'refs/heads/main\''
 expect_fail "release without the version in its guard" "release.yaml release must carry" \
   "$release" $'    needs: [plan, attest]\n'"$guard" $'    needs: [plan, attest]\n    if: github.ref == \'refs/heads/main\' && needs.plan.outputs.version != \'x\''
+expect_fail "update-tool without plan in needs" "release.yaml update-tool must need plan directly" \
+  "$release" "$tool_needs" "${tool_header}"$'    needs: []\n'"$guard"
+expect_fail "sign-update without plan in needs" "release.yaml sign-update must need plan directly" \
+  "$release" "$sign_needs" $'    needs: [build, update-tool]\n'"$guard"
+expect_fail "sign-update not after build" "release.yaml sign-update must need build directly" \
+  "$release" "$sign_needs" $'    needs: [plan, update-tool]\n'"$guard"
+expect_fail "sign-update not after update-tool" "release.yaml sign-update must need update-tool directly" \
+  "$release" "$sign_needs" $'    needs: [plan, build]\n'"$guard"
 expect_fail "assemble-signed without plan in needs" "release.yaml assemble-signed must need plan directly" \
-  "$release" "$assemble_needs" $'    needs: [build]\n'"$guard"
+  "$release" "$assemble_needs" $'    needs: [build, update-tool, sign-update]\n'"$guard"
 expect_fail "assemble-signed not after build" "release.yaml assemble-signed must need build directly" \
-  "$release" "$assemble_needs" $'    needs: [plan]\n'"$guard"
+  "$release" "$assemble_needs" $'    needs: [plan, update-tool, sign-update]\n'"$guard"
+expect_fail "assemble-signed not after update-tool" "release.yaml assemble-signed must need update-tool directly" \
+  "$release" "$assemble_needs" $'    needs: [plan, build, sign-update]\n'"$guard"
+expect_fail "assemble-signed not after sign-update" "release.yaml assemble-signed must need sign-update directly" \
+  "$release" "$assemble_needs" $'    needs: [plan, build, update-tool]\n'"$guard"
 expect_fail "attest not after assemble-signed" "release.yaml attest must need assemble-signed directly" \
   "$release" $'    needs: [plan, assemble-signed]' $'    needs: [plan, build]'
 expect_fail "release not after attest" "release.yaml release must need attest directly" \
   "$release" $'    needs: [plan, attest]' $'    needs: [plan, build]'
 expect_fail "a release.yaml without assemble-signed" "release.yaml has no assemble-signed job" \
   "$release" "$assemble_header" $'  assemble-other:\n    name: Assemble The Signed Release Files\n'
+expect_fail "a release.yaml without update-tool" "release.yaml has no update-tool job" \
+  "$release" "$tool_header" $'  update-other:\n    name: Build The Update Tools\n'
+expect_fail "a release.yaml without sign-update" "sign-update is missing from release.yaml, so its signing rules cannot be checked" \
+  "$release" "$sign_header" $'  sign-other:\n    name: Sign The Update\n'
+expect_fail "a release step that reads the build's artifact" "release.yaml release must not read the build's artifact" \
+  "$release" $'      - name: Release\n        working-directory: release\n        env:\n' $'      - name: Release\n        working-directory: release\n        env:\n          BUILT: ${{ needs.build.outputs.artifact }}\n'
 expect_fail "attest reading the unsigned set" "release.yaml attest must download exactly marshal-release-signed" \
   "$release" "$attest_download" $'      - name: Download The Release Files\n        uses: actions/download-artifact@v8\n        with:\n          name: marshal-release\n          path: release-files\n      # the same check'
 expect_fail "release reading the unsigned set" "release.yaml release must download exactly marshal-release-signed" \
   "$release" "$release_download" $'      - name: Download The Release Files\n        uses: actions/download-artifact@v8\n        with:\n          name: ${{ needs.build.outputs.artifact }}\n          path: release-files\n      - name: Release'
 expect_fail "attest with a further permission" "release.yaml attest must hold exactly" \
   "$release" $'      id-token: write\n      attestations: write\n' $'      id-token: write\n      attestations: write\n      contents: write\n'
-expect_fail "a step of release.yaml that sets PATH in its env" "sets PATH, BASH_ENV or ENV" \
-  "$release" "$assemble_check" $'      - name: Check The Hashes And Write SHA256SUMS\n        env:\n          PATH: /tmp/fake\n          VERSION: ${{ needs.plan.outputs.version }}\n        run: |'
-expect_fail "a workflow that sets BASH_ENV in its env" "sets PATH, BASH_ENV or ENV" \
+
+echo "-- the variables no release job may set --"
+expect_fail "a step of release.yaml that sets PATH in its env" "release.yaml: .jobs.assemble-signed.steps[4].env.PATH sets PATH; nothing may change" \
+  "$release" "$assemble_check" $'      - name: Check The Hashes, Write The Feed And Check It, And Write SHA256SUMS\n        env:\n          PATH: /tmp/fake\n          VERSION: ${{ needs.plan.outputs.version }}'
+expect_fail "a workflow that sets BASH_ENV in its env" "release.yaml: .env.BASH_ENV sets BASH_ENV; nothing may change" \
   "$release" $'permissions:\n  contents: read\n' $'permissions:\n  contents: read\n\nenv:\n  BASH_ENV: /tmp/fake.sh\n'
+expect_fail "a workflow that sets ENV in its env" "release.yaml: .env.ENV sets ENV; nothing may change" \
+  "$release" $'permissions:\n  contents: read\n' $'permissions:\n  contents: read\n\nenv:\n  ENV: /tmp/fake.sh\n'
+expect_fail "a job that sets SYSTEM_BIN in its env" "release.yaml: .jobs.attest.env.SYSTEM_BIN sets SYSTEM_BIN; nothing may change" \
+  "$release" "$attest_header" "$attest_header"$'    env:\n      SYSTEM_BIN: /tmp/bin\n'
+expect_fail "a job that sets SYSTEM_SBIN in its env" "release.yaml: .jobs.attest.env.SYSTEM_SBIN sets SYSTEM_SBIN; nothing may change" \
+  "$release" "$attest_header" "$attest_header"$'    env:\n      SYSTEM_SBIN: /tmp/sbin\n'
+expect_fail "the sign step that sets SYSTEM_BIN in its env" "release.yaml: .jobs.sign-update.steps[4].env.SYSTEM_BIN sets SYSTEM_BIN; nothing may change" \
+  "$release" "$sign_key" "$sign_key"$'          SYSTEM_BIN: /tmp/bin\n'
 
 echo "-- no way past a failed job --"
 expect_fail "continue-on-error on assemble-signed" "release.yaml assemble-signed sets continue-on-error" \
   "$release" "$assemble_header" "$assemble_header"$'    continue-on-error: true\n'
+expect_fail "continue-on-error on sign-update" "release.yaml sign-update sets continue-on-error" \
+  "$release" "$sign_header" "$sign_header"$'    continue-on-error: true\n'
 expect_fail "continue-on-error on release" "release.yaml release sets continue-on-error" \
   "$release" $'  release:\n    name: Release\n' $'  release:\n    name: Release\n    continue-on-error: true\n'
 expect_fail "continue-on-error on a step" "sets continue-on-error" \
   "$release" $'      - name: Attest The Build Provenance\n' $'      - name: Attest The Build Provenance\n        continue-on-error: true\n'
 expect_fail "always() in assemble-signed's condition" "has a job-level condition that can run it after a failure" \
-  "$release" "$assemble_needs" $'    needs: [plan, build]\n    if: always() && needs.plan.outputs.version != \'\''
+  "$release" "$assemble_needs" $'    needs: [plan, build, update-tool, sign-update]\n    if: always() && needs.plan.outputs.version != \'\''
 expect_fail "!cancelled() in attest's condition" "has a job-level condition that can run it after a failure" \
   "$release" $'    needs: [plan, assemble-signed]\n'"$guard" $'    needs: [plan, assemble-signed]\n    if: ${{ !cancelled() }}'
 expect_fail "failure() in release's condition" "has a job-level condition that can run it after a failure" \
@@ -257,14 +509,172 @@ expect_fail "failure() in release's condition" "has a job-level condition that c
 expect_fail "always() on a step of attest" "can run after a failure" \
   "$release" $'      - name: Attest The Build Provenance\n' $'      - name: Attest The Build Provenance\n        if: always()\n'
 expect_fail "Always() in assemble-signed's condition" "has a job-level condition that can run it after a failure" \
-  "$release" "$assemble_needs" $'    needs: [plan, build]\n    if: Always() && needs.plan.outputs.version != \'\''
+  "$release" "$assemble_needs" $'    needs: [plan, build, update-tool, sign-update]\n    if: Always() && needs.plan.outputs.version != \'\''
 expect_fail "ALWAYS() on a step of release" "can run after a failure" \
   "$release" $'      - name: Release\n' $'      - name: Release\n        if: ${{ ALWAYS() }}\n'
 # a condition that skips a step also skips a check.
-expect_fail "a condition on a step of assemble-signed" "release.yaml assemble-signed: step \"Check The Hashes And Write SHA256SUMS\" has a condition" \
-  "$release" "$assemble_check" $'      - name: Check The Hashes And Write SHA256SUMS\n        if: false\n        env:\n          VERSION: ${{ needs.plan.outputs.version }}\n        run: |'
+expect_fail "a condition on a step of assemble-signed" "release.yaml assemble-signed: step \"Check The Hashes, Write The Feed And Check It, And Write SHA256SUMS\" has a condition" \
+  "$release" "$assemble_check" $'      - name: Check The Hashes, Write The Feed And Check It, And Write SHA256SUMS\n        if: false\n        env:\n          VERSION: ${{ needs.plan.outputs.version }}'
+expect_fail "a condition on the sign step" "release.yaml sign-update: step \"Sign The Installer\" has a condition" \
+  "$release" $'      - name: Sign The Installer\n' $'      - name: Sign The Installer\n        if: false\n'
+expect_fail "a condition on a step of update-tool" "release.yaml update-tool: step \"Build The Update Tools\" has a condition" \
+  "$release" $'      - name: Build The Update Tools\n' $'      - name: Build The Update Tools\n        if: false\n'
+
+echo "-- sign-update's job --"
+expect_fail "sign-update with contents: write" "release.yaml sign-update must hold exactly" \
+  "$release" "$sign_runner" $'    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    environment: release\n    permissions:\n      contents: write\n'
+expect_fail "sign-update with a further permission" "release.yaml sign-update must hold exactly" \
+  "$release" "$sign_runner" $'    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    environment: release\n    permissions:\n      contents: read\n      id-token: write\n'
+expect_fail "sign-update on a self-hosted runner" "release.yaml sign-update must run on ubuntu-latest" \
+  "$release" "$sign_runner" $'    runs-on: [self-hosted, linux]\n    timeout-minutes: 15\n    environment: release\n    permissions:\n      contents: read\n'
+expect_fail "sign-update with a timeout beyond 15 minutes" "release.yaml sign-update must set timeout-minutes to at most 15" \
+  "$release" "$sign_runner" $'    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    environment: release\n    permissions:\n      contents: read\n'
+expect_fail "sign-update with no timeout" "release.yaml sign-update must set timeout-minutes to at most 15" \
+  "$release" "$sign_runner" $'    runs-on: ubuntu-latest\n    environment: release\n    permissions:\n      contents: read\n'
+expect_fail "a shell set for the whole workflow" "release.yaml sign-update: the workflow sets defaults.run.shell" \
+  "$release" $'permissions:\n  contents: read\n' $'permissions:\n  contents: read\n\ndefaults:\n  run:\n    shell: bash\n'
+expect_fail "a shell set for sign-update's job" "release.yaml sign-update: sign-update sets defaults.run.shell" \
+  "$release" "$sign_runner" "${sign_runner}"$'    defaults:\n      run:\n        shell: bash\n'
+expect_fail "a shell set for a step of sign-update" "release.yaml sign-update: step \"Sign The Installer\" sets shell" \
+  "$release" $'      - name: Sign The Installer\n' $'      - name: Sign The Installer\n        shell: bash\n'
+expect_fail "a checkout in sign-update" "release.yaml sign-update: step \"Checkout\" checks out the repository" \
+  "$release" "$sign_runner"$'    steps:\n' "$sign_runner"$'    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n'
+expect_fail "another action in sign-update" "uses actions/setup-node@v7; only actions/download-artifact and actions/upload-artifact are allowed" \
+  "$release" "$sign_runner"$'    steps:\n' "$sign_runner"$'    steps:\n      - name: Node\n        uses: actions/setup-node@v7\n'
+expect_fail "an artifact action of sign-update that is not on a major tag" "uses actions/upload-artifact@main, not a major tag" \
+  "$release" $'        uses: actions/upload-artifact@v7\n        with:\n          name: update-signature' $'        uses: actions/upload-artifact@main\n        with:\n          name: update-signature'
+expect_fail "an artifact download from another repository" "gives actions/download-artifact the input repository" \
+  "$release" $'          name: update-tools\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer' $'          name: update-tools\n          repository: someone/else\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer'
+expect_fail "an artifact download of another run" "gives actions/download-artifact the input run-id" \
+  "$release" $'          name: update-tools\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer' $'          name: update-tools\n          run-id: 1\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer'
+expect_fail "an artifact download with a token" "gives actions/download-artifact the input github-token" \
+  "$release" $'          name: update-tools\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer' $'          name: update-tools\n          github-token: ${{ github.token }}\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer'
+expect_fail "an artifact upload with another input" "gives actions/upload-artifact the input overwrite" \
+  "$release" $'          name: update-signature\n          path: signature\n' $'          name: update-signature\n          overwrite: true\n          path: signature\n'
+
+echo "-- what sign-update's scripts may run --"
+expect_pass_with "another file in the checked update list" \
+  "$release" '"marshal-${VERSION}-windows-x64.msi" > checked-files' \
+  $'"marshal-${VERSION}-windows-x64.msi" \\\n            "stand-in-update.archive" > checked-files'
+expect_fail "a package manager in sign-update" "runs the package manager npm" \
+  "$release" "$check_marker" "$check_marker"$'          npm ci\n'
+expect_fail "a download in sign-update" "runs curl; the job downloads nothing but its artifacts" \
+  "$release" "$check_marker" "$check_marker"$'          curl -o x https://example.com/x\n'
+expect_fail "an interpreter in sign-update" "runs bash, which could run a file from the repository" \
+  "$release" "$check_marker" "$check_marker"$'          bash other.sh\n'
+expect_fail "a tool called by name in sign-update" "calls sha256sum by name, not by its system path" \
+  "$release" "$check_marker" "$check_marker"$'          sha256sum x\n'
+expect_fail "a system tool sign-update does not use" "calls \$SYSTEM_BIN/python3, which is not one of" \
+  "$release" "$check_marker" "$check_marker"$'          "$SYSTEM_BIN/python3" x\n'
+expect_fail "sudo outside the userns step" "calls \$SYSTEM_BIN/sudo, which is not one of awk, sha256sum, unshare" \
+  "$release" "$check_marker" "$check_marker"$'          "$SYSTEM_BIN/sudo" true\n'
+expect_fail "sudo called by name in sign-update" "calls sudo by name, not by its system path" \
+  "$release" "$check_marker" "$check_marker"$'          sudo true\n'
+expect_fail "the limit file's value read outside the userns step" "step \"Check The Installer And The Signer\" runs a quoted or expanded word as a command" \
+  "$release" "$check_marker" "$check_marker"$'          [[ "$(<"$knob")" != 0 ]]\n'
+expect_fail "SBIN used by sign-update" "uses SYSTEM_SBIN; sign-update calls only" \
+  "$release" "$check_marker" "$check_marker"$'          "$SYSTEM_SBIN/sysctl" x\n'
+expect_fail "SYSTEM_BIN used without its line" "uses SYSTEM_BIN without the line" \
+  "$release" "$check_marker"$'          set -euo pipefail\n          : "${SYSTEM_BIN:=/usr/bin}"\n' "$check_marker"$'          set -euo pipefail\n'
+expect_fail "another default for SYSTEM_BIN" "gives SYSTEM_BIN a default other than /usr/bin" \
+  "$release" "$check_marker"$'          set -euo pipefail\n          : "${SYSTEM_BIN:=/usr/bin}"' "$check_marker"$'          set -euo pipefail\n          : "${SYSTEM_BIN:=/tmp/bin}"'
+expect_fail "SYSTEM_BIN assigned in sign-update" "the script of step \"Check The Installer And The Signer\" assigns SYSTEM_BIN" \
+  "$release" "$check_marker" "$check_marker"$'          SYSTEM_BIN=/tmp/bin\n'
+expect_fail "a script the analysis cannot read" "the script of step \"Check The Installer And The Signer\" cannot be analysed" \
+  "$release" "$check_marker" "$check_marker"$'          echo "unterminated\n'
+expect_fail "an unknown tool in sign-update" "runs frobnicate, which is neither a shell built-in, a base utility nor a tool at its system path" \
+  "$release" "$check_marker" "$check_marker"$'          frobnicate x\n'
+expect_fail "a script without its marker" "does not start with a \"# sign-update: <name>\" marker line" \
+  "$release" "$check_marker" $'          # check\n'
+expect_fail "a \${{ }} inside a sign-update script" "expands \${{ }} inside run" \
+  "$release" "$check_marker" "$check_marker"$'          echo "${{ github.ref }}"\n'
+expect_fail "a reference to the repository's files in sign-update" "refers to the repository's files" \
+  "$release" "$check_marker" "$check_marker"$'          cat .github/scripts/x\n'
+expect_fail "a reference to the workspace in sign-update" "refers to the repository's files" \
+  "$release" "$check_marker" "$check_marker"$'          echo "$GITHUB_WORKSPACE"\n'
+expect_fail "a write to GITHUB_PATH in sign-update" "refers to GITHUB_PATH" \
+  "$release" "$check_marker" "$check_marker"$'          echo /tmp >> "$GITHUB_PATH"\n'
+expect_fail "a write to GITHUB_ENV in sign-update" "refers to GITHUB_ENV" \
+  "$release" "$check_marker" "$check_marker"$'          echo x=y >> "$GITHUB_ENV"\n'
+expect_fail "a write to GITHUB_OUTPUT in sign-update" "refers to GITHUB_OUTPUT" \
+  "$release" "$check_marker" "$check_marker"$'          echo x=y >> "$GITHUB_OUTPUT"\n'
+expect_fail "an assignment to PATH in sign-update" "assigns PATH" \
+  "$release" "$check_marker" "$check_marker"$'          PATH=/tmp/bin\n'
+expect_fail "an assignment to BASH_ENV in sign-update" "assigns BASH_ENV" \
+  "$release" "$check_marker" "$check_marker"$'          BASH_ENV=/tmp/x.sh\n'
+expect_fail "a read into PATH in sign-update" "names PATH to read, which could assign it" \
+  "$release" "$check_marker" "$check_marker"$'          read -r PATH\n'
+expect_fail "a printf into PATH in sign-update" "names PATH to printf -v, which assigns it" \
+  "$release" "$check_marker" "$check_marker"$'          printf -v PATH %s /tmp/bin\n'
+expect_fail "the signer run outside unshare" "the sign step does not run the signer as" \
+  "$release" '"$SYSTEM_BIN/unshare" --map-root-user --net "${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign' '"${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign'
+expect_fail "the signer run with a network" "the sign step does not run the signer as" \
+  "$release" '--map-root-user --net' '--map-root-user'
+expect_fail "the signer run in the check step" "runs the signer outside the sign step" \
+  "$release" "$check_marker" "$check_marker"$'          "$SYSTEM_BIN/unshare" --map-root-user --net "${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign x\n'
+expect_fail "a sign step without its marker" "must have exactly one \"# sign-update: sign\" step" \
+  "$release" "$sign_marker" $'          # sign-update: signing\n'
+expect_fail "two sign steps" "must have exactly one \"# sign-update: sign\" step" \
+  "$release" "$check_marker" "$sign_marker"
+
+echo "-- the user namespace step --"
+expect_fail "a sign-update without the userns step" "release.yaml sign-update has no \"# sign-update: userns\" step" \
+  "$release" "$userns_step" ""
+expect_fail "a sign-update with the userns step twice" "release.yaml sign-update has more than one \"# sign-update: userns\" step" \
+  "$release" "$userns_step" "${userns_step}${userns_step}"
+expect_fail "a step between the userns step and the sign step" "the userns step must come immediately before the sign step" \
+  "$release" "$userns_step" "${userns_step}${extra_download}"
+expect_fail "the userns step after the sign step" "the userns step must come immediately before the sign step" \
+  "$release" "$userns_step" "" \
+  "$release" $'      - name: Upload The Signature\n' "${userns_step}"$'      - name: Upload The Signature\n'
+expect_fail "the userns step that calls sudo unguarded" "the userns step must call sudo only inside" \
+  "$release" "$userns_guarded_sudo" $'          "$SYSTEM_BIN/sudo" sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\n'
+expect_fail "the userns step guarded by another condition" "the userns step must call sudo only inside" \
+  "$release" '"$(<"$knob")" != 0 ]]; then' '"$(<"$knob")" != 1 ]]; then'
+expect_fail "the userns step that runs another command through sudo" "the userns step must run exactly" \
+  "$release" 'sysctl -w kernel.apparmor_restrict_unprivileged_userns=0' 'sysctl -w kernel.apparmor_restrict_unprivileged_userns=1'
+expect_fail "the userns step that runs a second command through sudo" "the userns step must run exactly" \
+  "$release" "$userns_guarded_sudo" $'          if [[ -f "$knob" && "$(<"$knob")" != 0 ]]; then\n            "$SYSTEM_BIN/sudo" sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\n            "$SYSTEM_BIN/sudo" sysctl -w kernel.x=0\n          fi\n'
+expect_fail "the userns step with another text" "the userns step is not the text the release record pins" \
+  "$release" "$userns_marker" "$userns_marker"$'          echo lifting\n'
+
+echo "-- update-tool --"
+expect_fail "update-tool with contents: write" "release.yaml update-tool must hold exactly" \
+  "$release" "$tool_limits" $'    timeout-minutes: 15\n    permissions:\n      contents: write\n    outputs:\n      tauri_cli_sha256'
+expect_fail "update-tool on a self-hosted runner" "release.yaml update-tool must run on ubuntu-latest" \
+  "$release" "$tool_runs_on" $'    runs-on: [self-hosted, linux]\n    # twice the whole time'
+expect_fail "update-tool with a timeout beyond 15 minutes" "release.yaml update-tool must set timeout-minutes to at most 15" \
+  "$release" "$tool_limits" $'    timeout-minutes: 40\n    permissions:\n      contents: read\n    outputs:\n      tauri_cli_sha256'
+expect_fail "update-tool with a checkout that keeps credentials" "release.yaml update-tool: a checkout does not set persist-credentials: false" \
+  "$release" $'      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n      - name: Install Pinned Rust Toolchain\n        working-directory: app' $'      - name: Checkout\n        uses: actions/checkout@v7\n      - name: Install Pinned Rust Toolchain\n        working-directory: app'
+expect_fail "update-tool with mise's cache left out" "release.yaml update-tool: mise-action must set cache: false" \
+  "$release" $'          install_args: cargo-deny\n          cache: false\n' $'          install_args: cargo-deny\n'
+expect_fail "update-tool with mise's cache on" "release.yaml update-tool: mise-action must set cache: false" \
+  "$release" $'          install_args: cargo-deny\n          cache: false\n' $'          install_args: cargo-deny\n          cache: true\n'
+expect_fail "update-tool without the mise action" "release.yaml update-tool does not use jdx/mise-action" \
+  "$release" 'uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0' 'uses: other/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0'
+expect_fail "update-tool with a cache action" "release.yaml update-tool uses a cache" \
+  "$release" $'      - name: Build The Update Tools\n' $'      - name: Cache\n        uses: actions/cache@v4\n        with:\n          path: x\n          key: y\n      - name: Build The Update Tools\n'
+expect_fail "update-tool that does not run the script" "release.yaml update-tool does not run .github/scripts/build-update-tools.sh" \
+  "$release" 'run: bash .github/scripts/build-update-tools.sh' 'run: bash .github/scripts/other-tools.sh'
+expect_fail "a shell set for a step of update-tool" "release.yaml update-tool: step \"Build The Update Tools\" sets shell" \
+  "$release" $'      - name: Build The Update Tools\n' $'      - name: Build The Update Tools\n        shell: bash\n'
+expect_fail "a shell set for update-tool's job" "release.yaml update-tool sets defaults.run.shell" \
+  "$release" "$tool_limits" $'    timeout-minutes: 15\n    defaults:\n      run:\n        shell: bash\n    permissions:\n      contents: read\n    outputs:\n      tauri_cli_sha256'
+
+echo "-- what attest attests --"
+expect_fail "an attest subject list without latest.json" "release.yaml attest's subject-path must list exactly" \
+  "$release" $'            release-files/latest.json\n' ""
+expect_fail "an attest subject list with SHA256SUMS" "release.yaml attest's subject-path must list exactly" \
+  "$release" $'            release-files/latest.json\n' $'            release-files/latest.json\n            release-files/SHA256SUMS\n'
+expect_fail "an attest subject list without the MSI" "release.yaml attest's subject-path must list exactly" \
+  "$release" $'            release-files/${{ steps.files.outputs.windows_msi }}\n' ""
+expect_fail "an attest job without its attest step" "release.yaml attest must have exactly one actions/attest step" \
+  "$release" 'uses: actions/attest@v4' 'uses: actions/other@v4'
 
 echo "-- a file the check cannot read --"
+expect_fail_without "a missing release.yaml" "release.yaml is missing or unreadable" "$release"
+expect_fail_without "a missing release-build.yaml" "release-build.yaml is missing or unreadable" "$release_build"
 expect_fail "a workflow in a syntax the check does not support" "cannot be read" \
   "$release" $'permissions:\n  contents: read\n' $'permissions: {contents: read}\n'
 

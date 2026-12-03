@@ -1,8 +1,10 @@
 // fails unless the release workflows keep the shape docs/security/release-authority.md
-// records: that no job declares an Environment or reads a signing secret until
-// the next signing job, M2's or W4's, joins them; how the jobs of release.yaml
-// chain from plan through assemble-signed to attest and release; and that no job
-// can bypass a failed one.
+// records: that only release.yaml's sign-update job declares the `release`
+// Environment, and only its sign step reads a secret of release.yaml or
+// release-build.yaml; what sign-update, update-tool and assemble-signed may
+// hold and run; how the jobs of release.yaml chain from plan through
+// update-tool, sign-update and assemble-signed to attest and release; which
+// files attest attests; and that no job can bypass a failed one.
 //
 //   node .github/scripts/check-release-shape.mjs [root]
 //
@@ -12,11 +14,25 @@
 // it guards against mistakes: a pull request can edit it, so it is no control
 // against a hostile one. what keeps pull requests away from the Environment is
 // the maintainer's branch rule and the fact that release.yaml runs only on
-// dispatch. it does not see a write to SHA256SUMS in release-build.yaml's
-// assemble job other than by a redirection, tee, cp or mv, or a step condition in
-// attest or release that skips a step, such as `if: false`. a later signing job
-// (W4, M2) is added to this check in its own pull request, under REVIEW.md's
-// release lens.
+// dispatch. it reads the commands a signing script runs, a trap's body
+// included, but not what its commands are told to do, so these can still run
+// code it does not see:
+//   - the programs of awk and sed, and the operands of a `[[ ]]` test, of which
+//     it reads only the command substitutions;
+//   - an option or variable name built at run time, such as `find "$option"` or
+//     `read -r "$name"` and `printf -v "$name"`;
+//   - an assignment through `${PATH:=...}`, and any environment variable other
+//     than PATH, BASH_ENV and ENV;
+//   - in assemble-signed, `eval`, a sourced file, an indirect variable name, and
+//     control flow that skips the feed check run, such as an earlier `exit` or an
+//     enclosing condition: it finds the run line once, after the hashing block,
+//     and does not check that it executes.
+// it also does not see a write to SHA256SUMS in release-build.yaml's assemble
+// job other than by a redirection, tee, cp or mv, or a step condition in attest
+// or release that skips a step, such as `if: false`. the userns step is the one
+// sudo, in the one form the release record pins; every other step of sign-update
+// is read as above. M2's signing job is added to this check in its own pull
+// request, under REVIEW.md's release lens.
 import { readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,14 +46,141 @@ const problem = (message) => problems.push(message);
 
 const GUARD =
   "github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''";
-// the jobs of release.yaml after build, with what each needs directly.
+const SIGNING_ENVIRONMENT = "release";
+const SIGNING_JOB = "sign-update";
+const SIGNING_STEP = `# ${SIGNING_JOB}: sign`;
+const USERNS_STEP = `# ${SIGNING_JOB}: userns`;
+// the step before the sign step that lifts Ubuntu's user namespace limit, which
+// `unshare --map-root-user` needs. its text is pinned exactly, as
+// docs/security/workflow-permissions.md and REVIEW.md describe it: the one
+// sudo of the job, called only when the limit file exists and is not 0. the
+// two lines the pin's own rules name are kept apart.
+const USERNS_GUARD = 'if [[ -f "$knob" && "$(<"$knob")" != 0 ]]; then';
+const USERNS_SUDO =
+  '"$SYSTEM_BIN/sudo" sysctl -w kernel.apparmor_restrict_unprivileged_userns=0';
+const USERNS_LINES = [
+  USERNS_STEP,
+  "set -euo pipefail",
+  ': "${SYSTEM_BIN:=/usr/bin}"',
+  "knob=/proc/sys/kernel/apparmor_restrict_unprivileged_userns",
+  USERNS_GUARD,
+  USERNS_SUDO,
+  "fi",
+];
+// the read of the limit file's value that the command analysis would refuse as
+// a quoted word run as a command. it is let through only in the pinned step.
+const KNOB_READ = '"$(<"$knob")"';
+const SIGNING_SECRETS = {
+  TAURI_SIGNING_PRIVATE_KEY: "UPDATE_FEED_SIGNING_KEY",
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "UPDATE_FEED_SIGNING_KEY_PASSWORD",
+};
+const SIGNER_CALL =
+  '"$SYSTEM_BIN/unshare" --map-root-user --net "${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign --app-version "$VERSION"';
+// what assemble-signed compares the feed checker's SHA-256 with.
+const FEED_CHECK_OUTPUT = "${{ needs.update-tool.outputs.feed_check_sha256 }}";
+const SIGNING_ACTIONS = [
+  "actions/download-artifact",
+  "actions/upload-artifact",
+];
+// the `with:` keys the artifact actions may take in sign-update. any other, such
+// as `repository`, `run-id` or `github-token`, could point them elsewhere.
+const ARTIFACT_INPUTS = {
+  "actions/download-artifact": ["name", "path"],
+  "actions/upload-artifact": [
+    "name",
+    "path",
+    "retention-days",
+    "if-no-files-found",
+  ],
+};
+const BIN_TOOLS = ["awk", "sha256sum", "unshare"];
+// the one tool the pinned userns step adds.
+const USERNS_TOOLS = [...BIN_TOOLS, "sudo"];
+const PACKAGE_MANAGERS = [
+  "npm",
+  "npx",
+  "brew",
+  "pip",
+  "pip3",
+  "cargo",
+  "mise",
+  "gem",
+  "yarn",
+  "pnpm",
+  "apt",
+  "apt-get",
+  "bundle",
+];
+const FETCHERS = ["curl", "wget"];
+const INTERPRETERS = [
+  "bash",
+  "sh",
+  "zsh",
+  "dash",
+  "source",
+  ".",
+  "eval",
+  "exec",
+  "node",
+  "python",
+  "python3",
+  "ruby",
+  "perl",
+  "pwsh",
+  "powershell",
+];
+const ALLOWED_COMMANDS = new Set([
+  ":",
+  "[[",
+  "echo",
+  "printf",
+  "cat",
+  "rm",
+  "mkdir",
+  "cp",
+  "mv",
+  "chmod",
+  "mktemp",
+  "find",
+  "sort",
+  "tr",
+  "wc",
+  "head",
+  "tail",
+  "cut",
+  "true",
+  "false",
+  "exit",
+  "return",
+  "local",
+  "read",
+  "unset",
+  "set",
+  "trap",
+  "shift",
+  "umask",
+]);
+const SHELL_KEYWORDS = new Set([
+  "if",
+  "then",
+  "else",
+  "elif",
+  "do",
+  "while",
+  "until",
+  "{",
+  "time",
+]);
 const CHAIN = {
-  "assemble-signed": ["plan", "build"],
+  "update-tool": ["plan"],
+  "sign-update": ["plan", "build", "update-tool"],
+  "assemble-signed": ["plan", "build", "update-tool", "sign-update"],
   attest: ["plan", "assemble-signed"],
   release: ["plan", "attest"],
 };
+const LIMITS = { "update-tool": 15, "sign-update": 15, "assemble-signed": 10 };
 // the jobs that run every step they have: a step condition could skip a check.
-const CONDITION_FREE_JOBS = ["assemble-signed"];
+const CONDITION_FREE_JOBS = ["update-tool", "sign-update", "assemble-signed"];
 // GitHub reads the names of its status functions without regard to case, so
 // `Always()` and `always ( )` are the function too.
 const FAILURE_FUNCTION = /\b(always|failure|cancelled)\s*\(\s*\)/i;
@@ -82,24 +225,44 @@ const triggersOf = (doc) => {
   if (Array.isArray(on)) return on;
   return Object.keys(on ?? {});
 };
-
-// a script's lines without comments or line continuations.
-function codeLines(script) {
-  return script
-    .replace(/\\\n/g, " ")
+const isSigningStep = (step) =>
+  typeof step.run === "string" && step.run.split("\n")[0] === SIGNING_STEP;
+const isUsernsStep = (step) =>
+  typeof step.run === "string" && step.run.split("\n")[0] === USERNS_STEP;
+// a script's lines as the pin reads them: trimmed, without the empty line the
+// block scalar ends with.
+const pinnedLines = (script) =>
+  script
     .split("\n")
-    .filter((line) => !line.trimStart().startsWith("#"));
-}
+    .map((line) => line.trim())
+    .filter((line, index, all) => line !== "" || index < all.length - 1);
+const usernsPinned = (step) => {
+  const lines = pinnedLines(step.run);
+  return (
+    lines.length === USERNS_LINES.length &&
+    lines.every((line, index) => line === USERNS_LINES[index])
+  );
+};
 
 // ---- the Environment -----------------------------------------------------
 
-// no job declares one until the next signing job; that job's pull request
-// allows it here.
+function declaresEnvironment(doc) {
+  return jobsOf(doc).some(
+    ([, job]) =>
+      "environment" in job ||
+      stepsOf(job).some((step) => "environment" in step),
+  );
+}
+
 for (const [file, doc] of Object.entries(workflows)) {
   for (const [id, job] of jobsOf(doc)) {
-    if ("environment" in job) {
+    const allowed =
+      file === "release.yaml" &&
+      id === SIGNING_JOB &&
+      job.environment === SIGNING_ENVIRONMENT;
+    if ("environment" in job && !allowed) {
       problem(
-        `${file}: job ${id} declares an environment; no job may until the next signing job`,
+        `${file}: job ${id} declares an environment; only release.yaml's ${SIGNING_JOB} may, and only \`${SIGNING_ENVIRONMENT}\``,
       );
     }
     for (const step of stepsOf(job)) {
@@ -118,8 +281,22 @@ if (release) {
   }
 }
 
-// a workflow that a pull request triggers may call only local workflows, so a
-// called workflow that declares an Environment fails the rule above.
+// a workflow that a pull request triggers must not call a job that declares an
+// Environment, directly or through another called workflow.
+function reachesEnvironment(file, seen = new Set()) {
+  if (seen.has(file)) return false;
+  seen.add(file);
+  const doc = workflows[file];
+  if (!doc) return false;
+  if (declaresEnvironment(doc)) return true;
+  return jobsOf(doc).some(([, job]) => {
+    const target = text(job.uses).replace(/^\.\/\.github\/workflows\//, "");
+    return (
+      text(job.uses).startsWith("./.github/workflows/") &&
+      reachesEnvironment(target, seen)
+    );
+  });
+}
 for (const [file, doc] of Object.entries(workflows)) {
   const triggers = triggersOf(doc);
   if (
@@ -130,51 +307,844 @@ for (const [file, doc] of Object.entries(workflows)) {
     continue;
   for (const [id, job] of jobsOf(doc)) {
     const uses = text(job.uses);
-    if (uses !== "" && !uses.startsWith("./.github/workflows/")) {
+    if (uses === "") continue;
+    if (!uses.startsWith("./.github/workflows/")) {
       problem(
         `${file}: job ${id} calls ${uses}, which this check cannot follow; a pull request's workflow may call only local workflows`,
+      );
+    } else if (reachesEnvironment(uses.replace("./.github/workflows/", ""))) {
+      problem(
+        `${file}: a pull request triggers job ${id}, which calls ${uses}, a workflow that declares an environment`,
       );
     }
   }
 }
 
-// ---- the signing secrets -------------------------------------------------
-
-// no job reads a signing secret, whether by name, through the whole `secrets`
-// context, or by passing all of them (`secrets: inherit`) to a called workflow.
-// every workflow file is read. this reads the parsed documents, not the
-// scripts' text.
-const SECRET_READ = /\bsecrets\s*(?:\.\s*APPLE_|\[)|\(\s*secrets\s*\)/i;
-function secretReads(value, path = "") {
+// the secrets, in four rules that each name their own cause. every workflow file
+// is read, and this reads the parsed documents, not the scripts' text.
+//   - in every workflow, a read of a signing secret by name (APPLE_ or
+//     UPDATE_FEED_), of the whole context, or `secrets: inherit`, fails, except
+//     release.yaml's sign step reading its two variables of SIGNING_SECRETS;
+//   - in release.yaml and release-build.yaml, any read of the `secrets` context,
+//     by any name, outside sign-update fails;
+//   - in sign-update, a read outside the sign step fails;
+//   - in the sign step, a read anywhere but its two `env:` entries fails.
+// in every other workflow file, only the first rule applies.
+const ANY_SECRET = /\bsecrets\s*[.[]|\(\s*secrets\s*\)/i;
+const SIGNING_SECRET =
+  /\bsecrets\s*(?:\.\s*(?:APPLE_|UPDATE_FEED_)|\[)|\(\s*secrets\s*\)/i;
+const RELEASE_FILES = ["release.yaml", "release-build.yaml"];
+function secretReads(value, pattern, path = "") {
   if (typeof value === "string") {
-    return SECRET_READ.test(value) ? [`${path} reads ${value.trim()}`] : [];
+    return pattern.test(value)
+      ? [{ path, use: `${path} reads ${value.trim()}` }]
+      : [];
   }
   if (Array.isArray(value)) {
     return value.flatMap((item, index) =>
-      secretReads(item, `${path}[${index}]`),
+      secretReads(item, pattern, `${path}[${index}]`),
     );
   }
   if (value && typeof value === "object") {
     return Object.entries(value).flatMap(([key, item]) => {
       const here = path === "" ? key : `${path}.${key}`;
       return key === "secrets" && item === "inherit"
-        ? [`${here} passes every secret on`]
-        : secretReads(item, here);
+        ? [{ path: here, use: `${here} passes every secret on` }]
+        : secretReads(item, pattern, here);
     });
   }
   return [];
 }
+// where in release.yaml the sign step and its two signing variables are.
+const signingPath = `jobs.${SIGNING_JOB}`;
+const signStepPaths = stepsOf(release?.jobs?.[SIGNING_JOB]).flatMap(
+  (step, index) =>
+    isSigningStep(step) ? [`${signingPath}.steps[${index}]`] : [],
+);
+const signingVariablePaths = signStepPaths.flatMap((prefix) =>
+  Object.keys(SIGNING_SECRETS).map((name) => `${prefix}.env.${name}`),
+);
 for (const [file, doc] of Object.entries(workflows)) {
-  for (const use of secretReads(doc)) {
+  const releaseYaml = file === "release.yaml";
+  for (const { path, use } of secretReads(doc, SIGNING_SECRET)) {
+    if (releaseYaml && signingVariablePaths.includes(path)) continue;
     problem(
-      `${file}: ${use}; no job may read a signing secret until the next signing job`,
+      `${file}: ${use}; only release.yaml's ${SIGNING_JOB} sign step may read a signing secret`,
     );
+  }
+  if (!RELEASE_FILES.includes(file)) continue;
+  for (const { path, use } of secretReads(doc, ANY_SECRET)) {
+    if (releaseYaml && signingVariablePaths.includes(path)) continue;
+    if (
+      releaseYaml &&
+      signStepPaths.some((prefix) => path.startsWith(`${prefix}.`))
+    ) {
+      problem(
+        `${file}: ${use}; the sign step may read a secret only in its two env entries`,
+      );
+    } else if (releaseYaml && path.startsWith(`${signingPath}.`)) {
+      problem(
+        `${file}: ${use}; ${SIGNING_JOB} may read a secret only in its sign step`,
+      );
+    } else {
+      problem(
+        `${file}: ${use}; no job of the release workflows but ${SIGNING_JOB} may read a secret`,
+      );
+    }
   }
 }
 
-// ---- the chain -----------------------------------------------------------
-
 const jobs = release ? (release.jobs ?? {}) : {};
+const signing = jobs[SIGNING_JOB];
+// a script's lines without comments or line continuations.
+function codeLines(script) {
+  return script
+    .replace(/\\\n/g, " ")
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"));
+}
+
+// the commands that assign to a variable given by name, and `for`, which does the
+// same, when they start a command: `read PATH`, `export PATH`, `local ENV`. the
+// plain `NAME=` forms are matched separately.
+const COMMAND_START =
+  "(?:^|[;&|({]|\\b(?:then|do|else)\\b)[ \\t]*(?:[A-Za-z_]\\w*=\\S*[ \\t]+)*(?:(?:command|builtin)[ \\t]+)?";
+const PROTECTED_NAME =
+  "(?<![A-Za-z0-9_$\\{])[\"']?(PATH|BASH_ENV|ENV)[\"']?(?![A-Za-z0-9_])";
+const NAMING_COMMAND = new RegExp(
+  `${COMMAND_START}(read|mapfile|readarray|getopts|declare|typeset|local|export|readonly|for|select)\\b[^;&|\\n]*?${PROTECTED_NAME}`,
+  "gm",
+);
+const PRINTF_TO_VARIABLE = new RegExp(
+  `${COMMAND_START}printf\\b[^;&|\\n]*?[ \\t]-v[ \\t]*${PROTECTED_NAME}`,
+  "gm",
+);
+
+const TOOL_PATH = /^\$\{?SYSTEM_S?BIN\}?\/[A-Za-z0-9_]+$/;
+// the character that stands for one character of a blanked string. no command
+// or option is spelled with it.
+const BLANK = "\u0001";
+// a quoted string that starts with `-` could be an option, so it is kept.
+const OPTION_LIKE = /^-[^\s"'`()\\]*$/;
+
+// the script with the text of every quoted string blanked, so that a `;` or a
+// tool's name inside a message is not read as a command. a `$(...)` inside a
+// string is kept, and so is a string that is only a tool's path or that could
+// be an option, which find's arguments are checked for.
+function skeleton(script) {
+  const source = script.replace(/\\\n/g, " ");
+  /**
+   * masks shell data for command detection, not shell evaluation.
+   * @returns {[string, number]} masked span and the next unread source offset.
+   * @throws {Error} when quoting or expansion cannot be analysed safely.
+   */
+  function scan(start, closer) {
+    let out = "";
+    let i = start;
+    while (i < source.length) {
+      const char = source[i];
+      if (closer && char === ")") return [out, i + 1];
+      if (char === "`") {
+        throw new Error("a backtick command substitution");
+      } else if (char === "\\") {
+        out += BLANK + BLANK;
+        i += 2;
+      } else if (char === "'") {
+        const end = source.indexOf("'", i + 1);
+        if (end === -1) throw new Error("an unterminated single quote");
+        const raw = source.slice(i + 1, end);
+        out += `'${OPTION_LIKE.test(raw) ? raw : BLANK.repeat(end - i - 1)}'`;
+        i = end + 1;
+      } else if (char === "$" && source[i + 1] === "'") {
+        let j = i + 2;
+        while (j < source.length && source[j] !== "'")
+          j += source[j] === "\\" ? 2 : 1;
+        const raw = source.slice(i + 2, j);
+        out += `$'${OPTION_LIKE.test(raw) ? raw : BLANK.repeat(j - i - 2)}'`;
+        i = j + 1;
+      } else if (char === '"') {
+        let j = i + 1;
+        let inner = "";
+        while (j < source.length && source[j] !== '"') {
+          if (source[j] === "`") {
+            throw new Error("a backtick command substitution");
+          } else if (source[j] === "\\") {
+            inner += BLANK + BLANK;
+            j += 2;
+          } else if (
+            source[j] === "$" &&
+            source[j + 1] === "(" &&
+            source[j + 2] !== "("
+          ) {
+            const [sub, next] = scan(j + 2, ")");
+            inner += `$(${sub})`;
+            j = next;
+          } else {
+            inner += BLANK;
+            j += 1;
+          }
+        }
+        if (j >= source.length) throw new Error("an unterminated double quote");
+        const raw = source.slice(i + 1, j);
+        out += `"${TOOL_PATH.test(raw) || OPTION_LIKE.test(raw) ? raw : inner}"`;
+        i = j + 1;
+      } else if (source.startsWith("$((", i)) {
+        const end = source.indexOf("))", i);
+        if (end === -1) throw new Error("an unterminated arithmetic expansion");
+        // the expansion is replaced by `0` below, which would hide a command.
+        if (/\$\(|`/.test(source.slice(i + 3, end))) {
+          throw new Error("an arithmetic expansion that contains a command");
+        }
+        out += "0";
+        i = end + 2;
+      } else if (char === "$" && source[i + 1] === "(") {
+        const [sub, next] = scan(i + 2, ")");
+        out += `$(${sub})`;
+        i = next;
+      } else if (char === "#" && (i === 0 || /\s/.test(source[i - 1]))) {
+        while (i < source.length && source[i] !== "\n") i += 1;
+      } else {
+        out += char;
+        i += 1;
+      }
+    }
+    return [out, i];
+  }
+  return scan(0, null)[0];
+}
+
+// the options of find that the job may use. -exec, -execdir, -ok and -okdir
+// run a command, and a quoted option name is read as the option it spells.
+const FIND_OPTIONS = new Set([
+  "-mindepth",
+  "-maxdepth",
+  "-type",
+  "-name",
+  "-print",
+  "-print0",
+]);
+const TRAP_OPERANDS = new Set(["-", "-p", "-l"]);
+const quotedWholly = /^(["'])[^"']*\1$/;
+const openingRemnant = new RegExp(`^["']${BLANK}*$`);
+const closingRemnant = new RegExp(`^${BLANK}*["']$`);
+
+// the bodies of the `trap '...' SIGNAL` commands of a script, as commands to
+// read, and the operands of a trap that are neither a quoted body nor `-`.
+function trapOperands(script) {
+  const code = script
+    .replace(/\\\n/g, " ")
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .join("\n");
+  const pattern =
+    /(?:^|[;&|({]|\b(?:then|do|else)\b)[ \t]*trap[ \t]+(?:--[ \t]+)?(?:'([^']*)'|"((?:[^"\\]|\\.)*)"|([^\s;&|()'"]+))/gm;
+  const bodies = [];
+  const bare = [];
+  for (const match of code.matchAll(pattern)) {
+    if (match[3] !== undefined) bare.push(match[3]);
+    else bodies.push(match[1] ?? match[2]);
+  }
+  return { bodies, bare };
+}
+
+// the outermost `$(...)` of a text, each to its closing parenthesis, or to the
+// end of the text when it has none.
+function substitutionsOf(span) {
+  const found = [];
+  for (let start = span.indexOf("$("); start !== -1;) {
+    let depth = 0;
+    let end = start + 1;
+    for (; end < span.length; end += 1) {
+      if (span[end] === "(") depth += 1;
+      else if (span[end] === ")" && --depth === 0) break;
+    }
+    found.push(span.slice(start, end + 1));
+    start = span.indexOf("$(", end + 1);
+  }
+  return found;
+}
+
+// every word a script uses as a command, the functions it defines, and the
+// commands it uses in a way this check will not read (`refused`). `pinned` is
+// true only for the userns step in its pinned text, and lets through the one
+// read of the limit file's value, KNOB_READ, as a quoted word with no command.
+function commandWords(script, pinned = false) {
+  if (pinned) script = script.replaceAll(KNOB_READ, '"0"');
+  let flat = skeleton(script);
+  const functions = new Set();
+  const refused = [];
+  // a `[[ ]]` test is not read as commands, but the shell runs the command
+  // substitutions it holds, so they stay, as arguments of the test.
+  flat = flat.replace(
+    /\[\[ .*? \]\]/g,
+    (span) => `[[ ]] ${substitutionsOf(span).join(" ")} `,
+  );
+  flat = flat.replace(/^[ \t]*([A-Za-z_]\w*)\(\)[ \t]*\{/gm, (_, name) => {
+    functions.add(name);
+    return "";
+  });
+  flat = flat
+    .replace(/[0-9]*[<>]+&[0-9-]+/g, " ")
+    .replace(/[0-9]*(?:<<<|<<|>>|>|<)/g, " ");
+  const words = [];
+  const parts = flat.split(/(\$\(|[;&|()\n])/);
+  for (let part = 0; part < parts.length; part += 2) {
+    const terminator = parts[part + 1];
+    const tokens = parts[part].trim().split(/\s+/).filter(Boolean);
+    let index = 0;
+    for (;;) {
+      const token = tokens[index];
+      if (token === undefined) break;
+      if (
+        token === "!" ||
+        SHELL_KEYWORDS.has(token) ||
+        /^[A-Za-z_]\w*\+?=/.test(token)
+      ) {
+        index += 1;
+      } else {
+        break;
+      }
+    }
+    const word = tokens[index];
+    // a substitution that stands where a command word would, after the start of
+    // a line, `;`, `&`, `|`, `(`, `{`, a keyword or the assignments before a
+    // command, runs whatever it prints. one attached to a word, as in `x=$(...)`,
+    // or to the end of a substitution, as in `$(...)$(...)`, does not.
+    if (
+      word === undefined &&
+      terminator === "$(" &&
+      !/\S$/.test(parts[part]) &&
+      !(parts[part] === "" && parts[part - 1] === ")")
+    ) {
+      refused.push("runs a command substitution as a command");
+    }
+    if (word === undefined || word === "for" || word === "}") continue;
+    if (["fi", "done", "esac", "in"].includes(word)) continue;
+    if (quotedWholly.test(word)) {
+      // a quoted word is a command only as a tool's path.
+      if (TOOL_PATH.test(word.slice(1, -1))) words.push(word);
+      else refused.push("runs a quoted or expanded word as a command");
+      continue;
+    }
+    if (openingRemnant.test(word) || closingRemnant.test(word)) {
+      // the rest of a string around a `$(...)`. at the start of a command, one
+      // that opens a string is a quoted substitution used as the command.
+      if (terminator === "$(" && openingRemnant.test(word)) {
+        refused.push("runs a quoted command substitution as a command");
+      }
+      continue;
+    }
+    words.push(word);
+    if (word === "find") {
+      for (const token of tokens.slice(index + 1)) {
+        const option = token.replace(/["']/g, "");
+        if (option.startsWith("-") && !FIND_OPTIONS.has(option)) {
+          refused.push(
+            `runs find with ${option}; only ${[...FIND_OPTIONS].join(", ")} are allowed`,
+          );
+        }
+      }
+    }
+  }
+  // a trap's body runs as commands later.
+  const { bodies, bare } = trapOperands(script);
+  for (const body of bodies) {
+    const inner = commandWords(body);
+    words.push(...inner.words);
+    refused.push(...inner.refused);
+    for (const name of inner.functions) functions.add(name);
+  }
+  for (const operand of bare) {
+    if (!TRAP_OPERANDS.has(operand) && !functions.has(operand)) {
+      refused.push(
+        `sets a trap to ${operand}, which is neither a quoted command nor a function of the script`,
+      );
+    }
+  }
+  return { words, functions, refused };
+}
+
+/**
+ * collects candidate tool names for an allowlist, not proof of execution.
+ * @throws {SyntaxError} when variable cannot form a regular expression.
+ */
+function usedTools(script, variable) {
+  const found = new Set();
+  const pattern = new RegExp(`\\$\\{?${variable}\\}?/([A-Za-z0-9_]+)`, "g");
+  for (const line of codeLines(script)) {
+    for (const match of line.matchAll(pattern)) found.add(match[1]);
+  }
+  return found;
+}
+/**
+ * records a userns step that is missing or repeated, that is not directly before
+ * the sign step, that calls sudo outside its guard or any other command through
+ * it, or whose text is not the pinned one. each cause has its own message, so a
+ * change that trips one rule cannot be taken for another.
+ */
+function checkUsernsStep(where, signSteps) {
+  const steps = stepsOf(signing);
+  const userns = steps.filter(isUsernsStep);
+  if (userns.length === 0) {
+    problem(`${where} has no "${USERNS_STEP}" step`);
+    return;
+  }
+  if (userns.length > 1) {
+    problem(`${where} has more than one "${USERNS_STEP}" step`);
+  }
+  if (
+    userns.length === 1 &&
+    signSteps.length === 1 &&
+    steps.indexOf(userns[0]) + 1 !== steps.indexOf(signSteps[0])
+  ) {
+    problem(
+      `${where}: the userns step must come immediately before the sign step`,
+    );
+  }
+  for (const step of userns) {
+    const code = codeLines(step.run).map((line) => line.trim());
+    const sudoAt = code.findIndex((line) => /\bsudo\b/.test(line));
+    if (
+      sudoAt !== -1 &&
+      (code[sudoAt - 1] !== USERNS_GUARD || code[sudoAt + 1] !== "fi")
+    ) {
+      problem(
+        `${where}: the userns step must call sudo only inside \`${USERNS_GUARD}\``,
+      );
+    }
+    const sudoLines = code.filter((line) => /\bsudo\b/.test(line));
+    if (sudoLines.length !== 1 || sudoLines[0] !== USERNS_SUDO) {
+      problem(
+        `${where}: the userns step must run exactly \`${USERNS_SUDO}\` through sudo and nothing else`,
+      );
+    }
+    if (!usernsPinned(step)) {
+      problem(
+        `${where}: the userns step is not the text the release record pins`,
+      );
+    }
+  }
+}
+
+/** records signing-boundary violations without executing artifact-supplied code. */
+function checkSigningJob() {
+  if (!signing) {
+    problem(
+      `${SIGNING_JOB} is missing from release.yaml, so its signing rules cannot be checked`,
+    );
+    return;
+  }
+  const where = `release.yaml ${SIGNING_JOB}`;
+  if (!sameMap(signing.permissions, { contents: "read" })) {
+    problem(`${where} must hold exactly \`contents: read\``);
+  }
+  if (signing.environment !== SIGNING_ENVIRONMENT) {
+    problem(`${where} must declare \`environment: ${SIGNING_ENVIRONMENT}\``);
+  }
+  if (signing["runs-on"] !== "ubuntu-latest")
+    problem(`${where} must run on ubuntu-latest`);
+  // a shell other than the default could read a file first or run its own
+  // program, and the job's scripts are read as bash.
+  for (const [scope, defaults] of [
+    ["the workflow", release.defaults],
+    [SIGNING_JOB, signing.defaults],
+  ]) {
+    if (defaults?.run && "shell" in defaults.run) {
+      problem(`${where}: ${scope} sets defaults.run.shell`);
+    }
+  }
+
+  const scripts = [];
+  for (const step of stepsOf(signing)) {
+    const label = text(step.name) || text(step.uses) || "a step";
+    if (typeof step.uses === "string") {
+      const action = step.uses.split("@")[0];
+      if (action === "actions/checkout") {
+        problem(`${where}: step "${label}" checks out the repository`);
+      } else if (!SIGNING_ACTIONS.includes(action)) {
+        problem(
+          `${where}: step "${label}" uses ${step.uses}; only ${SIGNING_ACTIONS.join(" and ")} are allowed`,
+        );
+      } else {
+        if (!/@v\d+$/.test(step.uses)) {
+          problem(
+            `${where}: step "${label}" uses ${step.uses}, not a major tag`,
+          );
+        }
+        for (const key of Object.keys(step.with ?? {})) {
+          if (!ARTIFACT_INPUTS[action].includes(key)) {
+            problem(
+              `${where}: step "${label}" gives ${action} the input ${key}; only ${ARTIFACT_INPUTS[action].join(", ")} are allowed`,
+            );
+          }
+        }
+      }
+    }
+    if ("shell" in step) problem(`${where}: step "${label}" sets shell`);
+    if (typeof step.run === "string") {
+      if (step.run.includes("${{"))
+        problem(`${where}: step "${label}" expands \${{ }} inside run`);
+      scripts.push({ label, script: step.run, step });
+    }
+  }
+
+  for (const { label, script, step } of scripts) {
+    const first = script.split("\n")[0];
+    if (!new RegExp(`^# ${SIGNING_JOB}: [a-z]+$`).test(first)) {
+      problem(
+        `${where}: the script of step "${label}" does not start with a "# ${SIGNING_JOB}: <name>" marker line`,
+      );
+    }
+    // sudo is a tool of the userns step in its pinned text, and of no other.
+    const pinned = isUsernsStep(step) && usernsPinned(step);
+    const tools = pinned ? USERNS_TOOLS : BIN_TOOLS;
+    for (const tool of usedTools(script, "SYSTEM_BIN")) {
+      if (!tools.includes(tool)) {
+        problem(
+          `${where} calls $SYSTEM_BIN/${tool}, which is not one of ${tools.join(", ")}`,
+        );
+      }
+    }
+    if (/\$\{?SYSTEM_SBIN\b/.test(script)) {
+      problem(
+        `${where}: the script of step "${label}" uses SYSTEM_SBIN; ${SIGNING_JOB} calls only $SYSTEM_BIN/${BIN_TOOLS.join(", ")}`,
+      );
+    }
+
+    const lines = codeLines(script).map((line) => line.trim());
+    if (
+      /\$\{?SYSTEM_BIN\b/.test(script) &&
+      !lines.includes(': "${SYSTEM_BIN:=/usr/bin}"')
+    ) {
+      problem(
+        `${where}: the script of step "${label}" uses SYSTEM_BIN without the line : "\${SYSTEM_BIN:=/usr/bin}"`,
+      );
+    }
+    for (const match of script.matchAll(/\$\{SYSTEM_BIN[:=?+-]+([^}]*)\}/g)) {
+      if (match[0] !== "${SYSTEM_BIN:=/usr/bin}") {
+        problem(
+          `${where}: the script of step "${label}" gives SYSTEM_BIN a default other than /usr/bin: ${match[0]}`,
+        );
+      }
+    }
+    if (
+      /\bSYSTEM_BIN\s*=/.test(script) ||
+      /\bexport\s+SYSTEM_BIN\b/.test(script)
+    ) {
+      problem(`${where}: the script of step "${label}" assigns SYSTEM_BIN`);
+    }
+    if (
+      /\.github\/|GITHUB_WORKSPACE|github\.workspace/.test(
+        codeLines(script).join("\n"),
+      )
+    ) {
+      problem(
+        `${where}: the script of step "${label}" refers to the repository's files`,
+      );
+    }
+
+    const code = codeLines(script).join("\n");
+    for (const match of code.matchAll(/\bGITHUB_(PATH|ENV|OUTPUT)\b/g)) {
+      problem(
+        `${where}: the script of step "${label}" refers to GITHUB_${match[1]}, which could change what a later step runs`,
+      );
+    }
+    for (const match of code.matchAll(
+      /(?<![A-Za-z0-9_])(PATH|BASH_ENV|ENV)\+?=/g,
+    )) {
+      problem(`${where}: the script of step "${label}" assigns ${match[1]}`);
+    }
+    for (const match of code.matchAll(NAMING_COMMAND)) {
+      problem(
+        `${where}: the script of step "${label}" names ${match[2]} to ${match[1]}, which could assign it`,
+      );
+    }
+    for (const match of code.matchAll(PRINTF_TO_VARIABLE)) {
+      problem(
+        `${where}: the script of step "${label}" names ${match[1]} to printf -v, which assigns it`,
+      );
+    }
+
+    let analysis;
+    try {
+      analysis = commandWords(script, pinned);
+    } catch (error) {
+      problem(
+        `${where}: the script of step "${label}" cannot be analysed: ${error.message}`,
+      );
+      continue;
+    }
+    for (const message of analysis.refused) {
+      problem(`${where}: step "${label}" ${message}`);
+    }
+    for (const word of analysis.words) {
+      const bare = word.replaceAll('"', "");
+      if (TOOL_PATH.test(bare) && (word === bare || word === `"${bare}"`))
+        continue;
+      if (analysis.functions.has(bare) || ALLOWED_COMMANDS.has(bare)) continue;
+      if (PACKAGE_MANAGERS.includes(bare)) {
+        problem(`${where}: step "${label}" runs the package manager ${bare}`);
+      } else if (FETCHERS.includes(bare)) {
+        problem(
+          `${where}: step "${label}" runs ${bare}; the job downloads nothing but its artifacts`,
+        );
+      } else if (USERNS_TOOLS.includes(bare)) {
+        problem(
+          `${where}: step "${label}" calls ${bare} by name, not by its system path`,
+        );
+      } else if (
+        INTERPRETERS.includes(bare) ||
+        bare.startsWith("./") ||
+        bare.startsWith("../") ||
+        bare.includes(".github")
+      ) {
+        problem(
+          `${where}: step "${label}" runs ${bare}, which could run a file from the repository`,
+        );
+      } else {
+        problem(
+          `${where}: step "${label}" runs ${bare}, which is neither a shell built-in, a base utility nor a tool at its system path`,
+        );
+      }
+    }
+  }
+
+  const signSteps = stepsOf(signing).filter(isSigningStep);
+  checkUsernsStep(where, signSteps);
+  if (signSteps.length !== 1) {
+    problem(`${where} must have exactly one "${SIGNING_STEP}" step`);
+    return;
+  }
+  const [sign] = signSteps;
+  for (const [name, secret] of Object.entries(SIGNING_SECRETS)) {
+    if (text(sign.env?.[name]).trim() !== `\${{ secrets.${secret} }}`) {
+      problem(
+        `${where}: the sign step must set ${name} to \${{ secrets.${secret} }}`,
+      );
+    }
+  }
+  if (!sign.run.includes(SIGNER_CALL)) {
+    problem(
+      `${where}: the sign step does not run the signer as ${SIGNER_CALL}`,
+    );
+  }
+  for (const { label, step } of scripts) {
+    if (
+      step !== sign &&
+      /update-tools\/cargo-tauri"?\s+signer/.test(step.run)
+    ) {
+      problem(
+        `${where}: step "${label}" runs the signer outside the sign step`,
+      );
+    }
+  }
+}
+
+/**
+ * records isolation violations for a secret-free release job; the chain check
+ * handles absent jobs.
+ */
+function checkPlainJob(id, script) {
+  const job = jobs[id];
+  if (!job) return;
+  const where = `release.yaml ${id}`;
+  if (job["runs-on"] !== "ubuntu-latest")
+    problem(`${where} must run on ubuntu-latest`);
+  if (!sameMap(job.permissions, { contents: "read" }))
+    problem(`${where} must hold exactly \`contents: read\``);
+  for (const step of stepsOf(job)) {
+    if (
+      text(step.uses).startsWith("actions/checkout@") &&
+      step.with?.["persist-credentials"] !== "false"
+    ) {
+      problem(`${where}: a checkout does not set persist-credentials: false`);
+    }
+    if (
+      text(step.uses).startsWith("jdx/mise-action@") &&
+      step.with?.cache !== "false"
+    ) {
+      problem(`${where}: mise-action must set cache: false`);
+    }
+    if (text(step.uses).startsWith("actions/cache")) {
+      problem(`${where} uses a cache`);
+    }
+  }
+  if (!scriptsOf(job).some((step) => step.run.includes(script))) {
+    problem(`${where} does not run ${script}`);
+  }
+}
+
+/**
+ * records what update-tool must have beyond checkPlainJob's: the one mise action,
+ * and no `shell:` on a step or in the job's defaults, so that the scripts run in
+ * the default shell.
+ */
+function checkUpdateTool() {
+  const job = jobs["update-tool"];
+  if (!job) return;
+  const where = "release.yaml update-tool";
+  if (
+    !stepsOf(job).some((step) => text(step.uses).startsWith("jdx/mise-action@"))
+  ) {
+    problem(`${where} does not use jdx/mise-action`);
+  }
+  if (job.defaults?.run && "shell" in job.defaults.run) {
+    problem(`${where} sets defaults.run.shell`);
+  }
+  for (const step of stepsOf(job)) {
+    if ("shell" in step) {
+      problem(`${where}: step "${text(step.name)}" sets shell`);
+    }
+  }
+}
+
+// the lines that check, hash and compare the feed checker, as the release record
+// writes them. assemble-signed holds them once, together and in this order.
+const FEED_CHECK_BLOCK = [
+  'check="${RUNNER_TEMP}/update-tools/marshal-feed-check"',
+  'line="$(sha256sum "$check")"',
+  'if [[ "${line%% *}" != "$FEED_CHECK_SHA256" ]]; then',
+  'echo "error: marshal-feed-check has SHA-256 ${line%% *}, not the ${FEED_CHECK_SHA256} update-tool built" >&2',
+  "exit 1",
+  "fi",
+  'chmod 0755 "$check"',
+];
+const FEED_CHECK_RUN = /^"\$check" dist\/latest\.json ([^|;&]+) \|\| exit 1$/;
+// no other script line of assemble-signed holds any of these, in a command, a
+// quoted message or a comment: `check` and FEED_CHECK_SHA256 as whole words,
+// the other two as text anywhere in the line.
+const FEED_CHECK_WORDS = {
+  check: /\bcheck\b/,
+  FEED_CHECK_SHA256: /\bFEED_CHECK_SHA256\b/,
+  "update-tools": /update-tools/,
+  "marshal-feed-check": /marshal-feed-check/,
+};
+
+/**
+ * records an assemble-signed that does not hold the hashing block exactly once,
+ * does not have the feed check run line once, after it, with
+ * unsigned/SHA256SUMS among its arguments, or holds on any other line the whole
+ * word check, the whole word FEED_CHECK_SHA256, or the text update-tools or
+ * marshal-feed-check anywhere in the line. it compares text, so harmless text
+ * that holds one of those is refused too, and it does not see whether the run
+ * line executes.
+ */
+function checkFeedCheckBlock(scripts, where) {
+  const lines = scripts.split("\n").map((line) => line.trim());
+  const blocks = lines.flatMap((_, index) =>
+    FEED_CHECK_BLOCK.every((text, offset) => lines[index + offset] === text)
+      ? [index]
+      : [],
+  );
+  const runs = lines.flatMap((line, index) =>
+    FEED_CHECK_RUN.test(line) ? [index] : [],
+  );
+  if (blocks.length !== 1) {
+    problem(
+      `${where}: the hashing block is not exactly as the release record writes it`,
+    );
+  } else {
+    for (const run of runs) {
+      if (run < blocks[0])
+        problem(`${where} runs the feed check before the hashing block`);
+    }
+    const others = lines.filter(
+      (_, index) =>
+        (index < blocks[0] || index >= blocks[0] + FEED_CHECK_BLOCK.length) &&
+        !runs.includes(index),
+    );
+    for (const [word, pattern] of Object.entries(FEED_CHECK_WORDS)) {
+      if (others.some((line) => pattern.test(line)))
+        problem(
+          `${where} has the word ${word} outside the hashing block and the feed check run`,
+        );
+    }
+  }
+  if (runs.length === 0) {
+    problem(
+      `${where} does not run the feed check on dist/latest.json with || exit 1`,
+    );
+    return;
+  }
+  if (runs.length > 1)
+    problem(`${where} runs the feed check on dist/latest.json more than once`);
+  const argumentsOfRun = lines[runs[0]].match(FEED_CHECK_RUN)[1];
+  if (
+    !argumentsOfRun
+      .split(/\s+/)
+      .some(
+        (argument) => argument.replaceAll('"', "") === "unsigned/SHA256SUMS",
+      )
+  )
+    problem(
+      `${where} does not run the feed check with unsigned/SHA256SUMS among its arguments`,
+    );
+}
+
+/**
+ * records publication paths that could skip the committed-trust feed check;
+ * artifact verification belongs to the release run, not this static check.
+ */
+function checkFeed() {
+  const assemble = jobs["assemble-signed"];
+  if (!assemble) return;
+  const where = "release.yaml assemble-signed";
+  const scripts = scriptsOf(assemble)
+    .map((step) => step.run)
+    .join("\n");
+  if (!scripts.includes(".github/scripts/write-update-feed.sh"))
+    problem(`${where} does not write the feed with write-update-feed.sh`);
+  checkFeedCheckBlock(scripts, where);
+  // the value must be written exactly, on the step that holds the comparison.
+  const hashStep = scriptsOf(assemble).find((step) =>
+    step.run.includes('"$FEED_CHECK_SHA256"'),
+  );
+  if (
+    hashStep &&
+    text(hashStep.env?.FEED_CHECK_SHA256).trim() !== FEED_CHECK_OUTPUT
+  )
+    problem(
+      `${where}: FEED_CHECK_SHA256 is not \`${FEED_CHECK_OUTPUT}\`, update-tool's output`,
+    );
+  if (!scripts.includes(".github/scripts/assemble-release.sh signed"))
+    problem(`${where} does not run assemble-release.sh in signed mode`);
+  if (JSON.stringify(release).includes("--public-key"))
+    problem(
+      "release.yaml passes --public-key; the release checks the feed against the committed key",
+    );
+}
+
+// what attest attests: the app executable, the MSI and latest.json, as its own
+// file check names them, and not SHA256SUMS, which lists them.
+const ATTEST_SUBJECTS = [
+  "release-files/${{ steps.files.outputs.windows }}",
+  "release-files/${{ steps.files.outputs.windows_msi }}",
+  "release-files/latest.json",
+];
+
+/** records an attest job whose subject-path is not exactly the three non-sum files. */
+function checkAttestSubjects() {
+  if (!jobs.attest) return;
+  const steps = stepsOf(jobs.attest).filter((step) =>
+    text(step.uses).startsWith("actions/attest@"),
+  );
+  if (steps.length !== 1) {
+    problem("release.yaml attest must have exactly one actions/attest step");
+    return;
+  }
+  const listed = text(steps[0].with?.["subject-path"])
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  if (
+    listed.length !== ATTEST_SUBJECTS.length ||
+    !ATTEST_SUBJECTS.every((subject) => listed.includes(subject))
+  ) {
+    problem(
+      `release.yaml attest's subject-path must list exactly ${ATTEST_SUBJECTS.join(", ")}`,
+    );
+  }
+}
 
 function checkChain() {
   // every job but plan needs plan directly and carries the guard.
@@ -191,40 +1161,18 @@ function checkChain() {
       continue;
     }
     const have = asList(jobs[id].needs);
-    for (const name of wanted) {
+    // plan is the rule above's, so one message names each missing need.
+    for (const name of wanted.filter((name) => name !== "plan")) {
       if (!have.includes(name))
         problem(`release.yaml ${id} must need ${name} directly`);
     }
   }
-
-  const assemble = jobs["assemble-signed"];
-  if (assemble) {
-    const where = "release.yaml assemble-signed";
-    if (assemble["runs-on"] !== "ubuntu-latest")
-      problem(`${where} must run on ubuntu-latest`);
-    if (!sameMap(assemble.permissions, { contents: "read" }))
-      problem(`${where} must hold exactly \`contents: read\``);
-    if (!(
-      Number(assemble["timeout-minutes"]) > 0 &&
-      Number(assemble["timeout-minutes"]) <= 10
-    )) {
-      problem(`${where} must set timeout-minutes to at most 10`);
-    }
-    for (const step of stepsOf(assemble)) {
-      if (
-        text(step.uses).startsWith("actions/checkout@") &&
-        step.with?.["persist-credentials"] !== "false"
-      ) {
-        problem(`${where}: a checkout does not set persist-credentials: false`);
-      }
-    }
-    if (
-      !scriptsOf(assemble).some((step) =>
-        step.run.includes(".github/scripts/assemble-release.sh"),
-      )
-    ) {
-      problem(`${where} does not call assemble-release.sh`);
-    }
+  for (const [id, limit] of Object.entries(LIMITS)) {
+    const minutes = Number(jobs[id]?.["timeout-minutes"]);
+    if (jobs[id] && !(minutes > 0 && minutes <= limit))
+      problem(
+        `release.yaml ${id} must set timeout-minutes to at most ${limit}`,
+      );
   }
 
   if (
@@ -238,6 +1186,7 @@ function checkChain() {
       "release.yaml attest must hold exactly `id-token: write` and `attestations: write`",
     );
   }
+  checkAttestSubjects();
   for (const id of ["attest", "release"]) {
     const downloads = stepsOf(jobs[id]).filter((step) =>
       text(step.uses).startsWith("actions/download-artifact@"),
@@ -280,7 +1229,7 @@ function checkChain() {
         );
       } else if (CONDITION_FREE_JOBS.includes(id) && "if" in step) {
         problem(
-          `release.yaml ${id}: step "${text(step.name)}" has a condition, which could skip it; ${CONDITION_FREE_JOBS.join(" and ")} runs every step`,
+          `release.yaml ${id}: step "${text(step.name)}" has a condition, which could skip it; ${CONDITION_FREE_JOBS.join(", ")} run every step`,
         );
       }
     }
@@ -327,6 +1276,15 @@ function checkBuildAssemble() {
     problem("release-build.yaml assemble does not call assemble-release.sh");
   }
   if (
+    !scripts.some((script) =>
+      script.includes(".github/scripts/assemble-release.sh unsigned"),
+    )
+  ) {
+    problem(
+      "release-build.yaml assemble does not run assemble-release.sh in unsigned mode",
+    );
+  }
+  if (
     scripts.some((script) =>
       SUMS_WRITES.some((write) => write.test(codeLines(script).join("\n"))),
     )
@@ -355,14 +1313,23 @@ function keyPaths(value, pattern, path = "") {
   return [];
 }
 if (release) {
-  for (const path of keyPaths(release, /^(PATH|BASH_ENV|ENV)$/)) {
+  for (const path of keyPaths(
+    release,
+    /^(PATH|BASH_ENV|ENV|SYSTEM_BIN|SYSTEM_SBIN)$/,
+  )) {
+    // the message names the key, so that each of the five has its own cause.
     problem(
-      `release.yaml: ${path} sets PATH, BASH_ENV or ENV; nothing may change what a release job's shell runs`,
+      `release.yaml: ${path} sets ${path.slice(path.lastIndexOf(".") + 1)}; nothing may change what a release job's shell runs`,
     );
   }
 }
 
 if (release && releaseBuild) {
+  checkSigningJob();
+  checkPlainJob("update-tool", ".github/scripts/build-update-tools.sh");
+  checkUpdateTool();
+  checkPlainJob("assemble-signed", ".github/scripts/assemble-release.sh");
+  checkFeed();
   checkChain();
   checkBuildAssemble();
 }
