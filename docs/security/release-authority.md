@@ -88,7 +88,7 @@ record a change to either workflow, to the build call in
   its own run.
   `@semantic-release/github` skips an asset that is missing rather than failing, so
   the gate is what holds the file set.
-- **Signing: the update feed's is live, the Mac app's is held for M2.** From W1's
+- **Signing: the update feed's is in the release run, the Mac app's is held for M2.** From W1's
   installer pull request until W4's feed pull request, no job signed, declared an
   Environment or read a signing secret, apart from the CLI recovery release,
   `v0.2.0`, whose `sign-macos` signed and notarized its macOS files under the
@@ -308,14 +308,14 @@ Residual risks, accepted:
   dispatching needs only that access. That is the account the agents run as. The rule
   above is the only control on agents. The maintainer accepted this in choosing a
   manual dispatch with no ruleset.
-- **A hostile change on main gets signed if it is approved (live for `sign-update`, and for M2's job when it returns).**
+- **A hostile change on main gets signed if it is approved (in the release run for `sign-update`, and for M2's job when it returns).**
   `sign-update` signs whatever MSI the dispatched commit builds, with the update-feed key, and M2's signing job, when it returns, adds the maintainer's Developer ID. The
   control is the check in
   [Each Release](../releases/publish.md#each-release), before each
   dispatch and before the approval, that every commit on main since the last
   published release came from a merged pull request. A stronger option is a rule on main that
   requires a pull request, which is the maintainer's choice and is not in place.
-- **One identity can dispatch and approve (live for `sign-update`).** The Environment allows self-approval,
+- **One identity can dispatch and approve (in the release run for `sign-update`).** The Environment allows self-approval,
   because the roadmap requires it and the maintainer is the only reviewer, and agents
   share the maintainer's GitHub identity. A session could therefore dispatch and
   approve a signed release. The rule above, which now covers approving a deployment,
@@ -330,7 +330,7 @@ Residual risks, accepted:
   no new certificate. [Development
   Workflow](../releases/signing-renewal.md#renewing-the-certificates) records
   the dates and the renewal.
-- **An early dispatch creates an empty Environment (live for `sign-update`).** A
+- **An early dispatch creates an empty Environment (in the release run for `sign-update`).** A
   signing job declares it, so a dispatch before the maintainer creates the
   `release` Environment makes GitHub create one with no protection rules and no
   secrets. The signing job refuses on the empty secrets before it signs
@@ -338,7 +338,7 @@ Residual risks, accepted:
   Release](../releases/publish.md#before-the-first-release) creates the
   Environment first. Until the maintainer reports its settings, nothing in the
   repository shows that its branch rule and reviewer are in place.
-- **The first release with a signing job is its first run (live for `sign-update`).**
+- **The first release with a signing job is its first run (in the release run for `sign-update`).**
   The last command-line release ran F0's signing; `sign-update` first runs for real
   at the first release after W4's feed pull request, with the real key, and M2's
   signing job at the first release after its own. Nothing before merge can exercise

@@ -409,7 +409,8 @@ fails it too.
   manager, fetcher or interpreter, and refer to no file of the repository, to
   `GITHUB_PATH`, `GITHUB_ENV` or `GITHUB_OUTPUT`, and assign none of `PATH`, `BASH_ENV`
   and `ENV`. Exactly one `# sign-update: sign` step runs the signer, as
-  `"$SYSTEM_BIN/unshare" --map-root-user --net`, and it reads exactly the two secrets
+  `"$SYSTEM_BIN/unshare" --map-root-user --net`, on one line pinned as written, which
+  is the job's only use of `$SYSTEM_BIN/unshare`, and it reads exactly the two secrets
   into `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Exactly one
   `# sign-update: userns` step comes immediately before it and is the one `sudo`, in
   the text the release record pins: guarded by the limit file existing and not being 0.
@@ -422,7 +423,10 @@ fails it too.
   calls `assemble-release.sh` in its `signed` mode and `write-update-feed.sh`, and no
   step of it carries an `if`. The feed check binary is hashed against the
   `update-tool` output by a block pinned as written and run once, after it, against the
-  committed key, with `unsigned/SHA256SUMS` among its arguments and no override.
+  committed key, with `unsigned/SHA256SUMS` among its arguments and no override. After
+  that run the script ends with the hash of `latest.json` and the `signed` call of
+  `assemble-release.sh`, with nothing between or after them, and no line before the
+  run names `latest.json` unless it writes it with `write-update-feed.sh`.
 - **`attest` and `release`.** `attest` holds exactly `id-token: write` and
   `attestations: write`, and its `subject-path` lists exactly the executable, the MSI
   and `latest.json`. Each downloads exactly one artifact,
