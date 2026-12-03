@@ -404,7 +404,8 @@ jobs:
     needs: update-feed
     if: needs.update-feed.outputs.run == 'true'
     runs-on: windows-latest
-    # twice the whole-job time measured, 3 min 46 s, rounded up to 5 minutes.
+    # twice the longest whole-job time measured, 4 min 10 s in run 46782869357,
+    # rounded up to 5 minutes.
     timeout-minutes: 10
     permissions:
       contents: read
