@@ -300,9 +300,38 @@ each rule. M2 added the same rules for `sign-macos`, each with a case for its
 signing job.
 
 M4's Mac update archive's app MUST be signed and notarized in `sign-macos` using
-M2's steps. Its feed signature is made in `sign-update`; if M4 signs that archive
-there, M4's plan MUST add `sign-macos` to `sign-update`'s dependencies. M4 owns the
-archive commands, and its `darwin-aarch64` feed entry follows W4's contract.
+M2's steps. Its feed signature is made in `sign-update`, so M4's plan added
+`sign-macos` to `sign-update`'s dependencies. M4 owns the archive commands, and its
+`darwin-aarch64` feed entry follows W4's contract.
+
+M4's pull request 2 added the archive to these jobs as steps and inputs, not jobs:
+
+- `sign-macos` packs the signed app after M2's disk image is stapled and hashed, in a
+  step marked `# sign-macos: update-archive` with a 3-minute bound, and outputs the
+  archive's hash. Its `check` step keeps its file rule and gains `tar` in its tool
+  list, and so does the app job's measured-tools step, which gains nothing else. A
+  marker may hold hyphens.
+- `verify-macos` checks the archive's hash against `sign-macos`'s output, and that
+  its app is the disk image's. `sign-update` downloads the archive, refuses it unless
+  its hash is `sign-macos`'s output, and signs it. The build's `SHA256SUMS` cannot list
+  an archive that `sign-macos` packs after the build, so this is the check that
+  replaces the line check for it.
+- `assemble-signed` downloads the archive, copies it into the set, writes the
+  `darwin-aarch64` entry beside `windows-x86_64`, runs the feed check with
+  `--recorded <archive name>=<hash from sign-macos>`, and hands the hash to
+  `assemble-release.sh`, which adds the archive after the disk image and before
+  `latest.json` in the signed set only. `verify-release.sh`, `.releaserc.json` and
+  the attested subjects list it.
+- The shape check pins what is new: `tar` in the tool lists, `sign-update`'s need
+  on `sign-macos`, the archive's download step, name, copy and hash, the feed check
+  run line with its `--recorded` option, and the attested subjects. The Mac-jobs
+  checker, `check-macos-app-jobs.mjs`, adds one rule beside its equal-`hdiutil` rule:
+  `sign-macos`'s `tar` flags before the archive's name equal those of the merge
+  checks' pack job, with a test case for the rule and one for an unmeasured `tar`.
+- The merge checks' feed round trip packs a dry-run archive on macOS, signs it
+  with a throwaway key, and runs the updater's verification on macOS as well as
+  Windows ([the round trip](./release-artifacts.md#the-update-feeds-tools-and-checks)).
+  No dry run or pull request run reaches the Environment.
 
 ### Extending the Shape Check
 

@@ -19,7 +19,8 @@ and exports what a diagnostics-enabled pool left. On the axmc host, an Apple sil
 Mac, the library runs each Linux and macOS pool's jobs in a fresh Tart VM of its OS
 that is cloned from a golden VM, on Softnet, with no Docker Desktop, and builds the
 golden VMs; axmc has no supported way to run it before the disk image ships, from the
-first release after M2's pull request 3.
+first release after M2's pull request 3. The first release after M4's pull request 2 also
+carries the update archive that the Mac app updates from.
 [macOS Runner Host](./docs/runner-hosts/index.md#macos-with-tart) owns that runtime and
 states what has and has not been run on the Mac. The agent-host configuration is
 not here yet.

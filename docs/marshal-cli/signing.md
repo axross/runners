@@ -12,7 +12,9 @@ Apart from the CLI recovery release, `v0.2.0`, whose `sign-macos` ran under the
 `release` Environment, no job of `release.yaml` signed anything between W1's installer
 pull request and the next signing job to join the chain. W4's feed pull request
 joined first, with `update-tool` and `sign-update`; `sign-update` signs the update
-feed's MSI under `release` with the update-feed key. M2's disk-image pull request 3
+feed's MSI under `release` with the update-feed key. M4's pull request 2 adds the Mac
+update archive to the same signing, so `sign-update` now waits for `sign-macos`. M2's
+disk-image pull request 3
 then brought back `sign-macos` and `verify-macos`, rewritten for the app and the disk
 image, between `sign-update` and `assemble-signed`, which needs them again. Both
 jobs are in `release.yaml`. `sign-update` and `sign-macos` each declare the `release`
@@ -49,7 +51,7 @@ and M4 consume them. Each is a child of roadmap
 - **W4**, "Automatic updates, on Windows", signs the update archive. The archive's
   signature is W4's contract. W4 makes it in W4's own update-signing job, under the
   rules in [Extending the Release Workflows](./release-extensions.md#extending-the-release-workflows). M4
-  may also sign the Mac's update archive there.
+  signs the Mac's update archive there too, as W4's revision C assigns it.
 - **M2**, "Mac app", signs the Mac app with the same identifier and team, and
   notarizes and staples its disk image, in F0's signing job. The commands and the
   layout are M2's. M2 also holds the Keychain store. Its Keychain items trust the
@@ -149,14 +151,15 @@ and
 [`test-signed-dmg-refusals.sh`](../../.github/scripts/tests/test-signed-dmg-refusals.sh)
 test the jobs against stand-ins, and neither shows what Apple's tools answer.
 
-| Job            | Needs                         | Runs on, timeout           | Permissions      | Environment | What it holds                                                                                                                                                                                                                                                                                                                |
-| -------------- | ----------------------------- | -------------------------- | ---------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sign-macos`   | `plan`, `build`               | `macos-latest`, 60 minutes | `contents: read` | `release`   | `APPLE_APPLICATION_P12_BASE64`, `APPLE_P12_PASSWORD`, the three notary secrets and `APPLE_TEAM_ID`; not `APPLE_INSTALLER_P12_BASE64`. Downloads `marshal-macos-app`; uploads `marshal-macos-arm64-signed` and `notary-log-macos`. It checks nothing out.                                                                     |
-| `verify-macos` | `plan`, `build`, `sign-macos` | `macos-latest`, 20 minutes | `contents: read` | none        | No secret and no signing identity. Checks out the repository with `persist-credentials: false`, downloads three artifacts, checks the app archive against `app_sha256` and the disk image against `sign-macos`'s hash, and runs `test-signed-dmg.sh` with the team ID and the notary submission ID that `sign-macos` output. |
+| Job            | Needs                         | Runs on, timeout           | Permissions      | Environment | What it holds                                                                                                                                                                                                                                                                                                                                        |
+| -------------- | ----------------------------- | -------------------------- | ---------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sign-macos`   | `plan`, `build`               | `macos-latest`, 60 minutes | `contents: read` | `release`   | `APPLE_APPLICATION_P12_BASE64`, `APPLE_P12_PASSWORD`, the three notary secrets and `APPLE_TEAM_ID`; not `APPLE_INSTALLER_P12_BASE64`. Downloads `marshal-macos-app`; uploads `marshal-macos-arm64-signed`, `marshal-macos-update` and `notary-log-macos`. It checks nothing out.                                                                     |
+| `verify-macos` | `plan`, `build`, `sign-macos` | `macos-latest`, 20 minutes | `contents: read` | none        | No secret and no signing identity. Checks out the repository with `persist-credentials: false`, downloads four artifacts, checks the app archive against `app_sha256` and the disk image and the update archive against `sign-macos`'s hashes, and runs `test-signed-dmg.sh` with the team ID and the notary submission ID that `sign-macos` output. |
 
 The jobs name `plan` and `build`, which `release.yaml` has: `build` calls
 `release-build.yaml`, whose workflow output `app_sha256` comes from its `app-macos`
-job. The kept uploads, the signed disk image and the notary log, hold no secret.
+job. The kept uploads, the signed disk image, the update archive and the notary log,
+hold no secret.
 The workflows ask GitHub to keep them for 14 days; GitHub keeps them for the
 repository's artifact retention limit instead when that is shorter.
 
@@ -167,7 +170,7 @@ secrets.
 owns what the two jobs may hold and run, and why each signing tool is called by its
 absolute path. `sign-macos`'s steps are its definition in `release.yaml`, and its only network use is the artifact transfer and Apple's timestamp,
 notary and ticket services. The signing tools it calls are `security`, `codesign`,
-`openssl`, `plutil`, `shasum`, `xcrun`, `ditto` and `hdiutil`, all under `/usr/bin/`.
+`openssl`, `plutil`, `shasum`, `xcrun`, `ditto`, `hdiutil` and `tar`, all under `/usr/bin/`.
 The scripts read that prefix from `SYSTEM_BIN`, whose default is that literal path and
 which only the stand-in test overrides; the shape check holds the wired job to that
 rule. Its steps run in this order:
@@ -226,6 +229,16 @@ rule. Its steps run in this order:
    again.
 10. It outputs the disk image's SHA-256 as `macos_dmg_sha256`, the team ID and the
     submission ID, and uploads the disk image.
+11. It packs the app of step 6, the one the disk image holds, as the update archive
+    `marshal-<version>-macos-arm64.app.tar.gz` with
+    `COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -czf <archive> -C <folder> Marshal.app`,
+    in a step bounded at 3 minutes. The flags make every entry start with
+    `Marshal.app/` and leave out AppleDouble `._` entries, since the updater drops
+    each entry's first path component unchecked. It outputs the archive's SHA-256 as
+    `macos_update_sha256` and uploads the archive as `marshal-macos-update`. The app
+    is not stapled on its own; notarizing the disk image notarizes the app in it,
+    and it is inferred, not verified, that an app the updater installs carries no
+    quarantine attribute, so Gatekeeper does not assess it at launch.
 
 Whether the job passes or fails, the clean-up step deletes the keychain, the `.p12`
 file and the key file, and the notary log is uploaded when one exists. These two
@@ -241,7 +254,8 @@ file path.
 records both and the reasons.
 
 `verify-macos` first checks the app archive against `app_sha256` and the disk image
-against `macos_dmg_sha256`, then runs
+against `macos_dmg_sha256` and the update archive against `macos_update_sha256`, then
+runs
 [`test-signed-dmg.sh`](../../.github/scripts/tests/test-signed-dmg.sh) on a runner
 that holds no signing identity, with the team ID and the submission ID that
 `sign-macos` output. The script refuses unless:
@@ -261,7 +275,12 @@ that holds no signing identity, with the team ID and the submission ID that
   signed by a Developer ID Application certificate of the same team with the
   hardened runtime and a secure timestamp, and its designated requirement is form A
   or B, nothing else being accepted;
-- `spctl` accepts the app for execution.
+- `spctl` accepts the app for execution;
+- every entry of the update archive starts with `Marshal.app/`, none has a path
+  component that starts with `._`, and it unpacks to exactly one `Marshal.app`, whose
+  file list, `Info.plist` values and code directory hash equal the disk image's
+  app's, and which verifies with `codesign --verify --strict`, in the team and with
+  the designated requirement that the disk image's app has.
 
 It prints `MEASURED:` lines for both `spctl` answers, which form of the designated
 requirement matched and the requirement itself, and outputs the requirement as
@@ -273,7 +292,8 @@ Nothing here has run with a real signing identity. The dry run builds the unsign
 with the same `hdiutil create` arguments, and measures the tools.
 `test-sign-macos.sh` runs the signing scripts and `verify-macos`'s hash step against
 stand-ins, and checks that the wired jobs' `hdiutil create` arguments equal the app
-job's, that its designated requirement forms,
+job's, that `sign-macos`'s `tar` flags equal the pack job's in the merge checks'
+feed round trip, that its designated requirement forms,
 normalizer and clause splitter equal `test-signed-dmg.sh`'s, so that `verify-macos`
 accepts exactly the forms `sign-macos` accepts, and that the app job measures every
 tool the scripts call.
@@ -321,6 +341,11 @@ spctl --assess --type execute -vv /Applications/Marshal.app
 - `codesign -d -r-` on the installed app prints the designated requirement of the
   identifier contract, and `spctl --type execute` is expected to accept the app as
   notarized Developer ID.
+- The update archive is for the app's updater, not for a person to open. `tar -tzf
+marshal-<version>-macos-arm64.app.tar.gz` is expected to list only paths that start
+  with `Marshal.app/`, and `codesign --verify --strict` on the `Marshal.app` it
+  unpacks to is expected to pass with the app's identifier and the team of the disk
+  image's app.
 
 The command line's signed macOS package is read with the commands in the
 Reading a Signature section of this document at the last command-line release's tag.

@@ -153,6 +153,17 @@ them; on a Mac, `cargo test --locked -p marshal-app --lib --features fake-engine
 `app/` does, and the `app-macos` job of `merge-checks.yaml` runs them on a macOS hosted
 runner. A test that makes a folder unwritable fails when run as root.
 
+**The Mac entry in the feed round trip.** `tests/update_feed.rs` runs on macOS too, in the
+merge checks' `Update Feed In The App On macOS` job. It reads the `darwin-aarch64` entry of
+a feed whose archive a macOS job packed with the `tar` command and flags of `sign-macos`
+and the Linux `update-feed` job signed with a throwaway key, and it accepts the archive and
+refuses a changed archive, another key and another version, as the Windows job does for the
+MSI. The pack job also checks the archive's entries on the real `bsdtar`: each starts with
+`Marshal.app/` and none is an AppleDouble `._` entry. No pull request run reaches an
+Environment. [The Mac update
+archive](../marshal-cli/release-artifacts.md#the-mac-update-archive) and the round trip's
+jobs are owned in Release artifacts.
+
 **A lost connection during the drain.** If the agent's process still runs, the app
 reaches it again without starting another. If the agent's first snapshot still shows
 this app's drain, for the same version and process, the drain was past its last steps
@@ -192,7 +203,7 @@ area after an update.
 
 **The feed check.** The `marshal-feed` crate holds the address rule and the same
 signature rules the plugin applies, and builds `marshal-feed-check`, which the release
-run is to use on the feed it writes before anything is published:
+run uses on the feed it writes before anything is published:
 
 ```text
 marshal-feed-check [--public-key <file>] <latest.json> <version> <SHA256SUMS> <platform>=<file>... [--recorded <file>=<sha256>]...
@@ -219,13 +230,15 @@ carries. The check refuses:
 - a name that `SHA256SUMS` lists too, so that no file has two recorded hashes;
 - an entry that names none of the `<platform>=<file>` arguments.
 
-**Where the feed stands.** The release run signs the build's MSI, writes `latest.json`,
-checks it with the feed check against the committed release-verification key, and
-publishes it, attested, with `SHA256SUMS` listing it. The feed's `darwin-aarch64` entry
-for the Mac's app archive comes with the release run's Mac signing; until a feed carries
-it, a Mac check finds no entry for its platform, which the app reads as no release, and
-changes nothing. The first release
-after W4's last pull request is the first to carry a feed. [The update
+**Where the feed stands.** The release run signs the build's MSI and the Mac update
+archive, writes `latest.json` with a `windows-x86_64` and a `darwin-aarch64` entry,
+checks it with the feed check against the committed release-verification key, passing the
+archive's hash from `sign-macos` through `--recorded`, and publishes it, attested, with
+`SHA256SUMS` listing it and the archive. A feed published before the release run signed
+an archive has no `darwin-aarch64` entry, so a Mac check on it finds none for its
+platform, which the app reads as no release, and changes nothing. The first release
+after W4's last pull request is the first to carry a feed, and the first after M4's pull
+request 2 is the first to carry the Mac entry. [The update
 feed's tools and checks](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)
 owns the jobs and the scripts.
 

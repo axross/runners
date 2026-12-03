@@ -166,7 +166,11 @@ runs; these are the rules it is reviewed against.
   check and its tests exist, and `assemble-signed` runs the check on every release's
   feed before `SHA256SUMS` is written. The release shape check holds the exact-text
   guard for this rule, so `--public-key` stays confined to the merge checks'
-  throwaway-key round trip.
+  throwaway-key round trip. The Mac archive's hash is not in the build's `SHA256SUMS`,
+  which the build writes before `sign-macos` packs the archive, so the check takes it
+  through `--recorded` from `sign-macos`'s job output, and the pinned run line names
+  that one file; a hash handed over this way is never looked up in `SHA256SUMS` and is
+  refused if `SHA256SUMS` lists the file too.
 - **Only newer, only from this repository.** The app takes a release only when its
   version is newer than its own, and only when the download address is `https`, on
   `github.com` with no port or credentials, under
@@ -187,7 +191,12 @@ runs; these are the rules it is reviewed against.
   changes nothing. The relaunch is a `/bin/sh` with fixed arguments that opens the new
   bundle with `/usr/bin/open` after the old process ends; no part of the feed or the
   archive reaches a command line. The Mac entry is `darwin-aarch64`, taken under the same
-  key, signed-version and address rules as the Windows entry.
+  key, signed-version and address rules as the Windows entry. The archive it names is
+  packed in `sign-macos` from the app the disk image holds, so it carries the same
+  Developer ID signature and notarization as the disk image's app, and `verify-macos`
+  refuses it unless every entry is under `Marshal.app/`, none is an AppleDouble `._`
+  entry, and its app equals the disk image's. The updater drops the first path
+  component of each entry unchecked, which is why those entries are checked.
 - **The rehearsal build is not a release.** The `rehearsal` feature replaces the feed,
   the key and the download prefix and allows plain HTTP, for a local rehearsal on a Mac
   only. It is off by default, no workflow or mise task enables it, and a test fails if
@@ -214,6 +223,9 @@ Residual risks, accepted:
   `update-tool`.
 - Tauri's updater keeps each downloaded MSI in the temporary folder
   (tauri-apps/plugins-workspace#2389); Windows' storage cleanup removes it.
+- It is inferred, not verified, that an app the updater installs carries no
+  quarantine attribute, so Gatekeeper does not assess it at launch. A follow-up on a
+  real Mac checks it.
 - A failed Mac install can leave the old bundle as `Marshal (previous version).app`
   beside the app or in the home folder when the updater cannot move it back; the app
   says where, and the person moves it back by hand

@@ -21,10 +21,11 @@ opened from Applications says why it ended: "The last agent ended because Marsha
 moved". The ending copy leaves an empty marker, `agent-ended-moved`, in
 `~/Library/Application Support/marshal`, and that next copy removes it.
 
-Marshal is designed to update itself from the signed feed once a release carries the
-Mac's entry: it waits for the jobs already running to finish, replaces its own bundle in
+Marshal updates itself from the signed feed once a release carries the Mac's entry, which
+the first release after M4's pull request 2 does: it waits for the jobs already running to finish, replaces its own bundle in
 place and opens the new one, as [Updates](../marshal/updates.md#updates) describes. That
-design is tested in CI on a macOS runner against a local feed. It has not been checked
+design is tested in CI on a macOS runner against a local feed and against a dry-run archive
+signed with a throwaway key. It has not been checked
 on a real Mac yet, so the exchange, the relaunch and the absence of an administrator's
 password prompt are expected, not observed; that check is still pending and is the maintainer's run on a real Mac at the overhaul's final verification. The
 update needs the bundle, and the folder it is in, to belong to the user who runs
