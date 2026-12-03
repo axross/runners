@@ -228,17 +228,19 @@ rule. Its steps run in this order:
 9. It staples the disk image, runs `stapler validate` and `codesign --verify --strict`
    again.
 10. It outputs the disk image's SHA-256 as `macos_dmg_sha256`, the team ID and the
-    submission ID, and uploads the disk image.
+    submission ID.
 11. It packs the app of step 6, the one the disk image holds, as the update archive
     `marshal-<version>-macos-arm64.app.tar.gz` with
     `COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -czf <archive> -C <folder> Marshal.app`,
     in a step bounded at 3 minutes. The flags make every entry start with
     `Marshal.app/` and leave out AppleDouble `._` entries, since the updater drops
     each entry's first path component unchecked. It outputs the archive's SHA-256 as
-    `macos_update_sha256` and uploads the archive as `marshal-macos-update`. The app
-    is not stapled on its own; notarizing the disk image notarizes the app in it,
-    and it is inferred, not verified, that an app the updater installs carries no
-    quarantine attribute, so Gatekeeper does not assess it at launch.
+    `macos_update_sha256`. The app is not stapled on its own; notarizing the disk
+    image notarizes the app in it, and it is inferred, not verified, that an app the
+    updater installs carries no quarantine attribute, so Gatekeeper does not assess
+    it at launch.
+12. After the clean-up step and the notary log upload below, it uploads the disk
+    image, then the update archive as `marshal-macos-update`.
 
 Whether the job passes or fails, the clean-up step deletes the keychain, the `.p12`
 file and the key file, and the notary log is uploaded when one exists. These two

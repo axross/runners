@@ -27,9 +27,10 @@ record a change to either workflow, to the build call in
   declaring `release`, and each waits for the maintainer's approval, so besides the
   dispatch, after the commit check in
   [Each Release](../releases/publish.md#each-release), those approvals are the other
-  decisions. A run takes up to two review actions, because the reviewer is expected to
-  approve both jobs in one action when both are pending, which the first release run
-  confirms; `sign-update` also waits for `update-tool`. The CLI recovery release,
+  decisions. A run takes up to two review actions. `sign-update` needs `sign-macos`
+  and `update-tool`, so its approval request appears only after `sign-macos` has
+  finished, and notarization can keep that job running for up to about 30 minutes;
+  the reviewer approves the two jobs in separate actions. The CLI recovery release,
   `v0.2.0`, was the earlier use: its `sign-macos` ran under `release` and waited for
   the same approval.
 - **The branch guard is advisory.** Every job in `release.yaml` has

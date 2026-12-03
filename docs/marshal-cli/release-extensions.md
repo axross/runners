@@ -57,10 +57,12 @@ command-line release from an app release. Each stage's release set is:
 | W1's installer pull request  | `marshal-<version>-windows-x64.exe` (the bytes of `marshal-app.exe`), `marshal-<version>-windows-x64.msi` (W1's MSI), `SHA256SUMS`                           |
 | M2's disk-image pull request | adds `marshal-<version>-macos-arm64.dmg`, in the signed set only                                                                                             |
 | W4's feed pull request       | adds `latest.json`, in the signed set only                                                                                                                   |
+| M4's pull request 2          | adds `marshal-<version>-macos-arm64.app.tar.gz`, in the signed set only                                                                                      |
 
 From W1's installer pull request, `marshal-release` is the unsigned build and dry-run
-set: the two Windows files and `SHA256SUMS`. `marshal-release-signed` adds the feed,
-which `sign-update` signs, and the disk image, which `sign-macos` signs. The bare executable MUST retain
+set: the two Windows files and `SHA256SUMS`. `marshal-release-signed` adds the feed
+and the Mac update archive, which `sign-update` signs, and the disk image, which
+`sign-macos` signs. The bare executable MUST retain
 the build's bytes, and the MSI MUST install it unchanged. Every release's
 `SHA256SUMS` MUST list every other release file, computed after all signing;
 `attest` MUST attest every file that list names.
@@ -74,10 +76,10 @@ The required job dependencies are:
   the Windows set and publishes it as `marshal-release-signed`.
 - **With M2:** `sign-macos` and `verify-macos` returned between `build` and
   `assemble-signed`, which waits for them.
-- **With W4:** `update-tool` needs `plan`; `sign-update` needs `plan`, `build` and
-  `update-tool`; `assemble-signed` also needs `update-tool` and `sign-update`.
-  M2's dependencies join these, and the two sets coexist when both extensions are
-  present.
+- **With W4:** `update-tool` needs `plan`; `sign-update` needs `plan`, `build`,
+  `update-tool` and `sign-macos`, which packs the Mac update archive it signs;
+  `assemble-signed` also needs `update-tool` and `sign-update`. M2's dependencies
+  join these, and the two sets coexist when both extensions are present.
 - **Always:** every job except `plan` MUST need `plan` directly and carry
   `if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''`.
   `attest` and `release` MUST download only `marshal-release-signed`. Neither
