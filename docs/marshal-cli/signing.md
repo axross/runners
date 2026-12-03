@@ -164,8 +164,8 @@ repository's artifact retention limit instead when that is shorter.
 own secrets: `sign-macos` the five Apple secrets, `sign-update` the two update-feed
 secrets.
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
-owns what it may hold and run, and why each signing tool is called by its absolute
-path. Its steps are the job's definition in `release.yaml`, and its only network use is the artifact transfer and Apple's timestamp,
+owns what the two jobs may hold and run, and why each signing tool is called by its
+absolute path. `sign-macos`'s steps are its definition in `release.yaml`, and its only network use is the artifact transfer and Apple's timestamp,
 notary and ticket services. The signing tools it calls are `security`, `codesign`,
 `openssl`, `plutil`, `shasum`, `xcrun`, `ditto` and `hdiutil`, all under `/usr/bin/`.
 The scripts read that prefix from `SYSTEM_BIN`, whose default is that literal path and

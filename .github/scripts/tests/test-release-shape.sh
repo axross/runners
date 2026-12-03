@@ -39,8 +39,8 @@
 # export or to GITHUB_PATH, a condition or `always()` anywhere but its clean-up
 # and notary log upload, a check step that does not name a tool, and `hdiutil
 # create` arguments other than the app job's; in verify-macos, a runner other
-# than macos-latest, other permissions, an Environment, a checkout that keeps
-# credentials; in assemble-signed, a disk image hash other than sign-macos's
+# than macos-latest, other permissions, an Environment, a cache, a checkout that
+# keeps credentials; in assemble-signed, a disk image hash other than sign-macos's
 # output, a download of the disk image under another name or into another path, a
 # copy that does not match that path, a changed call and a changed attested
 # subject; in update-tool, a checkout that
@@ -306,6 +306,15 @@ expect_fail "secrets: inherit on the build job" "release.yaml: jobs.build.secret
   "$release" $'    uses: ./.github/workflows/release-build.yaml\n' $'    uses: ./.github/workflows/release-build.yaml\n    secrets: inherit\n'
 expect_fail "a signing secret in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.PASSWORD reads \${{ secrets.APPLE_P12_PASSWORD }}${apple_secret_rule}" \
   "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    env:\n      PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}\n    steps:\n      - run: echo hi\n'
+# GitHub reads secret names and the context name without regard to case.
+expect_fail "a signing secret read in lower case in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.PASSWORD reads \${{ secrets.apple_p12_password }}${apple_secret_rule}" \
+  "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    env:\n      PASSWORD: ${{ secrets.apple_p12_password }}\n    steps:\n      - run: echo hi\n'
+expect_fail "an update-feed secret read in lower case in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.KEY reads \${{ secrets.update_feed_signing_key }}${feed_secret_rule}" \
+  "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    env:\n      KEY: ${{ secrets.update_feed_signing_key }}\n    steps:\n      - run: echo hi\n'
+expect_fail "every secret read through toJSON in upper case in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.ALL reads \${{ toJSON(SECRETS) }}${signing_secret_rule}" \
+  "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    env:\n      ALL: ${{ toJSON(SECRETS) }}\n    steps:\n      - run: echo hi\n'
+expect_fail "a signing secret read by bracket on SECRETS in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.PASSWORD reads \${{ SECRETS['APPLE_P12_PASSWORD'] }}${signing_secret_rule}" \
+  "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    env:\n      PASSWORD: ${{ SECRETS[\'APPLE_P12_PASSWORD\'] }}\n    steps:\n      - run: echo hi\n'
 # the update-feed secrets are signing secrets too.
 expect_fail "the update-feed key in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.KEY reads \${{ secrets.UPDATE_FEED_SIGNING_KEY }}${feed_secret_rule}" \
   "$merge_checks" $'jobs:\n' $'jobs:\n  sneaky:\n    runs-on: ubuntu-latest\n    env:\n      KEY: ${{ secrets.UPDATE_FEED_SIGNING_KEY }}\n    steps:\n      - run: echo hi\n'
@@ -642,6 +651,8 @@ expect_fail "verify-macos not after build" "release.yaml verify-macos must need 
 expect_fail "verify-macos not after sign-macos" "release.yaml verify-macos must need sign-macos directly" \
   "$release" "$verify_needs" $'    needs: [plan, build]\n'"$guard"
 expect_fail "a release.yaml without sign-macos" "release.yaml has no sign-macos job" \
+  "$release" "$mac_header" $'  sign-other:\n    name: Sign And Notarize The Mac App\n'
+expect_fail "a release.yaml without sign-macos, its signing rules unchecked" "sign-macos is missing from release.yaml, so its signing rules cannot be checked" \
   "$release" "$mac_header" $'  sign-other:\n    name: Sign And Notarize The Mac App\n'
 expect_fail "a release.yaml without verify-macos" "release.yaml has no verify-macos job" \
   "$release" "$verify_header" $'  verify-other:\n    name: Verify The Signed Mac Disk Image\n'
@@ -1010,6 +1021,8 @@ expect_fail "verify-macos with a checkout that keeps credentials" "release.yaml 
   "$release" "$verify_checkout" $'    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n      - name: Download The Unsigned Mac App'
 expect_fail "verify-macos with a checkout that sets persist-credentials to true" "release.yaml verify-macos: a checkout does not set persist-credentials: false" \
   "$release" "$verify_checkout" $'    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: true\n      - name: Download The Unsigned Mac App'
+expect_fail "verify-macos with a cache action" "release.yaml verify-macos uses a cache" \
+  "$release" "$verify_checkout" $'    steps:\n      - name: Cache\n        uses: actions/cache@v4\n        with:\n          path: x\n          key: y\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n      - name: Download The Unsigned Mac App'
 expect_fail "verify-macos without a checkout" "release.yaml verify-macos has no checkout" \
   "$release" "$verify_checkout" $'    steps:\n      - name: Download The Unsigned Mac App'
 

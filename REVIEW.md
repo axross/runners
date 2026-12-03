@@ -356,7 +356,7 @@ Apply the lens for each kind of file in the diff.
   [Security's record](./docs/security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
   A job or step that a later job can pass without, such as `continue-on-error`, a
   job-level `always()`, `!cancelled()` or `failure()`, a step condition in
-  `assemble-signed`, `update-tool` or `sign-update`, or one in `attest`
+  `assemble-signed`, `update-tool`, `sign-update` or `verify-macos`, or one in `attest`
   or `release` that skips a step, which the shape check does not see, and an attest
   or release job that reads the unsigned set are findings. A change to the identifier `app.axross.marshal`, the team pin, or the
   G2 intermediate's pin without its source and the record's update is a finding.

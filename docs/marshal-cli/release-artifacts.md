@@ -16,8 +16,8 @@ prereleases. The run has nine jobs. `sign-update` and `sign-macos` each declare 
 Environment `release`, and each waits for an approval of it. `sign-update` reads only
 the update-feed signing key and its password, in its sign step, and `sign-macos` reads
 only the five Apple secrets, in the steps that need them; every other decision is the
-maintainer's dispatch. The CLI recovery release, `v0.2.0`, was the other exception:
-its `sign-macos` ran under the `release` Environment.
+maintainer's dispatch. The CLI recovery release, `v0.2.0`, was the earlier use of
+the Environment: its `sign-macos` ran under it.
 [Development Workflow](../releases/publish.md#cutting-a-release) gives the
 maintainer's steps and the version rules, and
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
@@ -110,8 +110,9 @@ the mode, the directory and the handed-over SHA-256 values. In the `unsigned` mo
 which the build workflow uses, the script fails unless the files are exactly the
 executable and the MSI and each SHA-256 matches its handed-over value. In the `signed`
 mode, which `assemble-signed` uses, the set also holds the Mac disk image and
-`latest.json`, and a third value, the disk image's SHA-256 from `sign-macos`, is
-handed over, so that the script checks the disk image as it checks the Windows files.
+`latest.json`, and a third and a fourth value are handed over, the disk image's
+SHA-256 from `sign-macos` and the SHA-256 of the `latest.json` the job has just
+written, so that the script checks both as it checks the Windows files.
 Either way the script writes `SHA256SUMS` with a line for each file in a fixed order,
 the executable, the MSI, the disk image and then `latest.json`, checks it with
 `sha256sum --check --strict`, and the job uploads the files as one artifact. The

@@ -1336,8 +1336,8 @@ function checkMacSigningJob() {
 
 /**
  * records a verify-macos that does not run on macos-latest, does not hold exactly
- * `contents: read`, declares an Environment or has a checkout that keeps
- * credentials. checkPlainJob does not hold it, since it holds its jobs to
+ * `contents: read`, declares an Environment, uses a cache or has a checkout that
+ * keeps credentials. checkPlainJob does not hold it, since it holds its jobs to
  * ubuntu-latest.
  */
 function checkVerifyMacos() {
@@ -1357,6 +1357,11 @@ function checkVerifyMacos() {
     if (step.with?.["persist-credentials"] !== "false") {
       problem(`${where}: a checkout does not set persist-credentials: false`);
     }
+  }
+  if (
+    stepsOf(job).some((step) => text(step.uses).startsWith("actions/cache"))
+  ) {
+    problem(`${where} uses a cache`);
   }
 }
 
