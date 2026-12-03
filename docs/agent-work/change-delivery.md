@@ -159,7 +159,9 @@ reaches the default branch. A slice merged into an intermediate branch still
 needs its changes integrated into the default branch. For a change delivered in
 several pull requests, its tracking issue can be completed only after every part
 of its scope is complete, whether each slice reaches the default branch directly
-or through another pull request. A broader parent with remaining work stays
+or through another pull request; the parts of a split change reach it only
+directly, under [the split-change rules](#a-change-delivered-in-several-pull-requests).
+A broader parent with remaining work stays
 open. An execution-plan issue left open after its completed scope reaches the
 default branch can be closed manually under the same completion condition.
 
@@ -198,8 +200,9 @@ default branch through another part's branch.
   after the previous part merged, and takes it through the full change loop to
   ready.
 - The run for the next part starts from a maintainer message or a fresh session
-  that shows the previous part merged, as
-  [Waiting and Watching](./independent-review.md#waiting-and-watching) sets out.
+  that shows the previous part merged, consistently with
+  [Waiting and Watching](./independent-review.md#waiting-and-watching), which
+  has Claude Code act on a merge only from a human message or a fresh session.
   No run subscribes to, or schedules a check for, that merge.
 - The run delivering each part asks the
   [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code)
@@ -207,7 +210,8 @@ default branch through another part's branch.
 - Each part's description carries only that part's acceptance criteria and
   accounts for the plan's other criteria as carried by another part, as
   acceptance evidence's accounting for criteria not projected into the body
-  requires.
+  requires. A criterion designated out of tree that another part owns is
+  accounted for the same way.
 - Every part before the last refers to the tracking issue without a closing
   keyword (`Part of #N`), and the last part closes it.
 
