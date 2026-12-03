@@ -294,7 +294,7 @@ jobs:
             exit 0
           fi
           changed="$(git diff --name-only "$BASE" "$HEAD")"
-          pattern='^(\.github/workflows/(release|release-build|merge-checks)\.yaml|\.github/scripts/|app/tauri-cli\.|app/Cargo\.lock|app/crates/feed/|app/crates/app/(Cargo\.toml|tauri\.conf\.json|src/updates\.rs|tests/update_feed\.rs))'
+          pattern='^(\.github/workflows/(release|release-build|merge-checks)\.yaml|\.github/scripts/|app/tauri-cli\.|app/Cargo\.lock|app/crates/feed/|app/crates/app/(Cargo\.toml|tauri\.conf\.json|src/updates(\.rs|/)|tests/update_feed\.rs))'
           if grep -qE "$pattern" <<<"$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else

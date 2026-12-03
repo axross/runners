@@ -326,9 +326,9 @@ in three jobs of [`release.yaml`](../../.github/workflows/release.yaml):
 `merge-checks.yaml` needs the release build's dry run. It runs on a push to main and on
 pull requests that change any of these: the workflows `release.yaml`, `release-build.yaml`
 and `merge-checks.yaml` in `.github/workflows/`; anything under
-`.github/scripts/` or `app/crates/feed/`; the `app/tauri-cli.*` files; `app/Cargo.lock`; or
-the four files `Cargo.toml`, `tauri.conf.json`, `src/updates.rs` and
-`tests/update_feed.rs` of `app/crates/app/`. On others it reports success without
+`.github/scripts/` or `app/crates/feed/`; the `app/tauri-cli.*` files; `app/Cargo.lock`; or,
+in `app/crates/app/`, `Cargo.toml`, `tauri.conf.json`, `src/updates.rs`, anything
+under `src/updates/`, and `tests/update_feed.rs`. On others it reports success without
 building. It reaches no Environment and holds no secret. It builds
 the tools with `build-update-tools.sh`, the script `update-tool` runs, then
 [`feed-round-trip.sh`](../../.github/scripts/tests/feed-round-trip.sh) makes a throwaway

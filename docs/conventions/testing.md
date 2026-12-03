@@ -82,9 +82,9 @@ Merge checks also run `Update Feed Round Trip` and `Update Feed In The App On Wi
 after Release Build Dry Run, on a push to main and on pull requests that change any of
 these: the workflows `release.yaml`, `release-build.yaml` and `merge-checks.yaml` in
 `.github/workflows/`; anything under `.github/scripts/` or
-`app/crates/feed/`; the `app/tauri-cli.*` files; `app/Cargo.lock`; or the four files
-`Cargo.toml`, `tauri.conf.json`, `src/updates.rs` and `tests/update_feed.rs` of
-`app/crates/app/`. On other pull requests the first reports success without building.
+`app/crates/feed/`; the `app/tauri-cli.*` files; `app/Cargo.lock`; or, in
+`app/crates/app/`, `Cargo.toml`, `tauri.conf.json`, `src/updates.rs`, anything under
+`src/updates/`, and `tests/update_feed.rs`. On other pull requests the first reports success without building.
 They hold `contents: read` and reach no Environment: the first signs the dry run's
 MSI with a throwaway key by running `sign-update`'s own scripts, and the second
 gives the feed it wrote to the updater plugin's own verification.
