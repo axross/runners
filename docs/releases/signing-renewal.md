@@ -8,10 +8,10 @@ description: Replace expiring signing certificates and verify the credentials us
 
 ## Renewing the Certificates
 
-This section is held for M2: no job uses the Apple certificates from W1's installer pull request
-until M2's `sign-macos` returns, apart from the CLI recovery release, `v0.2.0`, whose
-`sign-macos` used the certificates on 2026-12-01 (PST). This yearly work applies from
-that use, not only from M2.
+Between W1's installer pull request and M2's pull request 3, which brought
+`sign-macos` back, no job used the Apple certificates, apart from the CLI recovery release, `v0.2.0`,
+whose `sign-macos` used the certificates on 2026-12-01 (PST). This yearly work applies
+from that use, and `sign-macos` now uses them in each release run.
 
 The Developer ID certificates are expected to last one year, which the maintainer
 confirms from the certificates' dates, and renewing them is yearly work for the

@@ -4,18 +4,18 @@
 # assemble-signed job writes the signed set's. the first argument is the mode.
 # <directory> holds exactly the files of the mode and no SHA256SUMS:
 #   unsigned: the app executable and the MSI named for <version>;
-#   signed:   those two and latest.json, the update feed.
+#   signed:   those two, the Mac disk image and latest.json, the update feed.
 # each file's SHA-256 must equal the hash handed over for it, so a file that
 # changed since its hash was taken is refused, and a mode that is given the wrong
 # number of hashes is refused. the lines come out in a fixed order, the
-# executable, the MSI and then latest.json, and the result must pass
-# `sha256sum --check --strict`.
+# executable, the MSI, the disk image and then latest.json, and the result must
+# pass `sha256sum --check --strict`.
 # runs on Linux, where sha256sum is GNU's, as verify-release.sh does.
 set -euo pipefail
 
 usage() {
   echo "Usage: assemble-release.sh unsigned <version> <directory> <windows exe sha256> <windows msi sha256>" >&2
-  echo "       assemble-release.sh signed <version> <directory> <windows exe sha256> <windows msi sha256> <latest.json sha256>" >&2
+  echo "       assemble-release.sh signed <version> <directory> <windows exe sha256> <windows msi sha256> <macos dmg sha256> <latest.json sha256>" >&2
   exit 2
 }
 
@@ -23,14 +23,15 @@ usage() {
 mode="$1"
 case "$mode" in
   unsigned) [[ $# -eq 5 ]] || usage ;;
-  signed) [[ $# -eq 6 ]] || usage ;;
+  signed) [[ $# -eq 7 ]] || usage ;;
   *) usage ;;
 esac
 version="$2"
 directory="$3"
 windows_sha256="$4"
 windows_msi_sha256="$5"
-latest_sha256="${6:-}"
+macos_dmg_sha256="${6:-}"
+latest_sha256="${7:-}"
 
 refuse() {
   echo "error: $*" >&2
@@ -43,12 +44,13 @@ refuse() {
 
 windows="marshal-${version}-windows-x64.exe"
 windows_msi="marshal-${version}-windows-x64.msi"
+macos_dmg="marshal-${version}-macos-arm64.dmg"
 # the files in SHA256SUMS order, and the hash each must have.
 files=("$windows" "$windows_msi")
 hashes=("$windows_sha256" "$windows_msi_sha256")
 if [[ "$mode" == signed ]]; then
-  files+=(latest.json)
-  hashes+=("$latest_sha256")
+  files+=("$macos_dmg" latest.json)
+  hashes+=("$macos_dmg_sha256" "$latest_sha256")
 fi
 
 expected="$(printf '%s\n' "${files[@]}" | LC_ALL=C sort)"

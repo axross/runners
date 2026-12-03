@@ -1,35 +1,41 @@
-// the checks of the staged Mac app signing steps that read files rather than run
-// scripts, which test-staged-sign-macos.sh runs first:
+// the checks of the Mac app signing jobs in release.yaml that read files rather
+// than run scripts, which test-sign-macos.sh runs first:
 //
-//   node check-staged-macos-app.mjs <repository root>
+//   node check-macos-app-jobs.mjs <repository root>
 //
-//   - no file under .github/workflows/ names the staged file, so no workflow
-//     runs or calls its text;
-//   - the staged file names no Installer secret or certificate;
-//   - the staged verify-macos runs test-signed-dmg.sh, which
-//     test-signed-dmg-refusals.sh tests;
-//   - the staged `hdiutil create` arguments equal release-build.yaml's app job's;
-//   - the staged sign-macos's two designated requirement forms, its normalizer and
-//     its clause splitter equal test-signed-dmg.sh's, so that verify-macos accepts
-//     exactly the requirements sign-macos accepts;
-//   - every tool the staged jobs and test-signed-dmg.sh call, through SYSTEM_BIN or
+//   - the two jobs name no Installer secret or certificate;
+//   - verify-macos runs test-signed-dmg.sh, which test-signed-dmg-refusals.sh
+//     tests;
+//   - the jobs' `hdiutil create` arguments equal release-build.yaml's app job's;
+//   - sign-macos's two designated requirement forms, its normalizer and its clause
+//     splitter equal test-signed-dmg.sh's, so that verify-macos accepts exactly the
+//     requirements sign-macos accepts;
+//   - every tool the two jobs and test-signed-dmg.sh call, through SYSTEM_BIN or
 //     SYSTEM_SBIN or by a literal /usr/bin or /usr/sbin path, is in the lists of
 //     the app job's measured-tools step.
 // it prints one `ok` line per check, or every problem and exit status 1.
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readWorkflow } from "../workflow-reader.mjs";
 
 const root = process.argv[2];
 if (process.argv.length !== 3) {
-  console.error("Usage: check-staged-macos-app.mjs <repository root>");
+  console.error("Usage: check-macos-app-jobs.mjs <repository root>");
   process.exit(2);
 }
 
-const STAGED = ".github/staged/release-macos-app.yaml";
 const problems = [];
 
-const stagedJobs = readWorkflow(join(root, STAGED)).jobs ?? {};
+const releaseJobs =
+  readWorkflow(join(root, ".github/workflows/release.yaml")).jobs ?? {};
+const macosJobs = {};
+for (const name of ["sign-macos", "verify-macos"]) {
+  if (releaseJobs[name]) {
+    macosJobs[name] = releaseJobs[name];
+  } else {
+    problems.push(`release.yaml has no ${name} job`);
+  }
+}
 const appJob = readWorkflow(join(root, ".github/workflows/release-build.yaml"))
   .jobs?.["app-macos"];
 if (!appJob) problems.push("release-build.yaml has no app-macos job");
@@ -44,32 +50,20 @@ const code = (script) =>
     .filter((line) => !/^\s*#/.test(line))
     .join("\n");
 
-// the staged file's text is named by no workflow, whatever the extension.
-const workflowsDirectory = join(root, ".github/workflows");
-for (const file of readdirSync(workflowsDirectory)) {
-  if (
-    readFileSync(join(workflowsDirectory, file), "utf8").includes(
-      "release-macos-app",
-    )
-  ) {
-    problems.push(`.github/workflows/${file} names the staged file`);
-  }
-}
-
 // the Installer certificate belongs to the command line's package, which no
-// staged step builds.
-if (readFileSync(join(root, STAGED), "utf8").includes("INSTALLER")) {
+// Mac step builds.
+if (JSON.stringify(macosJobs).includes("INSTALLER")) {
   problems.push(
-    "the staged file names the Installer certificate or its secret",
+    "the sign-macos and verify-macos jobs name the Installer certificate or its secret",
   );
 }
 
 if (
-  !runScripts(stagedJobs["verify-macos"]).some(({ script }) =>
+  !runScripts(macosJobs["verify-macos"]).some(({ script }) =>
     script.includes("test-signed-dmg.sh"),
   )
 ) {
-  problems.push("the staged verify-macos does not run test-signed-dmg.sh");
+  problems.push("verify-macos does not run test-signed-dmg.sh");
 }
 
 // the arguments of the `until <hdiutil> create ...; do` line of a script, or null
@@ -82,30 +76,30 @@ function hdiutilCreate(script) {
   ];
   return matches.length === 1 ? matches[0][1].trim() : null;
 }
-const stagedImaging = Object.values(stagedJobs)
+const signingImaging = Object.values(macosJobs)
   .flatMap(runScripts)
   .map(({ script }) => hdiutilCreate(script))
   .filter(Boolean);
 const builtImaging = runScripts(appJob)
   .map(({ script }) => hdiutilCreate(script))
   .filter(Boolean);
-if (stagedImaging.length !== 1) {
+if (signingImaging.length !== 1) {
   problems.push(
-    `the staged jobs call hdiutil create ${stagedImaging.length} times, not once`,
+    `the sign-macos and verify-macos jobs call hdiutil create ${signingImaging.length} times, not once`,
   );
 } else if (builtImaging.length !== 1) {
   problems.push("the app-macos job does not call hdiutil create exactly once");
-} else if (stagedImaging[0] !== builtImaging[0]) {
+} else if (signingImaging[0] !== builtImaging[0]) {
   problems.push(
-    `hdiutil create's arguments differ from the app job's:\n    ${stagedImaging[0]}\n    ${builtImaging[0]}`,
+    `hdiutil create's arguments differ from the app job's:\n    ${signingImaging[0]}\n    ${builtImaging[0]}`,
   );
 }
 
-// the two jobs run no common file, so the staged sign step carries its own copy of
+// the two jobs run no common file, so the sign-macos step carries its own copy of
 // what test-signed-dmg.sh, which verify-macos runs, uses to accept a designated
 // requirement. the copies must not drift: a requirement one accepts and the other
 // refuses would fail a release after signing. the names differ, and the team ID
-// is a variable of the staged step: they map as
+// is a variable of the sign-macos step: they map as
 //   form_a, form_b           the same names in both;
 //   ${APPLE_TEAM_ID}         ${team};
 //   normalized()             normalized_requirement();
@@ -116,7 +110,7 @@ const signedDmgTest = readFileSync(
   join(root, ".github/scripts/tests/test-signed-dmg.sh"),
   "utf8",
 );
-const stagedScripts = Object.values(stagedJobs)
+const signingScripts = Object.values(macosJobs)
   .flatMap(runScripts)
   .map(({ script }) => code(script));
 const collapsed = (text) => text.replace(/\s+/g, " ").trim();
@@ -144,31 +138,31 @@ function functionBody(name, texts) {
 
 const testCode = [code(signedDmgTest)];
 for (const form of ["form_a", "form_b"]) {
-  const staged = assignment(form, stagedScripts);
+  const signed = assignment(form, signingScripts);
   const tested = assignment(form, testCode);
-  if (staged === null || tested === null) {
+  if (signed === null || tested === null) {
     problems.push(
-      `${form} is not assigned exactly once in the staged scripts and in test-signed-dmg.sh`,
+      `${form} is not assigned exactly once in the sign-macos scripts and in test-signed-dmg.sh`,
     );
-  } else if (staged.replaceAll("${APPLE_TEAM_ID}", "${team}") !== tested) {
+  } else if (signed.replaceAll("${APPLE_TEAM_ID}", "${team}") !== tested) {
     problems.push(
-      `${form} differs between the staged sign step and test-signed-dmg.sh:\n    ${staged}\n    ${tested}`,
+      `${form} differs between the sign-macos step and test-signed-dmg.sh:\n    ${signed}\n    ${tested}`,
     );
   }
 }
-for (const [staged, tested] of [
+for (const [signing, tested] of [
   ["normalized", "normalized_requirement"],
   ["clauses", "requirement_clauses"],
 ]) {
-  const stagedBody = functionBody(staged, stagedScripts);
+  const signingBody = functionBody(signing, signingScripts);
   const testedBody = functionBody(tested, testCode);
-  if (stagedBody === null || testedBody === null) {
+  if (signingBody === null || testedBody === null) {
     problems.push(
-      `${staged}() and ${tested}() are not each defined exactly once in the staged scripts and test-signed-dmg.sh`,
+      `${signing}() and ${tested}() are not each defined exactly once in the sign-macos scripts and test-signed-dmg.sh`,
     );
-  } else if (stagedBody !== testedBody) {
+  } else if (signingBody !== testedBody) {
     problems.push(
-      `${staged}() differs from ${tested}() in test-signed-dmg.sh:\n    ${stagedBody}\n    ${testedBody}`,
+      `${signing}() differs from ${tested}() in test-signed-dmg.sh:\n    ${signingBody}\n    ${testedBody}`,
     );
   }
 }
@@ -201,7 +195,7 @@ if (!measuring) {
 // every tool a script calls through its prefix variables or by a literal path, and
 // the xcrun tools.
 const scripts = [
-  ...Object.values(stagedJobs)
+  ...Object.values(macosJobs)
     .flatMap(runScripts)
     .map(({ script }) => script),
   signedDmgTest,
@@ -225,11 +219,12 @@ for (const script of scripts) {
     called.add(`xcrun ${tool}`);
   }
 }
-if (called.size === 0) problems.push("the staged scripts call no tool");
+if (called.size === 0)
+  problems.push("the sign-macos and verify-macos scripts call no tool");
 for (const tool of [...called].sort()) {
   if (!measured.has(tool)) {
     problems.push(
-      `the staged scripts call ${tool}, which the app job does not measure`,
+      `the sign-macos and verify-macos scripts call ${tool}, which the app job does not measure`,
     );
   }
 }
@@ -238,13 +233,14 @@ if (problems.length > 0) {
   for (const message of problems) console.error(`error: ${message}`);
   process.exit(1);
 }
-console.log("ok   no workflow names the staged file");
-console.log("ok   the staged file names no Installer secret");
-console.log("ok   the staged verify-macos runs test-signed-dmg.sh");
-console.log("ok   the staged hdiutil create arguments equal the app job's");
 console.log(
-  "ok   the staged requirement forms, normalizer and clause splitter equal test-signed-dmg.sh's",
+  "ok   the sign-macos and verify-macos jobs name no Installer secret",
+);
+console.log("ok   verify-macos runs test-signed-dmg.sh");
+console.log("ok   the hdiutil create arguments equal the app job's");
+console.log(
+  "ok   the requirement forms, normalizer and clause splitter equal test-signed-dmg.sh's",
 );
 console.log(
-  `ok   the app job measures all ${called.size} tools the staged scripts call`,
+  `ok   the app job measures all ${called.size} tools the sign-macos and verify-macos scripts call`,
 );

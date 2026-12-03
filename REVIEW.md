@@ -213,7 +213,7 @@ review label a violation Important; Codex review uses its native priority label.
 - **Secrets stay out of logs and images.** A secret is never echoed, passed on
   a command line that a process listing exposes, written into an image layer
   (`ENV`, `ARG`, `COPY`), or left in a build cache. Two exceptions for a
-  credential are recorded, both in `sign-macos` and held with it for M2:
+  credential are recorded, both in `sign-macos` in `release.yaml`:
   `security`'s password arguments, and `notarytool`'s `--key-id` and `--issuer`
   arguments for the notary key's ID and issuer ID. The `.p8` key reaches
   `notarytool` only as a file path. Any other change to how the key's ID, issuer ID
@@ -327,8 +327,8 @@ Apply the lens for each kind of file in the diff.
   [Security](./docs/security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
   A publish or attest step outside `release.yaml`, a job that both runs the npm tree
   and holds `id-token: write`, an asset other than the app executable
-  `marshal-<v>-windows-x64.exe`, the MSI `marshal-<v>-windows-x64.msi`, the update
-  feed `latest.json` and `SHA256SUMS`, such as a helper binary or a command-line file, an MSI custom action
+  `marshal-<v>-windows-x64.exe`, the MSI `marshal-<v>-windows-x64.msi`, the Mac disk
+  image `marshal-<v>-macos-arm64.dmg`, the update feed `latest.json` and `SHA256SUMS`, such as a helper binary or a command-line file, an MSI custom action
   that runs code other than the start of the installed app under
   `AUTOLAUNCHAPP=True` and the uninstall's deletion of the HKCU Run value `Marshal`,
   an MSI that asks for elevation, writes `PATH`, or shares the command line's upgrade
@@ -345,15 +345,18 @@ Apply the lens for each kind of file in the diff.
   the check block as required of an operator is a finding, and so is a change that
   weakens a pin, drops one of the check block's four checks, or drops the build
   leg's product-version check or its failing run. An `environment:` in any
-  job but `release.yaml`'s `sign-update`, or in a step, a `.yml` workflow or a workflow
-  a pull request runs, and a signing secret read by any job or step but `sign-update`'s
-  sign step, are findings. Until M2's signing job joins the chain, `sign-update` is the
-  only job that holds either; M2's job brings its rules to this list, to
+  job but `release.yaml`'s `sign-update` and `sign-macos`, or in a step, a `.yml`
+  workflow or a workflow a pull request runs, a signing secret read by any job or
+  step but `sign-update`'s sign step, which reads the two update-feed secrets, and
+  `sign-macos`'s `check`, `keychain` and `notarize` steps, which read only the five
+  Apple secrets each needs, and a read by either job of the other's secrets, are
+  findings. `sign-update` and `sign-macos` are the only jobs that hold either; a
+  signing job that joins them brings its rules to this list, to
   `check-release-shape.mjs` and to its test in the same change, and keeps
-  [Security's held record](./docs/security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
+  [Security's record](./docs/security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
   A job or step that a later job can pass without, such as `continue-on-error`, a
   job-level `always()`, `!cancelled()` or `failure()`, a step condition in
-  `assemble-signed`, `update-tool` or `sign-update`, or one in `attest`
+  `assemble-signed`, `update-tool`, `sign-update` or `verify-macos`, or one in `attest`
   or `release` that skips a step, which the shape check does not see, and an attest
   or release job that reads the unsigned set are findings. A change to the identifier `app.axross.marshal`, the team pin, or the
   G2 intermediate's pin without its source and the record's update is a finding.
@@ -380,18 +383,16 @@ Apply the lens for each kind of file in the diff.
   maintainer's review; and a `tauri-cli` pin move without the checksum in
   `app/tauri-cli.crate.sha256`, or an `update-tool` that builds a crate archive it has
   not checked against it.
-  M2's Mac signing jobs are staged in `.github/staged/release-macos-app.yaml` until
-  its last pull request wires them into `release.yaml`, and the staged text is
-  reviewed as the jobs it will become. These are findings: a `sign-macos` or
-  `verify-macos` job for the Mac app in any workflow before that pull request; in the staged
-  `sign-macos`, a read of `APPLE_INSTALLER_P12_BASE64`, a signing tool not called by
+  M2's Mac signing jobs, `sign-macos` and `verify-macos`, are in `release.yaml`. These
+  are findings: a `sign-macos` or `verify-macos` job for the Mac app in any other
+  workflow; in `sign-macos`, a read of `APPLE_INSTALLER_P12_BASE64`, a signing tool not called by
   its `/usr/bin/` path, a `codesign --deep`, an app signed without the hardened
   runtime, a timestamp or the identifier `app.axross.marshal`, a disk image made with
   other `hdiutil create` arguments than the app job's, and a notarization result read
   from the exit code instead of the status; and, in the `app-macos` job of
   `release-build.yaml`, a secret, a signing step, a cache, an action but checkout and
-  artifact upload, a build that does not carry the release version, or a measured-tools list that leaves out a tool the staged scripts
-  call.
+  artifact upload, a build that does not carry the release version, or a measured-tools list that leaves out a tool the
+  Mac signing scripts call.
   A change that relaxes the record needs the maintainer's review.
 - **Rust.** The CLI under `cli/` and the app's crates under `app/` have no
   `unsafe` and no panic on an input path (`unwrap`, `expect`, `panic!`,

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# runs the `run:` scripts of the sign-macos job staged in
-# .github/staged/release-macos-app.yaml in order, against recording stand-ins of
-# the macOS signing tools, because no workflow runs the job and nothing before
-# merge can run it with real credentials. it also runs the hash step of the
-# staged verify-macos job, which no other test reaches. the scripts are extracted from the
-# staged file, not copied, and each runs with only the environment its own step declares, with
-# the secrets resolved to fake values, and with a PATH that holds no signing tool,
+# runs the `run:` scripts of release.yaml's sign-macos job in order, against
+# recording stand-ins of the macOS signing tools, because nothing before a release
+# can run the job with real credentials. it also runs the hash step of the
+# verify-macos job, which no other test reaches. the scripts are extracted from
+# release.yaml, not copied, and each runs with only the environment its own step
+# declares, with the secrets resolved to fake values, and with a PATH that holds no
+# signing tool,
 # so a call that skips the SYSTEM_BIN prefix fails. the stand-ins record every
 # call, and check what only the tools can see: that the keychain password and
 # every line of the .p8 were masked before they were used, and that the .p12 and
@@ -27,18 +27,18 @@
 #     hash and the disk image with sign-macos's before the repository script runs:
 #     a pass, an app archive that has another hash and a disk image that has
 #     another, each refused.
-# it also runs check-staged-macos-app.mjs, which checks that no workflow names the
-# staged file, that its hdiutil create arguments equal the app job's, that its
-# designated requirement forms, normalizer and clause splitter equal
-# test-signed-dmg.sh's and that the app job measures every tool it calls, and shows
-# each of those checks fail on an altered copy. takes an optional staged file for
-# the job cases; the default is the staged file. needs GNU sed and sha256sum, so it
+# it also runs check-macos-app-jobs.mjs, which checks that the jobs name no
+# Installer secret, that their hdiutil create arguments equal the app job's, that
+# their designated requirement forms, normalizer and clause splitter equal
+# test-signed-dmg.sh's and that the app job measures every tool they call, and shows
+# each of those checks fail on an altered copy. takes an optional workflow file for
+# the job cases; the default is release.yaml. needs GNU sed and sha256sum, so it
 # runs on Linux (CI), not on macOS.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repository="$(cd "${here}/../../.." && pwd)"
-workflow="${1:-${repository}/.github/staged/release-macos-app.yaml}"
+workflow="${1:-${repository}/.github/workflows/release.yaml}"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 
@@ -61,33 +61,31 @@ archive_sha256="$(printf '%s\n' "$archive_content" | sha256sum | cut -d' ' -f1)"
 image_content="signed disk image bytes"
 image_sha256="$(printf '%s\n' "$image_content" | sha256sum | cut -d' ' -f1)"
 
-node "${here}/check-staged-macos-app.mjs" "$repository"
+node "${here}/check-macos-app-jobs.mjs" "$repository"
 # shellcheck disable=SC2016 # the text the sed edits find is literal, not an expansion.
-for check in hdiutil-arguments requirement-form-a requirement-form-b requirement-normalizer requirement-clauses unmeasured-tool unmeasured-literal-tool unmeasured-literal-xcrun-tool workflow-names-file; do
+for check in hdiutil-arguments requirement-form-a requirement-form-b requirement-normalizer requirement-clauses unmeasured-tool unmeasured-literal-tool unmeasured-literal-xcrun-tool; do
   altered="${work}/altered-${check}"
-  mkdir -p "${altered}/.github/staged" "${altered}/.github/workflows" "${altered}/.github/scripts/tests"
-  cp "${repository}/.github/staged/release-macos-app.yaml" "${altered}/.github/staged/"
-  cp "${repository}/.github/workflows/release-build.yaml" "${altered}/.github/workflows/"
+  mkdir -p "${altered}/.github/workflows" "${altered}/.github/scripts/tests"
+  cp "${repository}/.github/workflows/release.yaml" "${repository}/.github/workflows/release-build.yaml" "${altered}/.github/workflows/"
   cp "${repository}/.github/scripts/tests/test-signed-dmg.sh" "${altered}/.github/scripts/tests/"
   case "$check" in
-    hdiutil-arguments) sed -i 's/-format UDZO -ov "\$image"; do/-format UDBZ -ov "$image"; do/' "${altered}/.github/staged/release-macos-app.yaml" ;;
-    requirement-form-a) sed -i '/^ *form_a=/s/6\.2\.6/6.2.7/' "${altered}/.github/staged/release-macos-app.yaml" ;;
-    requirement-form-b) sed -i '/^ *form_b=/s/6\.1\.9\]/6.1.8]/' "${altered}/.github/staged/release-macos-app.yaml" ;;
-    requirement-normalizer) sed -i "s| -e 's/^ //'||" "${altered}/.github/staged/release-macos-app.yaml" ;;
-    requirement-clauses) sed -i 's|split(\$0, parts, / and /)|split($0, parts, / or /)|' "${altered}/.github/staged/release-macos-app.yaml" ;;
+    hdiutil-arguments) sed -i 's/-format UDZO -ov "\$image"; do/-format UDBZ -ov "$image"; do/' "${altered}/.github/workflows/release.yaml" ;;
+    requirement-form-a) sed -i '/^ *form_a=/s/6\.2\.6/6.2.7/' "${altered}/.github/workflows/release.yaml" ;;
+    requirement-form-b) sed -i '/^ *form_b=/s/6\.1\.9\]/6.1.8]/' "${altered}/.github/workflows/release.yaml" ;;
+    requirement-normalizer) sed -i "s| -e 's/^ //'||" "${altered}/.github/workflows/release.yaml" ;;
+    requirement-clauses) sed -i 's|split(\$0, parts, / and /)|split($0, parts, / or /)|' "${altered}/.github/workflows/release.yaml" ;;
     unmeasured-tool) sed -i 's/bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil"/bin_tools="security codesign openssl plutil shasum xcrun ditto"/' "${altered}/.github/workflows/release-build.yaml" ;;
-    unmeasured-literal-tool) sed -i '/check_hash "unsigned\//a\          /usr/bin/stat -f %z x' "${altered}/.github/staged/release-macos-app.yaml" ;;
+    unmeasured-literal-tool) sed -i '/check_hash "unsigned\//a\          /usr/bin/stat -f %z x' "${altered}/.github/workflows/release.yaml" ;;
     unmeasured-literal-xcrun-tool)
-      sed -i 's|"\$SYSTEM_BIN/xcrun" stapler|/usr/bin/xcrun stapler|' "${altered}/.github/staged/release-macos-app.yaml" "${altered}/.github/scripts/tests/test-signed-dmg.sh"
+      sed -i 's|"\$SYSTEM_BIN/xcrun" stapler|/usr/bin/xcrun stapler|' "${altered}/.github/workflows/release.yaml" "${altered}/.github/scripts/tests/test-signed-dmg.sh"
       sed -i 's/for tool in notarytool stapler; do/for tool in notarytool; do/' "${altered}/.github/workflows/release-build.yaml"
       ;;
-    workflow-names-file) printf '# see .github/staged/release-macos-app.yaml\n' >"${altered}/.github/workflows/other.yaml" ;;
   esac
-  if node "${here}/check-staged-macos-app.mjs" "$altered" >/dev/null 2>&1; then
-    echo "FAIL the staged-file checks accept an altered copy: ${check}" >&2
+  if node "${here}/check-macos-app-jobs.mjs" "$altered" >/dev/null 2>&1; then
+    echo "FAIL the macOS app job checks accept an altered copy: ${check}" >&2
     exit 1
   fi
-  echo "ok   the staged-file checks refuse an altered copy: ${check}"
+  echo "ok   the macOS app job checks refuse an altered copy: ${check}"
 done
 
 node "${here}/extract-job-scripts.mjs" "$workflow" sign-macos "${work}/scripts"
@@ -108,7 +106,7 @@ done < <(jq -r '.[] | select(.kind == "run") | [.marker, .script, (.if // "-"), 
 p8_one="P8LINEONE-0f3a9c51d2"
 p8_two="P8LINETWO-77be41aa90"
 # the one base64 in the suite. the stand-in openssl decodes with it by this path, so
-# a staged script that calls a bare base64 finds none on the base PATH.
+# a sign-macos script that calls a bare base64 finds none on the base PATH.
 decode_base64="$(command -v base64)"
 secret_application="$(printf 'application p12 bytes' | base64 | tr -d '\n')"
 password="p12-password-4f81c2"
@@ -1022,7 +1020,7 @@ verify_change=changed-image
 run_verify_case "a disk image that differs from sign-macos's hash" fail "not the ${image_sha256} that sign-macos output"
 
 if [[ $failures -ne 0 ]]; then
-  echo "${failures} staged job case(s) failed." >&2
+  echo "${failures} sign-macos and verify-macos job case(s) failed." >&2
   exit 1
 fi
-echo "All staged sign-macos and verify-macos cases passed."
+echo "All sign-macos and verify-macos cases passed."
