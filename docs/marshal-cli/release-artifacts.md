@@ -12,9 +12,10 @@ A release is a `v<version>` tag on the default branch and the GitHub release tha
 carries its files, such as `v0.1.0`. The maintainer starts one by dispatching
 [`release.yaml`](../../.github/workflows/release.yaml) on main, and semantic-release
 works out the version from the commits since the last `v*` tag. Releases are never
-prereleases. The run has seven jobs. Only `sign-update` declares an Environment,
-`release`, and only its sign step reads a secret, the update-feed signing key and its
-password; until M2's signing job joins the chain, every other decision is the
+prereleases. The run has nine jobs. `sign-update` and `sign-macos` each declare the
+Environment `release`, and each waits for an approval of it. `sign-update` reads only
+the update-feed signing key and its password, in its sign step, and `sign-macos` reads
+only the five Apple secrets, in the steps that need them; every other decision is the
 maintainer's dispatch. The CLI recovery release, `v0.2.0`, was the other exception:
 its `sign-macos` ran under the `release` Environment.
 [Development Workflow](../releases/publish.md#cutting-a-release) gives the
@@ -23,10 +24,10 @@ maintainer's steps and the version rules, and
 records the controls around it.
 
 Since W1's installer pull request, a release carries the Windows app, Marshal, and
-its installer, and no command line and no macOS file. Its build also makes the
-unsigned Mac app and disk image, described below, which no release carries until
-M2's pull request 3. The one release
-cut after that pull request that does carry the command line, with a macOS package,
+its installer, and no command line. From M2's pull request 3 it also carries the
+signed, notarized Mac disk image; the releases between W1's installer pull request and
+that pull request carry only Windows files. The one release
+cut after W1's installer pull request that does carry the command line, with a macOS package,
 is the CLI recovery release, `v0.2.0`, which was built from a historical program
 tree; the releases before the pull request carry the command line too.
 [The Last Command-Line Release](#the-last-command-line-release) identifies where
@@ -48,18 +49,19 @@ it keeps the CRLF line endings of a Windows checkout. `--locked` then fails if a
 manifest and its lockfile disagree, and the app executable's product version is the
 version from the same field. `mise run test:set-release-version` tests the script.
 
-Each app release carries four files, and nothing else:
+Each app release carries five files, and nothing else:
 
 | File                                | Built on         | Compiler host target     |
 | ----------------------------------- | ---------------- | ------------------------ |
 | `marshal-<version>-windows-x64.exe` | `windows-latest` | `x86_64-pc-windows-msvc` |
 | `marshal-<version>-windows-x64.msi` | `windows-latest` | -                        |
+| `marshal-<version>-macos-arm64.dmg` | `macos-latest`   | `aarch64-apple-darwin`   |
 | `latest.json`                       | `ubuntu-latest`  | -                        |
 | `SHA256SUMS`                        | `ubuntu-latest`  | -                        |
 
 The `.exe` is the bytes of the built `marshal-app.exe`, a bare file, not an archive,
 and the `.msi` is the installer that holds it unchanged. `SHA256SUMS` is in the
-`sha256sum` format, one line for each of the other three files. `latest.json` is the
+`sha256sum` format, one line for each of the other four files. `latest.json` is the
 update feed ([The Update Feed's Tools and Checks](#the-update-feeds-tools-and-checks)).
 Neither the executable nor the MSI is code-signed: Windows signing is deferred until a need arises, such as Smart App
 Control being On, so the MSI raises the prompts that [Installing](./install-on-windows.md#installing)
@@ -107,9 +109,11 @@ An assemble job then downloads the leg's files and runs
 the mode, the directory and the handed-over SHA-256 values. In the `unsigned` mode,
 which the build workflow uses, the script fails unless the files are exactly the
 executable and the MSI and each SHA-256 matches its handed-over value. In the `signed`
-mode, which `assemble-signed` uses, the set also holds `latest.json` and a third value
-is handed over. Either way the script writes `SHA256SUMS` with a line for each file in a
-fixed order, the executable, the MSI and then `latest.json`, checks it with
+mode, which `assemble-signed` uses, the set also holds the Mac disk image and
+`latest.json`, and a third value, the disk image's SHA-256 from `sign-macos`, is
+handed over, so that the script checks the disk image as it checks the Windows files.
+Either way the script writes `SHA256SUMS` with a line for each file in a fixed order,
+the executable, the MSI, the disk image and then `latest.json`, checks it with
 `sha256sum --check --strict`, and the job uploads the files as one artifact. The
 build's artifact, `marshal-release`, is the unsigned build set: the dry run uploads
 it, and a release's `assemble-signed` job starts from it, so one implementation writes
@@ -123,9 +127,8 @@ A second job, `app-macos`, builds the unsigned Mac app on `macos-latest`. It hol
 makes an unsigned disk image with `hdiutil`, and uploads both as `marshal-macos-app`,
 apart from `marshal-release` and so outside the unsigned set. The archive's SHA-256
 is the workflow output `app_sha256`. [Mac](../marshal/mac-app.md) owns the layout.
-The job runs in the dry run and, until M2's pull request 3 wires `sign-macos`, in a
-release dispatch too, where nothing reads its output and a failure of it blocks the
-release.
+The job runs in the dry run and in a release dispatch, where `sign-macos` reads its
+output and a failure of it blocks the release.
 
 Tauri links the Visual C++ runtime statically, so `marshal-app.exe` needs no Visual
 C++ redistributable on the host, and it uses the Universal C Runtime that Windows 11
@@ -244,7 +247,7 @@ artifact, with its `SHA256SUMS` and its two files, is uploaded to the run, as is
 Environment. The `Install Blocks` job then runs the documented install blocks against
 that artifact, as [What the Install Tests Cover](./install-on-windows.md#what-the-install-tests-cover)
 describes. [`release.yaml`](../../.github/workflows/release.yaml) runs only on a
-manual dispatch on main, in seven jobs on the dispatched commit. Every job but `plan`
+manual dispatch on main, in nine jobs on the dispatched commit. Every job but `plan`
 needs `plan` directly and runs only when the plan job handed out a version:
 
 1. `plan` runs semantic-release as a dry run. Its gate,
@@ -259,22 +262,29 @@ needs `plan` directly and runs only when the plan job handed out a version:
    Environment and no secret.
 4. `sign-update` needs `plan`, `build` and `update-tool`. It signs the build's MSI
    under the `release` Environment.
-5. `assemble-signed`, where every file of the release meets, needs `plan`, `build`,
-   `update-tool` and `sign-update`. On `ubuntu-latest` with `contents: read` and no
-   Environment, it checks each file against its single line in the build's
-   `SHA256SUMS`, writes `latest.json` from the signature and checks it, writes
-   `SHA256SUMS` again over the executable, the MSI and `latest.json` with
-   `assemble-release.sh`, and uploads the files as `marshal-release-signed`.
-6. `attest` downloads `marshal-release-signed` and fails unless it holds exactly
-   that version's four files, `SHA256SUMS` lists exactly the other three, and
+5. `sign-macos` needs `plan` and `build`. It signs the build's Mac app, builds,
+   signs, notarizes and staples the disk image, and uploads it as
+   `marshal-macos-arm64-signed`, under the `release` Environment.
+6. `verify-macos` needs `plan`, `build` and `sign-macos`. It holds no secret and no
+   signing identity, and checks the signed disk image and the app in it.
+7. `assemble-signed`, where every file of the release meets, needs `plan`, `build`,
+   `update-tool`, `sign-update`, `sign-macos` and `verify-macos`. On `ubuntu-latest`
+   with `contents: read` and no Environment, it checks each file against its single
+   line in the build's `SHA256SUMS`, copies the signed disk image into the set,
+   writes `latest.json` from the signature and checks it, writes `SHA256SUMS` again
+   over the executable, the MSI, the disk image and `latest.json` with
+   `assemble-release.sh`, which checks the disk image against the SHA-256 that
+   `sign-macos` output, and uploads the files as `marshal-release-signed`.
+8. `attest` downloads `marshal-release-signed` and fails unless it holds exactly
+   that version's five files, `SHA256SUMS` lists exactly the other four, and
    `sha256sum --check --strict` passes. It then attests the build provenance of the
-   executable, the MSI and `latest.json` with `actions/attest`. It checks nothing out
-   and installs no npm package.
-7. `release` downloads `marshal-release-signed` and runs semantic-release. The gate
+   executable, the MSI, the disk image and `latest.json` with `actions/attest`. It
+   checks nothing out and installs no npm package.
+9. `release` downloads `marshal-release-signed` and runs semantic-release. The gate
    makes the same check for the version semantic-release worked out in that run,
    before anything is tagged. semantic-release then pushes the tag and its note, and
    `@semantic-release/github` creates a draft release with the generated notes,
-   uploads the four files, and publishes it. `mise run test:verify-release` tests
+   uploads the five files, and publishes it. `mise run test:verify-release` tests
    the gate.
 
 A failure of any job stops the run before any tag is pushed. The jobs and their
@@ -392,8 +402,8 @@ secret:
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `mise run check:release-shape`      | Reads the `.yaml` and `.yml` workflows and fails unless the rules listed under this table hold.                                                                                                                          |
 | `mise run test:release-shape`       | Runs that check against the unchanged workflows, then against copies altered one change at a time, and expects each to fail.                                                                                             |
-| `mise run test:assemble-release`    | Runs `assemble-release.sh` against temporary directories: both modes, the two or three lines in order, and a refusal for another file set, a changed file, a wrong hash or a wrong argument count.                       |
-| `mise run test:verify-release`      | Runs the release gate against temporary directories, and checks that `.releaserc.json`'s asset globs match exactly the four files the gate passes.                                                                       |
+| `mise run test:assemble-release`    | Runs `assemble-release.sh` against temporary directories: both modes, the two or four lines in order, and a refusal for another file set, a changed file, a wrong hash or a wrong argument count.                        |
+| `mise run test:verify-release`      | Runs the release gate against temporary directories, and checks that `.releaserc.json`'s asset globs match exactly the five files the gate passes.                                                                       |
 | `mise run test:set-release-version` | Runs the version stamp against copies of the CLI's and the app's manifests and lockfiles, and the committed ones: only the versions they own change, and a file that does not hold the placeholder is refused unchanged. |
 
 `mise run check:release-shape` enforces these rules. They apply to every `.yaml` and
@@ -401,21 +411,29 @@ secret:
 a workflow that cannot be read or a missing `release.yaml` or `release-build.yaml`
 fails it too.
 
-- **The Environment.** Only `release.yaml`'s `sign-update` declares one, at job level,
-  and it declares `release`. No step does, and no job of another workflow does.
+- **The Environment.** Only `release.yaml`'s `sign-update` and `sign-macos` declare
+  one, at job level, and each declares `release`. No step does, and no job of another
+  workflow does.
 - **Triggers.** `release.yaml` is triggered by `workflow_dispatch` alone. A workflow
   that `pull_request` or `pull_request_target` triggers calls only local workflows
   (`./.github/workflows/...`), so the rule above covers what it calls.
 - **The secrets.** No workflow reads a signing secret, whether by `secrets.APPLE_*`,
   `secrets.UPDATE_FEED_*`, `secrets[...]`, `toJSON(secrets)` or `secrets: inherit`,
-  except the two update-feed entries of `sign-update`'s sign step. No job of the
-  release workflows reads any secret but `sign-update`, and `sign-update` reads one
-  only in its sign step.
+  except the entries below. No job of the release workflows reads any secret but
+  `sign-update` and `sign-macos`. `sign-update` reads only the two update-feed secrets,
+  and only in its sign step. `sign-macos` reads only the five Apple secrets, never
+  `APPLE_INSTALLER_P12_BASE64` or an `UPDATE_FEED_` secret, each only in the step
+  that needs it: the `check` step reads all five, the `keychain` step the Application
+  certificate and its password, and the `notarize` step the three notary secrets.
 - **The chain.** Every job of `release.yaml` but `plan` needs `plan` directly and
   carries `if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''`.
   `update-tool` needs `plan`, `sign-update` needs `plan`, `build` and `update-tool`,
-  `assemble-signed` needs `plan`, `build`, `update-tool` and `sign-update`, `attest`
-  needs `plan` and `assemble-signed`, and `release` needs `plan` and `attest`.
+  `sign-macos` needs `plan` and `build`, `verify-macos` needs `plan`, `build` and
+  `sign-macos`, `assemble-signed` needs `plan`, `build`, `update-tool`, `sign-update`,
+  `sign-macos` and `verify-macos`, `attest` needs `plan` and `assemble-signed`, and
+  `release` needs `plan` and `attest`. `sign-update`, `sign-macos`, `verify-macos` and
+  `assemble-signed` carry their time bounds, and `always()` appears only on
+  `sign-macos`'s clean-up and notary-log upload steps.
 - **`sign-update`.** It runs on `ubuntu-latest`, holds exactly `contents: read`, sets
   `timeout-minutes` to at most 15, and sets no `shell:` and no `defaults.run.shell`. It
   checks out nothing, and its only actions are `actions/download-artifact` and
@@ -430,6 +448,18 @@ fails it too.
   into `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Exactly one
   `# sign-update: userns` step comes immediately before it and is the one `sudo`, in
   the text the release record pins: guarded by the limit file existing and not being 0.
+- **`sign-macos`.** It runs on `macos-latest`, holds exactly `contents: read`, sets
+  `timeout-minutes` to at most 60, checks out nothing, and its only actions are
+  `actions/download-artifact` and `actions/upload-artifact`, each on a major tag with
+  no `repository`, `run-id` or `github-token` input. Every `run:` starts with
+  `# sign-macos: <name>` and holds no `${{ }}`; the scripts call each signing tool by
+  its absolute `$SYSTEM_BIN` path, run only commands from a short list, and assign none
+  of `PATH`, `BASH_ENV` and `ENV`. Its `hdiutil create` arguments equal the app job's.
+  The clean-up step and the notary-log upload carry `if: always()`, and no other step
+  of it carries a condition.
+- **`verify-macos`.** It runs on `macos-latest`, holds exactly `contents: read`,
+  declares no Environment, sets `timeout-minutes` to at most 20, and checks out with
+  `persist-credentials: false`. No step of it carries an `if`.
 - **`update-tool`.** It runs on `ubuntu-latest`, holds exactly `contents: read`, sets
   `timeout-minutes` to at most 15, checks out with `persist-credentials: false`, uses
   `jdx/mise-action` with `cache: false` and no `actions/cache`, runs
@@ -437,15 +467,18 @@ fails it too.
 - **`assemble-signed`.** It runs on `ubuntu-latest`, holds exactly `contents: read`,
   sets `timeout-minutes` to at most 10, checks out with `persist-credentials: false`,
   calls `assemble-release.sh` in its `signed` mode and `write-update-feed.sh`, and no
-  step of it carries an `if`. The feed check binary is hashed against the
+  step of it carries an `if`. Its `MACOS_DMG_SHA256` is exactly
+  `${{ needs.sign-macos.outputs.macos_dmg_sha256 }}`, its one download of
+  `marshal-macos-arm64-signed` has the pinned `path`, and the `cp` of the disk image
+  comes from that path. The feed check binary is hashed against the
   `update-tool` output by a block pinned as written and run once, after it, against the
   committed key, with `unsigned/SHA256SUMS` among its arguments and no override. After
   that run the script ends with the hash of `latest.json` and the `signed` call of
   `assemble-release.sh`, with nothing between or after them, and no line before the
   run names `latest.json` unless it writes it with `write-update-feed.sh`.
 - **`attest` and `release`.** `attest` holds exactly `id-token: write` and
-  `attestations: write`, and its `subject-path` lists exactly the executable, the MSI
-  and `latest.json`. Each downloads exactly one artifact,
+  `attestations: write`, and its `subject-path` lists exactly the executable, the MSI,
+  the disk image and `latest.json`. Each downloads exactly one artifact,
   `marshal-release-signed`, and no step of `release` reads `needs.build`.
 - **No way past a failure.** No job or step of `release.yaml` sets
   `continue-on-error`, and no job-level or step `if` uses `always()`, `failure()` or
@@ -467,4 +500,4 @@ fails it too.
   runs `codesign` to sign, `security import`, `notarytool` or `stapler`. `assemble`
   does not need it. Its `Check The Signing Tools` step has no condition, fails when a
   tool is missing, measures `ditto` and `hdiutil`, looks up `notarytool` and `stapler`
-  with `xcrun --find`, and runs the openssl decode the staged jobs use.
+  with `xcrun --find`, and runs the openssl decode the Mac signing jobs use.

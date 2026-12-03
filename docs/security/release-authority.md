@@ -13,8 +13,8 @@ The maintainer controls release dispatch and Environment approval. Use the recor
 [`release.yaml`](../../.github/workflows/release.yaml) releases the app with
 semantic-release, and
 [`release-build.yaml`](../../.github/workflows/release-build.yaml) builds the app
-executable and its MSI, and the unsigned Mac app and disk image, which no release reads
-until M2's pull request 3, as the staged jobs' last bullet below records; [CLI](../marshal-cli/release-artifacts.md#releases) owns the steps. This is the
+executable and its MSI, and the unsigned Mac app and disk image, which `sign-macos`
+signs; [CLI](../marshal-cli/release-artifacts.md#releases) owns the steps. This is the
 record a change to either workflow, to the build call in
 [`merge-checks.yaml`](../../.github/workflows/merge-checks.yaml), to
 [`release/`](../../release), or to the scripts under
@@ -23,12 +23,15 @@ record a change to either workflow, to the build call in
 - **A manual dispatch is the only trigger.** `release.yaml` runs on
   `workflow_dispatch` and on nothing else: no push, tag, pull request, schedule, or
   `workflow_run` trigger. The dispatch is the maintainer's decision to release.
-  Only one job declares an Environment, W4's `sign-update`, which declares `release`
-  and waits for the maintainer's approval, so besides the dispatch, after the commit
-  check in [Each Release](../releases/publish.md#each-release), that approval is the
-  one other decision. The CLI recovery release, `v0.2.0`, was the other exception:
-  its `sign-macos` ran under `release` and waited for the same approval. M2's signing
-  job joins the same record when it returns, as the held record below says.
+  Two jobs declare an Environment, W4's `sign-update` and M2's `sign-macos`, each
+  declaring `release`, and each waits for the maintainer's approval, so besides the
+  dispatch, after the commit check in
+  [Each Release](../releases/publish.md#each-release), those approvals are the other
+  decisions. A run takes up to two review actions, because the reviewer is expected to
+  approve both jobs in one action when both are pending, which the first release run
+  confirms; `sign-update` also waits for `update-tool`. The CLI recovery release,
+  `v0.2.0`, was the earlier use: its `sign-macos` ran under `release` and waited for
+  the same approval.
 - **The branch guard is advisory.** Every job in `release.yaml` has
   `if: github.ref == 'refs/heads/main'`. A dispatch on another branch runs that
   branch's own copy of the file, which could drop the guard, so it binds only the
@@ -75,10 +78,10 @@ record a change to either workflow, to the build call in
 - **The files are checked twice before they are used.** The attest job, and the
   release gate [`verify-release.sh`](../../.github/scripts/verify-release.sh) that
   semantic-release runs before it tags anything, each refuse unless the files are
-  exactly the app executable and the MSI named for the version, `latest.json` and
-  `SHA256SUMS`, `SHA256SUMS` lists exactly the other three, and
+  exactly the app executable, the MSI and the disk image named for the version,
+  `latest.json` and `SHA256SUMS`, `SHA256SUMS` lists exactly the other four, and
   `sha256sum --check --strict` passes. The
-  attest job attests the three files `SHA256SUMS` lists. The MSI is a per-user package
+  attest job attests every file `SHA256SUMS` lists. The MSI is a per-user package
   that the build leg packs the release app into unchanged and tests; it is not
   signed. Its only custom actions that run code are the start of the installed app,
   only when the `msiexec` line sets `AUTOLAUNCHAPP=True`, and at an uninstall the
@@ -89,15 +92,15 @@ record a change to either workflow, to the build call in
   its own run.
   `@semantic-release/github` skips an asset that is missing rather than failing, so
   the gate is what holds the file set.
-- **Signing: the update feed's is in the release run, the Mac app's is held for M2.** From W1's
+- **Signing: the update feed's and the Mac app's are in the release run.** From W1's
   installer pull request until W4's feed pull request, no job signed, declared an
   Environment or read a signing secret, apart from the CLI recovery release,
   `v0.2.0`, whose `sign-macos` signed and notarized its macOS files under the
   `release` Environment. Now `sign-update` signs the update feed's MSI under it,
-  and M2's disk-image pull request brings back `sign-macos` and `verify-macos`.
-  The Signing, Held for M2 section of
-  [CLI](../marshal-cli/signing.md#signing-held-for-m2) says what returns, and its Signing Contracts stay
-  in force. The record below covers both:
+  and M2's disk-image pull request 3 brought back `sign-macos` and `verify-macos`.
+  The Signing in the Release Run section of
+  [CLI](../marshal-cli/signing.md#signing-in-the-release-run) says what they do, and its
+  Signing Contracts are in force. The record below covers both:
   - **The Environment `release`** is created and maintained by the maintainer.
     Deployment branches are selected branches, `main` only and no tags. Required
     reviewers are the maintainer, with "Prevent self-review" off, because the
@@ -113,7 +116,11 @@ record a change to either workflow, to the build call in
     added for signing. W4's `sign-update` adds two more Environment secrets,
     `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD`, which the
     maintainer creates before the first release with the feed. They reach only its
-    signing step, through `env:` and never a command line.
+    signing step, through `env:` and never a command line. The rule is per job and by
+    name: `sign-macos` reads the five Apple secrets and `sign-update` the two
+    update-feed secrets. The shape check holds each job to its own names statically;
+    it is not a runtime separation, since both jobs declare the Environment and so
+    could read both sets of secrets if a change to either job let them.
   - **The signing identifier** `app.axross.marshal` and the team are fixed and
     checked at each release, so the designated requirement of the code object that
     carries it stays the same. Changing either breaks the Keychain trust that later
@@ -125,9 +132,9 @@ record a change to either workflow, to the build call in
     unsigned, and no workflow but `release.yaml` declares an Environment.
     [`check-release-shape.mjs`](../../.github/scripts/check-release-shape.mjs) in
     `mise run check` fails if any job or step in any workflow declares an
-    Environment other than `release.yaml`'s `sign-update` job, or reads a signing
-    secret other than in that job's sign step, so the signing job that returns
-    changes it in the same pull request.
+    Environment other than `release.yaml`'s `sign-update` and `sign-macos` jobs, or
+    reads a signing secret other than in those jobs' own steps, so a signing job that
+    joins changes it in the same pull request.
     The What the Release Tests Cover section of [CLI](../marshal-cli/release-artifacts.md#what-the-release-tests-cover)
     lists its rules. A pull
     request can edit it, so it guards against mistakes, not against a hostile pull
@@ -158,28 +165,26 @@ record a change to either workflow, to the build call in
     job checks the binary it receives against the SHA-256 that the tool job outputs,
     before it runs it. The job also has one `sudo sysctl` step, recorded in
     [Security](./workflow-permissions.md#feed-signing-lifts-ubuntus-user-namespace-restriction).
-    W4's `sign-update` is implemented in `release.yaml`; M2's jobs are staged and
-    wired in by a later pull request. W1's installer pull request came first, then
-    M2's pull request 2, which added the Mac app job's rules to the shape check, and
-    W4's feed pull request followed and added its jobs to the rules M2 extended; M2's
-    pull request 3 then adds `sign-macos` alongside `sign-update`, keeping each shared
-    rule's case for each job.
-    The maintainer's dispatch remains the decision, and `sign-update`'s approval the
-    other. The release
+    W4's `sign-update` and M2's `sign-macos` are implemented in `release.yaml`. W1's
+    installer pull request came first, then M2's pull request 2, which added the Mac
+    app job's rules to the shape check, and W4's feed pull request followed and added
+    its jobs to the rules M2 extended; M2's pull request 3 then added `sign-macos`
+    alongside `sign-update`, keeping each shared rule's case for each job.
+    The maintainer's dispatch remains the decision, and the approvals of `sign-update`
+    and `sign-macos` the others. The release
     build's exact-pin `cargo install --locked` use of `tauri-cli` is an exception
     under the Pinning Convention, with no cache and Cargo's checks against the
     crates.io index checksums.
     [CLI](../marshal-cli/release-extensions.md#extending-the-release-workflows) owns the release
     sets, job dependencies, restoration point and each extension's obligations.
-- **M2's Mac app signing jobs are staged.** M2's pull request 2 stages `sign-macos`
-  and `verify-macos`, rewritten for the app and the disk image, in
-  [`.github/staged/release-macos-app.yaml`](../../.github/staged/release-macos-app.yaml),
-  outside `.github/workflows/`: GitHub never runs it, so its `environment: release`
-  reaches nothing, and the shape check and `actionlint` do not read it. Its stand-in
-  tests run the staged scripts against recording tools, with no credential, and check
-  that no workflow names the file. M2's pull request 3 moves the jobs into
-  `release.yaml` under this record, and brings back the shape check's rules for them
-  before any release can run them. The record the staged jobs are written to:
+- **M2's Mac app signing jobs are in the release run.** M2's pull request 3 moved
+  `sign-macos` and `verify-macos`, rewritten for the app and the disk image, into
+  `release.yaml` between `sign-update` and `assemble-signed`, which needs them. The
+  shape check and `actionlint` read them, and the rules for them are in the
+  What the Release Tests Cover section of
+  [CLI](../marshal-cli/release-artifacts.md#what-the-release-tests-cover). Its
+  stand-in tests run the scripts against recording tools, with no credential. The
+  record the jobs are written to:
   - **`sign-macos` holds `contents: read`**, checks nothing out, runs no repository
     file and no package manager, and uses no action but `actions/download-artifact`
     and `actions/upload-artifact`. It fetches no tool or certificate. Each signing
@@ -190,8 +195,13 @@ record a change to either workflow, to the build call in
     [Pinning Convention](./dependency-pins.md#pinning-convention). Every context value
     reaches its scripts through `env:`. The job's inline steps are the job's own
     definition, which the maintainer's approval covers.
-  - **It reads all the signing secrets but `APPLE_INSTALLER_P12_BASE64`**, which only
-    the command line's package used. The Mac app and its disk image carry the
+  - **It reads the five Apple secrets and no other.** `APPLE_APPLICATION_P12_BASE64`,
+    `APPLE_P12_PASSWORD`, `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_TEAM_KEY_ID` and
+    `APPLE_NOTARY_ISSUER_ID`, each only in the step that needs it: the `check` step
+    reads all five to refuse when one is empty, the `keychain` step the Application
+    certificate and its password, and the `notarize` step the three notary secrets.
+    It does not read `APPLE_INSTALLER_P12_BASE64`, which only the command line's package
+    used, and no `UPDATE_FEED_` secret. The Mac app and its disk image carry the
     Developer ID Application signature alone.
   - **`verify-macos` holds no secret and no signing identity.** It runs a repository
     script, checks that the unsigned app archive is the one the app job hashed, that
@@ -203,18 +213,10 @@ record a change to either workflow, to the build call in
   - **The two jobs' tools are measured in every pull request.** The `app-macos` job of
     `release-build.yaml` holds no secret, builds the app with `--no-sign` at the release
     version, and checks
-    that every signing tool the staged jobs call exists where they call it, since a
+    that every signing tool the Mac signing jobs call exists where they call it, since a
     tool that moves on a new runner image should fail a pull request and not a
     release. Its `tauri-cli` install is the recorded exception under the
     [Pinning Convention](./dependency-pins.md#pinning-convention).
-  - **Until pull request 3, a release dispatch also runs `app-macos`.** The `build`
-    job of `release.yaml` calls `release-build.yaml`, so the dispatch runs the Mac app
-    job too. It builds the unsigned Mac app and disk image and keeps them apart as
-    `marshal-macos-app`. It holds `contents: read`, no secret and no Environment.
-    Nothing in the release reads its output, and the files are in neither the
-    unsigned nor the signed set. A failure of the job fails `build` and so blocks the
-    release. This lasts until pull request 3 wires `sign-macos`, which consumes the
-    output.
 - **The documented install blocks run against the dry run's installer on a hosted
   runner.** The `Install Blocks` job in
   [`merge-checks.yaml`](../../.github/workflows/merge-checks.yaml) needs the dry run,
@@ -357,19 +359,19 @@ Residual risks, accepted:
   dispatching needs only that access. That is the account the agents run as. The rule
   above is the only control on agents. The maintainer accepted this in choosing a
   manual dispatch with no ruleset.
-- **A hostile change on main gets signed if it is approved (in the release run for `sign-update`, and for M2's job when it returns).**
-  `sign-update` signs whatever MSI the dispatched commit builds, with the update-feed key, and M2's signing job, when it returns, adds the maintainer's Developer ID. The
+- **A hostile change on main gets signed if it is approved (in the release run for `sign-update` and `sign-macos`).**
+  `sign-update` signs whatever MSI the dispatched commit builds, with the update-feed key, and `sign-macos` signs whatever app the dispatched commit builds, with the maintainer's Developer ID. The
   control is the check in
   [Each Release](../releases/publish.md#each-release), before each
   dispatch and before the approval, that every commit on main since the last
   published release came from a merged pull request. A stronger option is a rule on main that
   requires a pull request, which is the maintainer's choice and is not in place.
-- **One identity can dispatch and approve (in the release run for `sign-update`).** The Environment allows self-approval,
+- **One identity can dispatch and approve (in the release run for `sign-update` and `sign-macos`).** The Environment allows self-approval,
   because the roadmap requires it and the maintainer is the only reviewer, and agents
   share the maintainer's GitHub identity. A session could therefore dispatch and
   approve a signed release. The rule above, which now covers approving a deployment,
   is the control, and a second reviewer is not an option here.
-- **A certificate or membership lapse stops signing (held for M2).** The
+- **A certificate or membership lapse stops signing (in the release run for `sign-macos`).** The
   Developer ID certificates are expected to last one year, which the maintainer
   confirms from the certificates' dates, and the signing job refuses an expired one and warns within 90 days.
   Signatures made with a secure timestamp stay valid after the certificate expires.
@@ -379,7 +381,7 @@ Residual risks, accepted:
   no new certificate. [Development
   Workflow](../releases/signing-renewal.md#renewing-the-certificates) records
   the dates and the renewal.
-- **An early dispatch creates an empty Environment (in the release run for `sign-update`).** A
+- **An early dispatch creates an empty Environment (in the release run for `sign-update` and `sign-macos`).** A
   signing job declares it, so a dispatch before the maintainer creates the
   `release` Environment makes GitHub create one with no protection rules and no
   secrets. The signing job refuses on the empty secrets before it signs
@@ -387,12 +389,21 @@ Residual risks, accepted:
   Release](../releases/publish.md#before-the-first-release) creates the
   Environment first. Until the maintainer reports its settings, nothing in the
   repository shows that its branch rule and reviewer are in place.
-- **The first release with a signing job is its first run (in the release run for `sign-update`).**
+- **The first release with a signing job is its first run (in the release run for `sign-update` and `sign-macos`).**
   The last command-line release ran F0's signing; `sign-update` first runs for real
-  at the first release after W4's feed pull request, with the real key, and M2's
-  signing job at the first release after its own. Nothing before merge can exercise
-  them. The stand-in suites, the merge checks' round trip and the shape check cover the flow,
-  not Apple's answers or the real key. A failure stops that release before its tag.
+  at the first release after W4's feed pull request, with the real key, and
+  `sign-macos` and `verify-macos` at the first release after M2's pull request 3, which
+  is also the first run of `assemble-signed`'s script with the disk image. Nothing
+  before merge can exercise them. The stand-in suites, the merge checks' round trip
+  and the shape check cover the flow, not Apple's answers or the real key. A failure
+  stops that release before its tag.
+- **Both signing jobs can read both sets of secrets at runtime.** `sign-update` and
+  `sign-macos` each declare `release`, and the Environment's secrets are not split
+  between them. That `sign-macos` reads only the five Apple secrets and `sign-update`
+  only the two update-feed secrets is a static rule of the shape check, which a pull
+  request can edit, so it guards against mistakes, not against a hostile change that
+  the maintainer approves. Separate Environments would split the secrets, at the cost
+  of a second set of reviewer settings, and M2 did not choose them.
 - **Unprotected tags change the next version.** Any account with write access can
   push, move, or delete a `v*` tag that has no published release, `v0.0.0`
   included, and that changes what semantic-release works out next. A tag

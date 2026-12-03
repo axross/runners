@@ -19,7 +19,7 @@ owns the Keychain store.
 | Item                 | Value                                                                                                                                                                                                                                                                                                          |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Disk image           | `marshal-<version>-macos-arm64.dmg`: read-only and zlib-compressed, with the volume name `Marshal`, holding `Marshal.app` and a link named `Applications` to `/Applications`                                                                                                                                   |
-| Disk image signature | Staged until M2's pull request 3: Developer ID Application, secure timestamp, identifier `app.axross.marshal.dmg`; notarized and stapled. The dry run's disk image is unsigned                                                                                                                                 |
+| Disk image signature | From the first release after M2's pull request 3: Developer ID Application, secure timestamp, identifier `app.axross.marshal.dmg`; notarized and stapled. The dry run's disk image is unsigned                                                                                                                 |
 | Bundle               | `Marshal.app`, installed at `/Applications/Marshal.app`, with the bundle identifier `app.axross.marshal`, which is also the executable's signing identifier                                                                                                                                                    |
 | Executable           | `Marshal.app/Contents/MacOS/` holds the one executable and nothing else                                                                                                                                                                                                                                        |
 | Version              | `CFBundleShortVersionString` and `CFBundleVersion` are the release's `X.Y.Z`, or `0.0.0` for a dry run, since `0.0.0-dryrun.<n>` is not a valid bundle version; the `app-macos` job of `release-build.yaml` passes it to Tauri's build, and builds at `0.0.0` in the dry run. File names keep the full version |
@@ -27,7 +27,7 @@ owns the Keychain store.
 | Menu bar app         | `LSUIElement` is `true`, so Marshal starts with no Dock icon; it becomes a regular app while its main window is open, and an accessory again when it closes                                                                                                                                                    |
 | Resources            | `icon.icns`, and the macOS licence notices as `THIRD-PARTY-NOTICES.txt`                                                                                                                                                                                                                                        |
 | Not in the bundle    | a command line, a helper, a launch agent, a framework, a plug-in, an installer package; the login item is the app itself, which [the session](./session.md#the-agent-and-the-apps-session) registers with `SMAppService`                                                                                       |
-| Signature            | Staged until M2's pull request 3: Developer ID Application, hardened runtime, secure timestamp, no entitlements, signed inside-out without `--deep`; the app has no stapled ticket of its own, since notarizing the disk image notarizes it                                                                    |
+| Signature            | From the first release after M2's pull request 3: Developer ID Application, hardened runtime, secure timestamp, no entitlements, signed inside-out without `--deep`; the app has no stapled ticket of its own, since notarizing the disk image notarizes it                                                    |
 
 While its main window is open, Marshal shows its own menus in place of Tauri's
 default: Marshal (About Marshal, with the name and version only; Hide Marshal, Hide
@@ -59,11 +59,10 @@ output, makes a disk image from it with up to three `hdiutil create` attempts 10
 seconds apart, checks that image's layout, and uploads both as the `marshal-macos-app`
 artifact, outside `marshal-release`. Every pull request's release dry run keeps that
 artifact for testing on a Mac; the `app-macos` job of `merge-checks.yaml` lints and
-tests the workspace. Nothing signs or notarizes either file yet: M2's `sign-macos`
-and `verify-macos` are staged in
-[`.github/staged/release-macos-app.yaml`](../../.github/staged/release-macos-app.yaml)
-until pull request 3 wires them into the release, as
-[Signing the Mac App](../marshal-cli/signing.md#signing-the-mac-app-staged)
+tests the workspace. The dry run signs and notarizes neither file; in a release run,
+M2's `sign-macos` and `verify-macos`, in `release.yaml`, sign and notarize the disk
+image and check it, as
+[Signing the Mac App](../marshal-cli/signing.md#signing-the-mac-app)
 describes. The bundler copies every binary of
 `marshal-app` whose features are on, so `fake-docker`, the process tests' stand-in for
 the docker client, and those tests need the `fake-engine` feature, which no shipped

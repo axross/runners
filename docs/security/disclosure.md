@@ -49,9 +49,8 @@ e-mail address of any other kind, or anywhere else, is still a finding.
 token files, and private keys so that a local working file cannot be committed by
 accident; it is a backstop, not the control. The workflows read one repository
 secret, `CLAUDE_CODE_OAUTH_TOKEN`, used by `claude-review.yaml` and added by the
-maintainer. The `release` Environment keeps six Environment secrets, held for M2's
-signing job and read by no job until it returns (`v0.2.0`'s `sign-macos`
-is the one exception):
+maintainer. The `release` Environment keeps six Apple Environment secrets, five of
+them read by `sign-macos` alone and `APPLE_INSTALLER_P12_BASE64` by no job:
 `APPLE_APPLICATION_P12_BASE64`, `APPLE_INSTALLER_P12_BASE64`, `APPLE_P12_PASSWORD`,
 `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_TEAM_KEY_ID` and `APPLE_NOTARY_ISSUER_ID`, and one
 Environment variable that is not secret, `APPLE_TEAM_ID`; the maintainer creates
@@ -59,8 +58,7 @@ them, and no value is committed. W4's two update-feed secrets,
 `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD`, are read by
 `sign-update` alone, only in its signing step through `env:`. A secret value is never echoed, passed on a command
 line, or written into an image layer or build cache. Two exceptions for a
-credential on a command line are recorded, both in `sign-macos`, and held with it for
-M2. The password
+credential on a command line are recorded, both in `sign-macos` in `release.yaml`. The password
 arguments of `security` were allowed at the plan gate. The `--key-id` and `--issuer`
 arguments of `notarytool`, which carry the API key's ID and issuer ID, were allowed
 by the maintainer on 2026-11-04 PST. Neither tool has a non-interactive alternative:

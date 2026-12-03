@@ -185,13 +185,13 @@ Residual risks, accepted:
 
 - Anyone who can publish a release here and holds the update-feed key can ship code
   every installed app runs. The key goes in the `release` Environment, which admits
-  `main` only and needs the maintainer's approval for each run; its offline backup,
+  `main` only and needs the maintainer's approval, which `sign-update` waits for; its offline backup,
   rotation and recovery are in [Updates](../marshal/updates.md#the-update-feed-key).
 - Once `sign-update` is in the release run, the pinned `tauri-cli` and its locked
   dependencies run beside the key. The committed archive checksum and the binary's
   hash between the jobs fix what runs, not whether it is trustworthy; the roadmap
-  accepts that, with the network cut during signing and the Environment's per-run
-  approval. The advisories in the archive's lockfile that the maintainer accepted are
+  accepts that, with the network cut during signing and the Environment's
+  approval, which `sign-update` waits for. The advisories in the archive's lockfile that the maintainer accepted are
   listed in [`app/tauri-cli.deny.toml`](../../app/tauri-cli.deny.toml); every one is in
   a part of `tauri-cli` that `signer sign` does not use, and a new advisory stops
   `update-tool`.

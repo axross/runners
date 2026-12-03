@@ -13,7 +13,7 @@ release's MSI, and it places the app, its licence notices and a Start menu entry
 and handles updates and removal. It adds nothing to `PATH`: Marshal has no command
 line. The MSI is not code-signed ([Releases](./release-artifacts.md#releases)), so Windows warns about it,
 and the steps below say which prompts to expect and how to pass them. macOS has no
-release of the app until M2's disk image.
+release of the app before the first release after M2's pull request 3, which ships the disk image.
 
 Checking the downloaded MSI before you open it is optional but recommended. The
 [check block](#checking-the-download) tests its checksum against `SHA256SUMS`, that

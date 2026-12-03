@@ -332,9 +332,9 @@ description: "Published section names and their current pages in the marshal-cli
 
 [Release artifacts and workflow boundaries](../marshal-cli/release-artifacts.md#the-last-command-line-release)
 
-### Signing, Held for M2
+### Signing in the Release Run
 
-[Release signing identities](../marshal-cli/signing.md#signing-held-for-m2)
+[Release signing identities](../marshal-cli/signing.md#signing-in-the-release-run)
 
 ### The Signing Contracts
 
