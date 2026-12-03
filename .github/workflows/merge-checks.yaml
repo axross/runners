@@ -318,7 +318,7 @@ jobs:
     with:
       version: 0.0.0-dryrun.${{ github.run_number }}
 
-  # the feed round trip: the staged sign-update scripts sign the dry run's MSI and
+  # the feed round trip: release.yaml's sign-update scripts sign the dry run's MSI and
   # the feed check passes the feed it writes and refuses altered ones. it builds
   # only on a push to main or a pull request that changes what it covers; on
   # others it passes without building, so a required check never waits.
@@ -352,7 +352,7 @@ jobs:
             exit 0
           fi
           changed="$(git diff --name-only "$BASE" "$HEAD")"
-          pattern='^(\.github/workflows/(release|release-build|merge-checks)\.yaml|\.github/(scripts|staged)/|app/tauri-cli\.|app/Cargo\.lock|app/crates/feed/|app/crates/app/(Cargo\.toml|tauri\.conf\.json|src/updates\.rs|tests/update_feed\.rs))'
+          pattern='^(\.github/workflows/(release|release-build|merge-checks)\.yaml|\.github/scripts/|app/tauri-cli\.|app/Cargo\.lock|app/crates/feed/|app/crates/app/(Cargo\.toml|tauri\.conf\.json|src/updates\.rs|tests/update_feed\.rs))'
           if grep -qE "$pattern" <<<"$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else

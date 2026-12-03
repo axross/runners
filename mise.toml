@@ -415,11 +415,11 @@ description = "Check the CPU smoke test's removal check against a stand-in docke
 run = "pwsh -NoProfile -File images/actions-runner/tests/test-cpu-smoke-removal.ps1"
 
 [tasks."test:assemble-release"]
-description = "Check the script that writes SHA256SUMS for the release's app executable and MSI and refuses another file set or a changed file"
+description = "Check the script that writes SHA256SUMS in its unsigned and signed modes, for the app executable and MSI and, signed, latest.json, and refuses another file set, another number of hashes or a changed file"
 run = "bash .github/scripts/tests/test-assemble-release.sh"
 
 [tasks."test:sign-update"]
-description = "Run the staged release feed file's sign-update scripts against a stand-in signer: a signature for the build's MSI, a refusal of a changed MSI, a changed signer and an empty secret, the userns step's sudo call with the limit file at 1, at 0 and absent, and the extractor's --job refusals"
+description = "Run release.yaml's sign-update scripts, extracted from it, against a stand-in signer: a signature for the build's MSI, a refusal of a changed MSI, a changed signer and an empty secret, the userns step's sudo call with the limit file at 1, at 0 and absent, and the extractor's --job refusals"
 run = "bash .github/scripts/tests/test-sign-update.sh"
 
 [tasks."test:update-tools"]
@@ -427,11 +427,11 @@ description = "Check the update tools' scripts: the committed tauri-cli checksum
 run = "bash .github/scripts/tests/test-update-tools.sh"
 
 [tasks."check:release-shape"]
-description = "Check that the release workflows keep the shape the release record describes: no job in an Environment or reading a signing secret, and each job's place in the chain"
+description = "Check that the release workflows keep the shape the release record describes: only sign-update in the release Environment and only its sign step reading a secret, what sign-update, update-tool and assemble-signed may hold and run, and each job's place in the chain"
 run = "node .github/scripts/check-release-shape.mjs"
 
 [tasks."test:release-shape"]
-description = "Run the release shape check against altered copies of the workflows, one change at a time, and expect each to fail"
+description = "Run the release shape check against altered copies of the workflows, one change at a time, and expect each to fail with its own message"
 run = "bash .github/scripts/tests/test-release-shape.sh"
 
 [tasks.check]

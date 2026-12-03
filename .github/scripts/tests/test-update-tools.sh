@@ -185,7 +185,9 @@ scope_case() {
   fi
 }
 scope_case pull_request app/crates/feed/release-public-key.txt true
-scope_case pull_request .github/staged/release-feed.yaml true
+scope_case pull_request .github/workflows/release.yaml true
+# the old staging directory is gone, and a path under it covers nothing.
+scope_case pull_request .github/staged/anything false
 scope_case pull_request .github/scripts/write-update-feed.sh true
 scope_case pull_request app/tauri-cli.crate.sha256 true
 scope_case pull_request README.md false
