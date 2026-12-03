@@ -460,7 +460,8 @@ fails it too.
   of it carries a condition.
 - **`verify-macos`.** It runs on `macos-latest`, holds exactly `contents: read`,
   declares no Environment, sets `timeout-minutes` to at most 20, and checks out with
-  `persist-credentials: false`. No step of it carries an `if`.
+  `persist-credentials: false`. No step of it uses an `actions/cache` action, and no
+  step of it carries an `if`.
 - **`update-tool`.** It runs on `ubuntu-latest`, holds exactly `contents: read`, sets
   `timeout-minutes` to at most 15, checks out with `persist-credentials: false`, uses
   `jdx/mise-action` with `cache: false` and no `actions/cache`, runs

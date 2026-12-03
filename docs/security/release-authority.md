@@ -13,8 +13,8 @@ The maintainer controls release dispatch and Environment approval. Use the recor
 [`release.yaml`](../../.github/workflows/release.yaml) releases the app with
 semantic-release, and
 [`release-build.yaml`](../../.github/workflows/release-build.yaml) builds the app
-executable and its MSI, and the unsigned Mac app and disk image, which `sign-macos`
-signs; [CLI](../marshal-cli/release-artifacts.md#releases) owns the steps. This is the
+executable and its MSI, and the unsigned Mac app, which `sign-macos` signs into its
+own disk image; [CLI](../marshal-cli/release-artifacts.md#releases) owns the steps. This is the
 record a change to either workflow, to the build call in
 [`merge-checks.yaml`](../../.github/workflows/merge-checks.yaml), to
 [`release/`](../../release), or to the scripts under

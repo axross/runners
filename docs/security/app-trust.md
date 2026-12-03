@@ -192,7 +192,7 @@ Residual risks, accepted:
   dependencies run beside the key. The committed archive checksum and the binary's
   hash between the jobs fix what runs, not whether it is trustworthy; the roadmap
   accepts that, with the network cut during signing and the Environment's
-  approval, of which each of `sign-update` and `sign-macos` waits for one. The advisories in the archive's lockfile that the maintainer accepted are
+  approval, which `sign-update` and `sign-macos` each wait for. The advisories in the archive's lockfile that the maintainer accepted are
   listed in [`app/tauri-cli.deny.toml`](../../app/tauri-cli.deny.toml); every one is in
   a part of `tauri-cli` that `signer sign` does not use, and a new advisory stops
   `update-tool`.

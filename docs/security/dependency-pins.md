@@ -171,11 +171,10 @@ comes before the first `security` call. Its source is
 `https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer`, fetched on
 2026-11-03 PST, and it expires on 2031-09-17. To replace it, fetch the certificate
 again from that URL, compute its SHA-256 from the download, and change the embedded
-text and the pin together, with the maintainer's review. M2's `sign-macos`, in
-[`release.yaml`](../../.github/workflows/release.yaml), embeds the same certificate
-under the same pin, and its stand-in test refuses a certificate that differs from it,
-so a replacement changes both jobs' text. The job downloads only the run's own
-artifacts.
+text and the pin together, with the maintainer's review. Both are in `sign-macos`, in
+[`release.yaml`](../../.github/workflows/release.yaml), and the job's stand-in test,
+`.github/scripts/tests/test-sign-macos.sh`, refuses a run in which the embedded text
+and the pin differ. The job downloads only the run's own artifacts.
 
 The Rust toolchain is one of three downloads in this repository that are not
 checksum-pinned, and the maintainer accepted that exception when approving the
