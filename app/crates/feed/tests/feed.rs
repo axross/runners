@@ -370,13 +370,11 @@ fn no_default_feature_workflow_or_task_enables_the_rehearsal_build() {
     let manifest =
         std::fs::read_to_string(format!("{}/../app/Cargo.toml", env!("CARGO_MANIFEST_DIR")))
             .expect("the app crate's manifest");
-    let features: Vec<&str> = manifest
-        .split("\n[features]\n")
-        .nth(1)
-        .expect("a features table")
-        .lines()
+    // by lines, so a checkout with CRLF line ends reads the same table
+    let mut lines = manifest.lines().map(str::trim);
+    assert!(lines.any(|line| line == "[features]"), "a features table");
+    let features: Vec<&str> = lines
         .take_while(|line| !line.starts_with('['))
-        .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .collect();
     assert_eq!(
