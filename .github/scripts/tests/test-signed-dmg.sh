@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # checks the signed macOS disk image that release.yaml's sign-macos job produces,
-# against the unsigned app archive the app job made, on a runner that holds no
-# signing identity. release.yaml's verify-macos job runs it, after it has checked the archive
-# against app_sha256 and the disk image against sign-macos's hash; it first runs
-# for real at the first release, because a dry run cannot sign.
+# against the unsigned app archive the app job made, and the update archive that job
+# packs from the same signed app, on a runner that holds no signing identity.
+# release.yaml's verify-macos job runs it, after it has checked the app archive
+# against app_sha256 and the disk image and the update archive against sign-macos's
+# hashes; it first runs for real at the first release, because a dry run cannot sign.
 # test-signed-dmg-refusals.sh runs it against stand-ins and produces each refusal.
 #
 # it refuses unless all of these hold:
@@ -24,14 +25,19 @@
 #     requirement is the default one for that identifier and team in form A (plain
 #     codesign's) or form B (Xcode's, TN3127), which it prints and, under GitHub
 #     Actions, outputs as designated_requirement;
-#   - spctl accepts the app for execution.
+#   - spctl accepts the app for execution;
+#   - every entry of the update archive starts with Marshal.app/ and none has a path
+#     component that starts with `._` (an AppleDouble entry) or is `..`, it unpacks to
+#     exactly one Marshal.app, and that app's files, Info.plist values and code
+#     directory hash are the disk image's app's, with the same strict signature,
+#     team, hardened runtime and designated requirement.
 # every tool is called through SYSTEM_BIN and SYSTEM_SBIN, whose defaults are the
 # macOS paths. macOS ships bash 3.2, so this uses nothing newer. see
 # docs/marshal/mac-app.md.
 set -euo pipefail
 
-if [[ $# -ne 6 ]]; then
-  echo "Usage: test-signed-dmg.sh <version> <unsigned app archive> <signed disk image> <notary log> <team id> <submission id>" >&2
+if [[ $# -ne 7 ]]; then
+  echo "Usage: test-signed-dmg.sh <version> <unsigned app archive> <signed disk image> <notary log> <team id> <submission id> <update archive>" >&2
   exit 2
 fi
 version="$1"
@@ -40,6 +46,7 @@ dmg="$3"
 notary_log="$4"
 team="$5"
 submission="$6"
+update_archive="$7"
 
 : "${SYSTEM_BIN:=/usr/bin}"
 : "${SYSTEM_SBIN:=/usr/sbin}"
@@ -79,7 +86,7 @@ team_pattern='^[A-Z0-9]{10}$'
 submission_pattern='^[0-9A-Fa-f-]{36}$'
 [[ "$submission" =~ $submission_pattern ]] || fail "'${submission}' is not a notary submission ID"
 [[ "$version" == *[!0-9A-Za-z.-]* || -z "$version" ]] && fail "'${version}' is not a release version"
-for file in "$archive" "$dmg" "$notary_log"; do
+for file in "$archive" "$dmg" "$notary_log" "$update_archive"; do
   [[ -f "$file" ]] || fail "${file} is not a file"
 done
 
@@ -210,5 +217,36 @@ assessment="$("$SYSTEM_SBIN/spctl" --assess --type execute -vv "$app" 2>&1)" || 
 echo "MEASURED: spctl --assess --type execute (exit ${assessment_status}): $(tr '\n' ' ' <<<"$assessment")"
 [[ $assessment_status -eq 0 ]] || fail "spctl does not accept the app for execution (exit ${assessment_status}): ${assessment}"
 assert_matches "spctl accepts the app" "$assessment" ': accepted$'
+
+echo "== the update archive =="
+update_entries="$("$SYSTEM_BIN/tar" -tzf "$update_archive")" || fail "tar cannot list the update archive"
+[[ -n "$update_entries" ]] || fail "the update archive holds no entries"
+outside="$(grep -v -E '^Marshal\.app/' <<<"$update_entries" | head -n 3 | tr '\n' ' ' || true)"
+[[ -z "$outside" ]] || fail "the update archive has entries that do not start with Marshal.app/: ${outside}"
+ok "every entry of the update archive starts with Marshal.app/"
+metadata="$(grep -E '(^|/)\._' <<<"$update_entries" | head -n 3 | tr '\n' ' ' || true)"
+[[ -z "$metadata" ]] || fail "the update archive has AppleDouble entries: ${metadata}"
+ok "the update archive has no AppleDouble entry"
+climbing="$(grep -E '(^|/)\.\.(/|$)' <<<"$update_entries" | head -n 3 | tr '\n' ' ' || true)"
+[[ -z "$climbing" ]] || fail "the update archive has entries that climb out of the folder: ${climbing}"
+mkdir "${work}/update"
+"$SYSTEM_BIN/tar" -xzf "$update_archive" -C "${work}/update" || fail "tar cannot unpack the update archive"
+update_top="$(cd "${work}/update" && find . -mindepth 1 -maxdepth 1 -print | LC_ALL=C sort | tr '\n' ' ')"
+assert_equal "the update archive unpacks to exactly one Marshal.app" "$update_top" "./Marshal.app "
+update_app="${work}/update/Marshal.app"
+[[ -d "$update_app" && ! -L "$update_app" ]] || fail "Marshal.app in the update archive is not a folder"
+assert_equal "the update archive's app's files are the disk image's app's" "$(app_files "$update_app")" "$(app_files "$app")"
+update_plist="$("$SYSTEM_BIN/plutil" -convert json -o - "${update_app}/Contents/Info.plist")" || fail "plutil cannot read the update archive's app's Info.plist"
+assert_equal "the update archive's app's Info.plist values are the disk image's app's" "$update_plist" "$signed_plist"
+"$SYSTEM_BIN/codesign" --verify --strict "$update_app" || fail "codesign --verify --strict rejects the update archive's app"
+ok "codesign --verify --strict accepts the update archive's app"
+update_details="$(signature_details "$update_app")"
+check_developer_id "update archive's app" "$update_details" "$identifier"
+assert_matches "the update archive's app has the hardened runtime" "$update_details" '^CodeDirectory .*flags=0x[0-9a-f]+\([a-z,]*runtime[a-z,]*\)'
+app_cdhash="$(sed -n 's/^CDHash=//p' <<<"$app_details")"
+[[ -n "$app_cdhash" ]] || fail "codesign printed no code directory hash for the app"
+assert_equal "the update archive's app's code directory hash is the disk image's app's" "$(sed -n 's/^CDHash=//p' <<<"$update_details")" "$app_cdhash"
+update_requirement="$("$SYSTEM_BIN/codesign" --display --requirements - "$update_app" 2>&1 | sed -n 's/^designated => //p')"
+assert_equal "the update archive's app's designated requirement is the disk image's app's" "$update_requirement" "$requirement"
 
 echo "All signed disk image checks passed for ${version}."

@@ -38,12 +38,14 @@
 # its list, a command outside its list, a write to GITHUB_ENV beyond the one
 # export or to GITHUB_PATH, a condition or `always()` anywhere but its clean-up
 # and notary log upload, a check step that does not name a tool, and `hdiutil
-# create` arguments other than the app job's; in verify-macos, a runner other
+# create` arguments other than the app job's, and a check step or the app job's
+# measuring step that leaves tar out; in verify-macos, a runner other
 # than macos-latest, other permissions, an Environment, a cache, a checkout that
 # keeps credentials; in assemble-signed, a disk image hash other than sign-macos's
 # output, a download of the disk image under another name or into another path, a
-# copy that does not match that path, a changed call and a changed attested
-# subject; in update-tool, a checkout that
+# copy that does not match that path, the same for the update archive, a feed
+# check without its --recorded hash or with another, a changed call and a changed
+# attested subject; in update-tool, a checkout that
 # keeps credentials, a cache, no mise action, a `shell:` or a timeout beyond
 # its bound; a feed checked against another key, without the checker's hashing
 # block exactly once, as written, or with its run before it or not exactly
@@ -53,7 +55,7 @@
 # line before the feed check run that names latest.json without writing it, and
 # any line after the run but the feed's hash and the signed-mode call; an
 # assemble step that does not name its mode; an attest subject list that is not
-# four non-sum files; a step condition that could skip a check; a write to
+# five non-sum files; a step condition that could skip a check; a write to
 # SHA256SUMS in the build's assemble job; a Mac app job that is missing, holds a secret,
 # signs, uses a cache or an action other than checkout and artifact upload, does
 # not check the compiler's host target or write the release version before it
@@ -222,7 +224,7 @@ verify_needs=$'    needs: [plan, build, sign-macos]\n'"$guard"
 verify_runner=$'    runs-on: macos-latest\n    timeout-minutes: 20\n    permissions:\n      contents: read\n'
 verify_checkout=$'    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n      - name: Download The Unsigned Mac App'
 sign_header=$'  sign-update:\n    name: Sign The Update\n'
-sign_needs=$'    needs: [plan, build, update-tool]\n'"$guard"
+sign_needs=$'    needs: [plan, build, update-tool, sign-macos]\n'"$guard"
 sign_runner=$'    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    environment: release\n    permissions:\n      contents: read\n'
 sign_key=$'          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_FEED_SIGNING_KEY }}\n'
 check_marker=$'          # sign-update: check\n'
@@ -292,7 +294,7 @@ echo "-- the signing secrets, by name --"
 # a signing secret is read only by sign-update's sign step, in any workflow.
 expect_fail "a signing secret in attest" "reads \${{ secrets.APPLE_P12_PASSWORD }}${apple_secret_rule}" \
   "$release" "$attest_header" "$attest_header"$'    env:\n      PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}\n'
-expect_fail "a signing secret in assemble-signed's step" "release.yaml: jobs.assemble-signed.steps[5].env.P8 reads \${{ secrets.APPLE_NOTARY_KEY_P8 }}${apple_secret_rule}" \
+expect_fail "a signing secret in assemble-signed's step" "release.yaml: jobs.assemble-signed.steps[6].env.P8 reads \${{ secrets.APPLE_NOTARY_KEY_P8 }}${apple_secret_rule}" \
   "$release" "$assemble_check" $'      - name: Check The Hashes, Write The Feed And Check It, And Write SHA256SUMS\n        env:\n          P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}\n          VERSION: ${{ needs.plan.outputs.version }}'
 expect_fail "a signing secret in the workflow's env" "release.yaml: env.P12 reads \${{ secrets.APPLE_INSTALLER_P12_BASE64 }}${apple_secret_rule}" \
   "$release" $'permissions:\n  contents: read\n' $'permissions:\n  contents: read\n\nenv:\n  P12: ${{ secrets.APPLE_INSTALLER_P12_BASE64 }}\n'
@@ -332,7 +334,7 @@ echo "-- sign-macos's and sign-update's secrets, by job --"
 # each job reads only its own secrets, and an Apple secret is read only in the env entry of the step that needs it.
 expect_fail "sign-macos reading an update-feed secret" "release.yaml: jobs.sign-macos.steps[1].env.KEY reads \${{ secrets.UPDATE_FEED_SIGNING_KEY }}; sign-macos may not read an UPDATE_FEED_ secret" \
   "$release" "$mac_check_env" $'          KEY: ${{ secrets.UPDATE_FEED_SIGNING_KEY }}\n        run: |\n          # sign-macos: check\n'
-expect_fail "sign-update reading an Apple secret in its check step" "release.yaml: jobs.sign-update.steps[2].env.PASSWORD reads \${{ secrets.APPLE_P12_PASSWORD }}${apple_secret_rule}" \
+expect_fail "sign-update reading an Apple secret in its check step" "release.yaml: jobs.sign-update.steps[3].env.PASSWORD reads \${{ secrets.APPLE_P12_PASSWORD }}${apple_secret_rule}" \
   "$release" $'          TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}\n' $'          TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}\n          PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}\n'
 expect_fail "sign-update's sign step reading an Apple secret" "reads \${{ secrets.APPLE_P12_PASSWORD }}${apple_secret_rule}" \
   "$release" "$sign_key" "$sign_key"$'          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}\n' \
@@ -375,19 +377,19 @@ expect_fail "any secret read in upper case" "release.yaml: jobs.update-tool.env.
   "$release" "$tool_header" "$tool_header"$'    env:\n      TOKEN: ${{ SECRETS.NPM_TOKEN }}\n'
 
 echo "-- sign-update's secrets --"
-expect_fail "a secret of another name in a step of sign-update that does not sign" "release.yaml: jobs.sign-update.steps[2].env.TOKEN reads \${{ secrets.NPM_TOKEN }}${signing_job_secret_rule}" \
+expect_fail "a secret of another name in a step of sign-update that does not sign" "release.yaml: jobs.sign-update.steps[3].env.TOKEN reads \${{ secrets.NPM_TOKEN }}${signing_job_secret_rule}" \
   "$release" $'          TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}\n' $'          TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}\n          TOKEN: ${{ secrets.NPM_TOKEN }}\n'
-expect_fail "the key in sign-update's check step" "release.yaml: jobs.sign-update.steps[2].env.KEY reads \${{ secrets.UPDATE_FEED_SIGNING_KEY }}${signing_job_secret_rule}" \
+expect_fail "the key in sign-update's check step" "release.yaml: jobs.sign-update.steps[3].env.KEY reads \${{ secrets.UPDATE_FEED_SIGNING_KEY }}${signing_job_secret_rule}" \
   "$release" $'          TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}\n' $'          TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}\n          KEY: ${{ secrets.UPDATE_FEED_SIGNING_KEY }}\n'
 expect_fail "a secret in sign-update's job env" "release.yaml: jobs.sign-update.env.TOKEN reads \${{ secrets.NPM_TOKEN }}${signing_job_secret_rule}" \
   "$release" "$sign_header" "$sign_header"$'    env:\n      TOKEN: ${{ secrets.NPM_TOKEN }}\n'
-expect_fail "another secret in the sign step's env" "release.yaml: jobs.sign-update.steps[4].env.TOKEN reads \${{ secrets.GITHUB_TOKEN }}${sign_step_secret_rule}" \
+expect_fail "another secret in the sign step's env" "release.yaml: jobs.sign-update.steps[5].env.TOKEN reads \${{ secrets.GITHUB_TOKEN }}${sign_step_secret_rule}" \
   "$release" "$sign_key" "$sign_key"$'          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n'
-expect_fail "a secret expanded inside the sign step's run" "release.yaml: jobs.sign-update.steps[4].run reads" \
+expect_fail "a secret expanded inside the sign step's run" "release.yaml: jobs.sign-update.steps[5].run reads" \
   "$release" "$sign_marker" "$sign_marker"$'          echo "${{ secrets.NPM_TOKEN }}"\n'
 expect_fail "the sign step's own secret expanded inside its run" "${sign_step_secret_rule}" \
   "$release" "$sign_marker" "$sign_marker"$'          echo "${{ secrets.UPDATE_FEED_SIGNING_KEY }}"\n'
-expect_fail "a secret in the sign step's condition" "release.yaml: jobs.sign-update.steps[4].if reads" \
+expect_fail "a secret in the sign step's condition" "release.yaml: jobs.sign-update.steps[5].if reads" \
   "$release" $'      - name: Sign The Installer\n' $'      - name: Sign The Installer\n        if: ${{ secrets.NPM_TOKEN != \'\' }}\n'
 expect_fail "the key read from another secret" "the sign step must set TAURI_SIGNING_PRIVATE_KEY to" \
   "$release" "$sign_key" $'          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.OTHER_KEY }}\n'
@@ -417,7 +419,7 @@ expect_fail "assemble-signed that does not check the feed" "does not run the fee
   "$release" '"$check" dist/latest.json' 'echo dist/latest.json'
 expect_fail "assemble-signed with a commented-out feed check" "does not run the feed check on dist/latest.json" \
   "$release" '"$check" dist/latest.json' '# "$check" dist/latest.json'
-feed_check='"$check" dist/latest.json "$VERSION" unsigned/SHA256SUMS "windows-x86_64=dist/${windows_msi}"'
+feed_check='"$check" dist/latest.json "$VERSION" unsigned/SHA256SUMS "windows-x86_64=dist/${windows_msi}" "darwin-aarch64=dist/${macos_archive}" --recorded "${macos_archive}=${MACOS_UPDATE_SHA256}"'
 guarded_feed_check="${feed_check} || exit 1"
 expect_fail "assemble-signed without the feed check failure guard" "does not run the feed check on dist/latest.json" \
   "$release" "$guarded_feed_check" "$feed_check"
@@ -430,7 +432,7 @@ expect_fail "assemble-signed that disables errexit before an unguarded feed chec
 expect_pass_with "assemble-signed with errexit disabled and the feed check failure guard" \
   "$release" "$guarded_feed_check" $'set +e\n          '"$guarded_feed_check"
 expect_fail "assemble-signed that ignores a failed feed check" "does not run the feed check on dist/latest.json" \
-  "$release" '"windows-x86_64=dist/${windows_msi}"' '"windows-x86_64=dist/${windows_msi}" || true'
+  "$release" '--recorded "${macos_archive}=${MACOS_UPDATE_SHA256}"' '--recorded "${macos_archive}=${MACOS_UPDATE_SHA256}" || true'
 expect_fail "assemble-signed that checks the feed against another key" "the release checks the feed against the committed key" \
   "$release" '"$check" dist/latest.json' '"$check" --public-key other.pub dist/latest.json'
 expect_fail "assemble-signed that passes a key override in another step" "the release checks the feed against the committed key" \
@@ -501,7 +503,7 @@ expect_pass_with "assemble-signed with a message that says line=1" \
   "$release" "$chmod_line" "${chmod_line}"$'          echo "line=1"\n'
 feed_hash_line='line="$(sha256sum dist/latest.json)"'
 feed_write='bash .github/scripts/write-update-feed.sh "$VERSION" dist/latest.json "windows-x86_64=dist/${windows_msi}=signature/${windows_msi}.sig"'
-assemble_signed_call='bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_DMG_SHA256" "${line%% *}"'
+assemble_signed_call='bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_DMG_SHA256" "$MACOS_UPDATE_SHA256" "${line%% *}"'
 tail_problem="the lines after the feed check run must be exactly"
 expect_fail "assemble-signed that rewrites the feed between the check and its hash" "$tail_problem" \
   "$release" "$feed_hash_line" $'echo tampered > dist/latest.json\n          '"$feed_hash_line"
@@ -514,13 +516,21 @@ expect_fail "assemble-signed that renames the feed after the check" "$tail_probl
 expect_fail "assemble-signed whose hash line is swapped for another file's" "$tail_problem" \
   "$release" "$feed_hash_line" 'line="$(sha256sum dist/marshal.exe)"'
 expect_fail "assemble-signed whose signed call is swapped for another call" "$tail_problem" \
-  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_msi_sha256" "$windows_sha256" "$MACOS_DMG_SHA256" "${line%% *}"'
+  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_msi_sha256" "$windows_sha256" "$MACOS_DMG_SHA256" "$MACOS_UPDATE_SHA256" "${line%% *}"'
 expect_fail "assemble-signed whose signed call passes no disk image hash" "$tail_problem" \
-  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "${line%% *}"'
+  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_UPDATE_SHA256" "${line%% *}"'
 expect_fail "assemble-signed whose signed call passes the MSI's hash for the disk image" "$tail_problem" \
-  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$windows_msi_sha256" "${line%% *}"'
+  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$windows_msi_sha256" "$MACOS_UPDATE_SHA256" "${line%% *}"'
 expect_fail "assemble-signed whose signed call puts the disk image's hash last" "$tail_problem" \
-  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "${line%% *}" "$MACOS_DMG_SHA256"'
+  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_UPDATE_SHA256" "${line%% *}" "$MACOS_DMG_SHA256"'
+expect_fail "assemble-signed whose signed call passes no update archive hash" "$tail_problem" \
+  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_DMG_SHA256" "${line%% *}"'
+expect_fail "assemble-signed whose signed call passes the disk image's hash for the update archive" "$tail_problem" \
+  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_DMG_SHA256" "$MACOS_DMG_SHA256" "${line%% *}"'
+expect_fail "assemble-signed whose signed call puts the update archive's hash before the disk image's" "$tail_problem" \
+  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_UPDATE_SHA256" "$MACOS_DMG_SHA256" "${line%% *}"'
+expect_fail "assemble-signed whose signed call puts the update archive's hash last" "$tail_problem" \
+  "$release" "$assemble_signed_call" 'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_DMG_SHA256" "${line%% *}" "$MACOS_UPDATE_SHA256"'
 expect_fail "assemble-signed that hashes the feed twice" "$tail_problem" \
   "$release" "$feed_hash_line" "${feed_hash_line}"$'\n          '"$feed_hash_line"
 expect_fail "assemble-signed without the feed's hash line" "$tail_problem" \
@@ -536,17 +546,71 @@ expect_pass_with "assemble-signed with a comment that names latest.json before t
 expect_pass_with "assemble-signed that writes the feed a second time before the check" \
   "$release" $'          # against the committed public key' "          ${feed_write}"$'\n          # against the committed public key'
 expect_fail "assemble-signed that runs the feed check without unsigned/SHA256SUMS" "does not run the feed check with unsigned/SHA256SUMS among its arguments" \
-  "$release" '"$VERSION" unsigned/SHA256SUMS "windows-x86_64=dist/${windows_msi}" || exit 1' '"$VERSION" "windows-x86_64=dist/${windows_msi}" || exit 1'
+  "$release" '"$VERSION" unsigned/SHA256SUMS "windows-x86_64=dist/${windows_msi}" "darwin-aarch64=dist/${macos_archive}" --recorded' '"$VERSION" "windows-x86_64=dist/${windows_msi}" "darwin-aarch64=dist/${macos_archive}" --recorded'
+
+echo "-- the update archive in assemble-signed --"
+update_env=$'          MACOS_UPDATE_SHA256: ${{ needs.sign-macos.outputs.macos_update_sha256 }}\n'
+recorded_option='--recorded "${macos_archive}=${MACOS_UPDATE_SHA256}"'
+recorded_problem="must run the feed check with --recorded \"\${macos_archive}=\${MACOS_UPDATE_SHA256}\" exactly once"
+expect_fail "assemble-signed that runs the feed check without the archive's recorded hash" "$recorded_problem" \
+  "$release" " ${recorded_option}" ""
+expect_fail "assemble-signed that records the disk image's hash for the archive" "$recorded_problem" \
+  "$release" "$recorded_option" '--recorded "${macos_archive}=${MACOS_DMG_SHA256}"'
+expect_fail "assemble-signed that records a hash for another file" "$recorded_problem" \
+  "$release" "$recorded_option" '--recorded "${windows_msi}=${MACOS_UPDATE_SHA256}"'
+expect_fail "assemble-signed that records the archive's hash twice" "$recorded_problem" \
+  "$release" "$recorded_option" "${recorded_option} ${recorded_option}"
+expect_fail "assemble-signed that records a hash for a second file" "$recorded_problem" \
+  "$release" "$recorded_option" "${recorded_option} --recorded \"\${windows_msi}=\${windows_msi_sha256}\""
+update_problem="release.yaml assemble-signed: MACOS_UPDATE_SHA256 is not \`\${{ needs.sign-macos.outputs.macos_update_sha256 }}\`, sign-macos's output"
+# the entry of assemble-signed's step, which follows the disk image's hash, not sign-update's.
+update_entry="${update_env}"$'        run: |\n          set -euo pipefail\n          windows='
+expect_fail "assemble-signed with the archive's hash from another output" "$update_problem" \
+  "$release" "$update_entry" $'          MACOS_UPDATE_SHA256: ${{ needs.sign-macos.outputs.macos_dmg_sha256 }}\n        run: |\n          set -euo pipefail\n          windows='
+expect_fail "assemble-signed with the archive's hash from another job" "$update_problem" \
+  "$release" "$update_entry" $'          MACOS_UPDATE_SHA256: ${{ needs.build.outputs.app_sha256 }}\n        run: |\n          set -euo pipefail\n          windows='
+expect_fail "assemble-signed with a fixed archive hash" "$update_problem" \
+  "$release" "$update_entry" $'          MACOS_UPDATE_SHA256: 0000000000000000000000000000000000000000000000000000000000000000\n        run: |\n          set -euo pipefail\n          windows='
+expect_fail "assemble-signed without the archive hash entry" "$update_problem" \
+  "$release" "$update_entry" $'        run: |\n          set -euo pipefail\n          windows='
+update_download=$'          name: marshal-macos-update\n          path: update-macos\n'
+expect_fail "assemble-signed that downloads another artifact for the archive" "release.yaml assemble-signed must download marshal-macos-update, the update archive sign-macos uploads, exactly once" \
+  "$release" "$update_download" $'          name: marshal-macos-app\n          path: update-macos\n'
+expect_fail "assemble-signed that does not download the archive" "release.yaml assemble-signed must download marshal-macos-update, the update archive sign-macos uploads, exactly once" \
+  "$release" $'      - name: Download The Mac Update Archive\n        uses: actions/download-artifact@v8\n        with:\n'"$update_download" ""
+expect_fail "assemble-signed that downloads the archive into another path" "release.yaml assemble-signed: the download of marshal-macos-update must be into update-macos, not update" \
+  "$release" "$update_download" $'          name: marshal-macos-update\n          path: update\n'
+update_copy='cp "update-macos/${macos_archive}" dist'
+update_copy_problem="the update archive must be copied into dist with exactly cp"
+expect_fail "assemble-signed that copies the archive from another path" "$update_copy_problem" \
+  "$release" "$update_copy" 'cp "update/${macos_archive}" dist'
+expect_fail "assemble-signed that copies the archive from the unsigned set" "$update_copy_problem" \
+  "$release" "$update_copy" 'cp "unsigned/${macos_archive}" dist'
+expect_fail "assemble-signed that copies another file for the archive" "$update_copy_problem" \
+  "$release" "$update_copy" 'cp "update-macos/${windows_msi}" dist'
+expect_fail "assemble-signed that copies the archive to another directory" "$update_copy_problem" \
+  "$release" "$update_copy" 'cp "update-macos/${macos_archive}" .'
+expect_fail "assemble-signed that does not copy the archive" "$update_copy_problem" \
+  "$release" $'          '"$update_copy"$'\n' ""
+expect_fail "assemble-signed that copies the archive twice" "$update_copy_problem" \
+  "$release" "$update_copy" "${update_copy}"$'\n          '"${update_copy}"
+expect_fail "assemble-signed that names the archive as another file" "must name the update archive exactly once, with macos_archive=" \
+  "$release" 'macos_archive="marshal-${VERSION}-macos-arm64.app.tar.gz"' 'macos_archive="marshal-${VERSION}-macos-arm64-app.zip"'
+expect_fail "assemble-signed with a line that names the archive besides its uses" "names the update archive besides its name, its copy, its feed entry and the feed check" \
+  "$release" "$update_copy" "${update_copy}"$'\n          echo tampered > "dist/${macos_archive}"'
+expect_fail "assemble-signed with a changed download path and a copy that follows it" "must be into update-macos, not update" \
+  "$release" "$update_download" $'          name: marshal-macos-update\n          path: update\n' \
+  "$release" "$update_copy" 'cp "update/${macos_archive}" dist'
 
 echo "-- the disk image in assemble-signed --"
-dmg_env=$'          MACOS_DMG_SHA256: ${{ needs.sign-macos.outputs.macos_dmg_sha256 }}\n        run: |\n          set -euo pipefail\n          windows='
+dmg_env=$'          MACOS_DMG_SHA256: ${{ needs.sign-macos.outputs.macos_dmg_sha256 }}\n'"$update_env"$'        run: |\n          set -euo pipefail\n          windows='
 dmg_env_problem="release.yaml assemble-signed: MACOS_DMG_SHA256 is not \`\${{ needs.sign-macos.outputs.macos_dmg_sha256 }}\`, sign-macos's output"
 expect_fail "assemble-signed with the disk image's hash from another output" "$dmg_env_problem" \
-  "$release" "$dmg_env" $'          MACOS_DMG_SHA256: ${{ needs.sign-macos.outputs.submission_id }}\n        run: |\n          set -euo pipefail\n          windows='
+  "$release" "$dmg_env" $'          MACOS_DMG_SHA256: ${{ needs.sign-macos.outputs.submission_id }}\n'"$update_env"$'        run: |\n          set -euo pipefail\n          windows='
 expect_fail "assemble-signed with the disk image's hash from another job" "$dmg_env_problem" \
-  "$release" "$dmg_env" $'          MACOS_DMG_SHA256: ${{ needs.build.outputs.app_sha256 }}\n        run: |\n          set -euo pipefail\n          windows='
+  "$release" "$dmg_env" $'          MACOS_DMG_SHA256: ${{ needs.build.outputs.app_sha256 }}\n'"$update_env"$'        run: |\n          set -euo pipefail\n          windows='
 expect_fail "assemble-signed with a fixed disk image hash" "$dmg_env_problem" \
-  "$release" "$dmg_env" $'          MACOS_DMG_SHA256: 0000000000000000000000000000000000000000000000000000000000000000\n        run: |\n          set -euo pipefail\n          windows='
+  "$release" "$dmg_env" $'          MACOS_DMG_SHA256: 0000000000000000000000000000000000000000000000000000000000000000\n'"$update_env"$'        run: |\n          set -euo pipefail\n          windows='
 expect_fail "assemble-signed without the disk image hash entry" "$dmg_env_problem" \
   "$release" "$dmg_env" $'        run: |\n          set -euo pipefail\n          windows='
 dmg_download=$'          name: marshal-macos-arm64-signed\n          path: signed-macos\n'
@@ -607,7 +671,7 @@ expect_fail "build without the guard" "release.yaml build must carry" \
 expect_fail "update-tool without the guard" "release.yaml update-tool must carry" \
   "$release" "$tool_needs"$'\n' "${tool_header}"$'    needs: plan\n'
 expect_fail "sign-update without the guard" "release.yaml sign-update must carry" \
-  "$release" "$sign_needs"$'\n' $'    needs: [plan, build, update-tool]\n'
+  "$release" "$sign_needs"$'\n' $'    needs: [plan, build, update-tool, sign-macos]\n'
 expect_fail "attest without the guard" "release.yaml attest must carry" \
   "$release" $'    needs: [plan, assemble-signed]\n'"$guard"$'\n' $'    needs: [plan, assemble-signed]\n'
 expect_fail "attest with a weaker guard" "release.yaml attest must carry" \
@@ -617,11 +681,13 @@ expect_fail "release without the version in its guard" "release.yaml release mus
 expect_fail "update-tool without plan in needs" "release.yaml update-tool must need plan directly" \
   "$release" "$tool_needs" "${tool_header}"$'    needs: []\n'"$guard"
 expect_fail "sign-update without plan in needs" "release.yaml sign-update must need plan directly" \
-  "$release" "$sign_needs" $'    needs: [build, update-tool]\n'"$guard"
+  "$release" "$sign_needs" $'    needs: [build, update-tool, sign-macos]\n'"$guard"
 expect_fail "sign-update not after build" "release.yaml sign-update must need build directly" \
-  "$release" "$sign_needs" $'    needs: [plan, update-tool]\n'"$guard"
+  "$release" "$sign_needs" $'    needs: [plan, update-tool, sign-macos]\n'"$guard"
 expect_fail "sign-update not after update-tool" "release.yaml sign-update must need update-tool directly" \
-  "$release" "$sign_needs" $'    needs: [plan, build]\n'"$guard"
+  "$release" "$sign_needs" $'    needs: [plan, build, sign-macos]\n'"$guard"
+expect_fail "sign-update not after sign-macos" "release.yaml sign-update must need sign-macos directly" \
+  "$release" "$sign_needs" $'    needs: [plan, build, update-tool]\n'"$guard"
 expect_fail "assemble-signed without plan in needs" "release.yaml assemble-signed must need plan directly" \
   "$release" "$assemble_needs" $'    needs: [build, update-tool, sign-update, sign-macos, verify-macos]\n'"$guard"
 expect_fail "assemble-signed not after build" "release.yaml assemble-signed must need build directly" \
@@ -676,7 +742,7 @@ expect_fail "attest with a further permission" "release.yaml attest must hold ex
   "$release" $'      id-token: write\n      attestations: write\n' $'      id-token: write\n      attestations: write\n      contents: write\n'
 
 echo "-- the variables no release job may set --"
-expect_fail "a step of release.yaml that sets PATH in its env" "release.yaml: .jobs.assemble-signed.steps[5].env.PATH sets PATH; nothing may change" \
+expect_fail "a step of release.yaml that sets PATH in its env" "release.yaml: .jobs.assemble-signed.steps[6].env.PATH sets PATH; nothing may change" \
   "$release" "$assemble_check" $'      - name: Check The Hashes, Write The Feed And Check It, And Write SHA256SUMS\n        env:\n          PATH: /tmp/fake\n          VERSION: ${{ needs.plan.outputs.version }}'
 expect_fail "a workflow that sets BASH_ENV in its env" "release.yaml: .env.BASH_ENV sets BASH_ENV; nothing may change" \
   "$release" $'permissions:\n  contents: read\n' $'permissions:\n  contents: read\n\nenv:\n  BASH_ENV: /tmp/fake.sh\n'
@@ -686,7 +752,7 @@ expect_fail "a job that sets SYSTEM_BIN in its env" "release.yaml: .jobs.attest.
   "$release" "$attest_header" "$attest_header"$'    env:\n      SYSTEM_BIN: /tmp/bin\n'
 expect_fail "a job that sets SYSTEM_SBIN in its env" "release.yaml: .jobs.attest.env.SYSTEM_SBIN sets SYSTEM_SBIN; nothing may change" \
   "$release" "$attest_header" "$attest_header"$'    env:\n      SYSTEM_SBIN: /tmp/sbin\n'
-expect_fail "the sign step that sets SYSTEM_BIN in its env" "release.yaml: .jobs.sign-update.steps[4].env.SYSTEM_BIN sets SYSTEM_BIN; nothing may change" \
+expect_fail "the sign step that sets SYSTEM_BIN in its env" "release.yaml: .jobs.sign-update.steps[5].env.SYSTEM_BIN sets SYSTEM_BIN; nothing may change" \
   "$release" "$sign_key" "$sign_key"$'          SYSTEM_BIN: /tmp/bin\n'
 
 echo "-- no way past a failed job --"
@@ -769,11 +835,11 @@ expect_fail "another action in sign-update" "uses actions/setup-node@v7; only ac
 expect_fail "an artifact action of sign-update that is not on a major tag" "uses actions/upload-artifact@main, not a major tag" \
   "$release" $'        uses: actions/upload-artifact@v7\n        with:\n          name: update-signature' $'        uses: actions/upload-artifact@main\n        with:\n          name: update-signature'
 expect_fail "an artifact download from another repository" "gives actions/download-artifact the input repository" \
-  "$release" $'          name: update-tools\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer' $'          name: update-tools\n          repository: someone/else\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer'
+  "$release" $'          name: update-tools\n          path: ${{ runner.temp }}/update-tools\n      - name: Download The Mac Update Archive' $'          name: update-tools\n          repository: someone/else\n          path: ${{ runner.temp }}/update-tools\n      - name: Download The Mac Update Archive'
 expect_fail "an artifact download of another run" "gives actions/download-artifact the input run-id" \
-  "$release" $'          name: update-tools\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer' $'          name: update-tools\n          run-id: 1\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer'
+  "$release" $'          name: update-tools\n          path: ${{ runner.temp }}/update-tools\n      - name: Download The Mac Update Archive' $'          name: update-tools\n          run-id: 1\n          path: ${{ runner.temp }}/update-tools\n      - name: Download The Mac Update Archive'
 expect_fail "an artifact download with a token" "gives actions/download-artifact the input github-token" \
-  "$release" $'          name: update-tools\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer' $'          name: update-tools\n          github-token: ${{ github.token }}\n          path: ${{ runner.temp }}/update-tools\n      - name: Check The Installer'
+  "$release" $'          name: update-tools\n          path: ${{ runner.temp }}/update-tools\n      - name: Download The Mac Update Archive' $'          name: update-tools\n          github-token: ${{ github.token }}\n          path: ${{ runner.temp }}/update-tools\n      - name: Download The Mac Update Archive'
 expect_fail "an artifact upload with another input" "gives actions/upload-artifact the input overwrite" \
   "$release" $'          name: update-signature\n          path: signature\n' $'          name: update-signature\n          overwrite: true\n          path: signature\n'
 
@@ -823,7 +889,9 @@ expect_fail "a backtick substitution in sign-update" "cannot be analysed: a back
 expect_fail "a backtick substitution inside double quotes" "cannot be analysed: a backtick command substitution" "$release" "$check_marker" "$check_marker"$'          echo "`true`"\n'
 expect_fail "an unterminated arithmetic expansion" "cannot be analysed: an unterminated arithmetic expansion" "$release" "$check_marker" "$check_marker"$'          echo $(( 1 + 2\n'
 expect_fail "an arithmetic expansion that holds a command" "cannot be analysed: an arithmetic expansion that contains a command" "$release" "$check_marker" "$check_marker"$'          echo $(( $(true) + 1 ))\n'
-expect_fail "an unterminated single quote" "cannot be analysed: an unterminated single quote" "$release" "$check_marker" "$check_marker"$'          echo \x27unterminated\n'
+# at the script's last line, so no quote of the script closes it.
+check_last=$'          echo "${archive} has the hash sign-macos output."\n'
+expect_fail "an unterminated single quote" "cannot be analysed: an unterminated single quote" "$release" "$check_last" "$check_last"$'          echo \x27unterminated\n'
 expect_fail "an unknown tool in sign-update" "runs frobnicate, which is neither a shell built-in, a base utility nor a tool at its system path" \
   "$release" "$check_marker" "$check_marker"$'          frobnicate x\n'
 expect_fail "a script without its marker" "does not start with a \"# sign-update: <name>\" marker line" \
@@ -989,9 +1057,11 @@ expect_fail "a write to GITHUB_ENV beside sign-macos's one export" "writes GITHU
 expect_fail "another name in sign-macos's GITHUB_ENV export" "refers to GITHUB_ENV other than to set APPLICATION_IDENTITY" \
   "$release" $'            echo "APPLICATION_IDENTITY=${application_identity}"\n' $'            echo "APPLICATION_IDENTITY=${application_identity}"\n            echo "PATH=${application_identity}"\n'
 expect_fail "a sign-macos check step that does not name a tool it calls" "release.yaml sign-macos: the check script does not check that ditto exists" \
-  "$release" 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil"' 'bin_tools="security codesign openssl plutil shasum xcrun hdiutil"'
+  "$release" 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil tar"' 'bin_tools="security codesign openssl plutil shasum xcrun hdiutil tar"'
 expect_fail "a sign-macos check step that does not name hdiutil" "release.yaml sign-macos: the check script does not check that hdiutil exists" \
-  "$release" 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil"' 'bin_tools="security codesign openssl plutil shasum xcrun ditto"'
+  "$release" 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil tar"' 'bin_tools="security codesign openssl plutil shasum xcrun ditto tar"'
+expect_fail "a sign-macos check step that does not name tar" "release.yaml sign-macos: the check script does not check that tar exists" \
+  "$release" 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil tar"' 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil"'
 expect_fail "a sign-macos check step that does not look for the xcrun tools" "release.yaml sign-macos: the check script does not look for notarytool and stapler with xcrun --find" \
   "$release" 'for tool in notarytool stapler; do' 'for tool in notarytool; do'
 # the disk image is built with the arguments the app job uses.
@@ -1059,6 +1129,10 @@ expect_fail "an attest subject list without the disk image" "release.yaml attest
   "$release" $'            release-files/${{ steps.files.outputs.macos_dmg }}\n' ""
 expect_fail "an attest subject list with another disk image output" "release.yaml attest's subject-path must list exactly" \
   "$release" $'            release-files/${{ steps.files.outputs.macos_dmg }}\n' $'            release-files/${{ steps.files.outputs.windows }}\n'
+expect_fail "an attest subject list without the update archive" "release.yaml attest's subject-path must list exactly" \
+  "$release" $'            release-files/${{ steps.files.outputs.macos_update }}\n' ""
+expect_fail "an attest subject list with another update archive output" "release.yaml attest's subject-path must list exactly" \
+  "$release" $'            release-files/${{ steps.files.outputs.macos_update }}\n' $'            release-files/${{ steps.files.outputs.windows }}\n'
 expect_fail "an attest subject list without the MSI" "release.yaml attest's subject-path must list exactly" \
   "$release" $'            release-files/${{ steps.files.outputs.windows_msi }}\n' ""
 expect_fail "an attest job without its attest step" "release.yaml attest must have exactly one actions/attest step" \
@@ -1133,9 +1207,11 @@ for operation in '/usr/bin/xcrun notarytool submit app.zip' '/usr/bin/xcrun stap
     "$release_build" '          echo "MEASURED: signing tools:${found}"' $'          echo "MEASURED: signing tools:${found}"\n          '"${operation}"
 done
 expect_fail "a measuring step that does not list hdiutil" "does not measure /usr/bin/hdiutil" \
-  "$release_build" 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil"' 'bin_tools="security codesign openssl plutil shasum xcrun ditto"'
+  "$release_build" 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil tar"' 'bin_tools="security codesign openssl plutil shasum xcrun ditto tar"'
+expect_fail "a measuring step that does not list tar" "does not measure /usr/bin/tar" \
+  "$release_build" 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil tar"' 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil"'
 expect_fail "a measuring step that does not list ditto" "does not measure /usr/bin/ditto" \
-  "$release_build" 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil"' 'bin_tools="security codesign openssl plutil shasum xcrun hdiutil"'
+  "$release_build" 'bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil tar"' 'bin_tools="security codesign openssl plutil shasum xcrun hdiutil tar"'
 expect_fail "a measuring step that does not look for the xcrun tools" "does not look for notarytool and stapler with xcrun --find" \
   "$release_build" 'for tool in notarytool stapler; do' 'for tool in notarytool; do'
 expect_fail "a measuring step that does not fail" "does not fail when a tool is missing" \

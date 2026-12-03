@@ -276,7 +276,7 @@ jobs:
       # the openssl decode and shasum are run, since their flags are what the jobs rely on.
       - name: Check The Signing Tools
         run: |
-          bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil"
+          bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil tar"
           sbin_tools="diskutil spctl"
           found=""
           missing=""

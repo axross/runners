@@ -258,23 +258,25 @@ jobs:
     with:
       version: 0.0.0-dryrun.${{ github.run_number }}
 
-  # the feed round trip: release.yaml's sign-update scripts sign the dry run's MSI and
-  # the feed check passes the feed it writes and refuses altered ones. it builds
-  # only on a push to main or a pull request that changes what it covers; on
-  # others it passes without building, so a required check never waits.
-  update-feed:
-    name: Update Feed Round Trip
-    needs: release-build
+  # the feed round trip, in five jobs. release.yaml's sign-update scripts sign the dry
+  # run's MSI and the dry run's Mac update archive, and the feed check passes the feed
+  # that holds both entries and refuses altered ones. the archive is packed on macOS
+  # with the same tar command as release.yaml's sign-macos, signed on Linux, which
+  # sign-update's scripts need, and read on macOS, where the updater reads only the
+  # running system's entry. it builds only on a push to main or a pull request that
+  # changes what it covers; on others its jobs are skipped, so a required check
+  # never waits. none of the five reaches an Environment: the archive here is the
+  # dry run's unsigned app, signed with a throwaway key.
+  update-feed-scope:
+    name: Decide Whether The Round Trip Runs
     runs-on: ubuntu-latest
-    # twice the longest whole-job time measured, 6 min 59 s in run 46947392252,
-    # rounded up to 5 minutes.
-    timeout-minutes: 15
+    # provisional, until the first runs' whole-job times are measured; then twice the
+    # longest, rounded up to 5 minutes.
+    timeout-minutes: 5
     permissions:
       contents: read
     outputs:
       run: ${{ steps.scope.outputs.run }}
-    env:
-      RELEASE_VERSION: 0.0.0-dryrun.${{ github.run_number }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -301,12 +303,91 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "This pull request changes nothing the feed round trip covers."
           fi
+
+  # packs the dry run's unsigned Marshal.app as the Mac update archive, with the tar
+  # command of release.yaml's sign-macos, which .github/scripts/tests/check-macos-app-jobs.mjs
+  # holds equal to this one's flags. the entries are checked on the real bsdtar:
+  # each starts with Marshal.app/ and none is an AppleDouble file. the archive's hash
+  # is a job output, handed over apart from the artifact as sign-macos's is.
+  update-feed-pack:
+    name: Update Feed Pack The Mac Archive
+    needs: [update-feed-scope, release-build]
+    if: needs.update-feed-scope.outputs.run == 'true'
+    runs-on: macos-latest
+    # provisional, until the first runs' whole-job times are measured; then twice the
+    # longest, rounded up to 5 minutes.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      update_sha256: ${{ steps.pack.outputs.update_sha256 }}
+    env:
+      RELEASE_VERSION: 0.0.0-dryrun.${{ github.run_number }}
+    steps:
+      - name: Download The Unsigned Mac App
+        uses: actions/download-artifact@v8
+        with:
+          name: marshal-macos-app
+          path: ${{ runner.temp }}/app-download
+      - name: Pack The Update Archive And Check Its Entries
+        id: pack
+        env:
+          APP_SHA256: ${{ needs.release-build.outputs.app_sha256 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          zip="app-download/marshal-${RELEASE_VERSION}-macos-arm64-app.zip"
+          [[ -f "$zip" && ! -L "$zip" ]] || { echo "error: ${zip} is not a regular file" >&2; exit 1; }
+          line="$(/usr/bin/shasum -a 256 "$zip")"
+          [[ "${line%% *}" == "$APP_SHA256" ]] || { echo "error: ${zip} has SHA-256 ${line%% *}, not the ${APP_SHA256} that the app job output" >&2; exit 1; }
+          mkdir app
+          /usr/bin/ditto -x -k "$zip" app
+          archive="update/marshal-${RELEASE_VERSION}-macos-arm64.app.tar.gz"
+          mkdir update
+          COPYFILE_DISABLE=1 /usr/bin/tar --no-mac-metadata --no-xattrs -czf "$archive" -C app Marshal.app
+          entries="$(/usr/bin/tar -tzf "$archive")"
+          if [[ -z "$entries" ]] || grep -qvE '^Marshal\.app/' <<<"$entries"; then
+            echo "error: an entry of ${archive##*/} does not start with Marshal.app/" >&2
+            exit 1
+          fi
+          if grep -qE '(^|/)\._' <<<"$entries"; then
+            echo "error: ${archive##*/} holds an AppleDouble entry" >&2
+            exit 1
+          fi
+          line="$(/usr/bin/shasum -a 256 "$archive")"
+          echo "${line%% *}  ${archive##*/}"
+          echo "update_sha256=${line%% *}" >> "$GITHUB_OUTPUT"
+      - name: Keep The Update Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: update-feed-mac-archive
+          path: ${{ runner.temp }}/update
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
+
+  update-feed:
+    name: Update Feed Round Trip
+    needs: [update-feed-scope, update-feed-pack, release-build]
+    if: needs.update-feed-scope.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    # twice the longest whole-job time measured, 6 min 59 s in run 46947392252,
+    # rounded up to 5 minutes. that run signed the MSI only; the archive adds a
+    # signature, so the value is provisional until the first runs' times are measured.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      RELEASE_VERSION: 0.0.0-dryrun.${{ github.run_number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Install Pinned Rust Toolchain
-        if: steps.scope.outputs.run == 'true'
         working-directory: app
         run: rustup show active-toolchain || rustup toolchain install
       - name: Install The Pinned cargo-deny
-        if: steps.scope.outputs.run == 'true'
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           version: 2026.9.17
@@ -316,19 +397,22 @@ jobs:
           install_args: cargo-deny
           cache: false
       - name: Build The Update Tools
-        if: steps.scope.outputs.run == 'true'
         run: bash .github/scripts/build-update-tools.sh "${RUNNER_TEMP}/update-tools"
       - name: Download The Dry Run's Release Files
-        if: steps.scope.outputs.run == 'true'
         uses: actions/download-artifact@v8
         with:
           name: ${{ needs.release-build.outputs.artifact }}
           path: ${{ runner.temp }}/release
-      - name: Sign The Dry Run's MSI And Check The Feed
-        if: steps.scope.outputs.run == 'true'
-        run: bash .github/scripts/tests/feed-round-trip.sh "${RUNNER_TEMP}/update-tools" "${RUNNER_TEMP}/release" "$RELEASE_VERSION" "${RUNNER_TEMP}/round-trip"
+      - name: Download The Dry Run's Mac Update Archive
+        uses: actions/download-artifact@v8
+        with:
+          name: update-feed-mac-archive
+          path: ${{ runner.temp }}/update
+      - name: Sign The Dry Run's Files And Check The Feed
+        env:
+          MAC_UPDATE_SHA256: ${{ needs.update-feed-pack.outputs.update_sha256 }}
+        run: bash .github/scripts/tests/feed-round-trip.sh "${RUNNER_TEMP}/update-tools" "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/update/marshal-${RELEASE_VERSION}-macos-arm64.app.tar.gz" "$MAC_UPDATE_SHA256" "$RELEASE_VERSION" "${RUNNER_TEMP}/round-trip"
       - name: Keep The Round Trip's Files
-        if: steps.scope.outputs.run == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: update-feed-round-trip
@@ -338,16 +422,49 @@ jobs:
           overwrite: true
 
   # the round trip's last step: the updater plugin's own verification, in the
-  # app's updater test, accepts the feed and the MSI and refuses a changed file,
-  # another key and another version. skipped when update-feed did not build.
+  # app's updater test, accepts the feed and the update file (the MSI on Windows,
+  # the app archive on the Mac) and refuses a changed file, another key and another
+  # version. each runs on its own system, because the updater reads only the running
+  # system's entry. skipped when update-feed did not build.
   update-feed-app:
     name: Update Feed In The App On Windows
-    needs: update-feed
-    if: needs.update-feed.outputs.run == 'true'
+    needs: [update-feed-scope, update-feed]
+    if: needs.update-feed-scope.outputs.run == 'true'
     runs-on: windows-latest
     # twice the longest whole-job time measured, 4 min 27 s in run 46772391574,
     # rounded up to 5 minutes.
     timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Pinned Rust Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Download The Round Trip's Files
+        uses: actions/download-artifact@v8
+        with:
+          name: update-feed-round-trip
+          path: ${{ runner.temp }}/round-trip
+      - name: Run The App's Updater Test On The Feed
+        env:
+          MARSHAL_UPDATE_FEED_DIR: ${{ runner.temp }}/round-trip
+        run: cargo test --locked --package marshal-app --test update_feed -- --ignored
+
+  update-feed-app-macos:
+    name: Update Feed In The App On macOS
+    needs: [update-feed-scope, update-feed]
+    if: needs.update-feed-scope.outputs.run == 'true'
+    runs-on: macos-latest
+    # provisional, until the first runs' whole-job times are measured; then twice the
+    # longest, rounded up to 5 minutes.
+    timeout-minutes: 20
     permissions:
       contents: read
     defaults:

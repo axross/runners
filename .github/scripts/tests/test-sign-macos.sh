@@ -16,7 +16,10 @@
 #     that is another team's, expired, a second of its name, or not the identity's,
 #     an app archive that is not one Marshal.app with one executable and no nested
 #     code, and a designated requirement that is not form A or B;
-#   - the flags of ditto, codesign, hdiutil, notarytool and stapler, and their order;
+#   - the flags of ditto, codesign, hdiutil, notarytool, stapler and tar, and their order,
+#     among them that the update archive is packed from the signed app, after the disk
+#     image is stapled and hashed, with COPYFILE_DISABLE set, and that its hash is an
+#     output of the job;
 #   - hdiutil create's three attempts;
 #   - the deletion of the keychain and the files after a pass, after a failure
 #     injected at each stand-in call, and after a failure at the end of each step;
@@ -24,13 +27,14 @@
 #   - that the notary log is where the upload step looks whenever a submission
 #     ID exists;
 #   - verify-macos's hash step, which compares the app archive with the app job's
-#     hash and the disk image with sign-macos's before the repository script runs:
-#     a pass, an app archive that has another hash and a disk image that has
-#     another, each refused.
+#     hash and the disk image and the update archive with sign-macos's before the
+#     repository script runs: a pass, an app archive that has another hash, and a
+#     disk image and an update archive that each have another, each refused.
 # it also runs check-macos-app-jobs.mjs, which checks that the jobs name no
 # Installer secret, that their hdiutil create arguments equal the app job's, that
 # their designated requirement forms, normalizer and clause splitter equal
-# test-signed-dmg.sh's and that the app job measures every tool they call, and shows
+# test-signed-dmg.sh's, that sign-macos's tar flags equal the feed round trip's pack
+# job's and that the app job measures every tool they call, and shows
 # each of those checks fail on an altered copy. takes an optional workflow file for
 # the job cases; the default is release.yaml. needs GNU sed and sha256sum, so it
 # runs on Linux (CI), not on macOS.
@@ -56,25 +60,30 @@ keychain_password=6b1f0e9c2d4a8b7e3f5c1a0d9e8b7c6a5f4e3d2c1b0a9f8e
 submission=8c4f2a1e-0b3d-4a6e-9f7c-1d2e3f4a5b6c
 archive="marshal-${version}-macos-arm64-app.zip"
 image="marshal-${version}-macos-arm64.dmg"
+update_archive="marshal-${version}-macos-arm64.app.tar.gz"
 archive_content="app archive bytes"
 archive_sha256="$(printf '%s\n' "$archive_content" | sha256sum | cut -d' ' -f1)"
 image_content="signed disk image bytes"
 image_sha256="$(printf '%s\n' "$image_content" | sha256sum | cut -d' ' -f1)"
+update_content="update archive bytes"
+update_sha256="$(printf '%s\n' "$update_content" | sha256sum | cut -d' ' -f1)"
 
 node "${here}/check-macos-app-jobs.mjs" "$repository"
 # shellcheck disable=SC2016 # the text the sed edits find is literal, not an expansion.
-for check in hdiutil-arguments requirement-form-a requirement-form-b requirement-normalizer requirement-clauses unmeasured-tool unmeasured-literal-tool unmeasured-literal-xcrun-tool; do
+for check in hdiutil-arguments tar-flags requirement-form-a requirement-form-b requirement-normalizer requirement-clauses unmeasured-tool unmeasured-tar unmeasured-literal-tool unmeasured-literal-xcrun-tool; do
   altered="${work}/altered-${check}"
   mkdir -p "${altered}/.github/workflows" "${altered}/.github/scripts/tests"
-  cp "${repository}/.github/workflows/release.yaml" "${repository}/.github/workflows/release-build.yaml" "${altered}/.github/workflows/"
+  cp "${repository}/.github/workflows/release.yaml" "${repository}/.github/workflows/release-build.yaml" "${repository}/.github/workflows/merge-checks.yaml" "${altered}/.github/workflows/"
   cp "${repository}/.github/scripts/tests/test-signed-dmg.sh" "${altered}/.github/scripts/tests/"
   case "$check" in
     hdiutil-arguments) sed -i 's/-format UDZO -ov "\$image"; do/-format UDBZ -ov "$image"; do/' "${altered}/.github/workflows/release.yaml" ;;
+    tar-flags) sed -i 's/--no-mac-metadata --no-xattrs -czf "\$archive" -C app/--no-xattrs -czf "$archive" -C app/' "${altered}/.github/workflows/release.yaml" ;;
     requirement-form-a) sed -i '/^ *form_a=/s/6\.2\.6/6.2.7/' "${altered}/.github/workflows/release.yaml" ;;
     requirement-form-b) sed -i '/^ *form_b=/s/6\.1\.9\]/6.1.8]/' "${altered}/.github/workflows/release.yaml" ;;
     requirement-normalizer) sed -i "s| -e 's/^ //'||" "${altered}/.github/workflows/release.yaml" ;;
     requirement-clauses) sed -i 's|split(\$0, parts, / and /)|split($0, parts, / or /)|' "${altered}/.github/workflows/release.yaml" ;;
-    unmeasured-tool) sed -i 's/bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil"/bin_tools="security codesign openssl plutil shasum xcrun ditto"/' "${altered}/.github/workflows/release-build.yaml" ;;
+    unmeasured-tool) sed -i 's/bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil tar"/bin_tools="security codesign openssl plutil shasum xcrun ditto tar"/' "${altered}/.github/workflows/release-build.yaml" ;;
+    unmeasured-tar) sed -i 's/xcrun ditto hdiutil tar"/xcrun ditto hdiutil"/' "${altered}/.github/workflows/release-build.yaml" ;;
     unmeasured-literal-tool) sed -i '/check_hash "unsigned\//a\          /usr/bin/stat -f %z x' "${altered}/.github/workflows/release.yaml" ;;
     unmeasured-literal-xcrun-tool)
       sed -i 's|"\$SYSTEM_BIN/xcrun" stapler|/usr/bin/xcrun stapler|' "${altered}/.github/workflows/release.yaml" "${altered}/.github/scripts/tests/test-signed-dmg.sh"
@@ -317,6 +326,18 @@ case "$tool" in
       esac
     fi
     ;;
+  tar)
+    # tar --no-mac-metadata --no-xattrs -czf <archive> -C <folder> Marshal.app, with
+    # COPYFILE_DISABLE=1: writes an archive that holds the app's executable as it is
+    # when the tar runs, so the test can tell whether the app was signed first.
+    [[ "$*" == "--no-mac-metadata --no-xattrs -czf ${4} -C ${6} Marshal.app" ]] || exit 85
+    [[ "${COPYFILE_DISABLE:-}" == 1 ]] || exit 84
+    [[ -f "${6}/Marshal.app/Contents/MacOS/marshal-app" ]] || exit 83
+    {
+      echo "update archive of ${6}/Marshal.app"
+      cat "${6}/Marshal.app/Contents/MacOS/marshal-app"
+    } >"$4"
+    ;;
   hdiutil)
     # hdiutil create ... -srcfolder <stage> ... <image>: fails the scenario's
     # `hdiutil_failures` times first.
@@ -400,6 +421,7 @@ ${p8_two}
   job_version="$version"
   job_app_sha256="$archive_sha256"
   job_dmg_sha256="$image_sha256"
+  job_update_sha256="$update_sha256"
   scenario_lines=""
   missing_tools=""
   fail_after_step=""
@@ -424,6 +446,7 @@ resolve() {
     needs.plan.outputs.version) printf '%s' "$job_version" ;;
     needs.build.outputs.app_sha256) printf '%s' "$job_app_sha256" ;;
     needs.sign-macos.outputs.macos_dmg_sha256) printf '%s' "$job_dmg_sha256" ;;
+    needs.sign-macos.outputs.macos_update_sha256) printf '%s' "$job_update_sha256" ;;
     *)
       echo "error: the test does not know the expression ${expression}" >&2
       exit 1
@@ -444,7 +467,7 @@ run_job() {
   : >"$out"
   : >"$record"
   # the tools. a case may remove some.
-  for tool in security codesign openssl plutil shasum xcrun ditto hdiutil; do
+  for tool in security codesign openssl plutil shasum xcrun ditto hdiutil tar; do
     ln -s "${work}/standin" "${case_dir}/bin/${tool}"
   done
   for tool in $missing_tools; do rm -f "${case_dir}/bin/${tool}"; done
@@ -624,6 +647,7 @@ check_flags() {
     "xcrun notarytool log ${submission} --key ${dir}/AuthKey.p8 --key-id ${key_id} --issuer ${issuer} ${case_dir}/tmp/marshal-notary/notary-log.json" \
     "xcrun stapler staple signed/${image}" \
     "xcrun stapler validate signed/${image}" \
+    "tar --no-mac-metadata --no-xattrs -czf update/${update_archive} -C app Marshal.app" \
     "xcrun --find notarytool" \
     "xcrun --find stapler"; do
     if ! grep -q -F -e "$expected" "$record"; then
@@ -646,15 +670,21 @@ check_flags() {
   submit="$(line_of "notarytool submit")"
   staple="$(line_of "stapler staple")"
   validate="$(line_of "stapler validate")"
+  pack="$(line_of " tar ")"
   if ! ((sign_app < build && build < sign_image && sign_image < submit && submit < staple && staple < validate)); then
     echo "the tools ran in the wrong order: sign the app ${sign_app}, build the image ${build}, sign the image ${sign_image}, submit ${submit}, staple ${staple}, validate ${validate}"
+  elif ! ((sign_app < pack)); then
+    echo "the update archive was packed before the app was signed: sign the app ${sign_app}, pack ${pack}"
+  elif [[ "$(grep -c ' tar ' "$record")" -ne 1 ]]; then
+    echo "tar ran $(grep -c ' tar ' "$record") times, not once"
   fi
 }
 
 check_outputs() {
-  local image_hash
+  local image_hash packed_hash
   image_hash="$(sha256sum "${case_dir}/ws/signed/${image}" | cut -d' ' -f1)"
-  for expected in "dmg_sha256=${image_hash}" "team_id=${team}" "submission_id=${submission}"; do
+  packed_hash="$(sha256sum "${case_dir}/ws/update/${update_archive}" | cut -d' ' -f1)"
+  for expected in "dmg_sha256=${image_hash}" "update_sha256=${packed_hash}" "team_id=${team}" "submission_id=${submission}"; do
     grep -qxF "$expected" "${case_dir}/github_output" || {
       echo "the job outputs lack ${expected}"
       return
@@ -663,6 +693,9 @@ check_outputs() {
   grep -q '^# stapled$' "${case_dir}/ws/signed/${image}" || echo "the disk image hash was taken before stapling"
   grep -q '^# signed$' "${case_dir}/ws/signed/${image}" || echo "the disk image was not signed"
   [[ "$(find "${case_dir}/ws/signed" -mindepth 1 | wc -l | tr -d ' ')" -eq 1 ]] || echo "the signed directory holds other files than the disk image"
+  [[ "$(find "${case_dir}/ws/update" -mindepth 1 | wc -l | tr -d ' ')" -eq 1 ]] || echo "the update directory holds other files than the update archive"
+  grep -q '^# signed$' "${case_dir}/ws/update/${update_archive}" || echo "the update archive was packed from an app that was not signed"
+  grep -q '^# stapled$' "${case_dir}/ws/update/${update_archive}" && echo "the update archive holds a stapled file"
   [[ -s "${case_dir}/tmp/marshal-notary/notary-log.json" ]] || echo "the notary log is not where the upload step reads it"
 }
 
@@ -763,7 +796,7 @@ run_case "an app archive that is a symlink" fail "is not a regular file" none
 reset_case
 fixture_change=changed-archive
 run_case "an app archive that differs from the app job's hash" fail "not the ${archive_sha256} that the app job output" none
-for tool in security codesign openssl plutil shasum xcrun ditto hdiutil; do
+for tool in security codesign openssl plutil shasum xcrun ditto hdiutil tar; do
   reset_case
   missing_tools="$tool"
   run_case "a missing ${tool}" fail "${tool} is missing" none
@@ -919,7 +952,7 @@ for ((call = 1; call <= calls; call++)); do
   fi
 done
 echo "ok   a failure injected at each of the ${calls} calls leaves nothing behind"
-for step in check keychain identities unpack sign dmg notarize staple hash; do
+for step in check keychain identities unpack sign dmg notarize staple hash update-archive; do
   reset_case
   fail_after_step="$step"
   run_case "a failure at the end of the ${step} step" fail "the step ${step} is made to fail" some
@@ -940,7 +973,7 @@ verify_steps="${work}/verify-scripts/steps.json"
 run_verify_hash() {
   case_dir="${work}/case-verify-${1//[^a-zA-Z0-9]/-}"
   rm -rf "$case_dir"
-  mkdir -p "${case_dir}/ws/unsigned" "${case_dir}/ws/signed" "${case_dir}/bin"
+  mkdir -p "${case_dir}/ws/unsigned" "${case_dir}/ws/signed" "${case_dir}/ws/update" "${case_dir}/bin"
   out="${case_dir}/out"
   record="${case_dir}/record"
   : >"$out"
@@ -949,10 +982,12 @@ run_verify_hash() {
   ln -s "${work}/standin" "${case_dir}/bin/shasum"
   printf '%s\n' "$archive_content" >"${case_dir}/ws/unsigned/${archive}"
   printf '%s\n' "$image_content" >"${case_dir}/ws/signed/${image}"
+  printf '%s\n' "$update_content" >"${case_dir}/ws/update/${update_archive}"
   case "$verify_change" in
     "") ;;
     changed-archive) printf 'changed\n' >>"${case_dir}/ws/unsigned/${archive}" ;;
     changed-image) printf 'changed\n' >>"${case_dir}/ws/signed/${image}" ;;
+    changed-update) printf 'changed\n' >>"${case_dir}/ws/update/${update_archive}" ;;
     *)
       echo "error: unknown verify change ${verify_change}" >&2
       exit 1
@@ -977,7 +1012,7 @@ run_verify_hash() {
 # the stand-in hashed both files, each by its path in the job's workspace.
 check_both_files_hashed() {
   local expected
-  for expected in "shasum -a 256 unsigned/${archive}" "shasum -a 256 signed/${image}"; do
+  for expected in "shasum -a 256 unsigned/${archive}" "shasum -a 256 signed/${image}" "shasum -a 256 update/${update_archive}"; do
     grep -q -F -e "$expected" "$record" || {
       echo "the record has no call '${expected}'"
       return
@@ -1018,6 +1053,9 @@ run_verify_case "an app archive that differs from the app job's hash" fail "not 
 reset_case
 verify_change=changed-image
 run_verify_case "a disk image that differs from sign-macos's hash" fail "not the ${image_sha256} that sign-macos output"
+reset_case
+verify_change=changed-update
+run_verify_case "an update archive that differs from sign-macos's hash" fail "not the ${update_sha256} that sign-macos output"
 
 if [[ $failures -ne 0 ]]; then
   echo "${failures} sign-macos and verify-macos job case(s) failed." >&2

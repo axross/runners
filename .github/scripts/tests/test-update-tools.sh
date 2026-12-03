@@ -7,10 +7,11 @@
 # anything, and put a relative directory under the caller's; and
 # write-update-feed.sh, which must write the feed's version and one entry per
 # signed file at its release address, and refuse what is not a file, a platform
-# or a signature; and the scope step of merge-checks.yaml's update-feed job,
+# or a signature; and the scope step of merge-checks.yaml's update-feed-scope job,
 # which must build on a push and on a pull request that changes a path the
-# round trip covers, and not on one that changes none. each case checks the exit
-# status and the cause the script names.
+# round trip covers, and not on one that changes none, and that every job of the
+# round trip reads its output. each case checks the exit status and the cause the
+# script names.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -155,8 +156,8 @@ import { pathToFileURL } from "node:url";
 const root = process.argv[2];
 const { readWorkflow } = await import(pathToFileURL(`${root}/.github/scripts/workflow-reader.mjs`));
 const workflow = readWorkflow(`${root}/.github/workflows/merge-checks.yaml`);
-const scope = workflow.jobs["update-feed"].steps.find(step => step.id === "scope");
-if (typeof scope?.run !== "string") throw new Error("update-feed has no scope script");
+const scope = workflow.jobs["update-feed-scope"]?.steps.find(step => step.id === "scope");
+if (typeof scope?.run !== "string") throw new Error("update-feed-scope has no scope script");
 process.stdout.write(scope.run);
 JS
 mkdir "${work}/bin"
@@ -188,9 +189,34 @@ scope_case pull_request app/crates/feed/release-public-key.txt true
 scope_case pull_request .github/workflows/release.yaml true
 scope_case pull_request .github/scripts/write-update-feed.sh true
 scope_case pull_request app/tauri-cli.crate.sha256 true
+scope_case pull_request app/crates/app/src/updates/macos.rs true
+scope_case pull_request app/crates/app/tests/update_feed.rs true
+scope_case pull_request .github/workflows/merge-checks.yaml true
+scope_case pull_request app/crates/app/src/main.rs false
 scope_case pull_request README.md false
 # a push builds whatever it changed, because the git stand-in is never asked.
 scope_case push README.md true
+
+# every other job of the round trip runs only when the scope job says so, and needs
+# it to read its output; a job that did not would run on a pull request the round trip
+# does not cover.
+expect "the round trip's jobs all read the scope job's output" 0 "all read the scope job" \
+  node --input-type=module - "$repository" <<'JS'
+import { pathToFileURL } from "node:url";
+const root = process.argv[2];
+const { readWorkflow } = await import(pathToFileURL(`${root}/.github/scripts/workflow-reader.mjs`));
+const jobs = readWorkflow(`${root}/.github/workflows/merge-checks.yaml`).jobs;
+const names = ["update-feed-pack", "update-feed", "update-feed-app", "update-feed-app-macos"];
+const want = "needs.update-feed-scope.outputs.run == 'true'";
+for (const name of names) {
+  const needs = [jobs[name]?.needs ?? []].flat();
+  if (!needs.includes("update-feed-scope") || jobs[name]?.if !== want) {
+    console.error(`${name} does not need update-feed-scope and run only on its run output`);
+    process.exit(1);
+  }
+}
+console.log("all read the scope job's output");
+JS
 
 # the archive's lockfile check reads its list of accepted advisories from here.
 [[ -f "${repository}/app/tauri-cli.deny.toml" ]] || {

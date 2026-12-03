@@ -80,7 +80,7 @@ function writeJobScripts(workflowFile, jobId, outputDirectory) {
     }
     const marker = step.run
       .split("\n")[0]
-      .match(new RegExp(`^# ${jobId}: ([a-z]+)$`));
+      .match(new RegExp(`^# ${jobId}: ([a-z]+(?:-[a-z]+)*)$`));
     if (!marker)
       refuse(
         `the script of step "${step.name}" does not start with a "# ${jobId}: <name>" marker line`,

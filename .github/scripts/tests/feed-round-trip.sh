@@ -1,28 +1,34 @@
 #!/usr/bin/env bash
 # the feed round trip that merge-checks.yaml's update-feed job runs on the
-# release dry run: release.yaml's sign-update scripts sign the dry run's MSI with a
-# throwaway key made for this run, write-update-feed.sh writes the feed, and
-# the feed check passes it against the throwaway public key. the feed check
-# must refuse, and say why, a changed MSI, another key's signature, a signature
-# for another version, and the throwaway signature against the
-# release-verification key. no line of this run's output may hold the
-# throwaway key or its password.
+# release dry run: release.yaml's sign-update scripts sign the dry run's MSI and its
+# Mac update archive with a throwaway key made for this run, write-update-feed.sh
+# writes the feed with both entries, and the feed check passes it against the
+# throwaway public key. the archive is not in the build's SHA256SUMS, as in a release,
+# so the feed check takes its hash through --recorded. the feed check must refuse,
+# and say why, a changed MSI, a changed archive, an archive whose recorded hash is
+# not its own, another key's signature, a signature for another version, and the
+# throwaway signature against the release-verification key. no line of this run's
+# output may hold the throwaway key or its password.
 #
-#   feed-round-trip.sh <update tools> <dry run release files> <version> <output>
+#   feed-round-trip.sh <update tools> <dry run release files> <Mac update archive> \
+#     <its SHA-256> <version> <output>
 #
-# <output> receives what the update-feed-app job hands to the app's updater
-# test: the MSI, update.pub, other.pub, latest.json, latest-another-key.json and
-# latest-another-version.json.
+# <output> receives what the update-feed-app jobs hand to the app's updater test:
+# the MSI, the archive, update.pub, other.pub, latest.json, latest-another-key.json
+# and latest-another-version.json. the two other feeds hold both entries, so each
+# system's test reads its own.
 set -euo pipefail
 
-if [[ $# -ne 4 ]]; then
-  echo "Usage: feed-round-trip.sh <update tools> <dry run release files> <version> <output>" >&2
+if [[ $# -ne 6 ]]; then
+  echo "Usage: feed-round-trip.sh <update tools> <dry run release files> <Mac update archive> <its SHA-256> <version> <output>" >&2
   exit 2
 fi
 tools="$1"
 release="$2"
-version="$3"
-output="$4"
+archive_path="$3"
+archive_sha256="$4"
+version="$5"
+output="$6"
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 scripts="$(cd "${here}/.." && pwd)"
@@ -39,8 +45,10 @@ signer="${tools}/cargo-tauri"
 check="${tools}/marshal-feed-check"
 chmod 0755 "$signer" "$check"
 msi="marshal-${version}-windows-x64.msi"
+archive="marshal-${version}-macos-arm64.app.tar.gz"
 [[ -f "${release}/${msi}" && -f "${release}/SHA256SUMS" ]] \
   || refuse "${release} holds no ${msi} and SHA256SUMS"
+[[ "${archive_path##*/}" == "$archive" && -f "$archive_path" ]] || refuse "${archive_path} is not the ${archive} file"
 
 # two throwaway keys, under a password made for this run.
 password="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
@@ -52,22 +60,29 @@ line="$(sha256sum "$signer")"
 status=0
 SIGN_VERSION="$version" SIGN_TAURI_CLI_SHA256="${line%% *}" \
   SIGN_KEY="$key" SIGN_PASSWORD="$password" \
-  bash "${here}/run-sign-update.sh" "${work}/sign" "${release}/SHA256SUMS" "$signer" "${release}/${msi}" \
+  SIGN_MACOS_UPDATE_SHA256="$archive_sha256" \
+  bash "${here}/run-sign-update.sh" "${work}/sign" "${release}/SHA256SUMS" "$signer" "$archive_path" "${release}/${msi}" \
   >"${work}/sign.out" 2>&1 || status=$?
 tee -a "$log" <"${work}/sign.out"
 [[ $status -eq 0 ]] || refuse "sign-update's scripts refused with status ${status}"
-signature="$(tail -n 1 "${work}/sign.out")"
-[[ -f "$signature" ]] || refuse "sign-update's scripts left no signature"
+# the scripts print one signature path per input file, the build's files first and the
+# archive's last.
+msi_signature="$(tail -n 2 "${work}/sign.out" | head -n 1)"
+archive_signature="$(tail -n 1 "${work}/sign.out")"
+[[ -f "$msi_signature" && -f "$archive_signature" ]] || refuse "sign-update's scripts left no signature"
 
 mkdir -p "$output"
 cp -- "${release}/${msi}" "${output}/${msi}"
+cp -- "$archive_path" "${output}/${archive}"
 cp -- "${work}/update.key.pub" "${output}/update.pub"
 cp -- "${work}/other.key.pub" "${output}/other.pub"
 bash "${scripts}/write-update-feed.sh" "$version" "${output}/latest.json" \
-  "windows-x86_64=${output}/${msi}=${signature}" 2>&1 | tee -a "$log"
+  "windows-x86_64=${output}/${msi}=${msi_signature}" \
+  "darwin-aarch64=${output}/${archive}=${archive_signature}" 2>&1 | tee -a "$log"
 "$check" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
-  "${release}/SHA256SUMS" "windows-x86_64=${output}/${msi}" 2>&1 | tee -a "$log"
-echo "ok   the feed check passes the feed the sign-update scripts signed" | tee -a "$log"
+  "${release}/SHA256SUMS" "windows-x86_64=${output}/${msi}" "darwin-aarch64=${output}/${archive}" \
+  --recorded "${archive}=${archive_sha256}" 2>&1 | tee -a "$log"
+echo "ok   the feed check passes the feed the sign-update scripts signed, with both entries" | tee -a "$log"
 
 failures=0
 # refused <case> <text the diagnostic must hold> <feed check arguments...>: the feed
@@ -88,32 +103,49 @@ refused() {
   fi
 }
 
+# the feed check's arguments for the two files as they are in <output>, and the same
+# arguments with one file taken from another directory.
+entries=("windows-x86_64=${output}/${msi}" "darwin-aarch64=${output}/${archive}")
+recorded=(--recorded "${archive}=${archive_sha256}")
+
 mkdir "${work}/changed"
 cp -- "${release}/${msi}" "${work}/changed/${msi}"
 printf 'changed' >>"${work}/changed/${msi}"
 refused "a changed MSI" "and the build recorded" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
-  "${release}/SHA256SUMS" "windows-x86_64=${work}/changed/${msi}"
+  "${release}/SHA256SUMS" "windows-x86_64=${work}/changed/${msi}" "${entries[1]}" "${recorded[@]}"
+cp -- "$archive_path" "${work}/changed/${archive}"
+printf 'changed' >>"${work}/changed/${archive}"
+refused "a changed archive" "and the build recorded ${archive_sha256}" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
+  "${release}/SHA256SUMS" "${entries[0]}" "darwin-aarch64=${work}/changed/${archive}" "${recorded[@]}"
+zeros="$(printf '%064d' 0)"
+refused "a recorded hash that is not the archive's" "and the build recorded ${zeros}" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
+  "${release}/SHA256SUMS" "${entries[@]}" --recorded "${archive}=${zeros}"
+refused "an archive with no recorded hash" "has no line for ${archive}" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
+  "${release}/SHA256SUMS" "${entries[@]}"
 
-# feed_with <signature file> <output name>: the feed with another signature.
+# feed_with <MSI signature file> <archive signature file> <output name>: the feed with
+# other signatures on both entries.
 feed_with() {
-  bash "${scripts}/write-update-feed.sh" "$version" "${output}/$2" \
-    "windows-x86_64=${output}/${msi}=$1" >>"$log" 2>&1
+  bash "${scripts}/write-update-feed.sh" "$version" "${output}/$3" \
+    "windows-x86_64=${output}/${msi}=$1" "darwin-aarch64=${output}/${archive}=$2" >>"$log" 2>&1
 }
 mkdir "${work}/other" "${work}/version"
-cp -- "${release}/${msi}" "${work}/other/${msi}"
-cp -- "${release}/${msi}" "${work}/version/${msi}"
-TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$password" "$signer" signer sign \
-  --private-key-path "${work}/other.key" --app-version "$version" "${work}/other/${msi}" >>"$log" 2>&1
-TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$password" "$signer" signer sign \
-  --private-key-path "${work}/update.key" --app-version 9.9.9 "${work}/version/${msi}" >>"$log" 2>&1
-feed_with "${work}/other/${msi}.sig" latest-another-key.json
-feed_with "${work}/version/${msi}.sig" latest-another-version.json
-refused "another key's signature" "the signature does not verify: The signature was created with a different key" --public-key "${output}/update.pub" "${output}/latest-another-key.json" \
-  "$version" "${release}/SHA256SUMS" "windows-x86_64=${output}/${msi}"
-refused "a signature for another version" "the signature names version 9.9.9, and the feed names ${version}" --public-key "${output}/update.pub" \
-  "${output}/latest-another-version.json" "$version" "${release}/SHA256SUMS" "windows-x86_64=${output}/${msi}"
-refused "the throwaway signature against the release-verification key" "the signature does not verify: The signature was created with a different key" "${output}/latest.json" "$version" \
-  "${release}/SHA256SUMS" "windows-x86_64=${output}/${msi}"
+for file in "$msi" "$archive"; do
+  cp -- "${output}/${file}" "${work}/other/${file}"
+  cp -- "${output}/${file}" "${work}/version/${file}"
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$password" "$signer" signer sign \
+    --private-key-path "${work}/other.key" --app-version "$version" "${work}/other/${file}" >>"$log" 2>&1
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$password" "$signer" signer sign \
+    --private-key-path "${work}/update.key" --app-version 9.9.9 "${work}/version/${file}" >>"$log" 2>&1
+done
+feed_with "${work}/other/${msi}.sig" "${work}/other/${archive}.sig" latest-another-key.json
+feed_with "${work}/version/${msi}.sig" "${work}/version/${archive}.sig" latest-another-version.json
+refused "another key's signatures" "the signature does not verify: The signature was created with a different key" --public-key "${output}/update.pub" "${output}/latest-another-key.json" \
+  "$version" "${release}/SHA256SUMS" "${entries[@]}" "${recorded[@]}"
+refused "signatures for another version" "the signature names version 9.9.9, and the feed names ${version}" --public-key "${output}/update.pub" \
+  "${output}/latest-another-version.json" "$version" "${release}/SHA256SUMS" "${entries[@]}" "${recorded[@]}"
+refused "the throwaway signatures against the release-verification key" "the signature does not verify: The signature was created with a different key" "${output}/latest.json" "$version" \
+  "${release}/SHA256SUMS" "${entries[@]}" "${recorded[@]}"
 
 if grep -qF -e "$key" -e "$password" "$log"; then
   echo "FAIL the throwaway key or its password appears in the output" >&2

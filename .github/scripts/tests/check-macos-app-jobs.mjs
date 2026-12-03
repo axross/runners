@@ -10,6 +10,10 @@
 //   - sign-macos's two designated requirement forms, its normalizer and its clause
 //     splitter equal test-signed-dmg.sh's, so that verify-macos accepts exactly the
 //     requirements sign-macos accepts;
+//   - the flags of sign-macos's tar command, before the archive's name, equal those of
+//     the same command in merge-checks.yaml's update-feed-pack job, which packs the
+//     dry run's archive on real macOS, so the archive the feed round trip proves
+//     the updater reads is packed the way the release packs it;
 //   - every tool the two jobs and test-signed-dmg.sh call, through SYSTEM_BIN or
 //     SYSTEM_SBIN or by a literal /usr/bin or /usr/sbin path, is in the lists of
 //     the app job's measured-tools step.
@@ -92,6 +96,43 @@ if (signingImaging.length !== 1) {
 } else if (signingImaging[0] !== builtImaging[0]) {
   problems.push(
     `hdiutil create's arguments differ from the app job's:\n    ${signingImaging[0]}\n    ${builtImaging[0]}`,
+  );
+}
+
+// the flags of the one `COPYFILE_DISABLE=1 tar ... <archive>` line of a script, up to
+// the archive's name, or null when the script has none or more than one. the line
+// calls tar through SYSTEM_BIN, as sign-macos's tools are, or by its literal path, as
+// the pack job's are.
+function tarFlags(script) {
+  const matches = [
+    ...code(script).matchAll(
+      /^\s*COPYFILE_DISABLE=1\s+(?:"\$SYSTEM_BIN\/tar"|\/usr\/bin\/tar)\s+((?:-[-\w]+\s+)+)[^-\s]/gm,
+    ),
+  ];
+  return matches.length === 1 ? collapsedFlags(matches[0][1]) : null;
+}
+const collapsedFlags = (text) => text.replace(/\s+/g, " ").trim();
+const signingTar = Object.values(macosJobs)
+  .flatMap(runScripts)
+  .map(({ script }) => tarFlags(script))
+  .filter(Boolean);
+const packJob = readWorkflow(join(root, ".github/workflows/merge-checks.yaml"))
+  .jobs?.["update-feed-pack"];
+if (!packJob) problems.push("merge-checks.yaml has no update-feed-pack job");
+const packTar = runScripts(packJob)
+  .map(({ script }) => tarFlags(script))
+  .filter(Boolean);
+if (signingTar.length !== 1) {
+  problems.push(
+    `the sign-macos and verify-macos jobs run COPYFILE_DISABLE=1 tar ${signingTar.length} times, not once`,
+  );
+} else if (packTar.length !== 1) {
+  problems.push(
+    "the update-feed-pack job does not run COPYFILE_DISABLE=1 tar exactly once",
+  );
+} else if (signingTar[0] !== packTar[0]) {
+  problems.push(
+    `sign-macos's tar flags differ from the update-feed-pack job's:\n    ${signingTar[0]}\n    ${packTar[0]}`,
   );
 }
 
@@ -238,6 +279,7 @@ console.log(
 );
 console.log("ok   verify-macos runs test-signed-dmg.sh");
 console.log("ok   the hdiutil create arguments equal the app job's");
+console.log("ok   sign-macos's tar flags equal the update-feed-pack job's");
 console.log(
   "ok   the requirement forms, normalizer and clause splitter equal test-signed-dmg.sh's",
 );

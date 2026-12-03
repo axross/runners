@@ -415,19 +415,19 @@ description = "Check the CPU smoke test's removal check against a stand-in docke
 run = "pwsh -NoProfile -File images/actions-runner/tests/test-cpu-smoke-removal.ps1"
 
 [tasks."test:assemble-release"]
-description = "Check the script that writes SHA256SUMS in its unsigned and signed modes, for the app executable and MSI and, signed, the Mac disk image and latest.json, and refuses another file set, another number of hashes or a changed file"
+description = "Check the script that writes SHA256SUMS in its unsigned and signed modes, for the app executable and MSI and, signed, the Mac disk image, the Mac update archive and latest.json, and refuses another file set, another number of hashes or a changed file"
 run = "bash .github/scripts/tests/test-assemble-release.sh"
 
 [tasks."test:sign-update"]
-description = "Run release.yaml's sign-update scripts, extracted from it, against a stand-in signer: a signature for the build's MSI, a refusal of a changed MSI, a changed signer and an empty secret, the userns step's sudo call with the limit file at 1, at 0 and absent, and the extractor's --job refusals"
+description = "Run release.yaml's sign-update scripts, extracted from it, against a stand-in signer: a signature for the build's MSI and the Mac update archive, a refusal of a changed MSI, an archive whose hash is not sign-macos's, a changed signer and an empty secret, the userns step's sudo call with the limit file at 1, at 0 and absent, and the extractor's --job refusals"
 run = "bash .github/scripts/tests/test-sign-update.sh"
 
 [tasks."test:update-tools"]
-description = "Check the update tools' scripts: the committed tauri-cli checksum against the pin, the refusal of another crate archive, a relative output directory, the feed write-update-feed.sh writes, and which changed paths make the update-feed job build"
+description = "Check the update tools' scripts: the committed tauri-cli checksum against the pin, the refusal of another crate archive, a relative output directory, the feed write-update-feed.sh writes, and which changed paths make the feed round trip's jobs build"
 run = "bash .github/scripts/tests/test-update-tools.sh"
 
 [tasks."check:release-shape"]
-description = "Check that the release workflows keep the shape the release record describes: sign-update and sign-macos as the two jobs in the release Environment, each reading only its own secrets, what sign-update, sign-macos, verify-macos, update-tool and assemble-signed may hold and run, and each job's place in the chain"
+description = "Check that the release workflows keep the shape the release record describes: sign-update and sign-macos as the two jobs in the release Environment, each reading only its own secrets, what sign-update, sign-macos, verify-macos, update-tool and assemble-signed may hold and run, the Mac update archive's place in assemble-signed and in what attest attests, and each job's place in the chain"
 run = "node .github/scripts/check-release-shape.mjs"
 
 [tasks."test:release-shape"]
@@ -435,11 +435,11 @@ description = "Run the release shape check against altered copies of the workflo
 run = "bash .github/scripts/tests/test-release-shape.sh"
 
 [tasks."test:sign-macos"]
-description = "Run release.yaml's sign-macos steps against recording stand-ins of the macOS signing tools: every refusal, the flags, hdiutil's retries, the clean-up, verify-macos's hash step, and that the jobs' disk image arguments and tools match the app job's"
+description = "Run release.yaml's sign-macos steps against recording stand-ins of the macOS signing tools: every refusal, the flags, hdiutil's retries, the update archive's pack step, the clean-up, verify-macos's hash step, and that the jobs' disk image arguments and tools and the pack step's tar flags match the app job's and the feed round trip's"
 run = "bash .github/scripts/tests/test-sign-macos.sh"
 
 [tasks."test:signed-dmg"]
-description = "Run release.yaml's verify-macos disk image check against stand-ins and produce each of its refusals"
+description = "Run release.yaml's verify-macos disk image and update archive check against stand-ins and produce each of its refusals"
 run = "bash .github/scripts/tests/test-signed-dmg-refusals.sh"
 
 [tasks.check]

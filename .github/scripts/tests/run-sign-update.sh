@@ -7,25 +7,29 @@
 # cargo-tauri and a throwaway key, and test-sign-update.sh with a stand-in
 # signer.
 #
-#   run-sign-update.sh <work directory> <SHA256SUMS> <cargo-tauri> <file>...
+#   run-sign-update.sh <work directory> <SHA256SUMS> <cargo-tauri> <update archive> <file>...
 #
+# the <file>s are the build's, listed in <SHA256SUMS>; the update archive is the Mac's,
+# which the build's list cannot hold, so it is checked against SIGN_MACOS_UPDATE_SHA256.
 # the step values come from the environment: SIGN_VERSION, SIGN_TAURI_CLI_SHA256,
-# SIGN_KEY and SIGN_PASSWORD stand for the job's version, the tool job's hash and
-# the two secrets, and a `${{ }}` this script does not know fails it. SIGN_WORKFLOW
+# SIGN_MACOS_UPDATE_SHA256, SIGN_KEY and SIGN_PASSWORD stand for the job's version, the
+# tool job's hash, the hash sign-macos output for the archive and the two secrets, and a
+# `${{ }}` this script does not know fails it. SIGN_WORKFLOW
 # names another file, and SIGN_SYSTEM_BIN, when set, is handed to the
 # scripts as SYSTEM_BIN, so a test can put stand-ins in place of system tools.
 # the signatures end up in <work directory>/job/signature, and the script prints
-# their paths, one per input file, in the same order.
+# their paths, one per input file in the same order and then the archive's.
 set -euo pipefail
 
-if [[ $# -lt 4 ]]; then
-  echo "Usage: run-sign-update.sh <work directory> <SHA256SUMS> <cargo-tauri> <file>..." >&2
+if [[ $# -lt 5 ]]; then
+  echo "Usage: run-sign-update.sh <work directory> <SHA256SUMS> <cargo-tauri> <update archive> <file>..." >&2
   exit 2
 fi
 work="$1"
 sums="$2"
 tool="$3"
-shift 3
+archive="$4"
+shift 4
 files=("$@")
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,8 +43,9 @@ refuse() {
 job="${work}/job"
 runner_temp="${work}/runner-temp"
 scripts="${work}/scripts"
-mkdir -p "${job}/unsigned" "${runner_temp}/update-tools"
+mkdir -p "${job}/unsigned" "${job}/update" "${runner_temp}/update-tools"
 cp -- "${files[@]}" "${job}/unsigned/"
+cp -- "$archive" "${job}/update/"
 cp -- "$sums" "${job}/unsigned/SHA256SUMS"
 cp -- "$tool" "${runner_temp}/update-tools/cargo-tauri"
 
@@ -48,10 +53,11 @@ node "${here}/extract-run-scripts.mjs" --job "$workflow" sign-update "$scripts" 
 steps="${scripts}/steps.json"
 
 # the download steps must put their files where this script put them, and the
-# upload step must take the signature from where the scripts leave it.
+# upload step must take the signatures from where the scripts leave them.
 paths="$(jq -r '.[] | select(.kind == "uses") | "\(.uses | split("@")[0]) \(.with.name) \(.with.path)"' "$steps")"
 want="actions/download-artifact \${{ needs.build.outputs.artifact }} unsigned
 actions/download-artifact update-tools \${{ runner.temp }}/update-tools
+actions/download-artifact marshal-macos-update update
 actions/upload-artifact update-signature signature"
 [[ "$paths" == "$want" ]] || refuse "sign-update's artifact steps are not the ones this script lays out:
 ${paths}"
@@ -61,6 +67,7 @@ value() {
   case "$1" in
     "needs.plan.outputs.version") echo "${SIGN_VERSION:?}" ;;
     "needs.update-tool.outputs.tauri_cli_sha256") echo "${SIGN_TAURI_CLI_SHA256:?}" ;;
+    "needs.sign-macos.outputs.macos_update_sha256") echo "${SIGN_MACOS_UPDATE_SHA256:?}" ;;
     "secrets.UPDATE_FEED_SIGNING_KEY") echo "${SIGN_KEY-}" ;;
     "secrets.UPDATE_FEED_SIGNING_KEY_PASSWORD") echo "${SIGN_PASSWORD-}" ;;
     *) refuse "sign-update reads \${{ $1 }}, which this script does not know" ;;
@@ -87,13 +94,14 @@ while IFS=$'\t' read -r script names; do
   (cd "$job" && env -i "${environment[@]}" bash --noprofile --norc -eo pipefail "${scripts}/${script}")
 done < <(jq -r '.[] | select(.kind == "run") | [.script, (.env | keys | join(" "))] | @tsv' "$steps")
 
+signed=("${files[@]}" "$archive")
 signatures=("${job}"/signature/*)
-[[ ${#signatures[@]} -eq ${#files[@]} ]] \
-  || refuse "the scripts did not leave exactly ${#files[@]} files in signature/"
-for file in "${files[@]}"; do
+[[ ${#signatures[@]} -eq ${#signed[@]} ]] \
+  || refuse "the scripts did not leave exactly ${#signed[@]} files in signature/"
+for file in "${signed[@]}"; do
   signature="${job}/signature/${file##*/}.sig"
   [[ -f "$signature" ]] || refuse "the scripts left no ${signature}"
 done
-for file in "${files[@]}"; do
+for file in "${signed[@]}"; do
   echo "${job}/signature/${file##*/}.sig"
 done

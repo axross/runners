@@ -41,7 +41,7 @@ for (const step of job.steps) {
   if (typeof step.run === "string") {
     const marker = step.run
       .split("\n")[0]
-      .match(new RegExp(`^# ${jobId}: ([a-z]+)$`));
+      .match(new RegExp(`^# ${jobId}: ([a-z]+(?:-[a-z]+)*)$`));
     if (!marker) {
       console.error(
         `the script of step "${step.name}" does not start with a "# ${jobId}: <name>" marker line`,

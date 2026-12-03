@@ -5,7 +5,7 @@
 // sign-macos's check, keychain and notarize steps the five Apple secrets they
 // need; what sign-update, sign-macos, verify-macos, update-tool and
 // assemble-signed may hold and run; how the jobs of release.yaml chain from plan
-// through update-tool, sign-update, sign-macos and verify-macos to
+// through update-tool, sign-macos, sign-update and verify-macos to
 // assemble-signed, attest and release; which files attest attests; and that no
 // job can bypass a failed one. it also holds release-build.yaml's app-macos job
 // to its rules: an unsigned build with no Environment, signing secret, cache or
@@ -149,6 +149,7 @@ const MAC_BIN_TOOLS = [
   "xcrun",
   "ditto",
   "hdiutil",
+  "tar",
 ];
 const MAC_XCRUN_TOOLS = ["notarytool", "stapler"];
 const PACKAGE_MANAGERS = [
@@ -238,7 +239,7 @@ const SHELL_KEYWORDS = new Set([
 ]);
 const CHAIN = {
   "update-tool": ["plan"],
-  "sign-update": ["plan", "build", "update-tool"],
+  "sign-update": ["plan", "build", "update-tool", "sign-macos"],
   "sign-macos": ["plan", "build"],
   "verify-macos": ["plan", "build", "sign-macos"],
   "assemble-signed": [
@@ -463,7 +464,9 @@ const jobOfPath = (path) => /^jobs\.([^.[]+)/.exec(path)?.[1];
 // the name a script step is marked with, `# <job>: <name>`.
 const markerOf = (step, job) =>
   typeof step?.run === "string"
-    ? new RegExp(`^# ${job}: ([a-z]+)$`).exec(step.run.split("\n")[0])?.[1]
+    ? new RegExp(`^# ${job}: ([a-z]+(?:-[a-z]+)*)$`).exec(
+        step.run.split("\n")[0],
+      )?.[1]
     : undefined;
 // where in release.yaml the sign step and its two signing variables are.
 const signingPath = `jobs.${SIGNING_JOB}`;
@@ -977,7 +980,7 @@ function checkJobScripts(where, id, job, rules) {
 
   for (const { label, script, step } of scripts) {
     const first = script.split("\n")[0];
-    if (!new RegExp(`^# ${id}: [a-z]+$`).test(first)) {
+    if (!new RegExp(`^# ${id}: [a-z]+(?:-[a-z]+)*$`).test(first)) {
       problem(
         `${where}: the script of step "${label}" does not start with a "# ${id}: <name>" marker line`,
       );
@@ -1441,9 +1444,23 @@ const FEED_CHECK_RUN = /^"\$check" dist\/latest\.json ([^|;&]+) \|\| exit 1$/;
 // checked is the feed that is hashed and published.
 const FEED_HASH_LINE = 'line="$(sha256sum dist/latest.json)"';
 const ASSEMBLE_SIGNED_CALL =
-  'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_DMG_SHA256" "${line%% *}"';
-// what assemble-signed hands assemble-release.sh as the disk image's hash.
+  'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_DMG_SHA256" "$MACOS_UPDATE_SHA256" "${line%% *}"';
+// what assemble-signed hands assemble-release.sh as the disk image's hash, and as
+// the update archive's, which the feed check also takes through --recorded.
 const MACOS_DMG_OUTPUT = "${{ needs.sign-macos.outputs.macos_dmg_sha256 }}";
+const MACOS_UPDATE_OUTPUT =
+  "${{ needs.sign-macos.outputs.macos_update_sha256 }}";
+// the option that hands the feed check the archive's hash, which the build's
+// SHA256SUMS cannot list, and the one value it takes.
+const RECORDED_OPTION = "--recorded";
+const RECORDED_VALUE = '"${macos_archive}=${MACOS_UPDATE_SHA256}"';
+// the update archive's artifact, where assemble-signed downloads it, the one line
+// that names the file and the one line that copies it into dist. like the disk
+// image's, these are pinned to match each other.
+const MAC_UPDATE_ARTIFACT = "marshal-macos-update";
+const MAC_UPDATE_PATH = "update-macos";
+const MAC_UPDATE_NAME =
+  'macos_archive="marshal-${VERSION}-macos-arm64.app.tar.gz"';
 // the disk image's artifact, where assemble-signed downloads it, and the one line
 // that copies it into dist. no test runs the job's script, so these three are
 // pinned to match each other.
@@ -1538,6 +1555,15 @@ function checkFeedCheckBlock(scripts, where) {
     );
   }
   const argumentsOfRun = lines[runs[0]].match(FEED_CHECK_RUN)[1];
+  const given = argumentsOfRun.split(/\s+/);
+  const recorded = given.flatMap((argument, index) =>
+    argument === RECORDED_OPTION ? [index] : [],
+  );
+  if (recorded.length !== 1 || given[recorded[0] + 1] !== RECORDED_VALUE) {
+    problem(
+      `${where} must run the feed check with ${RECORDED_OPTION} ${RECORDED_VALUE} exactly once, and no other recorded hash`,
+    );
+  }
   if (
     !argumentsOfRun
       .split(/\s+/)
@@ -1585,6 +1611,59 @@ function checkDiskImageCopy(assemble, scripts, where) {
 }
 
 /**
+ * records an assemble-signed that does not download the update archive's artifact
+ * exactly once, into MAC_UPDATE_PATH, that does not name the archive with exactly
+ * MAC_UPDATE_NAME once, or that has a line other than that one, the one cp, the
+ * feed's entry for it and the feed check's recorded hash that names it.
+ */
+function checkUpdateArchiveCopy(assemble, scripts, where) {
+  const downloads = stepsOf(assemble).filter(
+    (step) =>
+      text(step.uses).startsWith("actions/download-artifact@") &&
+      step.with?.name === MAC_UPDATE_ARTIFACT,
+  );
+  if (downloads.length !== 1) {
+    problem(
+      `${where} must download ${MAC_UPDATE_ARTIFACT}, the update archive ${MAC_SIGNING_JOB} uploads, exactly once`,
+    );
+  } else if (downloads[0].with?.path !== MAC_UPDATE_PATH) {
+    problem(
+      `${where}: the download of ${MAC_UPDATE_ARTIFACT} must be into ${MAC_UPDATE_PATH}, not ${text(downloads[0].with?.path)}`,
+    );
+  }
+  const from =
+    downloads.length === 1 ? text(downloads[0].with?.path) : MAC_UPDATE_PATH;
+  const wanted = `cp "${from}/\${macos_archive}" dist`;
+  const named = codeLines(scripts)
+    .map((line) => line.trim())
+    .filter((line) => line.includes("macos_archive"));
+  const names = named.filter((line) => line.startsWith("macos_archive="));
+  if (names.length !== 1 || names[0] !== MAC_UPDATE_NAME) {
+    problem(
+      `${where} must name the update archive exactly once, with ${MAC_UPDATE_NAME}`,
+    );
+  }
+  const copies = named.filter((line) => line.startsWith("cp "));
+  if (copies.length !== 1 || copies[0] !== wanted) {
+    problem(
+      `${where}: the update archive must be copied into dist with exactly ${wanted}, from the path its download step uses`,
+    );
+  }
+  const others = named.filter(
+    (line) =>
+      !line.startsWith("macos_archive=") &&
+      !line.startsWith("cp ") &&
+      !line.includes(`darwin-aarch64=dist/\${macos_archive}=`) &&
+      !FEED_CHECK_RUN.test(line),
+  );
+  if (others.length > 0) {
+    problem(
+      `${where} has a line that names the update archive besides its name, its copy, its feed entry and the feed check: ${others[0]}`,
+    );
+  }
+}
+
+/**
  * records publication paths that could skip the committed-trust feed check;
  * artifact verification belongs to the release run, not this static check.
  */
@@ -1622,6 +1701,19 @@ function checkFeed() {
       `${where}: MACOS_DMG_SHA256 is not \`${MACOS_DMG_OUTPUT}\`, ${MAC_SIGNING_JOB}'s output`,
     );
   checkDiskImageCopy(assemble, scripts, where);
+  // the update archive's hash comes from sign-macos's output too, on the step that
+  // holds the call and the feed check run.
+  const updateStep = scriptsOf(assemble).find((step) =>
+    step.run.includes('"$MACOS_UPDATE_SHA256"'),
+  );
+  if (
+    !updateStep ||
+    text(updateStep.env?.MACOS_UPDATE_SHA256).trim() !== MACOS_UPDATE_OUTPUT
+  )
+    problem(
+      `${where}: MACOS_UPDATE_SHA256 is not \`${MACOS_UPDATE_OUTPUT}\`, ${MAC_SIGNING_JOB}'s output`,
+    );
+  checkUpdateArchiveCopy(assemble, scripts, where);
   if (!scripts.includes(".github/scripts/assemble-release.sh signed"))
     problem(`${where} does not run assemble-release.sh in signed mode`);
   if (JSON.stringify(release).includes("--public-key"))
@@ -1630,16 +1722,17 @@ function checkFeed() {
     );
 }
 
-// what attest attests: the app executable, the MSI, the disk image and latest.json,
+// what attest attests: the app executable, the MSI, the disk image, the update archive and latest.json,
 // as its own file check names them, and not SHA256SUMS, which lists them.
 const ATTEST_SUBJECTS = [
   "release-files/${{ steps.files.outputs.windows }}",
   "release-files/${{ steps.files.outputs.windows_msi }}",
   "release-files/${{ steps.files.outputs.macos_dmg }}",
+  "release-files/${{ steps.files.outputs.macos_update }}",
   "release-files/latest.json",
 ];
 
-/** records an attest job whose subject-path is not exactly the four non-sum files. */
+/** records an attest job whose subject-path is not exactly the five non-sum files. */
 function checkAttestSubjects() {
   if (!jobs.attest) return;
   const steps = stepsOf(jobs.attest).filter((step) =>
@@ -1765,7 +1858,7 @@ const MAC_APP_ARTIFACT = "marshal-macos-app";
 const MAC_APP_ACTIONS = ["actions/checkout", "actions/upload-artifact"];
 // the tools the Mac signing jobs call that the signing tools step must measure,
 // whatever else it lists; test-sign-macos.sh compares the rest.
-const MAC_APP_MEASURED = ["ditto", "hdiutil"];
+const MAC_APP_MEASURED = ["ditto", "hdiutil", "tar"];
 // the xcrun tools the measuring step looks up with xcrun --find.
 const MAC_APP_XCRUN_TOOLS = ["notarytool", "stapler"];
 const MAC_APP_MEASURING_STEP = "Check The Signing Tools";

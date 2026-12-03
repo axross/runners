@@ -8,15 +8,22 @@
 # Info.plist differ from the unsigned archive's, an unsigned, ad-hoc, misnamed,
 # other team's app or one without the hardened runtime, a designated requirement
 # that is not the default one (another team, an extra clause, an alternative),
-# an app spctl rejects, and a malformed team ID. a positive control passes first,
+# an app spctl rejects, a malformed team ID, and an update archive that is not an
+# archive, holds an entry outside Marshal.app/ or an AppleDouble entry, or whose app
+# has other files, another Info.plist, another code directory hash or requirement
+# than the disk image's app, or is unsigned, ad-hoc, of another team or identifier or
+# without the hardened runtime. a positive control passes first,
 # so each refusal is shown to be the check named and not a failure the script
 # always has; form B of the requirement and a volume with .DS_Store and .Trashes
 # pass too. every run is checked for what the stand-ins saw: the disk image is
 # detached whenever it was attached, and never attached after a refusal before it.
 # the stand-in disk image is a text file whose `#@ key=value` lines say what the
 # stand-in tools report, of it and, under `app_`, of the app on it; a later line
-# overrides an earlier one. the stand-in archive is a tar file, which the stand-in
-# ditto unpacks, so this runs on Linux as well as on macOS.
+# overrides an earlier one; `update_` lines say the same of the app unpacked from the
+# update archive, which otherwise reports what the app on the disk image does. the
+# stand-in app archive is a tar file, which the stand-in ditto unpacks, and the stand-in
+# update archive is a tar.gz file that the system's tar reads, so this runs on Linux as
+# well as on macOS.
 set -euo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test-signed-dmg.sh"
@@ -31,6 +38,7 @@ submission=8c4f2a1e-0b3d-4a6e-9f7c-1d2e3f4a5b6c
 other_submission=0d9e8f7a-6b5c-4d3e-8a2b-1c0d9e8f7a6b
 # form A as codesign prints it, comments included, and form B as Xcode writes it.
 requirement="anchor apple generic and identifier \"${identifier}\" and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = ${team}"
+cdhash=0123456789abcdef0123456789abcdef01234567
 requirement_b="anchor apple generic and identifier \"${identifier}\" and (certificate leaf[field.1.2.840.113635.100.6.1.9] /* exists */ or certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = ${team})"
 
 mkdir -p "${work}/bin" "${work}/sbin"
@@ -48,11 +56,19 @@ last_argument() {
 }
 
 # meta <path> <key>: the last `#@ key=value` line of the disk image for a file,
-# or of its `app_` lines for a folder, which is the app on the mounted volume.
+# or of its `app_` lines for a folder, which is the app on the mounted volume. the
+# app unpacked from the update archive takes its `update_` line first.
 meta() {
-  local file="$1" key="$2"
+  local file="$1" key="$2" value
   if [[ -d "$file" ]]; then
     file="$(cat "${RECORD}.dmg")"
+    if [[ "$1" == */update/Marshal.app ]]; then
+      value="$({ grep "^#@ update_${key}=" "$file" || true; } | tail -n 1 | sed "s/^#@ update_${key}=//")"
+      if [[ -n "$value" ]]; then
+        echo "$value"
+        return
+      fi
+    fi
     key="app_${key}"
   fi
   { grep "^#@ ${key}=" "$file" || true; } | tail -n 1 | sed "s/^#@ ${key}=//"
@@ -96,6 +112,7 @@ case "$tool" in
             else
               echo "Signed Time=Nov 3, 2026 at 10:00:00"
             fi
+            echo "CDHash=$(meta "$target" cdhash)"
             echo "TeamIdentifier=$(meta "$target" team)"
           } >&2
         fi
@@ -168,6 +185,8 @@ chmod +x "${work}/standin"
 for tool in codesign xcrun plutil hdiutil ditto; do
   ln -s "${work}/standin" "${work}/bin/${tool}"
 done
+# the update archive is read with the system's tar, as test-signed-dmg.sh reads it.
+ln -s "$(command -v tar)" "${work}/bin/tar"
 for tool in spctl diskutil; do
   ln -s "${work}/standin" "${work}/sbin/${tool}"
 done
@@ -188,6 +207,7 @@ failures=0
 dmg_meta=""
 app_meta=""
 volume_change=""
+update_change=""
 log_job="$submission"
 team_argument="$team"
 run_case() {
@@ -199,6 +219,24 @@ run_case() {
   make_app "${directory}/volume/Marshal.app"
   mkdir "${directory}/volume/Marshal.app/Contents/_CodeSignature"
   printf 'resources\n' >"${directory}/volume/Marshal.app/Contents/_CodeSignature/CodeResources"
+  # the update archive: the same app, packed as sign-macos packs it, then changed as the case says.
+  local update_source="${directory}/update-source" update_extra=()
+  make_app "${update_source}/Marshal.app"
+  mkdir "${update_source}/Marshal.app/Contents/_CodeSignature"
+  printf 'resources\n' >"${update_source}/Marshal.app/Contents/_CodeSignature/CodeResources"
+  case "$update_change" in
+    "" | not-an-archive) ;;
+    extra-entry) printf 'x\n' >"${update_source}/README" && update_extra=(README) ;;
+    appledouble) printf 'x\n' >"${update_source}/Marshal.app/Contents/._Info.plist" ;;
+    app-file) printf 'x\n' >"${update_source}/Marshal.app/Contents/Resources/extra" ;;
+    plist) printf '{"CFBundleIdentifier": "%s", "CFBundleVersion": "9.9.9"}\n' "$identifier" >"${update_source}/Marshal.app/Contents/Info.plist" ;;
+    *) echo "error: unknown update change ${update_change}" >&2; exit 1 ;;
+  esac
+  if [[ "$update_change" == not-an-archive ]]; then
+    printf 'not an archive\n' >"${directory}/update.tar.gz"
+  else
+    tar -czf "${directory}/update.tar.gz" -C "$update_source" Marshal.app ${update_extra[@]+"${update_extra[@]}"}
+  fi
   ln -s /Applications "${directory}/volume/Applications"
   case "$volume_change" in
     "") ;;
@@ -216,12 +254,12 @@ run_case() {
     printf '#@ authority=Developer ID Application: Test Maintainer (%s)\n#@ stapled=1\n#@ assess=notarized\n' "$team"
     printf '#@ app_valid=1\n#@ app_identifier=%s\n#@ app_team=%s\n#@ app_adhoc=0\n#@ app_timestamp=1\n#@ app_runtime=1\n' "$identifier" "$team"
     printf '#@ app_authority=Developer ID Application: Test Maintainer (%s)\n#@ app_assess=notarized\n' "$team"
-    printf '#@ app_requirement=%s\n' "$requirement"
+    printf '#@ app_requirement=%s\n#@ app_cdhash=%s\n' "$requirement" "$cdhash"
     printf '%s' "$dmg_meta" "$app_meta"
   } >"${directory}/signed.dmg"
   printf '{"jobId": "%s", "status": "Accepted"}\n' "$log_job" >"${directory}/notary-log.json"
   output="$(RECORD="${directory}/record" SYSTEM_BIN="${work}/bin" SYSTEM_SBIN="${work}/sbin" GITHUB_OUTPUT="${directory}/output" \
-    bash "$script" "$version" "${directory}/app.tar" "${directory}/signed.dmg" "${directory}/notary-log.json" "$team_argument" "$submission" 2>&1)" || status=$?
+    bash "$script" "$version" "${directory}/app.tar" "${directory}/signed.dmg" "${directory}/notary-log.json" "$team_argument" "$submission" "${directory}/update.tar.gz" 2>&1)" || status=$?
   touch "${directory}/record"
   [[ "$status" -eq "$want_status" ]] || problem="exit status ${status}, expected ${want_status}"
   [[ -z "$problem" && "$output" != *"$want_text"* ]] && problem="the output does not contain '${want_text}'"
@@ -246,6 +284,7 @@ run_case() {
   dmg_meta=""
   app_meta=""
   volume_change=""
+  update_change=""
   log_job="$submission"
   team_argument="$team"
 }
@@ -310,6 +349,31 @@ app_meta=$'#@ app_assess=rejected\n'
 run_case "an app spctl rejects" 1 "spctl does not accept the app for execution" yes
 team_argument="abc"
 run_case "a team ID that is not one" 1 "is not a 10-character team ID" no
+
+update_change=not-an-archive
+run_case "an update archive that is not an archive" 1 "tar cannot list the update archive" yes
+update_change=extra-entry
+run_case "an update archive with an entry outside Marshal.app/" 1 "entries that do not start with Marshal.app/: README" yes
+update_change=appledouble
+run_case "an update archive with an AppleDouble entry" 1 "the update archive has AppleDouble entries: Marshal.app/Contents/._Info.plist" yes
+update_change=app-file
+run_case "an update archive whose app has a file the disk image's app lacks" 1 "the update archive's app's files are the disk image's app's" yes
+update_change=plist
+run_case "an update archive whose app has another Info.plist" 1 "the update archive's app's Info.plist values are the disk image's app's" yes
+app_meta=$'#@ update_valid=0\n'
+run_case "an update archive whose app is unsigned" 1 "rejects the update archive's app" yes
+app_meta=$'#@ update_adhoc=1\n'
+run_case "an update archive whose app is ad-hoc signed" 1 "the update archive's app has an ad-hoc signature" yes
+app_meta="#@ update_team=${other_team}"$'\n'
+run_case "an update archive whose app is of another team" 1 "the update archive's app's team" yes
+app_meta="#@ update_identifier=${identifier}.dmg"$'\n'
+run_case "an update archive whose app has another identifier" 1 "the update archive's app's identifier" yes
+app_meta=$'#@ update_runtime=0\n'
+run_case "an update archive whose app lacks the hardened runtime" 1 "the update archive's app has the hardened runtime" yes
+app_meta=$'#@ update_cdhash=fedcba9876543210fedcba9876543210fedcba98\n'
+run_case "an update archive whose app has another code directory hash" 1 "the update archive's app's code directory hash is the disk image's app's" yes
+app_meta="#@ update_requirement=${requirement//${team}/${other_team}}"$'\n'
+run_case "an update archive whose app has another designated requirement" 1 "the update archive's app's designated requirement is the disk image's app's" yes
 
 if [[ $failures -gt 0 ]]; then
   echo "${failures} case(s) failed" >&2
