@@ -122,8 +122,8 @@ is made, and the build fails without them:
 
 The build also sets the updater plugin's `dangerousInsecureTransportProtocol`, so the
 feed can be served over plain HTTP, and keeps `requireSignedVersion`. A default build
-carries the committed feed, key and download rule and no `dangerous` option, which tests
-of the app crate and of `marshal-feed` show. For example:
+carries the committed feed, key and download rule and no `dangerous` option, which a test
+of `marshal-feed` shows. For example:
 
 ```bash
 MARSHAL_REHEARSAL_FEED=http://127.0.0.1:8765/latest.json \

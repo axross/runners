@@ -348,9 +348,9 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   Feed](./app-trust.md#updates-come-only-from-the-signed-feed)): `tauri-plugin-updater`, pinned to
   `=2.14.1`, on Windows and on macOS, with its defaults off and only `rustls-tls` on, so
   it links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on
-  Windows, the crate the library already uses, to wait on the agent's process without
-  `unsafe` code, whose wait the session's own `Process` default polls with the `tokio` it
-  already builds; and `serde_json`,
+  Windows, the crate the library already uses, to check without `unsafe` code whether the
+  agent's process has exited; the wait itself is the session's own `Process` default,
+  which polls with the `tokio` the session already builds; and `serde_json`,
   at the version the session builds, which the code `generate_context!` writes for the
   updater's configuration needs. The
   `marshal-feed` crate takes `minisign-verify`, `base64`, `semver`, `url` and `sha2`,

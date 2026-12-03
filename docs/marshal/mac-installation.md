@@ -26,7 +26,7 @@ Mac's entry: it waits for the jobs already running to finish, replaces its own b
 place and opens the new one, as [Updates](../marshal/updates.md#updates) describes. That
 design is tested in CI on a macOS runner against a local feed. It has not been checked
 on a real Mac yet, so the exchange, the relaunch and the absence of an administrator's
-password prompt are expected, not observed; that check, criterion 11, is pending. The
+password prompt are expected, not observed; that check is still pending and is the maintainer's run on a real Mac at the overhaul's final verification. The
 update needs the bundle, and the folder it is in, to belong to the user who runs
 Marshal; otherwise nothing is downloaded, and the log says why once for each version. A
 copy that runs from outside Applications does not update. If an update could
