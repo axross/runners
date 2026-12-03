@@ -159,10 +159,10 @@ WiX. To bump it:
 The change needs the maintainer's review, since it changes the supply-chain
 surface (see [REVIEW.md](../../REVIEW.md)).
 
-The macOS signing job pins the one certificate it embeds. This pin is held for M2:
-W1's installer pull request removed the job that embeds it, apart from its
-temporary use in the CLI recovery release, `v0.2.0`, and M2's disk-image pull request
-brings the job back with the pin below. Apple's Developer ID
+The macOS signing job pins the one certificate it embeds. W1's installer pull request
+removed the job that embeds it, apart from its temporary use in the CLI recovery
+release, `v0.2.0`, and M2's disk-image pull request 3 brought the job back with the
+pin below. Apple's Developer ID
 G2 intermediate certificate is embedded in `sign-macos` as base64, because the runner
 image's trust in it is unknown and the job fetches nothing. The job refuses it
 unless its SHA-256 is
@@ -171,11 +171,10 @@ comes before the first `security` call. Its source is
 `https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer`, fetched on
 2026-11-03 PST, and it expires on 2031-09-17. To replace it, fetch the certificate
 again from that URL, compute its SHA-256 from the download, and change the embedded
-text and the pin together, with the maintainer's review. M2's `sign-macos`, staged
-in [`.github/staged/release-macos-app.yaml`](../../.github/staged/release-macos-app.yaml)
-until its pull request 3, embeds the same certificate under the same pin, and its
-stand-in test refuses a certificate that differs from it, so a replacement changes
-both jobs' text. The job downloads only the run's own artifacts.
+text and the pin together, with the maintainer's review. Both are in `sign-macos`, in
+[`release.yaml`](../../.github/workflows/release.yaml), and the job's stand-in test,
+`.github/scripts/tests/test-sign-macos.sh`, refuses a run in which the embedded text
+and the pin differ. The job downloads only the run's own artifacts.
 
 The Rust toolchain is one of three downloads in this repository that are not
 checksum-pinned, and the maintainer accepted that exception when approving the
@@ -226,8 +225,8 @@ job. Each holds `contents: read`, reads no secret and publishes nothing, and eac
 installs the tool the same way, at the same pin read through the same script, under
 `$RUNNER_TEMP` with no cache. The macOS job signs nothing and keeps the unsigned Mac
 app and disk image only as the `marshal-macos-app` workflow artifact, outside the
-unsigned release set; the staged `sign-macos` checks the archive against the job's
-hash once pull request 3 wires it in. `tauri-cli`'s build scripts and procedural macros run
+unsigned release set; `sign-macos` checks the archive against the job's hash.
+`tauri-cli`'s build scripts and procedural macros run
 code at build time under those jobs' accounts,
 which is why the jobs are what bounds them; in the release build the tool's output is
 the app that the next jobs attest and publish, so the exception covers the released

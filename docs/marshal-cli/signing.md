@@ -6,38 +6,39 @@ description: "Which signatures and identities bind the CLI, package and planned 
 
 # Release signing identities
 
-## Signing, Held for M2
+## Signing in the Release Run
 
 Apart from the CLI recovery release, `v0.2.0`, whose `sign-macos` ran under the
-`release` Environment, no job of `release.yaml` signed anything from W1's installer
-pull request until the next signing job joined the chain. W4's feed pull request
+`release` Environment, no job of `release.yaml` signed anything between W1's installer
+pull request and the next signing job to join the chain. W4's feed pull request
 joined first, with `update-tool` and `sign-update`; `sign-update` signs the update
 feed's MSI under `release` with the update-feed key. M2's disk-image pull request 3
-brings back `sign-macos` and `verify-macos`, rewritten for the app and the disk
-image, before `assemble-signed`, which then needs them. Apart from that release and
-`sign-update`, no job declares the `release` Environment in that period, and the
-Environment and the Apple secrets are kept for M2's jobs.
-[Signing the Mac App (Staged)](#signing-the-mac-app-staged) describes M2's two jobs,
-which pull request 2 stages outside `.github/workflows/`.
+then brought back `sign-macos` and `verify-macos`, rewritten for the app and the disk
+image, between `sign-update` and `assemble-signed`, which needs them again. Both
+jobs are in `release.yaml`. `sign-update` and `sign-macos` each declare the `release`
+Environment, and each waits for an approval of it. `sign-update` reads only the two
+update-feed secrets and `sign-macos` reads only the five Apple secrets, each in the
+steps that need them. [Signing the Mac App](#signing-the-mac-app) describes M2's two
+jobs.
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
-records that period.
+records the rules that bind them.
 
 What W1's installer pull request removed, `sign-macos`, `verify-macos`, the macOS
 build leg with its package build, package test and measured-tools step, their
-shape-check rules and test cases, and the macOS scripts and install-block suites, is
+shape-check rules and test cases, and the macOS scripts and install-block suites, was
 held at the first parent of that pull request's commit on main, the restoration
-point. M2's pull request cites that commit's SHA and brings back what its plan keeps.
-The contracts below stay in force through the gap.
+point. M2's pull request 3 brought back what its plan keeps, and the contracts below
+stayed in force through the gap.
 
 ## The Signing Contracts
 
-These are held for M2: apart from `v0.2.0`'s `sign-macos`, no job uses the
-identifier, the team, the designated requirement or the Apple secrets until M2's
-signing job joins the chain, and they stay in force through the gap. The one
-contract a job uses now is the Environment, which `sign-update` runs under to read
-the two update-feed secrets, listed in
-[Before the First Release](../releases/publish.md#before-the-first-release). F0
-owns these. W1, W4, M2
+These are F0's contracts, and `sign-macos` uses them: it signs the app and the
+disk image with the identifier and the team, checks the designated requirement,
+reads the Apple secrets, and runs under the Environment, as `sign-update` does to
+read the two update-feed secrets, all listed in
+[Before the First Release](../releases/publish.md#before-the-first-release). Apart
+from `v0.2.0`'s `sign-macos`, no job used them between W1's installer pull request
+and M2's pull request 3. F0 owns these. W1, W4, M2
 and M4 consume them. Each is a child of roadmap
 [#72](https://github.com/axross/runners/issues/72), as F0 is:
 
@@ -116,7 +117,8 @@ The contracts F0 owns are these:
   | `APPLE_NOTARY_TEAM_KEY_ID`     | The key's ID                                                      |
   | `APPLE_NOTARY_ISSUER_ID`       | The issuer ID                                                     |
 
-  The team ID is the Environment variable `APPLE_TEAM_ID`, not a secret.
+  The team ID is the Environment variable `APPLE_TEAM_ID`, not a secret. No job reads
+  `APPLE_INSTALLER_P12_BASE64`, since the release carries no package.
 
 - **A missing Environment.** A dispatch that finds no `release` Environment makes
   GitHub create one with no protection rules and no secrets. `sign-macos` then
@@ -131,23 +133,21 @@ The contracts F0 owns are these:
   [Development Workflow](../releases/signing-renewal.md#renewing-the-certificates) says how
   to renew.
 
-## Signing the Mac App (Staged)
+## Signing the Mac App
 
-**Staged until M2's pull request 3.** The text below describes jobs that no
-workflow runs yet. M2's disk-image work is split in two, as
+M2's disk-image work landed in two pull requests, as
 [M2's Disk-Image Pull Request](./release-extensions.md#m2s-disk-image-pull-request)
-records. Pull request 2 stages `sign-macos` and `verify-macos`, brought back from the
-restoration point and rewritten for the app and the disk image, in
-[`.github/staged/release-macos-app.yaml`](../../.github/staged/release-macos-app.yaml),
-outside `.github/workflows/`. GitHub never runs that file, so its
-`environment: release` reaches no Environment, and the shape check and `actionlint`
-do not read it. Pull request 3 moves the jobs into `release.yaml`, makes
-`assemble-signed` need them again and deletes the staged file; until then no job of
-any workflow signs anything.
-[`test-staged-sign-macos.sh`](../../.github/scripts/tests/test-staged-sign-macos.sh)
+records. Pull request 2 wrote `sign-macos` and `verify-macos`, brought back from the
+restoration point and rewritten for the app and the disk image, outside
+`.github/workflows/`. Pull request 3 moved the jobs into `release.yaml` between
+`sign-update` and `assemble-signed`, made `assemble-signed` need them again and
+deleted that file. Each job is the job as pull request 2 wrote it, apart from the
+comments that the move made false. The first release after pull request 3 is the
+first run of either job with a real signing identity.
+[`test-sign-macos.sh`](../../.github/scripts/tests/test-sign-macos.sh)
 and
 [`test-signed-dmg-refusals.sh`](../../.github/scripts/tests/test-signed-dmg-refusals.sh)
-test the staged jobs against stand-ins, and neither shows what Apple's tools answer.
+test the jobs against stand-ins, and neither shows what Apple's tools answer.
 
 | Job            | Needs                         | Runs on, timeout           | Permissions      | Environment | What it holds                                                                                                                                                                                                                                                                                                                |
 | -------------- | ----------------------------- | -------------------------- | ---------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -160,16 +160,17 @@ job. The kept uploads, the signed disk image and the notary log, hold no secret.
 The workflows ask GitHub to keep them for 14 days; GitHub keeps them for the
 repository's artifact retention limit instead when that is shorter.
 
-`sign-macos` is the one staged job that declares the Environment or reads a signing secret.
+`sign-update` and `sign-macos` each declare the Environment, and each reads only its
+own secrets: `sign-macos` the five Apple secrets, `sign-update` the two update-feed
+secrets.
 [Security](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
-owns what it may hold and run, and why each signing tool is called by its absolute
-path. Its steps are the job's own definition in the staged file, and in `release.yaml`
-once wired, and its only network use is the artifact transfer and Apple's timestamp,
+owns what the two jobs may hold and run, and why each signing tool is called by its
+absolute path. `sign-macos`'s steps are its definition in `release.yaml`, and its only network use is the artifact transfer and Apple's timestamp,
 notary and ticket services. The signing tools it calls are `security`, `codesign`,
 `openssl`, `plutil`, `shasum`, `xcrun`, `ditto` and `hdiutil`, all under `/usr/bin/`.
 The scripts read that prefix from `SYSTEM_BIN`, whose default is that literal path and
-which only the stand-in test overrides; pull request 3 adds the shape-check rules for
-the wired job. Its steps run in this order:
+which only the stand-in test overrides; the shape check holds the wired job to that
+rule. Its steps run in this order:
 
 1. It downloads `marshal-macos-app`, the app job's unsigned app archive and unsigned
    disk image.
@@ -210,8 +211,8 @@ the wired job. Its steps run in this order:
 7. It copies the signed app with `ditto` into a staging folder beside a link
    `Applications` to `/Applications`, and builds the disk image with
    `hdiutil create -volname Marshal -srcfolder <stage> -format UDZO -ov`, the app
-   job's arguments, which the stand-in test compares with the app job's now and the
-   shape check will once the job is wired. `hdiutil create` gets three
+   job's arguments, which the stand-in test and the shape check compare with the app
+   job's. `hdiutil create` gets three
    attempts 10 seconds apart, because it has failed on hosted runners with "Resource
    busy". It signs the image with `--timestamp` and
    `--identifier app.axross.marshal.dmg` and verifies it.
@@ -268,12 +269,11 @@ requirement matched and the requirement itself, and outputs the requirement as
 and it happens in the release run: a dry run cannot sign. At M2's first release the
 maintainer compares that requirement with the one recorded for `marshal`.
 
-Nothing here has run with a real signing identity, and nothing runs it before pull
-request 3. The dry run builds the unsigned app, its archive and an unsigned disk image
+Nothing here has run with a real signing identity. The dry run builds the unsigned app, its archive and an unsigned disk image
 with the same `hdiutil create` arguments, and measures the tools.
-`test-staged-sign-macos.sh` runs the staged signing scripts and `verify-macos`'s hash
-step against stand-ins, and checks that no workflow names the staged file, that its
-`hdiutil create` arguments equal the app job's, that its designated requirement forms,
+`test-sign-macos.sh` runs the signing scripts and `verify-macos`'s hash step against
+stand-ins, and checks that the wired jobs' `hdiutil create` arguments equal the app
+job's, that its designated requirement forms,
 normalizer and clause splitter equal `test-signed-dmg.sh`'s, so that `verify-macos`
 accepts exactly the forms `sign-macos` accepts, and that the app job measures every
 tool the scripts call.
@@ -283,18 +283,20 @@ defect stops that release before its tag, and a later pull request fixes it.
 
 ## Reading a Signature
 
-Apart from the CLI recovery release, `v0.2.0`, no file of a release is signed until
-M2's disk-image pull request 3. The commands that read the command line's signed macOS
+Apart from the CLI recovery release, `v0.2.0`, no file of a release was signed until
+M2's disk-image pull request 3: the first release after it carries a signed disk
+image. The commands that read the command line's signed macOS
 package are in this section of this document at the last command-line release's tag.
 [The Last Command-Line Release](./release-artifacts.md#the-last-command-line-release)
 names that release and its tag and says how to open the file there. The commands for the
-Mac app's files are below, staged with its jobs.
+Mac app's files are below.
 
-### Reading a Mac Signature (Staged)
+### Reading a Mac Signature
 
-These commands show what a release's Mac files carry once the staged signing jobs
-are wired into the release, in pull request 3; until then no release carries a disk
-image, and the command line's package is read at the last command-line release's tag. They
+These commands show what a release's Mac files carry now that the signing jobs are
+wired into the release, in pull request 3; a release before the first one after it
+carries no disk image, and the command line's package is read at the last
+command-line release's tag. They
 are information, not steps of the install procedure, and the answers below are what
 the documentation leads to expect, not what a Mac has shown.
 

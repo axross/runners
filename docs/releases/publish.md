@@ -13,9 +13,7 @@ The maintainer releases the app by dispatching
 works out the version from the commits, as [Version Rules](./versions.md#version-rules) describes.
 [Release artifacts and workflow boundaries](../marshal-cli/release-artifacts.md#releases) describes what the workflow builds, and the
 [release policy](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main)
-records why each control is there. Until M2's pull request 3 wires `sign-macos`, the
-dispatch's build also runs the Mac app job, and a failure of that job blocks the
-release; nothing in the release reads its output. The maintainer takes every step in this
+records why each control is there. The maintainer takes every step in this
 section. The [standing delivery grant](../agent-work/delivery-grant.md#authorizing-delivery-operations) lets an explicit human instruction cover release,
 deployment, and settings effects, but the release rule in Security is stricter: an
 agent never dispatches `release.yaml`, never approves a deployment of it, never
@@ -25,10 +23,10 @@ agent relays it.
 
 ### Before the First Release
 
-The `release` Environment's part of this section, step 2, is needed by `sign-update`,
-which declares the Environment, for the update-feed secrets and the settings below;
-its Apple secrets and variable are held for M2's signing job, which then needs them
-as this step sets them. The other steps were the first
+The `release` Environment's part of this section, step 2, is needed by `sign-update`
+and `sign-macos`, which each declare the Environment: `sign-update` for the
+update-feed secrets and `sign-macos` for the Apple secrets and variable, as this step
+sets them, and both for the settings below. The other steps were the first
 dispatch's prerequisites. Step 3 records how the base tag `v0.0.0` was pushed for the
 first release.
 
@@ -48,9 +46,10 @@ Do these once, before the first dispatch:
    - **Allow administrators to bypass:** off.
    - **Secrets**, Environment secrets and not repository secrets:
      `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD`, which
-     `sign-update` reads, and, for M2's signing job, `APPLE_APPLICATION_P12_BASE64`, `APPLE_INSTALLER_P12_BASE64`,
+     `sign-update` reads, and, for `sign-macos`, `APPLE_APPLICATION_P12_BASE64`,
      `APPLE_P12_PASSWORD`, `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_TEAM_KEY_ID` and
-     `APPLE_NOTARY_ISSUER_ID`.
+     `APPLE_NOTARY_ISSUER_ID`. `APPLE_INSTALLER_P12_BASE64`, the Installer
+     identity's `.p12`, is read by no job and stays listed in the Signing Contracts.
    - **Variable**, not a secret: `APPLE_TEAM_ID`, the team ID of both certificates:
      10 characters of A-Z and 0-9.
 
@@ -147,14 +146,16 @@ Do these once, before the first dispatch:
 4. When there is something to release, read the version in the plan job's log
    ("The next release is <version>."). If [Version Rules](./versions.md#version-rules) does not expect
    it, cancel the run before the release job tags it. Otherwise the run builds,
-   assembles, attests and releases; `sign-update` is the one job that waits for an
-   approval, under the `release` Environment, so the run pauses there until the
+   assembles, attests and releases; `sign-update` and `sign-macos` each wait for an
+   approval, under the `release` Environment, so the run pauses at each until the
    maintainer approves it, and step 1's check at the dispatch comes before both.
-   M2's signing job brings back its own approval here, with its own checks. A
-   failure in `build`, `update-tool`, `sign-update`, `assemble-signed` or `attest` stops
-   the run before any tag is pushed; fix it in a pull request and dispatch again.
+   The run can pause up to two times, because the maintainer is expected to approve
+   both jobs in one action when both are pending, which the first release run
+   confirms. A failure in `build`, `update-tool`, `sign-update`, `sign-macos`,
+   `verify-macos`, `assemble-signed` or `attest` stops the run before any tag is
+   pushed; fix it in a pull request and dispatch again.
 5. After a green run, check that the release exists and carries exactly the app
-   executable, the MSI, `latest.json` and `SHA256SUMS`:
+   executable, the MSI, the disk image, `latest.json` and `SHA256SUMS`:
 
    ```bash
    gh release view v<version> --repo axross/runners --json isDraft,assets --jq '{isDraft, assets: [.assets[].name]}'

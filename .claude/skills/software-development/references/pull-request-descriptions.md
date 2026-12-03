@@ -74,7 +74,7 @@ A closing keyword ties the pull request to the work it delivers: merging auto-cl
 
 **Guidelines:**
 
-- MUST link the tracking issue with a closing keyword (e.g. `Closes #123`) in the pull request body when one exists.
+- MUST link the tracking issue with a closing keyword (e.g. `Closes #123`) in the pull request body when one exists, except in a part of a split change other than its last, which refers to the issue without one (e.g. `Part of #123`); [Linking and Merging a Split Change](./pull-request-size.md#linking-and-merging-a-split-change) owns that exception.
 - MUST NOT put closing keywords or `@`-mentions in commit messages — every copy, cherry-pick, and fork push of the commit re-fires the automation and re-pings the people.
 - SHOULD link related non-tracking context (prior pull requests, discussions, design docs) as plain references without closing keywords.
 
@@ -149,11 +149,6 @@ Review rounds change the diff, and a description written for round one silently 
 - MUST update the description when review-driven changes alter the scope, approach, or risk profile it describes.
 - MUST re-check the description against the final diff before the pull request leaves draft.
 
-## Right-Sizing the Pull Request
+## Size in the Description
 
-Everything above works only on a reviewable diff: review effectiveness drops sharply past a few hundred changed lines, and review latency grows with size. Scope discipline itself is owned by [change-management.md](./change-management.md); the description's job is honesty about size.
-
-**Guidelines:**
-
-- SHOULD split work into small, single-purpose pull requests instead of writing a longer description for an oversized one.
-- SHOULD justify the size in the description and point reviewers at the substantive parts when a large diff is unavoidable (e.g. a rename sweep or generated files).
+What a description records about size is the exception the pull request relies on, or the human owner's decision to deliver an oversized change as one pull request. [pull-request-size.md](./pull-request-size.md) owns both, and when each applies.

@@ -14,19 +14,22 @@ A file that breaks the surrounding naming convention is harder to locate and mak
 
 ## Directory Tier
 
-Place shared logic at the lowest tier that has more than one caller. Most projects progress from route-local code, to a group-shared tier, to a global/shared tier — a module planted too high invites unrelated callers, and one planted too low gets copied when a second caller appears.
+Place shared logic at the lowest tier that has more than one caller. Most projects progress from route-local code, to a group-shared tier, to a global/shared tier — a module planted too high invites unrelated callers, and one planted too low gets copied when a second caller appears. One exception ranks above that progression: a domain-neutral UI component goes in the project's declared design-system tier whenever that tier admits it (see [Declared Design-System Tier](#declared-design-system-tier)).
 
-| Tier            | When to use                                       |
-| --------------- | ------------------------------------------------- |
-| Route-local     | Used only by the files of one route/feature       |
-| Group-shared    | Used by ≥ 2 routes/features within the same group |
-| Global / shared | Used broadly across the application               |
+| Tier                   | When to use                                                                               |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| Declared design-system | A domain-neutral UI component the project's declaration admits, whatever its caller count |
+| Route-local            | Used only by the files of one route/feature                                               |
+| Group-shared           | Used by ≥ 2 routes/features within the same group                                         |
+| Global / shared        | Used broadly across the application                                                       |
 
-Resolve the tier from the caller count, not from where a file is convenient to drop:
+Resolve the tier from the declaration first and the caller count after, not from where a file is convenient to drop:
 
 ```mermaid
 flowchart TD
-  A[New module to place] --> B{More than one<br/>caller?}
+  A[New module to place] --> U{Domain-neutral UI component<br/>that a declared tier admits?}
+  U -- Yes --> T[Declared design-system tier<br/>whatever the caller count]
+  U -- No --> B{More than one<br/>caller?}
   B -- No --> C[Route-local tier<br/>co-locate with its one caller]
   B -- Yes --> D{All callers within<br/>one feature group?}
   D -- Yes --> E[Group-shared tier]
@@ -35,9 +38,22 @@ flowchart TD
 
 **Guidelines:**
 
-- MUST place a module used by only one route/feature in that route's local tier; the same module sitting in a group-shared or global tier is the finding — pull it down.
-- MUST promote a route-local module to the lowest shared tier covering all its callers once a second route/feature imports it; a route-local file imported across routes is the finding.
+- MUST place a module used by only one route/feature in that route's local tier, except a UI component that a declared design-system tier admits; the same module sitting in a group-shared or global tier is the finding — pull it down.
+- MUST promote a route-local module to the lowest shared tier covering all its callers once a second route/feature imports it, unless a declared tier admits it as a UI component; a route-local file imported across routes is the finding.
 - MUST keep a helper or component out of any location the framework would misinterpret (e.g., a non-route file dropped directly into a directory the framework treats as a route segment).
+
+### Declared Design-System Tier
+
+A project can name a location for domain-neutral UI and state that in its documentation. Counting callers then keeps a generic component inside its first feature, where that feature's vocabulary leaks into the component's import path and props. A React component development capability, where the project has one, owns the full placement rule for UI components; this summary applies whenever a placement decision concerns a UI component the change adds or moves, and it is the rule where that capability is absent.
+
+A tier is **declared** only when the host project states where it lives, what it admits (domain-neutral UI with no domain vocabulary), and who owns it (a named person, team, or role), in contributor or convention documentation, an agent entry file, or a project-specific skill. A lint rule alone, a directory named `ui/` or `common/` with no such statement, or a statement missing any of the three is no declaration, and the caller-count rule applies. A UI component here is a primitive or control with its own file and export; a fragment unexported in its caller's file is never a placement candidate.
+
+**Guidelines:**
+
+- MUST place a domain-neutral UI component that the change adds or moves, and that a declared design-system tier admits, in that tier regardless of its caller count.
+- MUST keep a wrapper that binds such a component to one feature's entity or policy with that feature, not in the tier.
+- MUST keep caller-count placement for helpers, hooks, formatters, and every other module that is not a UI component, even when a declared tier would hold it, and for a UI component with domain vocabulary or one the declaration does not admit.
+- MUST NOT treat an edit to a component already in a feature as an obligation to move it.
 
 ## Route File Layout
 

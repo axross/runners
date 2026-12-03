@@ -3,7 +3,7 @@ name: Release Build
 # builds the Windows app at the version its caller passes, packs it into an
 # unsigned per-user MSI, tests the MSI, and puts the app executable, the MSI and
 # SHA256SUMS in one artifact. it also builds the unsigned Mac app and a disk image
-# of it, kept apart in marshal-macos-app for the staged signing job.
+# of it, kept apart in marshal-macos-app for sign-macos.
 # merge-checks.yaml calls it as a dry run and release.yaml for a release; it has
 # no publish or attest step. see
 # docs/security/release-authority.md, which also says why only the callers declare
@@ -229,11 +229,10 @@ jobs:
   # takes only X.Y.Z. `tauri-cli` is installed from source at the pin with --locked,
   # as in merge-checks.yaml's app jobs, and nothing else is downloaded. the app goes
   # in a ditto archive, which keeps file modes an artifact would drop, and its hash
-  # is the workflow's app_sha256, which the staged signing job checks. the disk
-  # image is the dry run's; the staged signing job builds its own from the archive
-  # with the same hdiutil arguments. marshal-macos-app stays outside
-  # marshal-release, so the unsigned set holds no Mac file. see
-  # docs/marshal/mac-app.md.
+  # is the workflow's app_sha256, which sign-macos checks. the disk image is the
+  # dry run's; sign-macos builds its own from the archive with the same hdiutil
+  # arguments. marshal-macos-app stays outside marshal-release, so the unsigned
+  # set holds no Mac file. see docs/marshal/mac-app.md.
   app-macos:
     name: Build The Mac App
     runs-on: macos-latest
@@ -270,10 +269,10 @@ jobs:
         run: |
           bash ../.github/scripts/set-release-version.sh "$VERSION"
           git diff > "${RUNNER_TEMP}/stamp.diff"
-      # holds no secret. the staged sign-macos and verify-macos call these tools by
+      # holds no secret. sign-macos and verify-macos call these tools by
       # absolute path, and a tool that moves on a new runner image should fail a
       # pull request here instead of a release. the lists must name every tool those
-      # jobs and test-signed-dmg.sh call; test-staged-sign-macos.sh compares them.
+      # jobs and test-signed-dmg.sh call; test-sign-macos.sh compares them.
       # the openssl decode and shasum are run, since their flags are what the jobs rely on.
       - name: Check The Signing Tools
         run: |

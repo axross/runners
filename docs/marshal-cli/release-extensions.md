@@ -9,10 +9,11 @@ description: "Which roadmap slice may extend the release graph, and what else mu
 ## Extending the Release Workflows
 
 F0 owns the release workflows' structure. W1, M2 and M4 MUST follow the
-extension contracts below in their own pull requests, and W4's pull requests
-followed them. W1 implemented the app release, and W4's feed pull request made it the
-[four-file, seven-job app release](../marshal-cli/release-artifacts.md#releases); M2 and M4 are requirements
-for later changes, not jobs already implemented.
+extension contracts below in their own pull requests, and W4's pull requests and
+M2's followed them. W1 implemented the app release, W4's feed pull request added the
+feed's jobs, and M2's pull request 3 made it the
+[five-file, nine-job app release](../marshal-cli/release-artifacts.md#releases); M4
+is a requirement for a later change, not a job already implemented.
 
 W4's feed pull request gave `assemble-release.sh` a mode, as its first argument:
 `unsigned` for `release-build.yaml` and `signed` for `assemble-signed`, which
@@ -59,7 +60,7 @@ command-line release from an app release. Each stage's release set is:
 
 From W1's installer pull request, `marshal-release` is the unsigned build and dry-run
 set: the two Windows files and `SHA256SUMS`. `marshal-release-signed` adds the feed,
-which `sign-update` signs, and will add the disk image when M2's signing job exists. The bare executable MUST retain
+which `sign-update` signs, and the disk image, which `sign-macos` signs. The bare executable MUST retain
 the build's bytes, and the MSI MUST install it unchanged. Every release's
 `SHA256SUMS` MUST list every other release file, computed after all signing;
 `attest` MUST attest every file that list names.
@@ -71,8 +72,8 @@ The required job dependencies are:
 - **After W1's installer pull request:** `plan` → `build` → `assemble-signed`
   → `attest` → `release`. `assemble-signed` needs only `plan` and `build`, checks
   the Windows set and publishes it as `marshal-release-signed`.
-- **With M2:** `sign-macos` and `verify-macos` return between `build` and
-  `assemble-signed`, which MUST wait for them.
+- **With M2:** `sign-macos` and `verify-macos` returned between `build` and
+  `assemble-signed`, which waits for them.
 - **With W4:** `update-tool` needs `plan`; `sign-update` needs `plan`, `build` and
   `update-tool`; `assemble-signed` also needs `update-tool` and `sign-update`.
   M2's dependencies join these, and the two sets coexist when both extensions are
@@ -94,7 +95,7 @@ build's two SHA-256 values. W4's feed pull request gave it an `unsigned` or `sig
 mode as its first argument. `release-build.yaml` uses the unsigned mode, which
 refuses signed-only files; `assemble-signed` uses the signed mode, which requires
 every listed signed-only file and refuses unlisted files. W4's pull request added
-`latest.json` to that list, and M2 MUST add its disk image. The disk image's
+`latest.json` to that list, and M2 added its disk image. The disk image's
 expected SHA-256 comes from `sign-macos`, checked by `verify-macos`;
 `assemble-signed` writes `latest.json` itself and checks it before writing
 `SHA256SUMS`.
@@ -174,7 +175,8 @@ SHA. W1's PR body MUST list what it removes. M2's body MUST cite that SHA and sh
 its diff against it. M2 reapplies the jobs, rules and tests onto `main` as it then
 is, rather than replacing newer shared rules with an old file wholesale.
 
-The following documents MUST remain through the gap, marked as held for M2:
+The following documents remained through the gap, marked as held for M2, and M2's
+pull request 3 lifted the marker for its part:
 
 - The Signing Contracts: identifier, designated requirement, team, Environment,
   secrets and certificate lifetime;
@@ -183,41 +185,40 @@ The following documents MUST remain through the gap, marked as held for M2:
 
 W1 removes the job descriptions in Signing the macOS Files and Security's lines
 on `sign-macos` and `verify-macos`, and points Reading a Signature to the last
-command-line release's tag. M2 MUST restore those descriptions for the app and
+command-line release's tag. M2 restored those descriptions for the app and
 disk image. The signing identity record stays even while no job uses it, because
 M2's Keychain trust depends on that identity.
 
 ### M2's Disk-Image Pull Request
 
-M2's disk-image work lands in two pull requests. Pull request 2 builds the unsigned
-disk image in the app job, adds the app job's shape rules, and stages the text of
-`sign-macos` and `verify-macos`, rewritten for the app and the disk image, in
-[`.github/staged/release-macos-app.yaml`](../../.github/staged/release-macos-app.yaml).
-It changes no job of `release.yaml`, nor `assemble-release.sh`,
-`verify-release.sh`, `.releaserc.json` or the shape check's rules for `release.yaml`,
-and nothing in it reaches an Environment. Its stand-in test,
-`test-staged-sign-macos.sh`, which also runs `verify-macos`'s hash step, and the
+M2's disk-image work landed in two pull requests. Pull request 2 built the unsigned
+disk image in the app job, added the app job's shape rules, and held the text of
+`sign-macos` and `verify-macos`, rewritten for the app and the disk image, in a file
+outside `.github/workflows/`. It changed no job of `release.yaml`, nor
+`assemble-release.sh`, `verify-release.sh`, `.releaserc.json` or the shape check's
+rules for `release.yaml`, and nothing in it reached an Environment. Its stand-in
+test, now `test-sign-macos.sh`, which also runs `verify-macos`'s hash step, and the
 `verify-macos` refusal suite, `test-signed-dmg-refusals.sh`, are in `mise run check`.
-The stand-in test also checks that no workflow names the staged file, that the staged
-`hdiutil create` arguments equal the app job's, that its designated requirement forms,
-normalizer and clause splitter equal `test-signed-dmg.sh`'s, and that the app job
-measures every tool the staged scripts call. Pull request 3 moves the staged jobs into `release.yaml`, changes only what
-its job names, `needs` and outputs require, makes `assemble-signed` need them again,
-gives the signed release set the disk image, restores the shape check's rules for
-them and deletes the staged file. The requirements below for `sign-macos`,
-`verify-macos`, their shape rules and the signed release set are pull request 3's, and
-it marks the split wired. Pull request 2 meets the app job's requirements, the
-measured-tools step among them.
-[Signing the Mac App](./signing.md#signing-the-mac-app-staged) describes what is
-staged now.
+The stand-in test also checks that the wired jobs' `hdiutil create` arguments equal
+the app job's, that the designated requirement forms, normalizer and clause splitter
+equal `test-signed-dmg.sh`'s, and that the app job measures every tool the scripts
+call. Pull request 3 moved the jobs into `release.yaml`, changing only the comments
+that the move made false, made `assemble-signed` need them again, gave the signed
+release set the disk image, restored the shape check's rules for them and deleted
+the file that held them. The requirements below for `sign-macos`, `verify-macos`,
+their shape rules and the signed release set are pull request 3's, and the split is
+wired. Pull request 2 met the app job's requirements, the measured-tools step among
+them.
+[Signing the Mac App](./signing.md#signing-the-mac-app) describes the jobs.
 
-M2 MUST restore `sign-macos`, `verify-macos`, their shape-check rules and test
+M2 restored `sign-macos`, `verify-macos`, their shape-check rules and test
 cases from the restoration point. Pull request 2 restored the measured-tools step, in
-the app job. It leaves out the
+the app job. The restoration left out the
 command-line signing and package steps, the Installer identity's check, import
 and exported name, the `pkgbuild` argument and `build-pkg.sh` existence rules,
 and package-only tools such as `pkgbuild`, `pkgutil`, `lsbom` and `installer`.
-The restored job MUST NOT read `APPLE_INSTALLER_P12_BASE64`.
+The restored job does not read `APPLE_INSTALLER_P12_BASE64`, and the shape check
+refuses a job that does.
 
 Its app job in `release-build.yaml` MUST run on `macos-latest` with a 45-minute
 timeout, install `tauri-cli` by the Windows leg's route, build the unsigned app,
@@ -242,10 +243,10 @@ image's identifier is not the app's Keychain identity; that trust uses only
 `app.axross.marshal` on the main executable.
 
 M2's pull request 2 merged first, and W4's feed pull request added its jobs to the
-rules M2 extended, so M2's pull request 3, which wires the staged jobs into
-`release.yaml`, MUST retain W4's Environment rule, secret rule, job lists and chain
+rules M2 extended, so M2's pull request 3, which wired the jobs into
+`release.yaml`, retained W4's Environment rule, secret rule, job lists and chain
 rules, adding `sign-macos` alongside `sign-update`. Each shared rule keeps a case for
-each job. M2 also updates the signed release set and restores the
+each job. M2 also updated the signed release set and restored the
 documents named above, without restoring the command-line package.
 
 ### W4's Feed Pull Request and M4's Archive
@@ -295,7 +296,7 @@ step reads its secrets. Across every workflow, the signing-secret rule also
 recognizes both feed secret names. Other workflows retain the name-specific rule,
 so the review workflow's unrelated token still passes. The new rules enforce the
 job requirements above for `update-tool` and `sign-update`, with a test case for
-each rule. M2 MUST add the same rules for `sign-macos`, each with a case for its
+each rule. M2 added the same rules for `sign-macos`, each with a case for its
 signing job.
 
 M4's Mac update archive's app MUST be signed and notarized in `sign-macos` using
