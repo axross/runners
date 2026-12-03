@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: Release version selection
-description: Determine the version from tags and commits, how a breaking change keeps releases on 0.x, and the fixed-source recovery release.
+description: Determine the version from tags and commits, and how a breaking change keeps releases on 0.x.
 ---
 
 # Release version selection
@@ -49,13 +49,11 @@ breaking-marked:
   releases nothing.
 - `build(deps)` releases a patch, through the `build(deps)` rule in the same
   `releaseRules`. That is the subject Dependabot writes for the runner image, the
-  CLI's crates and the toolchain, so such a bump raises the release version.
-  During CLI recovery, the fixed historical program excludes main's dependency
-  updates. Release notes list the bump under Dependencies through the notes
-  generator's `presetConfig.types` in the same file. Dependabot's entry for the
-  app's crates writes the same subject, so until the release carries the app, a
-  bump of a crate only the app links releases a patch that changes nothing in the
-  released `marshal`.
+  CLI's crates and the toolchain, so such a bump reaches hosts in a release. Its
+  notes list it under Dependencies, through the notes generator's
+  `presetConfig.types` in the same file. Dependabot's entry for the app's crates
+  writes the same subject, so such a bump releases a patch too, and the release
+  carries the app built with the new crate.
 - Every other unmarked commit releases nothing. That includes `build(deps-dev)`,
   since dev-dependencies are not in the binary, though such a bump can still
   change a crate the binary shares in `Cargo.lock`; the CLI has no
@@ -63,7 +61,7 @@ breaking-marked:
   and its `chore(deps-dev)` bumps of `release/`.
 
 The repository has one version, so a `feat` or `fix` of any scope, such as
-`feat(host)`, raises the CLI's version. No check enforces titles or bodies, and a
+`feat(host)`, raises that version. No check enforces titles or bodies, and a
 mistitled squash merge, or a stray marker line in a branch commit's message,
 releases the wrong bump or none, so correct the title and read the branch's
 commit messages before merging. While the rule is in place, a stray marker raises
@@ -81,38 +79,29 @@ release a major again. The removal does not itself release `1.0.0`, which needs 
 breaking-marked commit in the unreleased range. Whether and when the project
 leaves `0.x` is the maintainer's decision, not made here.
 
-As of `1c380a7`, five breaking-marked commits follow `v0.1.0`: pull requests #93
+Five breaking-marked commits follow `v0.1.0` and fall in the commit range `v0.2.0`
+counted, not necessarily in its files: pull requests #93
 (`2b2393e`), #94 (`1adf7cb`), #117 (`954d349`), #185 (`e35fa5e`) and #213
 (`1c380a7`). Only a `BREAKING CHANGE:` line in the squash-merge body of #185 marks
-that commit. With the rule, they raise a minor, not a major.
+that commit. With the breaking-to-minor rule, they raised a minor, not a major.
 
-Before the F0 recovery dispatch, the maintainer pushes `v0.1.1`, a bare tag with no
-release, on `954d349`, as `v0.0.0` was pushed for the first release.
-semantic-release takes the highest semver `v*` tag merged into main as the last
-release, so it reads only the commits after `954d349`. They include the `feat`
-commits #118 and #139, so while the rule is in place the F0 recovery release is
-`0.2.0` from `0.1.1`, and counting from `v0.1.0` gives `0.2.0` too. Without the
-rule, #185 and #213, which follow `954d349`, would make it `1.0.0`. Nothing is
-released as `0.1.1`; the tag only marks where counting starts, and what it still
-changes is the commit range. Deleting it before the recovery release is published
-puts the commits from `v0.1.0` through `954d349` back in the count and in the
-notes. While the rule is in place, the version stays `0.2.0` after such a deletion,
-or after a move to any commit before `1c380a7`, so the read-back of the tag before
-the dispatch shows the change, and the plan's version does not. Moving it past every
-commit that releases a minor, the last being #213 at `1c380a7`, would lower the
-bump, or release nothing. Afterwards it no longer affects the version, and it stays as the record of where
-counting started.
-
-The recovery release's notes list only commits after `954d349`. None of them is in
-the historical tree that release ships, `dc8e1eb`, and #93 and #94, which are in
-that tree, do not appear. The notes describe app and later work, not the contents
-of the command-line files.
+The CLI recovery release is `0.2.0`, published from main on 2026-12-01 (PST). It has
+no base tag: creating `v0.1.1` on `954d349`, to start the count after #117, was
+refused, and the cause was not established. semantic-release takes the highest
+semver `v*` tag merged into main as the last release, so it counted from `v0.1.0`,
+and the breaking-to-minor rule kept the version at `0.2.0`. Without that rule, the
+breaking-marked commits would have made it `1.0.0`. The release's notes list every
+release-relevant commit since `v0.1.0`, #93 and #94 included. They describe app and
+later work as well as the command line, so they are not a description of the
+command-line files, which come from the historical tree `dc8e1eb`. The maintainer
+added a statement at the top of the notes that says which of the listed changes the
+binaries contain.
 
 The expected version is the last `v*` tag raised by the highest mapping among the
 commits since it. While the rule is in place that is never a major. When a plan job
-prints any other version, the maintainer cancels the run before approving
-`sign-macos`, which is before any job pushes a tag, and decides then how to
-proceed. A `1.0.0` or another major can mean that the rule is missing from the
+prints any other version, the maintainer cancels the run before the release job
+pushes a tag, as Each Release step 4 says, and decides then how to proceed; no
+approval holds the run. A `1.0.0` or another major can mean that the rule is missing from the
 configuration or that a tooling bump changed how it matches. A minor where a patch
 was expected can mean that a breaking marker, such as a stray line in a branch
 commit's message, raised it, or that a `feat` went unnoticed. Any unexpected
@@ -123,8 +112,8 @@ job still takes the version from the commits.
 No pull request check runs the rule. A bump of semantic-release,
 `@semantic-release/commit-analyzer`, `conventional-changelog-conventionalcommits`
 or `conventional-commits-parser` can change how a breaking marker is matched. The
-check that runs on every dispatch is the comparison above, before `sign-macos` is
-approved. To check such a bump before dispatching, install the bumped `release/`
+check that runs on every dispatch is the comparison above, which the maintainer makes
+from the plan job's log before the release job pushes a tag. To check such a bump before dispatching, install the bumped `release/`
 in a scratch copy with `npm ci --ignore-scripts`, and call commit-analyzer's
 `analyzeCommits` with the commit-analyzer options in `release/.releaserc.json`, one
 commit at a time. `feat(x)!: a`, a `fix: a` whose body has a `BREAKING CHANGE: b`

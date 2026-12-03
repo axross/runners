@@ -1,76 +1,17 @@
 ---
 type: Policy
 title: "Release authority and signing boundaries"
-description: "Determine who may dispatch or approve a release and which jobs may sign, attest or publish under the active recovery route."
+description: "Determine who may dispatch or approve a release and which jobs may sign, attest or publish."
 ---
 
 # Release authority and signing boundaries
 
-The maintainer controls release dispatch and Environment approval. Use the active CLI recovery record to review a release today. The suspended app record preserves the conditions for restoring app publication.
+The maintainer controls release dispatch and Environment approval. Use the record below to check a change to the release workflows, the release tooling or the release scripts.
 
 ## A Release Is Published Only From a Dispatch on Main
 
-The active release route is the temporary fixed-source CLI recovery below.
-The app source and its unsigned build remain, but the app publication route is
-suspended. The retained app baseline in the following subsection is not a second
-active release graph. [CLI Recovery](../runner-recovery/index.md) owns the
-operator procedure and the two source identities.
-
-### Temporary CLI Recovery
-
-[The recovery release workflow](../../.github/workflows/release.yaml) remains dispatch-only on main with the existing release concurrency.
-Its seven stages are plan, build, sign-macos, verify-macos, assemble-signed, attest
-and release. Only `sign-macos` declares `release` and reads the six signing secrets
-and `APPLE_TEAM_ID` under the Environment contract retained below. It holds only
-`contents: read`, checks nothing out, and runs inline operating-system tools, no
-repository script, package manager or third-party action. Secret files are 0600,
-notary-key lines are masked, and keychain/files are removed after success or failure.
-The existing G2 certificate, team, identifier, expiry and notarization checks apply.
-The maintainer alone dispatches and approves; no agent performs either operation
-or changes release settings.
-
-[The recovery build](../../.github/workflows/cli-recovery-build.yaml) is unprivileged and reusable by merge checks. It obtains
-the complete historical tree at `dc8e1ebcc0722997206487f3dcca2ae7e519cf02`, disables
-persisted checkout credentials, verifies HEAD/tree/CLI/lock/toolchain identities,
-and allows only its exact version stamp. Build outputs stay outside that tree;
-tracked and untracked input changes, including ignored files, fail revalidation.
-The production CLI and legacy installers come from that tree, not the current app
-or a test helper. Historical dependencies use their pinned policy and lockfile.
-The existing pinned `jdx/mise-action`, with cache disabled and only cargo-deny
-selected, installs the historical checker without a signing Environment. Normal
-app builds and their installer tests still run separately.
-
-`verify-macos`, outside the Environment, checks signed bare CLI/package identity,
-both accepted designated-requirement forms, payload, notarization and stapling.
-Only verified signed macOS output joins the unchanged Windows CLI/MSI in
-`assemble-signed`. Its recovery assembler writes SHA256SUMS; attest and the recovery
-semantic-release gate independently require exactly four payload files plus those
-checksums. The npm jobs retain only contents write; attest alone has OIDC and
-attestations write and checks out no code. No job has both write authorities.
-
-Default provenance identifies the workflow/tag commit from OIDC, not the historical
-secondary checkout's HEAD. Build logs record both identities and checked inputs;
-the optional download checks keep the workflow, main-ref, tag-commit and hosted
-attester pins, without claiming that default provenance proves every fetched input.
-PR dry runs never reach signing, the Environment, attestation or publication.
-Stand-ins and unsigned hosted installer checks are not native evidence.
-The shape checker, mutation suite, inline-signing stand-ins, signed-package refusals
-and CLI install-block suites guard this temporary boundary; they do not defend
-against a hostile PR changing the checks themselves.
-
-After successful public F0 release/signing and native-host evidence, a separate
-reviewed restoration removes the temporary route and reconciles then-current app
-owners. Only restoration completes recovery; neither code PR completes F0, whose
-measured signing record remains a later documents-only change. The recovery tag's
-CLI instructions remain valid. This is not a permanent dual-product selector.
-
-### Retained App Release Baseline (Suspended)
-
-The following describes the app publication baseline to reconcile on restoration,
-not the active recovery dispatch. Its app build and tests remain active.
-
-The [last app publication workflow before CLI recovery](https://github.com/axross/runners/blob/eada575bfc391d6053c63a90d86ade48bcba9a1b/.github/workflows/release.yaml) was configured to publish the app with
-semantic-release. The current
+[`release.yaml`](../../.github/workflows/release.yaml) releases the app with
+semantic-release, and
 [`release-build.yaml`](../../.github/workflows/release-build.yaml) builds the app
 executable and its MSI; [CLI](../marshal-cli/release-artifacts.md#releases) owns the steps. This is the
 record a change to either workflow, to the build call in
@@ -85,7 +26,9 @@ record a change to either workflow, to the build call in
   the chain, no job declares the `release` Environment or any other, and none waits
   for an approval, so in that period the dispatch, after the commit check in
   [Each Release](../releases/publish.md#each-release), is the only
-  decision. The Environment and its secrets are kept for that signing job, as the
+  decision. The one exception is the CLI recovery release, `v0.2.0`, whose
+  `sign-macos` ran under the `release` Environment and waited for the maintainer's
+  approval. The Environment and its secrets are kept for that signing job, as the
   held record below says.
 - **The branch guard is advisory.** Every job in `release.yaml` has
   `if: github.ref == 'refs/heads/main'`. A dispatch on another branch runs that
@@ -146,7 +89,9 @@ record a change to either workflow, to the build call in
 - **Signing is held for M2 and W4.** No job signs, declares an Environment or reads
   a signing secret from W1's installer pull request until M2's disk-image pull
   request brings back `sign-macos` and `verify-macos` or W4's feed pull request adds
-  its signing job. The Signing, Held for M2 and W4 section of
+  its signing job. The one exception is the CLI recovery release, `v0.2.0`, whose
+  `sign-macos` signed and notarized its macOS files under the `release` Environment.
+  The Signing, Held for M2 and W4 section of
   [CLI](../marshal-cli/signing.md#signing-held-for-m2-and-w4) says what returns, and its Signing Contracts stay
   in force. The Environment and its secrets are kept for those jobs, and the
   record below is held for them:
@@ -215,7 +160,8 @@ record a change to either workflow, to the build call in
     W1's installer pull request comes first; M2's disk-image and W4's feed
     pull requests may then merge in either order. From W1's installer pull request
     until the next signing job, M2's or W4's, no job declares `release` and no
-    signing approval step runs. The maintainer's dispatch remains the decision;
+    signing approval step runs, apart from the CLI recovery release, `v0.2.0`, whose
+    `sign-macos` ran under `release`. The maintainer's dispatch remains the decision;
     the Environment and its secrets stay in place. W4's pull request MUST allow
     `release` on `sign-update` as well as `sign-macos` when present. The release
     build's exact-pin `cargo install --locked` use of `tauri-cli` is an exception
@@ -258,12 +204,10 @@ record a change to either workflow, to the build call in
 - **Pins.** `actions/checkout`, `actions/setup-node`, `actions/upload-artifact`,
   `actions/download-artifact`, and `actions/attest` stay on major tags, under
   [`actions/*` Stays on Major Tags](./dependency-pins.md#actions-stays-on-major-tags). Neither release
-  workflow declares a third-party action in a job of its own, and the one tool the
+  workflow uses a third-party action, and the one tool the
   build fetches besides the recorded Rust toolchain and `tauri-cli` exceptions is WiX,
-  pinned under [Pinning Convention](./dependency-pins.md#pinning-convention). The
-  recovery build that `release.yaml`'s `build` job calls runs `jdx/mise-action` `v5.2.10`
-  (`90f833d396d0cc3674b631d2d225e306476c303a`), which
-  [Temporary CLI Recovery](#temporary-cli-recovery) describes. `jdx/mise-action` was rejected for
+  pinned under [Pinning Convention](./dependency-pins.md#pinning-convention).
+  `jdx/mise-action` was rejected for
   Node here: by default it caches, installs every mise tool, and receives the job
   token. W4's staged `update-tool` job and the `update-feed` job of
   `merge-checks.yaml` run `v5.4.0` (`3277a0f272901982804abc53abd93520db809be4`), only to
@@ -402,23 +346,16 @@ Residual risks, accepted:
   nothing before merge can exercise it. The stand-in suites and the shape check cover the flow,
   not Apple's answers. A failure stops that release before its tag.
 - **Unprotected tags change the next version.** Any account with write access can
-  push, move, or delete a `v*` tag that has no published release, `v0.0.0` and
-  `v0.1.1` included, and that changes what semantic-release works out next. A tag
+  push, move, or delete a `v*` tag that has no published release, `v0.0.0`
+  included, and that changes what semantic-release works out next. A tag
   moved past every commit that releases a minor lowers the bump or releases
-  nothing, a tag moved
-  or deleted changes the commit range the release notes list, and a tag with a
-  higher version becomes the new base. Once a later release exists, `v0.1.1` no
-  longer affects the version. The check in
+  nothing, a tag moved or deleted changes the commit range the release notes list,
+  and a tag with a higher version becomes the new base. The check in
   [Each Release](../releases/publish.md#each-release) names such a
-  tag only when the check would start at it, and never `v0.1.1`, which it skips.
-  While the breaking-to-minor rule is in place, a deleted `v0.1.1`, or one moved to
-  any commit before `1c380a7`, still gives `0.2.0`, so the plan's version does not
-  show it. The read-back of `v0.1.1` in
-  [CLI Recovery](../runner-recovery/release.md#release-the-fixed-cli) before the
-  recovery dispatch guards the commit range instead. The maintainer still cancels,
-  before approving `sign-macos`, a run whose plan prints a version
+  tag only when the check would start at it.
+  The maintainer cancels a run whose plan prints a version
   [Version Rules](../releases/versions.md#version-rules) does not expect, which
-  catches a move that lowers the bump. Immutable releases lock only the tags of published releases.
+  catches a move that lowers the bump when the run is cancelled before its release job. A move or deletion that changes only the commit range leaves that version as expected, so only the release notes show it. Immutable releases lock only the tags of published releases.
 - **A weaker install pin.** `--source-ref refs/heads/main` proves that the build
   ran from main, not from a particular tag. `--source-digest` and the reachability
   check still tie the file to one commit on main, but no longer to a version. The
