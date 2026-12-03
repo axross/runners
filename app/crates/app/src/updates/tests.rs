@@ -27,7 +27,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use super::macos::{
-    Watch, Watched, answer, bundle_of, install_failure, open_after_exit, replaceable,
+    Watch, Watched, answer, exited, install_failure, open_after_exit, own_bundle, replaceable,
 };
 use super::{Allowed, Downloaded, Feed, builds_download_allowed, feed};
 
@@ -518,28 +518,15 @@ fn a_copy_that_does_not_run_in_place_gets_no_updater() {
 }
 
 #[test]
-fn the_bundle_is_the_app_directory_three_levels_above_the_executable() {
+fn the_apps_bundle_is_the_app_directory_three_levels_above_the_executable() {
     assert_eq!(
-        bundle_of(Path::new(
+        own_bundle(Path::new(
             "/Applications/Marshal.app/Contents/MacOS/marshal-app"
         )),
         Ok(PathBuf::from("/Applications/Marshal.app"))
     );
-    let why = bundle_of(Path::new("/tmp/target/debug/marshal-app")).unwrap_err();
+    let why = own_bundle(Path::new("/tmp/target/debug/marshal-app")).unwrap_err();
     assert!(why.contains("is not inside an app bundle"), "{why}");
-}
-
-#[test]
-fn a_path_that_only_has_an_app_folder_three_levels_up_is_not_a_bundle_executable() {
-    for path in [
-        "/Applications/Marshal.app/Resources/helpers/marshal-app",
-        "/Applications/Marshal.app/Contents/Helpers/marshal-app",
-        "/Applications/Marshal.app/Other/MacOS/marshal-app",
-        "marshal-app",
-    ] {
-        let why = bundle_of(Path::new(path)).unwrap_err();
-        assert!(why.contains("is not inside an app bundle"), "{path}: {why}");
-    }
 }
 
 // ---- when the install fails
@@ -566,7 +553,7 @@ async fn an_install_that_fails_after_the_signature_verified_leaves_the_bundle_in
     assert_eq!(
         applications.entries(),
         ["Marshal.app"],
-        "a half-made bundle or a backup was left beside it"
+        "no probe or partial bundle in the folder"
     );
 }
 
@@ -621,6 +608,24 @@ fn ps_is_taken_as_asked_only_by_its_own_two_answers() {
             "{code:?} with {text:?}"
         );
     }
+}
+
+#[test]
+fn a_missing_or_other_start_is_an_exit_and_an_err_never_is() {
+    let started = "Thu Dec  3 12:00:00 2026";
+    assert!(
+        !exited(started, &Ok(Some(started.to_string()))),
+        "the same process still runs"
+    );
+    assert!(exited(started, &Ok(None)), "no process has the ID");
+    assert!(
+        exited(started, &Ok(Some("Fri Dec  4 08:00:00 2026".to_string()))),
+        "a new process under the same ID"
+    );
+    assert!(
+        !exited(started, &Err("/bin/ps could not be run".to_string())),
+        "a ps that cannot be asked is not an exit"
+    );
 }
 
 // ---- opening the new bundle

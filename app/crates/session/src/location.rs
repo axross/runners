@@ -9,23 +9,28 @@ use std::path::Path;
 /// build ignores it.
 pub const ANY_LOCATION_VARIABLE: &str = "MARSHAL_TEST_ANY_LOCATION";
 
-/// whether the executable at `executable` is the one of a bundle directly inside
-/// `/Applications` or `home`'s `Applications`: `<folder>/<name>.app/Contents/MacOS/<file>`.
+/// the bundle that the executable at `executable` runs from, `<name>.app` in
+/// `<name>.app/Contents/MacOS/<file>`, or `None` when it is not at that path.
 #[must_use]
-pub fn in_applications(executable: &Path, home: Option<&Path>) -> bool {
+pub fn bundle_of(executable: &Path) -> Option<&Path> {
     let mut up = executable.ancestors().skip(1);
-    let (Some(macos), Some(contents), Some(bundle), Some(folder)) =
-        (up.next(), up.next(), up.next(), up.next())
-    else {
-        return false;
-    };
+    let (macos, contents, bundle) = (up.next()?, up.next()?, up.next()?);
     let named = |path: &Path, name: &str| path.file_name().is_some_and(|found| found == name);
     let is_bundle = bundle
         .extension()
         .is_some_and(|extension| extension == "app");
-    let allowed = folder == Path::new("/Applications")
-        || home.is_some_and(|home| folder == home.join("Applications"));
-    named(macos, "MacOS") && named(contents, "Contents") && is_bundle && allowed
+    (named(macos, "MacOS") && named(contents, "Contents") && is_bundle).then_some(bundle)
+}
+
+/// whether the executable at `executable` is the one of a bundle directly inside
+/// `/Applications` or `home`'s `Applications`: `<folder>/<name>.app/Contents/MacOS/<file>`.
+#[must_use]
+pub fn in_applications(executable: &Path, home: Option<&Path>) -> bool {
+    let Some(folder) = bundle_of(executable).and_then(Path::parent) else {
+        return false;
+    };
+    folder == Path::new("/Applications")
+        || home.is_some_and(|home| folder == home.join("Applications"))
 }
 
 /// whether this process may start and control an agent: always off macOS, and on macOS
@@ -46,7 +51,7 @@ pub fn may_control_agent(executable: &Path) -> bool {
 mod tests {
     use std::path::Path;
 
-    use super::in_applications;
+    use super::{bundle_of, in_applications};
 
     #[test]
     fn the_profile_is_the_one_ci_asked_for() {
@@ -118,5 +123,29 @@ mod tests {
         assert!(!in_applications(user, None));
         let system = Path::new("/Applications/Marshal.app/Contents/MacOS/m");
         assert!(in_applications(system, None));
+    }
+
+    #[test]
+    fn the_bundle_is_the_app_directory_three_levels_above_the_executable() {
+        assert_eq!(
+            bundle_of(Path::new(
+                "/Applications/Marshal.app/Contents/MacOS/marshal-app"
+            )),
+            Some(Path::new("/Applications/Marshal.app"))
+        );
+    }
+
+    #[test]
+    fn a_path_that_only_has_an_app_folder_three_levels_up_is_not_a_bundle_executable() {
+        for path in [
+            "/tmp/target/debug/marshal-app",
+            "/Applications/Marshal.app/Resources/helpers/marshal-app",
+            "/Applications/Marshal.app/Contents/Helpers/marshal-app",
+            "/Applications/Marshal.app/Other/MacOS/marshal-app",
+            "/Applications/Marshal/Contents/MacOS/marshal-app",
+            "marshal-app",
+        ] {
+            assert_eq!(bundle_of(Path::new(path)), None, "{path}");
+        }
     }
 }

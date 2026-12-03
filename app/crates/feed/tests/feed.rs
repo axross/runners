@@ -399,18 +399,21 @@ fn no_default_feature_workflow_or_task_enables_the_rehearsal_build() {
 
 /// whether a workflow or task file builds with the rehearsal feature: a flag that turns
 /// every feature on, the package's feature path, or a feature flag on a command that
-/// names the rehearsal. A prose mention of the rehearsal, as in a comment, is not one.
-/// A command continued with a backslash is read as one line.
+/// names the rehearsal. A line is read as tokens split on whitespace and on `"`, `'`, `,`,
+/// `[`, `]`, `;` and `&`, so a quoted command, an inline array and a command ended by `;`
+/// are read like a bare one. A prose mention of the rehearsal, as in a comment, is not one.
+/// A command continued with a backslash is read as one line. A YAML list with `- --features`
+/// and `- rehearsal` on separate lines is not caught.
 fn turns_on_the_rehearsal(text: &str) -> bool {
     text.replace("\\\n", " ").lines().any(|line| {
-        let flag = |token: &str| {
-            token.starts_with("--features") || token.starts_with("-F") || token == "--all-features"
-        };
+        let tokens: Vec<&str> = line
+            .split(|c: char| c.is_whitespace() || "\"',[];&".contains(c))
+            .filter(|token| !token.is_empty())
+            .collect();
+        let flag = |token: &&str| token.starts_with("--features") || token.starts_with("-F");
         line.contains("marshal-app/rehearsal")
-            || line
-                .split_whitespace()
-                .any(|token| token == "--all-features")
-            || (line.contains("rehearsal") && line.split_whitespace().any(flag))
+            || tokens.contains(&"--all-features")
+            || (line.contains("rehearsal") && tokens.iter().any(flag))
     })
 }
 
@@ -424,6 +427,11 @@ fn the_rehearsal_scan_flags_each_form_of_turning_it_on_and_not_a_mention() {
         "cargo build --features marshal-app/rehearsal",
         "cargo build -p marshal-app --all-features",
         "cargo build --features \\\n  rehearsal",
+        "run = \"cargo clippy --workspace --all-features\"",
+        "run: \"cargo test --all-features\"",
+        "args: [\"--all-features\"]",
+        "args = [\"build\", \"--features\", \"rehearsal\"]",
+        "cargo test --all-features;",
     ] {
         assert!(turns_on_the_rehearsal(on), "{on}");
     }

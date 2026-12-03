@@ -11,25 +11,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
-use marshal_session::{Children, Process, Processes};
+use marshal_session::{Children, Process, Processes, bundle_of};
 use tauri_plugin_updater::Error;
 
-/// the bundle an executable runs from, `<bundle>/Contents/MacOS/<executable>`, by the
-/// plugin's own rule: the executable sits in `Contents/MacOS` of a folder named `*.app`.
-pub(super) fn bundle_of(executable: &Path) -> Result<PathBuf, String> {
-    let mut up = executable.ancestors().skip(1);
-    let (Some(macos), Some(contents), Some(bundle)) = (up.next(), up.next(), up.next()) else {
-        return Err(not_in_a_bundle(executable));
-    };
-    let named = |path: &Path, name: &str| path.file_name().is_some_and(|found| found == name);
-    let is_bundle = bundle
-        .extension()
-        .is_some_and(|extension| extension == "app");
-    if named(macos, "MacOS") && named(contents, "Contents") && is_bundle {
-        Ok(bundle.to_path_buf())
-    } else {
-        Err(not_in_a_bundle(executable))
-    }
+/// the bundle this app runs from, or why it has none. The plugin replaces the app at two
+/// parents above the executable and only requires the executable to sit in `Contents/MacOS`;
+/// `marshal_session::bundle_of` also requires a folder named `*.app` there, so the bundle it
+/// returns is always the one the plugin replaces.
+pub(super) fn own_bundle(executable: &Path) -> Result<PathBuf, String> {
+    bundle_of(executable)
+        .map(Path::to_path_buf)
+        .ok_or_else(|| not_in_a_bundle(executable))
 }
 
 fn not_in_a_bundle(executable: &Path) -> String {
@@ -168,9 +160,17 @@ impl Watch {
 }
 
 impl Process for Watch {
-    /// a process that no longer runs, or a new one under the same ID, has exited; one that
-    /// `ps` cannot be asked about is taken as still running.
     fn has_exited(&self) -> bool {
-        started(self.pid).is_ok_and(|start| start.as_deref() != Some(self.start.as_str()))
+        exited(&self.start, &started(self.pid))
+    }
+}
+
+/// whether a process recorded as started at `recorded` has exited, given what `ps` says now:
+/// no process under the ID, or one that started at another time, is an exit. An `Err`, a
+/// `ps` that could not be asked, is never an exit: the process is taken as still running.
+pub(super) fn exited(recorded: &str, now: &Result<Option<String>, String>) -> bool {
+    match now {
+        Ok(start) => start.as_deref() != Some(recorded),
+        Err(_) => false,
     }
 }

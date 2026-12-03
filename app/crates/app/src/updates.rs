@@ -151,7 +151,7 @@ impl<R: Runtime> Feed<R> {
         // downloaded nor drained for, and the updater's own install, which asks for an
         // administrator's password when the exchange is refused, is never reached
         #[cfg(target_os = "macos")]
-        let bundle = match macos::bundle_of(&self.executable).and_then(|bundle| {
+        let bundle = match macos::own_bundle(&self.executable).and_then(|bundle| {
             macos::replaceable(&bundle)?;
             Ok(bundle)
         }) {
