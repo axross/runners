@@ -198,7 +198,7 @@ fn the_default_release_trust_rotates_independently_of_the_app_key() {
         "signed-1.4.0.sig",
         &address,
         false,
-        "the build recorded",
+        "the recorded hash is",
     );
     checked(
         root,

@@ -111,14 +111,14 @@ recorded=(--recorded "${archive}=${archive_sha256}")
 mkdir "${work}/changed"
 cp -- "${release}/${msi}" "${work}/changed/${msi}"
 printf 'changed' >>"${work}/changed/${msi}"
-refused "a changed MSI" "and the build recorded" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
+refused "a changed MSI" "and the recorded hash is" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
   "${release}/SHA256SUMS" "windows-x86_64=${work}/changed/${msi}" "${entries[1]}" "${recorded[@]}"
 cp -- "$archive_path" "${work}/changed/${archive}"
 printf 'changed' >>"${work}/changed/${archive}"
-refused "a changed archive" "and the build recorded ${archive_sha256}" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
+refused "a changed archive" "and the recorded hash is ${archive_sha256}" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
   "${release}/SHA256SUMS" "${entries[0]}" "darwin-aarch64=${work}/changed/${archive}" "${recorded[@]}"
 zeros="$(printf '%064d' 0)"
-refused "a recorded hash that is not the archive's" "and the build recorded ${zeros}" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
+refused "a recorded hash that is not the archive's" "and the recorded hash is ${zeros}" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
   "${release}/SHA256SUMS" "${entries[@]}" --recorded "${archive}=${zeros}"
 refused "an archive with no recorded hash" "has no line for ${archive}" --public-key "${output}/update.pub" "${output}/latest.json" "$version" \
   "${release}/SHA256SUMS" "${entries[@]}"

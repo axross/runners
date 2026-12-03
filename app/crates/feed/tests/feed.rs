@@ -238,7 +238,7 @@ fn the_feed_check_lists_every_problem() {
     );
     assert!(
         text.iter()
-            .any(|line| line.contains("the build recorded 0000"))
+            .any(|line| line.contains("the recorded hash is 0000"))
     );
     assert!(refusals.contains(&Refusal::SignedVersion {
         signed: Some("1.3.0".into()),

@@ -202,7 +202,7 @@ fn a_changed_file_is_refused_against_the_hash_handed_over() {
     arguments.extend(["--recorded".to_string(), format!("{ARCHIVE}={other}")]);
     refused(
         &release.run(&arguments),
-        &format!("and the build recorded {other}"),
+        &format!("and the recorded hash is {other}"),
     );
 }
 
