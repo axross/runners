@@ -22,11 +22,12 @@
 //   - an option or variable name built at run time, such as `find "$option"` or
 //     `read -r "$name"` and `printf -v "$name"`;
 //   - an assignment through `${PATH:=...}`, and any environment variable other
-//     than PATH, BASH_ENV and ENV;
+//     than PATH, BASH_ENV, ENV, SYSTEM_BIN and SYSTEM_SBIN;
 //   - in assemble-signed, `eval`, a sourced file, an indirect variable name, and
 //     control flow that skips the feed check run, such as an earlier `exit` or an
 //     enclosing condition: it finds the run line once, after the hashing block,
-//     and does not check that it executes.
+//     and does not check that it executes; and a step that is an action, not a
+//     script, after the script.
 // it also does not see a write to SHA256SUMS in release-build.yaml's assemble
 // job other than by a redirection, tee, cp or mv, or a step condition in attest
 // or release that skips a step, such as `if: false`. the userns step is the one
@@ -76,6 +77,12 @@ const SIGNING_SECRETS = {
 };
 const SIGNER_CALL =
   '"$SYSTEM_BIN/unshare" --map-root-user --net "${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign --app-version "$VERSION"';
+// the whole line of the signer call, with the file it signs and its input closed.
+const SIGNER_LINE = `${SIGNER_CALL} "signing/\${file}" </dev/null`;
+// a use of the unshare tool by its system path. unshare runs whatever it is
+// given, so the sign step uses it once, for the signer, and no step uses it for
+// anything else.
+const UNSHARE_USE = /\$\{?SYSTEM_BIN\}?\/unshare\b/g;
 // what assemble-signed compares the feed checker's SHA-256 with.
 const FEED_CHECK_OUTPUT = "${{ needs.update-tool.outputs.feed_check_sha256 }}";
 const SIGNING_ACTIONS = [
@@ -938,6 +945,25 @@ function checkSigningJob() {
       );
     }
   }
+  for (const { label, script, step } of scripts) {
+    const code = codeLines(script).map((line) => line.trim());
+    const uses = code.flatMap((line) => line.match(UNSHARE_USE) ?? []);
+    if (step !== sign) {
+      if (uses.length > 0) {
+        problem(
+          `${where}: step "${label}" calls $SYSTEM_BIN/unshare; only the sign step may, to run the signer`,
+        );
+      }
+    } else if (uses.length !== 1) {
+      problem(
+        `${where}: the sign step must call $SYSTEM_BIN/unshare exactly once, to run the signer, not ${uses.length} times`,
+      );
+    } else if (code.find((line) => line.match(UNSHARE_USE)) !== SIGNER_LINE) {
+      problem(
+        `${where}: the sign step's call of $SYSTEM_BIN/unshare is not the line ${SIGNER_LINE}`,
+      );
+    }
+  }
 }
 
 /**
@@ -1010,6 +1036,14 @@ const FEED_CHECK_BLOCK = [
   'chmod 0755 "$check"',
 ];
 const FEED_CHECK_RUN = /^"\$check" dist\/latest\.json ([^|;&]+) \|\| exit 1$/;
+// the two lines that end the script, after the feed check run: the hash of the
+// feed that was checked, and the call that writes SHA256SUMS over the files.
+// nothing may come between the check and the call, so the feed that was
+// checked is the feed that is hashed and published.
+const FEED_HASH_LINE = 'line="$(sha256sum dist/latest.json)"';
+const ASSEMBLE_SIGNED_CALL =
+  'bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "${line%% *}"';
+const FEED_WRITE = "write-update-feed.sh";
 // no other script line of assemble-signed holds any of these, in a command, a
 // quoted message or a comment: `check` and FEED_CHECK_SHA256 as whole words,
 // the other two as text anywhere in the line.
@@ -1025,9 +1059,11 @@ const FEED_CHECK_WORDS = {
  * does not have the feed check run line once, after it, with
  * unsigned/SHA256SUMS among its arguments, or holds on any other line the whole
  * word check, the whole word FEED_CHECK_SHA256, or the text update-tools or
- * marshal-feed-check anywhere in the line. it compares text, so harmless text
- * that holds one of those is refused too, and it does not see whether the run
- * line executes.
+ * marshal-feed-check anywhere in the line. it also records any line before the
+ * run that names latest.json but does not write it with write-update-feed.sh,
+ * and any lines after the run other than FEED_HASH_LINE and then
+ * ASSEMBLE_SIGNED_CALL. it compares text, so harmless text that holds one of
+ * those is refused too, and it does not see whether the run line executes.
  */
 function checkFeedCheckBlock(scripts, where) {
   const lines = scripts.split("\n").map((line) => line.trim());
@@ -1068,6 +1104,25 @@ function checkFeedCheckBlock(scripts, where) {
   }
   if (runs.length > 1)
     problem(`${where} runs the feed check on dist/latest.json more than once`);
+  const lastRun = runs[runs.length - 1];
+  for (const line of lines.slice(0, lastRun)) {
+    if (line.includes("latest.json") && !line.includes(FEED_WRITE)) {
+      problem(
+        `${where} has a line before the feed check run that names latest.json without writing it with ${FEED_WRITE}: ${line}`,
+      );
+    }
+  }
+  const tail = lines.slice(lastRun + 1);
+  while (tail.length > 0 && tail[tail.length - 1] === "") tail.pop();
+  if (
+    tail.length !== 2 ||
+    tail[0] !== FEED_HASH_LINE ||
+    tail[1] !== ASSEMBLE_SIGNED_CALL
+  ) {
+    problem(
+      `${where}: the lines after the feed check run must be exactly ${FEED_HASH_LINE} and ${ASSEMBLE_SIGNED_CALL}, so that nothing changes the feed after it is checked`,
+    );
+  }
   const argumentsOfRun = lines[runs[0]].match(FEED_CHECK_RUN)[1];
   if (
     !argumentsOfRun

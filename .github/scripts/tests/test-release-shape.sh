@@ -1,21 +1,29 @@
 #!/usr/bin/env bash
 # runs check-release-shape.mjs against copies of the workflows, first unchanged
 # (it must pass) and then with one change at a time (each must fail, and name
-# the cause). every change is one the release record forbids, and each rule has
-# a case whose expected message only that rule writes, so a case cannot pass
-# because another rule fired: an Environment on any job or step but
+# the cause). every change is one the release record forbids, and each rule of
+# the check has a case that goes red when that rule alone is neutralised in a
+# copy of the check, not only each call that records a problem: the rules the
+# analysis of a script holds, such as a refused command substitution or a
+# backtick, and the case-insensitive flags of the secret and status patterns,
+# have cases too. the cases cover: an Environment on any job or step but
 # sign-update, in a `.yml` workflow, or in a workflow a pull request calls; a
-# signing secret read anywhere but sign-update's sign step, any secret read in
-# the release workflows outside sign-update, in sign-update outside its sign
-# step, or in the sign step outside its two env entries; release.yaml triggered
-# by anything but a dispatch; a job without its guard, its runner, its
-# permissions, its timeout or its place in the chain; in sign-update, a
-# checkout, another action, an action not on a major tag or with another input,
-# a package manager, a fetcher, an interpreter, a tool called by name or at a
-# path the job does not use, a `shell:`, an unmarked script or a `${{ }}` in
-# one, a reference to the repository's files or to GITHUB_PATH, GITHUB_ENV or
-# GITHUB_OUTPUT, an assignment to PATH, BASH_ENV or ENV, SYSTEM_BIN without its
-# line, with another default or assigned, a signer run another way, and a
+# signing secret read anywhere but sign-update's sign step, in any case, any
+# secret read in the release workflows outside sign-update, in sign-update
+# outside its sign step, or in the sign step outside its two env entries;
+# release.yaml triggered by anything but a dispatch; a job without its guard,
+# its runner, its permissions, its timeout or its place in the chain; in
+# sign-update, a checkout, another action, an action not on a major tag or with
+# another input, a package manager, a fetcher, an interpreter, a tool called by
+# name or at a path the job does not use, a `shell:`, an unmarked script or a
+# `${{ }}` in one, a reference to the repository's files or to GITHUB_PATH,
+# GITHUB_ENV or GITHUB_OUTPUT, an assignment to PATH, BASH_ENV or ENV, a command
+# that names one of them to assign it, SYSTEM_BIN without its line, with another
+# default or assigned, a script the analysis refuses (a command substitution or
+# a quoted one run as a command, a backtick, an unterminated quote or
+# arithmetic expansion, one that holds a command, a find option, a trap to
+# something that is no function, or a trap's body), the signer run another way,
+# $SYSTEM_BIN/unshare used in any step but the sign step or not once there, and a
 # user namespace step that is missing, repeated, not before the sign step,
 # unguarded, another command or another text; in update-tool, a checkout that
 # keeps credentials, a cache, no mise action, a `shell:` or a timeout beyond
@@ -23,7 +31,9 @@
 # block exactly once, as written, or with its run before it or not exactly
 # once, with the word check, FEED_CHECK_SHA256, update-tools or
 # marshal-feed-check on any other line (quoted or in a comment too), against a
-# SHA-256 from another update-tool output, or without unsigned/SHA256SUMS; an
+# SHA-256 from another update-tool output, or without unsigned/SHA256SUMS; a
+# line before the feed check run that names latest.json without writing it, and
+# any line after the run but the feed's hash and the signed-mode call; an
 # assemble step that does not name its mode; an attest subject list that is not
 # the three non-sum files; a step condition that could skip a check; a write to
 # SHA256SUMS in the build's assemble job; PATH, BASH_ENV, ENV, SYSTEM_BIN or
@@ -246,6 +256,8 @@ expect_fail "a signing secret read by bracket" "reads \${{ secrets['APPLE_P12_PA
   "$release" "$attest_header" "$attest_header"$'    env:\n      PASSWORD: ${{ secrets[\'APPLE_P12_PASSWORD\'] }}\n'
 expect_fail "every secret read through toJSON" "reads \${{ toJSON(secrets) }}${signing_secret_rule}" \
   "$release" "$attest_header" "$attest_header"$'    env:\n      ALL: ${{ toJSON(secrets) }}\n'
+expect_fail "a signing secret read in upper case" "reads \${{ SECRETS.UPDATE_FEED_SIGNING_KEY }}${signing_secret_rule}" \
+  "$release" $'permissions:\n  contents: read\n' $'permissions:\n  contents: read\n\nenv:\n  K: ${{ SECRETS.UPDATE_FEED_SIGNING_KEY }}\n'
 expect_fail "secrets: inherit on the build job" "release.yaml: jobs.build.secrets passes every secret on${signing_secret_rule}" \
   "$release" $'    uses: ./.github/workflows/release-build.yaml\n' $'    uses: ./.github/workflows/release-build.yaml\n    secrets: inherit\n'
 expect_fail "a signing secret in a pull request workflow" "merge-checks.yaml: jobs.sneaky.env.PASSWORD reads \${{ secrets.APPLE_P12_PASSWORD }}${signing_secret_rule}" \
@@ -271,6 +283,9 @@ expect_fail "any secret in release-build.yaml" "release-build.yaml: jobs.assembl
   "$release_build" $'  assemble:\n    name: Assemble The Release Files\n' $'  assemble:\n    name: Assemble The Release Files\n    env:\n      TOKEN: ${{ secrets.NPM_TOKEN }}\n'
 expect_fail "any secret in the workflow's env" "release.yaml: env.TOKEN reads \${{ secrets.NPM_TOKEN }}${release_secret_rule}" \
   "$release" $'permissions:\n  contents: read\n' $'permissions:\n  contents: read\n\nenv:\n  TOKEN: ${{ secrets.NPM_TOKEN }}\n'
+
+expect_fail "any secret read in upper case" "release.yaml: jobs.update-tool.env.TOKEN reads \${{ SECRETS.NPM_TOKEN }}${release_secret_rule}" \
+  "$release" "$tool_header" "$tool_header"$'    env:\n      TOKEN: ${{ SECRETS.NPM_TOKEN }}\n'
 
 echo "-- sign-update's secrets --"
 expect_fail "a secret of another name in a step of sign-update that does not sign" "release.yaml: jobs.sign-update.steps[2].env.TOKEN reads \${{ secrets.NPM_TOKEN }}${signing_job_secret_rule}" \
@@ -397,8 +412,28 @@ expect_pass_with "assemble-signed with a message that says checked" \
   "$release" "$chmod_line" "${chmod_line}"$'          echo "checked"\n'
 expect_pass_with "assemble-signed with a message that says line=1" \
   "$release" "$chmod_line" "${chmod_line}"$'          echo "line=1"\n'
-expect_pass_with "assemble-signed with the later hash of the feed repeated" \
-  "$release" 'line="$(sha256sum dist/latest.json)"' $'line="$(sha256sum dist/latest.json)"\n          line="$(sha256sum dist/latest.json)"'
+feed_hash_line='line="$(sha256sum dist/latest.json)"'
+feed_write='bash .github/scripts/write-update-feed.sh "$VERSION" dist/latest.json "windows-x86_64=dist/${windows_msi}=signature/${windows_msi}.sig"'
+assemble_signed_call='bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "${line%% *}"'
+tail_problem="the lines after the feed check run must be exactly"
+expect_fail "assemble-signed that rewrites the feed between the check and its hash" "$tail_problem" \
+  "$release" "$feed_hash_line" $'echo tampered > dist/latest.json\n          '"$feed_hash_line"
+expect_fail "assemble-signed that rewrites the feed after the signed call" "$tail_problem" \
+  "$release" "$assemble_signed_call" "${assemble_signed_call}"$'\n          echo tampered > dist/latest.json'
+expect_fail "assemble-signed that writes the feed a second time after the check" "$tail_problem" \
+  "$release" "$feed_hash_line" "${feed_write}"$'\n          '"$feed_hash_line"
+expect_fail "assemble-signed that renames the feed after the check" "$tail_problem" \
+  "$release" "$feed_hash_line" $'mv other.json dist/latest.json\n          '"$feed_hash_line"
+expect_fail "assemble-signed that hashes the feed twice" "$tail_problem" \
+  "$release" "$feed_hash_line" "${feed_hash_line}"$'\n          '"$feed_hash_line"
+expect_fail "assemble-signed without the feed's hash line" "$tail_problem" \
+  "$release" $'          '"$feed_hash_line"$'\n' ""
+expect_fail "assemble-signed with a command after the signed call" "$tail_problem" \
+  "$release" "$assemble_signed_call" "${assemble_signed_call}"$'\n          chmod 0644 dist/marshal.exe'
+expect_fail "assemble-signed that names latest.json before the check without writing it" "names latest.json without writing it with write-update-feed.sh" \
+  "$release" $'          # against the committed public key' $'          echo tampered > dist/latest.json\n          # against the committed public key'
+expect_pass_with "assemble-signed that writes the feed a second time before the check" \
+  "$release" $'          # against the committed public key' "          ${feed_write}"$'\n          # against the committed public key'
 expect_fail "assemble-signed that runs the feed check without unsigned/SHA256SUMS" "does not run the feed check with unsigned/SHA256SUMS among its arguments" \
   "$release" '"$VERSION" unsigned/SHA256SUMS "windows-x86_64=dist/${windows_msi}" || exit 1' '"$VERSION" "windows-x86_64=dist/${windows_msi}" || exit 1'
 
@@ -580,8 +615,21 @@ expect_fail "another default for SYSTEM_BIN" "gives SYSTEM_BIN a default other t
   "$release" "$check_marker"$'          set -euo pipefail\n          : "${SYSTEM_BIN:=/usr/bin}"' "$check_marker"$'          set -euo pipefail\n          : "${SYSTEM_BIN:=/tmp/bin}"'
 expect_fail "SYSTEM_BIN assigned in sign-update" "the script of step \"Check The Installer And The Signer\" assigns SYSTEM_BIN" \
   "$release" "$check_marker" "$check_marker"$'          SYSTEM_BIN=/tmp/bin\n'
-expect_fail "a script the analysis cannot read" "the script of step \"Check The Installer And The Signer\" cannot be analysed" \
+expect_fail "a script the analysis cannot read" "the script of step \"Check The Installer And The Signer\" cannot be analysed: an unterminated double quote" \
   "$release" "$check_marker" "$check_marker"$'          echo "unterminated\n'
+expect_fail "a command substitution run as a command in sign-update" "runs a command substitution as a command" "$release" "$check_marker" "$check_marker"$'          $(echo true)\n'
+expect_fail "a quoted command substitution run as a command" "runs a quoted command substitution as a command" "$release" "$check_marker" "$check_marker"$'          "$(echo true)" x\n'
+expect_fail "find -exec in sign-update" "runs find with -exec" "$release" "$check_marker" "$check_marker"$'          find . -exec true {} +\n'
+expect_fail "a trap whose quoted body runs a download" "runs curl; the job downloads nothing but its artifacts" "$release" "$check_marker" "$check_marker"$'          trap \x27curl -o x https://example.com/x\x27 EXIT\n'
+expect_fail "a command substitution inside a [[ ]] test" "runs curl; the job downloads nothing but its artifacts" "$release" "$check_marker" "$check_marker"$'          [[ $(curl -s x) == y ]]\n'
+expect_pass_with "an apostrophe in a comment of sign-update" \
+  "$release" "$check_marker" "$check_marker"$'          # it\x27s read as a comment, not as a quote\n'
+expect_fail "a trap to a command that is no function" "sets a trap to evil" "$release" "$check_marker" "$check_marker"$'          trap evil EXIT\n'
+expect_fail "a backtick substitution in sign-update" "cannot be analysed: a backtick command substitution" "$release" "$check_marker" "$check_marker"$'          echo `true`\n'
+expect_fail "a backtick substitution inside double quotes" "cannot be analysed: a backtick command substitution" "$release" "$check_marker" "$check_marker"$'          echo "`true`"\n'
+expect_fail "an unterminated arithmetic expansion" "cannot be analysed: an unterminated arithmetic expansion" "$release" "$check_marker" "$check_marker"$'          echo $(( 1 + 2\n'
+expect_fail "an arithmetic expansion that holds a command" "cannot be analysed: an arithmetic expansion that contains a command" "$release" "$check_marker" "$check_marker"$'          echo $(( $(true) + 1 ))\n'
+expect_fail "an unterminated single quote" "cannot be analysed: an unterminated single quote" "$release" "$check_marker" "$check_marker"$'          echo \x27unterminated\n'
 expect_fail "an unknown tool in sign-update" "runs frobnicate, which is neither a shell built-in, a base utility nor a tool at its system path" \
   "$release" "$check_marker" "$check_marker"$'          frobnicate x\n'
 expect_fail "a script without its marker" "does not start with a \"# sign-update: <name>\" marker line" \
@@ -606,12 +654,27 @@ expect_fail "a read into PATH in sign-update" "names PATH to read, which could a
   "$release" "$check_marker" "$check_marker"$'          read -r PATH\n'
 expect_fail "a printf into PATH in sign-update" "names PATH to printf -v, which assigns it" \
   "$release" "$check_marker" "$check_marker"$'          printf -v PATH %s /tmp/bin\n'
+# each command that names a variable to assign it, and `for` and `select`.
+for naming in 'mapfile PATH' 'readarray PATH' 'getopts a PATH' 'declare PATH' 'typeset PATH' 'local PATH' 'export PATH' 'readonly PATH' 'for PATH in x; do :; done' 'select PATH in x; do :; done'; do
+  expect_fail "${naming%% *} naming PATH in sign-update" "names PATH to ${naming%% *}, which could assign it" \
+    "$release" "$check_marker" "$check_marker"$'          '"${naming}"$'\n'
+done
 expect_fail "the signer run outside unshare" "the sign step does not run the signer as" \
   "$release" '"$SYSTEM_BIN/unshare" --map-root-user --net "${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign' '"${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign'
 expect_fail "the signer run with a network" "the sign step does not run the signer as" \
   "$release" '--map-root-user --net' '--map-root-user'
 expect_fail "the signer run in the check step" "runs the signer outside the sign step" \
   "$release" "$check_marker" "$check_marker"$'          "$SYSTEM_BIN/unshare" --map-root-user --net "${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign x\n'
+expect_fail "unshare used for another command in the check step" "step \"Check The Installer And The Signer\" calls \$SYSTEM_BIN/unshare; only the sign step may, to run the signer" \
+  "$release" "$check_marker" "$check_marker"$'          "$SYSTEM_BIN/unshare" --map-root-user /bin/sh -c true\n'
+expect_fail "a second unshare call in the sign step" "the sign step must call \$SYSTEM_BIN/unshare exactly once, to run the signer, not 2 times" \
+  "$release" "$sign_marker" "$sign_marker"$'          "$SYSTEM_BIN/unshare" --map-root-user /bin/sh -c true\n'
+expect_fail "no unshare call in the sign step" "the sign step must call \$SYSTEM_BIN/unshare exactly once, to run the signer, not 0 times" \
+  "$release" '"$SYSTEM_BIN/unshare" --map-root-user --net "${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign' '"${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign'
+expect_fail "the signer line followed by another command" "the sign step's call of \$SYSTEM_BIN/unshare is not the line" \
+  "$release" '"signing/${file}" </dev/null' '"signing/${file}" </dev/null; true'
+expect_fail "the sign step's one unshare call running a shell" "the sign step's call of \$SYSTEM_BIN/unshare is not the line" \
+  "$release" '--net "${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign --app-version "$VERSION"' '--net /bin/sh -c "${RUNNER_TEMP}/update-tools/cargo-tauri signer sign --app-version $VERSION"'
 expect_fail "a sign step without its marker" "must have exactly one \"# sign-update: sign\" step" \
   "$release" "$sign_marker" $'          # sign-update: signing\n'
 expect_fail "two sign steps" "must have exactly one \"# sign-update: sign\" step" \
