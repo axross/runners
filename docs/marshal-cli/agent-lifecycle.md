@@ -183,7 +183,9 @@ and an `update` field naming the version and whether the runners were stopped by
 A `drain_for_update` while stopped answers `{state, update}` with the state
 `quitting`, so the app has the process ID it waits on. If the requesting
 connection's close is seen before the core ends for the drain, the drain is cancelled
-and the core starts again; if the core's end is seen first, the last steps have begun. Only the
-container backend reads a runner's output today; a backend that does not, such as
-axmc's Tart backend, reports every runner as waited for, so its drain ends at the
-bound.
+and the core starts again; if the core's end is seen first, the last steps have begun. Both
+backends read a runner's output: the Docker backend from the container's, and axmc's Tart
+backend from the guest's, so a Tart runner is stopped when idle, with its VM stopped and
+deleted, and waited for when busy, as [Tart
+Backend](./tart-backend.md#the-update-drain-on-tart) describes. A backend that read
+nothing would report every runner as waited for, so its drain would end at the bound.

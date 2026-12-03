@@ -21,9 +21,19 @@ opened from Applications says why it ended: "The last agent ended because Marsha
 moved". The ending copy leaves an empty marker, `agent-ended-moved`, in
 `~/Library/Application Support/marshal`, and that next copy removes it.
 
-To upgrade, quit Marshal, which stops the runners, replace it in Applications with
-the new version, and open it. The configuration, the logs, the golden VMs and the
-Keychain items are kept. Marshal has no updates of its own until M4 adds them.
+Marshal updates itself from the signed feed once a release carries the Mac's entry:
+it waits for the jobs already running to finish, replaces its own bundle in place and
+opens the new one, as [Updates](../marshal/updates.md#updates) describes. That needs the
+bundle, and the folder it is in, to belong to the user who runs Marshal; otherwise
+nothing is downloaded, and the log says why once for each version. If an update could
+not be installed and Marshal left `Marshal (previous version).app` beside it, or in the
+home folder, quit Marshal, move that bundle back to `Marshal.app` in Applications and
+open it; [Updates](../marshal/updates.md#updates) says more, and how to fix a bundle that
+cannot be replaced.
+
+To upgrade by hand, for example when Marshal cannot replace itself, quit Marshal, which
+stops the runners, replace it in Applications with the new version, and open it. The
+configuration, the logs, the golden VMs and the Keychain items are kept either way.
 
 With the command line still running, the app shows that another Marshal holds the
 runner lock. Stop it with `marshal stop`, then remove the command line with the

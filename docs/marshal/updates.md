@@ -9,8 +9,9 @@ description: "When does the app install an update, wait for a job, or prompt aga
 ## Updates
 
 W4 ([#78](https://github.com/axross/runners/issues/78)) owns this section. An
-installed app updates itself from a signed feed: it asks its agent to drain, waits for
-the jobs already running to finish, and installs the new release.
+installed app, on Windows and on the Mac, updates itself from a signed feed: it asks its
+agent to drain, waits for the jobs already running to finish, and installs the new
+release. Windows installs the MSI; the Mac exchanges its bundle in place.
 [Security](../security/app-trust.md#updates-come-only-from-the-signed-feed) holds
 the rules the update path is reviewed against, and
 [CLI](../marshal-cli/agent-lifecycle.md#the-update-drain) holds the agent's drain.
@@ -25,10 +26,13 @@ committed key, or a development build at `0.0.0-dev`, never reads the feed.
 starts and every hour after, through Tauri's updater plugin, which only the app mode
 registers. A check gives up after 30 s; a failed one is logged and changes nothing
 else. For a release newer than its own, the app checks the download address (`https`,
-`github.com`, under `/axross/runners/releases/download/`), downloads the MSI within 10
-minutes, and the plugin verifies its signature against the committed key and that the
-signature names the feed's version. Only then does it hold the update, and it does not
-check again while it holds one.
+`github.com`, under `/axross/runners/releases/download/`), downloads the update file
+(the MSI on Windows, the app archive `marshal-<version>-macos-arm64.app.tar.gz` of the
+feed's `darwin-aarch64` entry on the Mac) within 10 minutes, and the plugin verifies its
+signature against the committed key and that the signature names the feed's version.
+Only then does it hold the update, and it does not check again while it holds one. A
+feed with no entry for the platform gives nothing to take, and the app logs that the
+feed has no release it takes.
 
 **Draining.** Holding a verified update, the app asks its agent for
 `drain_for_update` once the agent is running or stopped, no drain is under way and no
@@ -52,6 +56,81 @@ start, the app drops the update and the record, handles the agent's end as any o
 and checks again an hour later. An end for an update another client asked for is
 handled as any other end.
 
+**Installing on the Mac.** The flow is the same up to the record. The agent's process is
+watched through the child the app started, whose end its own wait reports, and
+otherwise with `/bin/ps`, matched by the process's start time, so a reused process ID is
+not taken for the agent. To install, the plugin verifies the archive again and
+exchanges `Marshal.app` in place, and the app starts a `/bin/sh`, in its own process
+group, that waits for the app's process to end and then opens the new bundle at the same
+path with `/usr/bin/open`; the app then ends. The record is in
+`~/Library/Application Support/marshal/` and applies as on Windows. A bundle is replaced
+only when the app is able to do so without an administrator's password, which is checked
+before a download and again before the exchange, as the next paragraph says.
+
+**A bundle the app cannot replace.** Before it downloads or drains for an update, the
+Mac app checks that it can make an entry in its bundle's folder and that the bundle
+belongs to its user. If not, nothing is downloaded, drained or installed, and the log
+says once for that version, at warning level, `The update to <version> is available, but
+Marshal cannot replace itself`, with the folder that cannot be changed or the bundle
+that belongs to another user. This keeps Tauri's updater from reaching its fallback for
+a refused exchange, which asks for an administrator's password through an AppleScript
+prompt. The app stays at its version, and the next hourly check looks again. A bundle
+copied in by another account, or installed with `sudo`, belongs to that account: give it
+to the user who runs Marshal, with `sudo chown -R "$(id -un)" /Applications/Marshal.app`
+run by an administrator. A standard user cannot make entries in `/Applications`, so on
+such an account move `Marshal.app` to `~/Applications` instead, which the location guard
+also accepts. Installing Marshal again from the disk image also fixes it.
+
+**After a failed install on the Mac.** The plugin's macOS install exchanges the two
+bundles in one step where the file system can, and otherwise moves the old bundle aside
+and moves it back if the new one does not move in. Either way a failed install leaves
+`Marshal.app` in place. Only when the move back fails too does the plugin keep the old
+bundle as `Marshal (previous version).app` beside it, or in the home folder. The app then
+logs `The update's installer did not start: the update could not be installed and the
+previous version could not be put back; it was kept at <path>, so move it back to
+<bundle> to run Marshal again`. To restore it, quit Marshal, move that bundle back to
+`Marshal.app` in Applications (replacing what is there), and open it, or install from the
+disk image. The agent is started again by the running app as after any failed install.
+
+**The rehearsal build.** The app crate's `rehearsal` feature, off by default, is for the
+Mac rehearsal only, in a build made by hand; no workflow or task enables it, and
+`app/crates/feed/tests/feed.rs` fails if one does. It takes three values when the build
+is made, and the build fails without them:
+
+- `MARSHAL_REHEARSAL_FEED`: the local test feed's address, in place of the committed
+  `latest.json` address;
+- `MARSHAL_REHEARSAL_PUBLIC_KEY`: the throwaway key, in the base64 form `tauri.conf.json`
+  holds, in place of the committed key;
+- `MARSHAL_REHEARSAL_DOWNLOAD_PREFIX`: the address every download must start with, ending
+  in `/`, in place of the rule for this repository's release files.
+
+The build also sets the updater plugin's `dangerousInsecureTransportProtocol`, so the
+feed can be served over plain HTTP, and keeps `requireSignedVersion`. A default build
+carries the committed feed, key and download rule and no `dangerous` option, which tests
+of the app crate and of `marshal-feed` show. For example:
+
+```bash
+MARSHAL_REHEARSAL_FEED=http://127.0.0.1:8765/latest.json \
+MARSHAL_REHEARSAL_PUBLIC_KEY="$(cat rehearsal.key.pub)" \
+MARSHAL_REHEARSAL_DOWNLOAD_PREFIX=http://127.0.0.1:8765/download/ \
+cargo build --locked --release -p marshal-app --features rehearsal
+```
+
+That builds the executable only; the rehearsal puts it in its own `Marshal.app`. A
+rehearsal build needs a version other than `0.0.0-dev`, since a development build never
+checks.
+
+**The Mac updater's tests.** The tests of the Mac entry (taken only when newer, from an
+allowed address, with a signature that verifies and names the feed's version, and
+refused for a changed archive, another key or another version), of the replaceability
+check, of the exchange into a temporary folder standing for Applications, of the relaunch
+order and of the not-restored report are unit tests of `marshal-app` built for macOS
+only, with throwaway-key fixtures described in
+`app/crates/app/tests/fixtures/mac-update/README.md`. `mise run test:app` does not run
+them; on a Mac, `cargo test --locked -p marshal-app --lib --features fake-engine` in
+`app/` does, and the `app-macos` job of `merge-checks.yaml` runs them on a macOS hosted
+runner. A test that makes a folder unwritable fails when run as root.
+
 **A lost connection during the drain.** If the agent's process still runs, the app
 reaches it again without starting another. If the agent's first snapshot still shows
 this app's drain, for the same version and process, the drain was past its last steps
@@ -63,7 +142,8 @@ the runners stay stopped if the last state it heard keeps them stopped, as the
 restart after a drop reads it. When nothing installs, the agent is started again
 stopped or running as `ending`, or that last state, said.
 
-**The record.** `update-stopped-by-you.json` in `%LOCALAPPDATA%\marshal\` names the
+**The record.** `update-stopped-by-you.json` in `%LOCALAPPDATA%\marshal\` (on the Mac,
+`~/Library/Application Support/marshal/`) names the
 update's version, when it was written, and `running`, whether the runners were
 running; a record without `running` is one written before it was added, and keeps
 them stopped. A launch of that version within 30 minutes of it starts the agent
@@ -81,7 +161,7 @@ that stamps the two differently does not replace the app's own agent again and a
 An older agent that does not list `drain_for_update` is used as it is, logged once,
 and nothing installs while it runs.
 
-**After a failed install.** Windows Installer rolls back to the installed version,
+**After a failed install on Windows.** Windows Installer rolls back to the installed version,
 but Marshal stays off until it is launched from the Start menu, which starts the
 runners and checks again. Tauri's updater leaves each downloaded MSI in a
 `Marshal-<version>-updater-*` folder under the temporary folder; Windows' storage
@@ -106,8 +186,10 @@ trip. Its tests use throwaway keys in `app/crates/feed/tests/fixtures/`.
 
 **Where the feed stands.** The release run signs the build's MSI, writes `latest.json`,
 checks it with the feed check against the committed release-verification key, and
-publishes it, attested, with `SHA256SUMS` listing it. The first release after W4's last
-pull request is the first to carry a feed. [The update
+publishes it, attested, with `SHA256SUMS` listing it. The feed's `darwin-aarch64` entry
+for the Mac's app archive comes with the release run's Mac signing; until a feed carries
+it, a Mac check finds no entry for its platform and changes nothing. The first release
+after W4's last pull request is the first to carry a feed. [The update
 feed's tools and checks](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)
 owns the jobs and the scripts.
 

@@ -92,6 +92,12 @@ gives the feed it wrote to the updater plugin's own verification.
 describes them. The `sign-update` tests extract the whole job's scripts with
 `.github/scripts/tests/extract-run-scripts.mjs --job`.
 
+The Mac updater's tests, in `app/crates/app/src/updates/tests.rs`, are built for macOS
+only, so `mise run test:app` and a Linux run do not run them; the `app-macos` job of
+`merge-checks.yaml` does, with the app workspace's other tests, and so does
+`cargo test --locked -p marshal-app --features fake-engine` in `app/` on a Mac.
+[Updates](../marshal/updates.md#updates) says what they cover.
+
 The installed copies under `.claude/skills/` are generated and are excluded from
 formatting and linting. [Agent Skills](../agent-work/skill-installation.md) owns
 refreshing them and the upstream comparison that `check:skills` does not do.

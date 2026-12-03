@@ -250,6 +250,33 @@ leftover before it deletes it (`delete_leftover_host`), so a leftover whose dele
 then fails is still reported, and the VM shim reports a VM only once it has deleted
 it, and none that was already gone.
 
+### The Update Drain on Tart
+
+`run_container` reads each job VM's guest output, the runner's stdout and stderr that
+`tart exec` carries, with the same line forwarding as the Docker backend, which
+forwards every line to the log and marks the two lines the drain acts on. The backend
+keeps a mark for each container while its run lasts, and `job_activity` reports it: busy
+once the output has carried `Running job:` after the runner's timestamp, idle once it
+has carried `Listening for Jobs` and not `Running job:`, and unknown, which the drain
+treats as busy, for a container with neither line or none running. The marks are the
+runner's own, so the Linux pools and a macOS pool read them alike; the recorded output
+the tests use is a Linux runner's. [The update drain](./agent-lifecycle.md#the-update-drain)
+owns the lines' exact rules.
+
+| When, on a Tart runner during a drain                 | Result                                                                                           |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| The runner's output carried `Listening for Jobs` only | Its container is stopped, its VM is stopped and deleted, and nothing registers in its place      |
+| The output carried `Running job:`                     | The VM stays and is waited for until the guest's run ends, then it is released as after any job  |
+| The output carried neither line                       | Waited for as if busy, until the run ends or the bound                                           |
+| 6 hours pass with a job still running                 | The container steps run, so the VM is stopped and deleted and the job fails, then the agent ends |
+| A sleep or network change during the drain            | The agent ends for the update with the signal's reason, the VM released as by any signal stop    |
+
+`tart_slot.rs` tests the first four rows on the slot with the fake `tart`, and
+`axmc_drain.rs` tests the first three and the agent's `ending` with the resident agent
+on the axmc profile; the bound's 6 hours cannot pass in real time, so the fourth row is
+tested as the stop at the drain's bound on the same backend. `axmc_signals.rs` tests the
+last row with a busy runner.
+
 ## The VM Shim
 
 The VM shim is the CLI run again as the hidden `marshal vm-shim --name <vm> -- <tart>`
