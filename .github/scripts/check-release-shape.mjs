@@ -17,10 +17,11 @@
 // dispatch. it reads the commands a signing script runs, a trap's body
 // included, but not what its commands are told to do, so these can still run
 // code it does not see:
-//   - the programs of awk and sed, and the operands of a `[[ ]]` test, of which
+//   - the program of awk, and the operands of a `[[ ]]` test, of which
 //     it reads only the command substitutions;
 //   - an option or variable name built at run time, such as `find "$option"` or
-//     `read -r "$name"` and `printf -v "$name"`;
+//     `read -r "$name"` and `printf -v "$name"`, and an option spelled with an
+//     escape inside `$'...'`, such as `find . $'\x2dexec'`;
 //   - an assignment through `${PATH:=...}`, and any environment variable other
 //     than PATH, BASH_ENV, ENV, SYSTEM_BIN and SYSTEM_SBIN;
 //   - in assemble-signed, `eval`, a sourced file, an indirect variable name, and
@@ -454,7 +455,8 @@ function skeleton(script) {
       if (char === "`") {
         throw new Error("a backtick command substitution");
       } else if (char === "\\") {
-        out += BLANK + BLANK;
+        // `\-exec` is the option -exec, so an escaped `-` stays one character.
+        out += source[i + 1] === "-" ? "-" : BLANK + BLANK;
         i += 2;
       } else if (char === "'") {
         const end = source.indexOf("'", i + 1);
@@ -521,7 +523,9 @@ function skeleton(script) {
 }
 
 // the options of find that the job may use. -exec, -execdir, -ok and -okdir
-// run a command, and a quoted option name is read as the option it spells.
+// run a command, and an option name that is quoted (`'-exec'`, `"-exec"`,
+// `$'-exec'`, `$"-exec"`) or has its `-` escaped (`\-exec`) is read as the
+// option it spells.
 const FIND_OPTIONS = new Set([
   "-mindepth",
   "-maxdepth",
@@ -644,7 +648,7 @@ function commandWords(script, pinned = false) {
     words.push(word);
     if (word === "find") {
       for (const token of tokens.slice(index + 1)) {
-        const option = token.replace(/["']/g, "");
+        const option = token.replace(/\$(?=["'])/g, "").replace(/["']/g, "");
         if (option.startsWith("-") && !FIND_OPTIONS.has(option)) {
           refused.push(
             `runs find with ${option}; only ${[...FIND_OPTIONS].join(", ")} are allowed`,
@@ -1105,7 +1109,14 @@ function checkFeedCheckBlock(scripts, where) {
   if (runs.length > 1)
     problem(`${where} runs the feed check on dist/latest.json more than once`);
   const lastRun = runs[runs.length - 1];
-  for (const line of lines.slice(0, lastRun)) {
+  // read as the shell does: a continuation joins its lines, and a comment runs nothing.
+  const before = lines
+    .slice(0, lastRun)
+    .join("\n")
+    .replace(/\\\n/g, " ")
+    .split("\n")
+    .filter((line) => !line.startsWith("#"));
+  for (const line of before) {
     if (line.includes("latest.json") && !line.includes(FEED_WRITE)) {
       problem(
         `${where} has a line before the feed check run that names latest.json without writing it with ${FEED_WRITE}: ${line}`,
