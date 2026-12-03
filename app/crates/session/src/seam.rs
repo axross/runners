@@ -261,7 +261,7 @@ pub type Later<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 /// the update feed: what a check found, after its download verified.
 pub trait Updater: Send + Sync + 'static {
     /// reads the feed and, for a release the app takes, downloads its installer and
-    /// verifies it; `None` when there is no newer release. A check never installs.
+    /// verifies it; `None` when there is no release the app takes. A check never installs.
     fn check(&self) -> Later<Result<Option<Box<dyn Verified>>, String>>;
 }
 
@@ -270,10 +270,12 @@ pub trait Verified: Send + 'static {
     /// the version it installs.
     fn version(&self) -> &str;
 
-    /// starts its installer, which replaces Marshal and asks, through `AUTOLAUNCHAPP`,
-    /// for the new app to start, which only an MSI that honours it does. On Windows the
-    /// app's process ends here when the installer started, so `Ok` returns only to a
-    /// test.
+    /// installs it. On Windows it starts the installer, which replaces Marshal and asks,
+    /// through `AUTOLAUNCHAPP`, for the new app to start, which only an MSI that honours
+    /// it does, and the app's process ends here when the installer started, so `Ok`
+    /// returns only to a test. On the Mac it replaces the bundle in place and starts a
+    /// shell that opens the new one once this process has exited, and `Ok` returns so the
+    /// session can end the app.
     fn install(self: Box<Self>) -> Result<(), String>;
 }
 

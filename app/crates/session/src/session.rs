@@ -93,8 +93,9 @@ pub enum Ended {
     AgentEnded(String),
     /// the user quit with no agent to quit: only the app ends.
     AppOnly,
-    /// the agent ended for the update to this version and its installer started; on
-    /// Windows the process has already ended by then, so only a test sees this.
+    /// the agent ended for the update to this version and it was installed; on Windows
+    /// the process has already ended by then, so only a test sees this, and on the Mac
+    /// the app ends once the shell that opens the new bundle has started.
     Installing(String),
 }
 

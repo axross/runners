@@ -105,7 +105,9 @@ impl<D: Dial> Session<D> {
                 self.verified = Some(verified);
                 self.maybe_drain();
             }
-            Ok(None) => self.log.info("The update feed has no newer release."),
+            Ok(None) => self
+                .log
+                .info("The update feed has no release this app takes."),
             Err(why) => self.log.warn(&format!(
                 "The update check failed: {why}. The next check is in an hour."
             )),
