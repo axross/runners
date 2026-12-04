@@ -12,11 +12,12 @@ use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::agent::wire::UpdateEnding;
 use marshal_cli::github_status::GithubStatus;
 use marshal_session::{
-    AgentInfo, Connected, Dial, DialError, Ended, Failure, Handle, Later, Launcher, Link, Log,
-    Method, Present, Process, Processes, Pushed, Record, Seams, Session, Shown, TimeSource,
-    Updater, Verified,
+    AgentInfo, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Ended, Failure, Handle,
+    Later, Launcher, Link, Log, LoginItem, LoginItemError, LoginItemRecord, LoginItemService,
+    LoginStatus, Method, Present, Process, Processes, Pushed, Record, Seams, Session, Shown,
+    TimeSource, Updater, Verified,
 };
-use marshal_view::{Clock, View};
+use marshal_view::{Clock, MACOS, View, WINDOWS};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -61,9 +62,13 @@ pub enum Called {
     Quit,
     TokenSet { repository: String, token: String },
     TokenRemove { repository: String },
+    OrganizationTokenSet { organization: String, token: String },
+    OrganizationTokenRemove { organization: String },
+    LifecycleSet { key: String, on: bool },
     Drain { version: String },
     SubscribeGithub,
     RenewGithub,
+    Config(String),
 }
 
 #[derive(Default)]
@@ -79,6 +84,8 @@ struct AgentState {
     held: Vec<(&'static str, Arc<tokio::sync::Notify>)>,
     /// the process ID a drain answers with.
     pid: Option<u32>,
+    /// the answers to configuration requests, in order; then a refusal.
+    config: VecDeque<Result<ConfigAnswer, Failure>>,
 }
 
 /// the test's end of a fake agent.
@@ -101,10 +108,34 @@ fn name(method: &Method) -> &'static str {
         Method::Quit => "quit",
         Method::TokenSet { .. } => "token_set",
         Method::TokenRemove { .. } => "token_remove",
+        Method::OrganizationTokenSet { .. } => "organization_token_set",
+        Method::OrganizationTokenRemove { .. } => "organization_token_remove",
+        Method::LifecycleSet { .. } => "lifecycle_set",
     }
 }
 
 impl Link for FakeLink {
+    async fn config(&self, request: ConfigRequest) -> Result<ConfigAnswer, Failure> {
+        let (answer, held) = {
+            let mut state = locked(&self.state);
+            state.calls.push(Called::Config(format!("{request:?}")));
+            let answer = state
+                .config
+                .pop_front()
+                .unwrap_or_else(|| Err(Failure::Other("no answer queued".into())));
+            let held = state
+                .held
+                .iter()
+                .find(|(named, _)| *named == "config")
+                .map(|(_, gate)| Arc::clone(gate));
+            (answer, held)
+        };
+        if let Some(gate) = held {
+            gate.notified().await;
+        }
+        answer
+    }
+
     async fn subscribe(&self) -> Result<(), Failure> {
         locked(&self.state).subscribe.clone().unwrap_or(Ok(()))
     }
@@ -134,6 +165,17 @@ impl Link for FakeLink {
                 token: token.expose().to_string(),
             },
             Method::TokenRemove { repository } => Called::TokenRemove { repository },
+            Method::OrganizationTokenSet {
+                organization,
+                token,
+            } => Called::OrganizationTokenSet {
+                organization,
+                token: token.expose().to_string(),
+            },
+            Method::OrganizationTokenRemove { organization } => {
+                Called::OrganizationTokenRemove { organization }
+            }
+            Method::LifecycleSet { key, on } => Called::LifecycleSet { key, on },
         };
         let (answer, held) = {
             let mut state = locked(&self.state);
@@ -187,6 +229,7 @@ impl Agent {
         Self::reporting(AgentInfo {
             version: "1.3.0".to_string(),
             drains: true,
+            edits: true,
         })
     }
 
@@ -209,6 +252,11 @@ impl Agent {
 
     pub fn push(&self, snapshot: Snapshot) {
         let _ = self.pushes.send(Pushed::Snapshot(Box::new(snapshot)));
+    }
+
+    /// queues the answer to the next configuration request.
+    pub fn answer_config(&self, answer: Result<ConfigAnswer, Failure>) {
+        locked(&self.state).config.push_back(answer);
     }
 
     pub fn push_github(&self, status: GithubStatus) {
@@ -669,6 +717,121 @@ impl Record for Updates {
     }
 }
 
+/// what the session asked of the fake login item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoginCall {
+    Register,
+    Unregister,
+}
+
+struct LoginState {
+    status: LoginStatus,
+    recorded: bool,
+    /// what a register or unregister fails with, until it is cleared.
+    failure: Option<LoginItemError>,
+    calls: Vec<LoginCall>,
+    statuses_read: usize,
+}
+
+/// macOS's login item and the app's record of it, as one fake: a call that succeeds
+/// changes the status as macOS would.
+#[derive(Clone)]
+pub struct FakeLoginItem(Arc<Mutex<LoginState>>);
+
+impl FakeLoginItem {
+    pub fn new(status: LoginStatus, recorded: bool) -> Self {
+        Self(Arc::new(Mutex::new(LoginState {
+            status,
+            recorded,
+            failure: None,
+            calls: Vec::new(),
+            statuses_read: 0,
+        })))
+    }
+
+    /// the login item of an app running from `executable`, in the home folder `/Users/me`.
+    pub fn at(&self, executable: &str) -> LoginItem {
+        LoginItem::new(
+            Arc::new(self.clone()),
+            Arc::new(self.clone()),
+            std::path::Path::new(executable),
+            Some(std::path::Path::new("/Users/me")),
+        )
+    }
+
+    /// makes a register or unregister fail with `SMAppService`'s `code` and `message`.
+    pub fn fail_with(&self, failure: Option<(u32, &str)>) {
+        locked(&self.0).failure = failure.map(|(code, message)| LoginItemError {
+            code,
+            message: message.to_string(),
+        });
+    }
+
+    pub fn set_status(&self, status: LoginStatus) {
+        locked(&self.0).status = status;
+    }
+
+    pub fn calls(&self) -> Vec<LoginCall> {
+        locked(&self.0).calls.clone()
+    }
+
+    pub fn status_now(&self) -> LoginStatus {
+        locked(&self.0).status
+    }
+
+    pub fn recorded(&self) -> bool {
+        locked(&self.0).recorded
+    }
+
+    pub fn statuses_read(&self) -> usize {
+        locked(&self.0).statuses_read
+    }
+
+    fn call(&self, call: LoginCall, then: LoginStatus) -> Result<(), LoginItemError> {
+        let mut state = locked(&self.0);
+        state.calls.push(call);
+        match state.failure.clone() {
+            Some(failure) => Err(failure),
+            None => {
+                state.status = then;
+                Ok(())
+            }
+        }
+    }
+}
+
+impl LoginItemService for FakeLoginItem {
+    fn status(&self) -> LoginStatus {
+        let mut state = locked(&self.0);
+        state.statuses_read += 1;
+        state.status
+    }
+
+    fn register(&self) -> Result<(), LoginItemError> {
+        self.call(LoginCall::Register, LoginStatus::Enabled)
+    }
+
+    fn unregister(&self) -> Result<(), LoginItemError> {
+        self.call(LoginCall::Unregister, LoginStatus::NotRegistered)
+    }
+}
+
+impl LoginItemRecord for FakeLoginItem {
+    fn exists(&self) -> bool {
+        locked(&self.0).recorded
+    }
+
+    fn write(&self) -> Result<(), String> {
+        locked(&self.0).recorded = true;
+        Ok(())
+    }
+
+    fn remove(&self) -> Result<(), String> {
+        locked(&self.0).recorded = false;
+        Ok(())
+    }
+}
+
 // ---- a running session
 
 pub struct Running {
@@ -704,12 +867,24 @@ pub fn start_linking(
 ) -> Running {
     start_session(
         world,
-        updates,
-        version,
-        agent_version,
-        launch,
-        false,
-        |session| session,
+        Start {
+            updates,
+            version,
+            agent_version,
+            launch,
+            ..Start::default()
+        },
+    )
+}
+
+/// starts a session, as [`start`] does, that keeps `login_item` in step.
+pub fn start_with_login_item(world: World, login_item: LoginItem) -> Running {
+    start_session(
+        world,
+        Start {
+            login_item: Some(login_item),
+            ..Start::default()
+        },
     )
 }
 
@@ -718,41 +893,67 @@ pub fn start_linking(
 pub fn start_fresh(world: World) -> Running {
     start_session(
         world,
-        Updates::default(),
-        "0.0.0-dev",
-        "0.0.0-dev",
-        Launch::Stopped,
-        true,
-        |session| session,
+        Start {
+            launch: Launch::Stopped,
+            fresh: true,
+            ..Start::default()
+        },
     )
 }
 
 /// starts a session for a copy of Marshal outside Applications.
 pub fn start_outside_applications(world: World) -> Running {
-    let version = "0.0.0-dev";
     start_session(
         world,
-        Updates::default(),
-        version,
-        version,
-        Launch::Running,
-        false,
-        Session::outside_applications,
+        Start {
+            shape: Session::outside_applications,
+            ..Start::default()
+        },
     )
 }
 
-fn start_session(
-    world: World,
+/// what a started session differs in; the default is the development build [`start`]
+/// starts.
+struct Start<'a> {
     updates: Updates,
-    version: &str,
-    agent_version: &str,
+    version: &'a str,
+    agent_version: &'a str,
     launch: Launch,
     fresh: bool,
     shape: fn(Session<World>) -> Session<World>,
-) -> Running {
+    /// the login item the session keeps in step; only the Mac app has one.
+    login_item: Option<LoginItem>,
+}
+
+impl Default for Start<'_> {
+    fn default() -> Self {
+        Self {
+            updates: Updates::default(),
+            version: "0.0.0-dev",
+            agent_version: "0.0.0-dev",
+            launch: Launch::Running,
+            fresh: false,
+            shape: |session| session,
+            login_item: None,
+        }
+    }
+}
+
+fn start_session(world: World, start: Start) -> Running {
+    let Start {
+        updates,
+        version,
+        agent_version,
+        launch,
+        fresh,
+        shape,
+        login_item,
+    } = start;
     let screen = Arc::new(Screen::default());
     let log = Arc::new(MemoryLog::default());
     let started_at = Instant::now();
+    // only the Mac app keeps a login item, so a session that does is drawn in the Mac's words
+    let words = if login_item.is_some() { MACOS } else { WINDOWS };
     let (session, handle) = Session::new(Seams {
         dial: world.clone(),
         launcher: Arc::new(world.clone()),
@@ -766,6 +967,8 @@ fn start_session(
         record: Arc::new(updates.clone()),
         launch,
         fresh,
+        words,
+        login_item,
     });
     Running {
         world,

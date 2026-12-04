@@ -23,14 +23,16 @@ use std::future::pending;
 use std::sync::Arc;
 use std::time::Duration;
 
+use marshal_cli::agent::config::Problem;
 use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::agent::wire::ENDING_UPDATE;
 use marshal_cli::agent::{EXECUTABLE_CHANGED, Launch, QUIT, StopReason};
 use marshal_cli::github_status::GithubStatus;
 use marshal_cli::token_store::{TokenKey, TokenRefusal, accepted_token};
 use marshal_view::{
-    Cause, Connection, GithubFeed, Input, NotSaved, Pending, PendingKind, TokenResult, TokenUi,
-    Tracker, Update, View, job_page, pools_started_by,
+    Cause, Connection, GithubFeed, HostWords, Input, NextStep, NotSaved, Pending, PendingKind,
+    SettingResult, SettingsUi, TokenResult, TokenUi, Tracker, Update, View, job_page,
+    pools_started_by, setting_label,
 };
 use serde::Deserialize;
 use tokio::sync::{mpsc, oneshot};
@@ -38,9 +40,10 @@ use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep_until};
 
 use crate::connect::{Attempt, Found, RETRY_EVERY, attempt};
+use crate::login_item::LoginItem;
 use crate::seam::{
-    AgentInfo, Connected, Dial, DialError, Failure, Launcher, Link, Log, Method, Present,
-    Processes, Pushed, Record, Shown, TimeSource, Updater, Verified,
+    AgentInfo, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Failure, Launcher, Link,
+    Log, Method, Present, Processes, Pushed, Record, Shown, TimeSource, Updater, Verified,
 };
 use update::Drain;
 
@@ -54,6 +57,9 @@ const CALL_WITHIN: Duration = Duration::from_secs(40);
 
 /// the longest a token call waits for the Credential Manager.
 const TOKEN_WITHIN: Duration = Duration::from_secs(10);
+
+/// the longest `lifecycle_set` waits: one write of config.toml.
+const SETTING_WITHIN: Duration = Duration::from_secs(10);
 
 /// the longest `quit` waits: the stop sequence, then the agent ending.
 const QUIT_WITHIN: Duration = Duration::from_secs(45);
@@ -131,6 +137,30 @@ impl Act {
 
 type Reply<T> = oneshot::Sender<Result<T, String>>;
 
+/// a configuration answer keeps its failure whole, so the editor can place each
+/// problem beside its field.
+type ConfigReply = oneshot::Sender<Result<ConfigAnswer, Failure>>;
+
+/// the token namespace; a bare login is not inferred to mean an organization.
+#[derive(Clone, Copy)]
+enum TokenScope {
+    Repository,
+    Organization,
+}
+
+impl TokenScope {
+    /// accepts keys independently of the snapshot, including an invalid configuration.
+    fn parse(self, text: &str) -> Result<TokenKey, String> {
+        match self {
+            Self::Repository => {
+                TokenKey::parse(text).map_err(|_| "A repository is written owner/name.".to_string())
+            }
+            Self::Organization => TokenKey::parse_organization(text)
+                .map_err(|_| "An organization is written as its login alone.".to_string()),
+        }
+    }
+}
+
 enum Command {
     Read {
         forms: Option<Forms>,
@@ -144,13 +174,24 @@ enum Command {
         reply: Reply<()>,
     },
     SetToken {
-        repository: String,
+        scope: TokenScope,
+        key: String,
         token: String,
         reply: Reply<()>,
     },
     RemoveToken {
-        repository: String,
+        scope: TokenScope,
+        key: String,
         reply: Reply<()>,
+    },
+    SetSetting {
+        key: String,
+        on: bool,
+        reply: Reply<()>,
+    },
+    Config {
+        request: ConfigRequest,
+        reply: ConfigReply,
     },
     WindowShown(bool),
     OpenJob {
@@ -199,7 +240,8 @@ impl Handle {
     /// sent once and dropped; what came of it is in the view.
     pub async fn set_token(&self, repository: String, token: String) -> Result<(), String> {
         self.ask(|reply| Command::SetToken {
-            repository,
+            scope: TokenScope::Repository,
+            key: repository,
             token,
             reply,
         })
@@ -207,8 +249,57 @@ impl Handle {
     }
 
     pub async fn remove_token(&self, repository: String) -> Result<(), String> {
-        self.ask(|reply| Command::RemoveToken { repository, reply })
+        self.ask(|reply| Command::RemoveToken {
+            scope: TokenScope::Repository,
+            key: repository,
+            reply,
+        })
+        .await
+    }
+
+    /// saves an organisation's token through the organisation token method and key,
+    /// not a repository's, with the same limits and feedback as a repository save.
+    pub async fn set_organization_token(
+        &self,
+        organization: String,
+        token: String,
+    ) -> Result<(), String> {
+        self.ask(|reply| Command::SetToken {
+            scope: TokenScope::Organization,
+            key: organization,
+            token,
+            reply,
+        })
+        .await
+    }
+
+    /// what came of the removal is recorded in session feedback, as for a save.
+    pub async fn remove_organization_token(&self, organization: String) -> Result<(), String> {
+        self.ask(|reply| Command::RemoveToken {
+            scope: TokenScope::Organization,
+            key: organization,
+            reply,
+        })
+        .await
+    }
+
+    /// writes one `[lifecycle]` setting through the agent; what came of it is in the
+    /// view.
+    pub async fn set_setting(&self, key: String, on: bool) -> Result<(), String> {
+        self.ask(|reply| Command::SetSetting { key, on, reply })
             .await
+    }
+
+    /// asks the agent's configuration methods; under lost contact the answer is
+    /// [`Failure::Lost`], and the editor keeps its unapplied changes.
+    pub async fn config(&self, request: ConfigRequest) -> Result<ConfigAnswer, Failure> {
+        let (reply, answer) = oneshot::channel();
+        self.commands
+            .send(Command::Config { request, reply })
+            .map_err(|_| Failure::Other(GONE.to_string()))?;
+        answer
+            .await
+            .unwrap_or_else(|_| Err(Failure::Other(GONE.to_string())))
     }
 
     /// says whether the main window is shown and not minimized, which is when the
@@ -247,12 +338,20 @@ enum Internal<L> {
         outcome: Result<(), Failure>,
     },
     Token {
-        repository: String,
+        key: String,
         removal: bool,
         started: Vec<String>,
         outcome: Result<(), Failure>,
         reply: Reply<()>,
     },
+    Setting {
+        key: String,
+        on: bool,
+        outcome: Result<(), Failure>,
+        reply: Reply<()>,
+    },
+    /// the agent answered an edit or a reload as written or applied.
+    ConfigWritten,
     QuitAnswered(Result<(), Failure>),
     /// what a check of the update feed found.
     Checked(Result<Option<Box<dyn Verified>>, String>),
@@ -362,6 +461,12 @@ pub struct Seams<D> {
     /// a fresh launch: an agent the first attempt starts is sent `launch`, which starts
     /// the runners as `start_runners_on_launch` says.
     pub fresh: bool,
+    /// the words that name the operating system, which also choose the settings the
+    /// window draws: [`marshal_view::HOST`] in the app.
+    pub words: HostWords,
+    /// the login item kept in step with `start_at_login`; `None` where the agent keeps
+    /// the sign-in item itself.
+    pub login_item: Option<LoginItem>,
 }
 
 pub struct Session<D: Dial> {
@@ -395,6 +500,7 @@ pub struct Session<D: Dial> {
     pending: Option<Pending>,
     answered: Option<Instant>,
     tokens: TokenUi,
+    settings: SettingsUi,
     announce: Vec<String>,
     tracker: Tracker,
     shown: Option<View>,
@@ -431,6 +537,8 @@ pub struct Session<D: Dial> {
     ended_jobs: BTreeMap<String, u64>,
     /// whether this launch follows an agent that ended because Marshal was moved.
     after_moved: bool,
+    words: HostWords,
+    login_item: Option<LoginItem>,
 }
 
 impl<D: Dial> Session<D> {
@@ -481,6 +589,7 @@ impl<D: Dial> Session<D> {
             pending: None,
             answered: None,
             tokens: TokenUi::default(),
+            settings: SettingsUi::default(),
             announce: Vec::new(),
             tracker: Tracker::new(),
             shown: None,
@@ -504,6 +613,8 @@ impl<D: Dial> Session<D> {
             github: Github::new(),
             ended_jobs: BTreeMap::new(),
             after_moved: false,
+            words: seams.words,
+            login_item: seams.login_item,
         };
         (
             session,
@@ -586,12 +697,16 @@ impl<D: Dial> Session<D> {
                 status: self.github.status.as_ref(),
             },
         };
+        let login_item = self.login_item.as_ref().and_then(LoginItem::state);
         let input = Input::new(self.connection, self.snapshot.as_ref(), clock)
-            .words(marshal_view::HOST)
+            .words(self.words)
+            .login_item(login_item)
             .pending(self.pending)
             .tokens(&self.tokens)
+            .settings(&self.settings)
             .github(feed)
             .ended_jobs(&self.ended_jobs)
+            .editor(self.agent.edits)
             .after_moved(self.after_moved);
         let Update { view, announced } = self.tracker.update(input);
         self.recheck = announced
@@ -702,6 +817,7 @@ impl<D: Dial> Session<D> {
                 self.stage = Stage::Live;
                 self.connection = Connection::Connected;
                 self.last_heard_ms = Some(self.now_ms());
+                self.settings.results.clear();
                 self.log.info("Connected to the agent.");
                 if send_launch {
                     self.send_launch_call();
@@ -791,6 +907,17 @@ impl<D: Dial> Session<D> {
         match pushed.unwrap_or(Pushed::Closed) {
             Pushed::Snapshot(snapshot) => {
                 self.last_heard_ms = Some(self.now_ms());
+                // a result under a setting stands until the snapshot's lifecycle part changes:
+                // its settings, the sign-in item, keep-awake or a resume
+                if self.snapshot.as_ref().map(|old| &old.lifecycle) != Some(&snapshot.lifecycle) {
+                    self.settings.results.clear();
+                }
+                let after_start_all = self.pending.is_some_and(|pending| {
+                    pending.kind == PendingKind::StartAll && shows(&snapshot, pending)
+                });
+                self.change_login_item(|login_item, log| {
+                    login_item.learn(snapshot.lifecycle.as_ref(), after_start_all, log);
+                });
                 self.snapshot = Some(*snapshot);
                 self.snapshot_for_drain();
                 self.refresh();
@@ -823,6 +950,22 @@ impl<D: Dial> Session<D> {
                 }
             }
             Pushed::Closed => self.closed(),
+        }
+    }
+
+    /// lets `change` act on the login item and announces the state it leaves, unless that
+    /// is the first one learned.
+    fn change_login_item(&mut self, change: impl FnOnce(&mut LoginItem, &dyn Log)) {
+        let Some(login_item) = &mut self.login_item else {
+            return;
+        };
+        let before = login_item.state();
+        change(login_item, self.log.as_ref());
+        let after = login_item.state();
+        if let (Some(_), Some(now)) = (before, after)
+            && before != after
+        {
+            self.announce.push(now.announcement());
         }
     }
 
@@ -890,11 +1033,14 @@ impl<D: Dial> Session<D> {
             Command::Act { act, reply } => self.act(act, reply),
             Command::TryAgain { reply } => self.try_again(reply),
             Command::SetToken {
-                repository,
+                scope,
+                key,
                 token,
                 reply,
-            } => self.set_token(&repository, token, reply),
-            Command::RemoveToken { repository, reply } => self.remove_token(&repository, reply),
+            } => self.set_token(scope, &key, token, reply),
+            Command::RemoveToken { scope, key, reply } => self.remove_token(scope, &key, reply),
+            Command::SetSetting { key, on, reply } => self.set_setting(key, on, reply),
+            Command::Config { request, reply } => self.config(request, reply),
             Command::WindowShown(shown) => self.set_window_shown(shown),
             Command::OpenJob {
                 pool,
@@ -930,6 +1076,10 @@ impl<D: Dial> Session<D> {
             since_ms,
         });
         self.answered = None;
+        if act == Act::StartAll {
+            // Start all reads config.toml again, so a refusal no longer stands
+            self.settings.results.clear();
+        }
         // the transition shows at once, before the agent has answered
         self.refresh();
         let report = self.report.clone();
@@ -999,16 +1149,18 @@ impl<D: Dial> Session<D> {
 
     // ---- tokens
 
-    fn record(&mut self, repository: &str, result: TokenResult) {
-        self.announce
-            .push(result.announcement(repository, &marshal_view::HOST));
-        self.tokens.results.insert(repository.to_string(), result);
+    fn record(&mut self, key: &str, result: TokenResult) {
+        self.announce.push(result.announcement(key, &self.words));
+        self.tokens.results.insert(key.to_string(), result);
     }
 
-    fn set_token(&mut self, repository: &str, token: String, reply: Reply<()>) {
-        let Ok(key) = TokenKey::parse(repository) else {
-            let _ = reply.send(Err("A repository is written owner/name.".to_string()));
-            return;
+    fn set_token(&mut self, scope: TokenScope, key: &str, token: String, reply: Reply<()>) {
+        let key = match scope.parse(key) {
+            Ok(key) => key,
+            Err(error) => {
+                let _ = reply.send(Err(error));
+                return;
+            }
         };
         let key = key.as_str().to_string();
         // the limits apply here, before anything is sent
@@ -1038,18 +1190,21 @@ impl<D: Dial> Session<D> {
             .as_ref()
             .map(|snapshot| pools_started_by(snapshot, &key))
             .unwrap_or_default();
+        let method = match scope {
+            TokenScope::Repository => Method::TokenSet {
+                repository: key.clone(),
+                token: secret,
+            },
+            TokenScope::Organization => Method::OrganizationTokenSet {
+                organization: key.clone(),
+                token: secret,
+            },
+        };
         let report = self.report.clone();
         tokio::spawn(async move {
-            let outcome = within(
-                TOKEN_WITHIN,
-                link.call(Method::TokenSet {
-                    repository: key.clone(),
-                    token: secret,
-                }),
-            )
-            .await;
+            let outcome = within(TOKEN_WITHIN, link.call(method)).await;
             let _ = report.send(Internal::Token {
-                repository: key,
+                key,
                 removal: false,
                 started,
                 outcome,
@@ -1058,10 +1213,13 @@ impl<D: Dial> Session<D> {
         });
     }
 
-    fn remove_token(&mut self, repository: &str, reply: Reply<()>) {
-        let Ok(key) = TokenKey::parse(repository) else {
-            let _ = reply.send(Err("A repository is written owner/name.".to_string()));
-            return;
+    fn remove_token(&mut self, scope: TokenScope, key: &str, reply: Reply<()>) {
+        let key = match scope.parse(key) {
+            Ok(key) => key,
+            Err(error) => {
+                let _ = reply.send(Err(error));
+                return;
+            }
         };
         let key = key.as_str().to_string();
         let Some(link) = self.link() else {
@@ -1070,22 +1228,178 @@ impl<D: Dial> Session<D> {
             let _ = reply.send(Ok(()));
             return;
         };
+        let method = match scope {
+            TokenScope::Repository => Method::TokenRemove {
+                repository: key.clone(),
+            },
+            TokenScope::Organization => Method::OrganizationTokenRemove {
+                organization: key.clone(),
+            },
+        };
         let report = self.report.clone();
         tokio::spawn(async move {
-            let outcome = within(
-                TOKEN_WITHIN,
-                link.call(Method::TokenRemove {
-                    repository: key.clone(),
-                }),
-            )
-            .await;
+            let outcome = within(TOKEN_WITHIN, link.call(method)).await;
             let _ = report.send(Internal::Token {
-                repository: key,
+                key,
                 removal: true,
                 started: Vec::new(),
                 outcome,
                 reply,
             });
+        });
+    }
+
+    // ---- settings
+
+    fn set_setting(&mut self, key: String, on: bool, reply: Reply<()>) {
+        let Some(label) = setting_label(&key, self.words.platform) else {
+            let _ = reply.send(Err(format!(
+                "{} is not a setting.",
+                marshal_view::plain(&key)
+            )));
+            return;
+        };
+        if self.settings.writing.is_some() {
+            let _ = reply.send(Err("Another setting is being saved.".to_string()));
+            return;
+        }
+        let Some(link) = self.link() else {
+            self.record_setting(&key, label, SettingResult::LostContact);
+            self.refresh();
+            let _ = reply.send(Ok(()));
+            return;
+        };
+        self.settings.writing = Some((key.clone(), on));
+        self.refresh();
+        let report = self.report.clone();
+        tokio::spawn(async move {
+            let outcome = within(
+                SETTING_WITHIN,
+                link.call(Method::LifecycleSet {
+                    key: key.clone(),
+                    on,
+                }),
+            )
+            .await;
+            let _ = report.send(Internal::Setting {
+                key,
+                on,
+                outcome,
+                reply,
+            });
+        });
+    }
+
+    fn record_setting(&mut self, key: &str, label: &str, result: SettingResult) {
+        self.announce
+            .push(result.announcement(label, self.next_step()));
+        self.settings.results.insert(key.to_string(), result);
+    }
+
+    /// the step the window names for reading `config.toml`, for the agent's state now.
+    fn next_step(&self) -> NextStep {
+        let input = Input::new(self.connection, self.snapshot.as_ref(), self.time.clock())
+            .pending(self.pending)
+            .editor(self.agent.edits);
+        marshal_view::next_step(&input)
+    }
+
+    /// removes the notes an edit or a reload has made obsolete; a saved value keeps
+    /// holding its checkbox until the snapshot shows it.
+    fn config_written(&mut self) {
+        self.settings
+            .results
+            .retain(|_, result| matches!(result, SettingResult::Saved { .. }));
+        self.refresh();
+    }
+
+    fn setting_answered(&mut self, key: &str, on: bool, outcome: Result<(), Failure>) {
+        self.settings.writing = None;
+        let result = match outcome {
+            Ok(()) => SettingResult::Saved { on },
+            Err(Failure::Lost) => SettingResult::LostContact,
+            Err(Failure::TimedOut) => SettingResult::NotAnswered,
+            Err(Failure::Busy(words)) => SettingResult::Refused {
+                code: "busy".to_string(),
+                words,
+            },
+            Err(Failure::Config {
+                code,
+                message,
+                problems,
+            }) => SettingResult::Refused {
+                code,
+                words: with_problems(&message, &problems),
+            },
+            Err(other) => SettingResult::Refused {
+                code: String::new(),
+                words: other.words(),
+            },
+        };
+        let label = setting_label(key, self.words.platform)
+            .unwrap_or(key)
+            .to_string();
+        if !matches!(result, SettingResult::Saved { .. }) {
+            self.log.warn(&format!(
+                "{key} was not set {}: {}",
+                if on { "on" } else { "off" },
+                result.announcement(&label, self.next_step())
+            ));
+        }
+        self.record_setting(key, &label, result);
+        self.refresh();
+    }
+
+    /// passes the editor's request to the agent; what an apply does shows in the
+    /// snapshots that follow, so the answer goes straight back to the window.
+    fn config(&mut self, request: ConfigRequest, reply: ConfigReply) {
+        let Some(link) = self.link() else {
+            let _ = reply.send(Err(Failure::Lost));
+            return;
+        };
+        if !self.agent.edits {
+            let _ = reply.send(Err(Failure::NotServed("configuration editing".into())));
+            return;
+        }
+        if let ConfigRequest::RemoveReleasedToken { repository } = &request
+            && TokenKey::parse(repository).is_err()
+        {
+            let _ = reply.send(Err(Failure::Refused(
+                "A repository is written owner/name.".into(),
+            )));
+            return;
+        }
+        let released = match &request {
+            ConfigRequest::RemoveReleasedToken { repository } => Some(repository.clone()),
+            _ => None,
+        };
+        let within = if released.is_some() {
+            TOKEN_WITHIN
+        } else {
+            CALL_WITHIN
+        };
+        let log = Arc::clone(&self.log);
+        let report = self.report.clone();
+        let writes = matches!(
+            &request,
+            ConfigRequest::Edit { check: false, .. } | ConfigRequest::Reload { check: false, .. }
+        );
+        tokio::spawn(async move {
+            let answer = tokio::time::timeout(within, link.config(request))
+                .await
+                .unwrap_or_else(|_| {
+                    if let Some(repository) = released {
+                        log.warn(&format!(
+                            "The agent did not answer the removal of the released token for {repository} in {} s; it may still do it.",
+                            TOKEN_WITHIN.as_secs()
+                        ));
+                    }
+                    Err(Failure::TimedOut)
+                });
+            if writes && matches!(answer, Ok(ConfigAnswer::Change(_))) {
+                let _ = report.send(Internal::ConfigWritten);
+            }
+            let _ = reply.send(answer);
         });
     }
 
@@ -1097,6 +1411,7 @@ impl<D: Dial> Session<D> {
         }
         self.window_shown = shown;
         if shown {
+            self.change_login_item(|login_item, _| login_item.refresh());
             self.github_begin();
         } else {
             self.github.close();
@@ -1319,15 +1634,25 @@ impl<D: Dial> Session<D> {
                 self.refresh();
             }
             Internal::Token {
-                repository,
+                key,
                 removal,
                 started,
                 outcome,
                 reply,
             } => {
-                self.token_answered(&repository, removal, started, outcome);
+                self.token_answered(&key, removal, started, outcome);
                 let _ = reply.send(Ok(()));
             }
+            Internal::Setting {
+                key,
+                on,
+                outcome,
+                reply,
+            } => {
+                self.setting_answered(&key, on, outcome);
+                let _ = reply.send(Ok(()));
+            }
+            Internal::ConfigWritten => self.config_written(),
             Internal::QuitAnswered(outcome) => self.quit_answered(outcome),
             Internal::Checked(outcome) => self.checked(outcome),
             Internal::DrainAnswered(outcome) => self.drain_answered(outcome),
@@ -1361,7 +1686,7 @@ impl<D: Dial> Session<D> {
 
     fn token_answered(
         &mut self,
-        repository: &str,
+        key: &str,
         removal: bool,
         started: Vec<String>,
         outcome: Result<(), Failure>,
@@ -1373,7 +1698,7 @@ impl<D: Dial> Session<D> {
                 // the connection is open and the agent may still do it, so the snapshot,
                 // not this call, says where the token stands
                 self.log.warn(&format!(
-                    "The agent did not answer the token {} for {repository} in {} s; it may still do it.",
+                    "The agent did not answer the token {} for {key} in {} s; it may still do it.",
                     if removal { "removal" } else { "save" },
                     TOKEN_WITHIN.as_secs()
                 ));
@@ -1381,7 +1706,7 @@ impl<D: Dial> Session<D> {
             }
             (_, Err(failure)) => {
                 self.log.warn(&format!(
-                    "A token for {repository} was not {}: {}",
+                    "A token for {key} was not {}: {}",
                     if removal { "removed" } else { "saved" },
                     failure.words()
                 ));
@@ -1397,14 +1722,14 @@ impl<D: Dial> Session<D> {
             TokenResult::NotSaved(_) | TokenResult::NotRemoved(_)
         ) {
             // the form closes on success and stays open, with its error, on failure
-            if self.tokens.editing.as_deref() == Some(repository) {
+            if self.tokens.editing.as_deref() == Some(key) {
                 self.tokens.editing = None;
             }
-            if self.tokens.removing.as_deref() == Some(repository) {
+            if self.tokens.removing.as_deref() == Some(key) {
                 self.tokens.removing = None;
             }
         }
-        self.record(repository, result);
+        self.record(key, result);
         self.refresh();
     }
 
@@ -1505,4 +1830,22 @@ fn not_saved(failure: Failure) -> NotSaved {
         Failure::Lost => NotSaved::LostContact,
         other => NotSaved::Refused(other.words()),
     }
+}
+
+/// a refused setting's words with its problems after them, worded as the snapshot
+/// words them (line N: path: message) and joined as the footer joins them.
+fn with_problems(message: &str, problems: &[Problem]) -> String {
+    if problems.is_empty() {
+        return message.to_string();
+    }
+    let listed: Vec<String> = problems
+        .iter()
+        .map(|problem| match (problem.line, &problem.path) {
+            (Some(line), Some(path)) => format!("line {line}: {path}: {}", problem.message),
+            (Some(line), None) => format!("line {line}: {}", problem.message),
+            (None, Some(path)) => format!("{path}: {}", problem.message),
+            (None, None) => problem.message.clone(),
+        })
+        .collect();
+    format!("{} ({})", message.trim_end_matches('.'), listed.join("; "))
 }

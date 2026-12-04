@@ -1,7 +1,7 @@
 # pins the lint and format toolchain, so a local run and CI use the same tool
 # versions; docs/conventions/testing.md documents the tasks,
 # docs/operations/development-setup.md the contributor setup, and
-# docs/operations/agent-sessions.md the hooks that call them.
+# docs/agent-work/quality-hooks.md the hooks that call them.
 # cli/rust-toolchain.toml pins the Rust toolchain, app/ names the same channel,
 # and .agents/install-rust provisions it, so it is not a mise tool.
 
@@ -114,8 +114,17 @@ dir = "app"
 run = "cargo test --locked --package marshal-modes --package marshal-view --package marshal-session --package marshal-tray --package marshal-feed"
 
 [tasks."test:app-frontend"]
-description = "Run the main window page's own tests with Node, which check the order it draws views in and that it clears a typed token"
+description = "Run the main window page's own tests with Node, which check the order it draws views in, that it clears a typed token, and what a settings checkbox does"
 run = "node --test app/crates/app/tests/frontend/*.test.mjs"
+
+[tasks."prepare:app-render"]
+description = "Install the locked, test-only browser controller and checksum-verified Chromium under this worktree; no OS packages"
+run = "npm ci --ignore-scripts --omit=optional --prefix app/crates/app/tests/render && node app/crates/app/tests/render/install-browser.mjs"
+
+[tasks."test:app-render"]
+description = "Render recorded editor states in pinned Chromium and check layout, contrast, focus and accessibility; requires prepare:app-render"
+depends = ["rust:require"]
+run = "node app/crates/app/tests/render/editor.mjs"
 
 [tasks."deny:app"]
 description = "Check the crates the app's executable links for banned versions, unreviewed licences, and other sources, for the Windows and macOS builds; the advisory check runs in its own workflow"
@@ -350,23 +359,16 @@ description = "Check relative links in the agent-facing Markdown, the docs, and 
 run = "node .claude/skills/agent-skill-authoring/scripts/check-links.mjs .claude/agents docs images hosts README.md AGENTS.md CLAUDE.md REVIEW.md"
 
 [tasks."check:docs"]
-description = "Run the living-project-documentation validators over docs/"
-run = '''
-#!/usr/bin/env bash
-# no -e: run every validator and report all failures, not only the first.
-set -uo pipefail
-failed=0
-for check in .claude/skills/living-project-documentation/scripts/check-*.mjs; do
-  echo "::group::$(basename "$check")"
-  node "$check" || failed=1
-  echo "::endgroup::"
-done
-exit "$failed"
-'''
+description = "Validate the checkout documentation or a standalone OKF export"
+run = "python3 .github/scripts/check-docs.py"
 
 [tasks."check:amp"]
 description = "Run the Amp quality-hooks plugin's smoke test with Node's test runner"
 run = "node --test .amp/tests/quality-hooks.test.ts"
+
+[tasks."check:claude"]
+description = "Test the registered Claude SessionStart commands in disposable checkouts and the check-before-stop hook in a scratch repository, and that every example hook command quotes its $CLAUDE_PROJECT_DIR path"
+run = "node --test .claude/tests/session-start.test.mjs .claude/tests/check-hook.test.mjs"
 
 [tasks."check:skills"]
 description = "Check that skills-lock.json and .claude/skills/ list the same skills"
@@ -396,6 +398,10 @@ run = "bash .github/scripts/tests/test-set-release-version.sh"
 description = "Check the release gate that semantic-release runs before it tags and publishes"
 run = "bash .github/scripts/tests/test-verify-release.sh"
 
+[tasks."test:read-head"]
+description = "Check the Claude CI review workflow's head-reading boundary and review behaviour, and the command and copy step behind it; the tests that need a root-owned directory run as root or with passwordless sudo, skip with a note elsewhere, and fail on GitHub Actions"
+run = "bash .github/scripts/tests/test-read-head.sh"
+
 [tasks."test:installer-version"]
 description = "Check the script that maps a release version to the version its MSI carries"
 run = "bash .github/scripts/tests/test-installer-version.sh"
@@ -404,20 +410,40 @@ run = "bash .github/scripts/tests/test-installer-version.sh"
 description = "Check that the WiX fetch refuses a package whose SHA-256 differs from the pin"
 run = "bash .github/scripts/tests/test-fetch-wix.sh"
 
+[tasks."test:cpu-smoke-removal"]
+description = "Check the CPU smoke test's removal check against a stand-in docker: a bounded wait for an ordinary container, a strict check for a diagnostic one, and a separate failure for each way it can fail"
+run = "pwsh -NoProfile -File images/actions-runner/tests/test-cpu-smoke-removal.ps1"
+
 [tasks."test:assemble-release"]
-description = "Check the script that writes SHA256SUMS for the release's app executable and MSI and refuses another file set or a changed file"
+description = "Check the script that writes SHA256SUMS in its unsigned and signed modes, for the app executable and MSI and, signed, the Mac disk image and latest.json, and refuses another file set, another number of hashes or a changed file"
 run = "bash .github/scripts/tests/test-assemble-release.sh"
 
+[tasks."test:sign-update"]
+description = "Run release.yaml's sign-update scripts, extracted from it, against a stand-in signer: a signature for the build's MSI, a refusal of a changed MSI, a changed signer and an empty secret, the userns step's sudo call with the limit file at 1, at 0 and absent, and the extractor's --job refusals"
+run = "bash .github/scripts/tests/test-sign-update.sh"
+
+[tasks."test:update-tools"]
+description = "Check the update tools' scripts: the committed tauri-cli checksum against the pin, the refusal of another crate archive, a relative output directory, the feed write-update-feed.sh writes, and which changed paths make the update-feed job build"
+run = "bash .github/scripts/tests/test-update-tools.sh"
+
 [tasks."check:release-shape"]
-description = "Check that the release workflows keep the shape the release record describes: no job in an Environment or reading a signing secret, and each job's place in the chain"
+description = "Check that the release workflows keep the shape the release record describes: sign-update and sign-macos as the two jobs in the release Environment, each reading only its own secrets, what sign-update, sign-macos, verify-macos, update-tool and assemble-signed may hold and run, and each job's place in the chain"
 run = "node .github/scripts/check-release-shape.mjs"
 
 [tasks."test:release-shape"]
-description = "Run the release shape check against altered copies of the workflows, one change at a time, and expect each to fail"
+description = "Run the release shape check against altered copies of the workflows, one change at a time, and expect each to fail with its own message"
 run = "bash .github/scripts/tests/test-release-shape.sh"
 
+[tasks."test:sign-macos"]
+description = "Run release.yaml's sign-macos steps against recording stand-ins of the macOS signing tools: every refusal, the flags, hdiutil's retries, the clean-up, verify-macos's hash step, and that the jobs' disk image arguments and tools match the app job's"
+run = "bash .github/scripts/tests/test-sign-macos.sh"
+
+[tasks."test:signed-dmg"]
+description = "Run release.yaml's verify-macos disk image check against stand-ins and produce each of its refusals"
+run = "bash .github/scripts/tests/test-signed-dmg-refusals.sh"
+
 [tasks.check]
-description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin test, release script tests, release shape check and its test, assemble test, installer version and WiX fetch tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
+description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin, Claude SessionStart and check-before-stop hook tests, release script tests, the update signing and feed tests, release shape check and its test, assemble test, head-reader tests, the Mac app signing and disk image tests, installer version, WiX fetch and CPU smoke removal tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
 depends = [
   "format:check",
   "lint",
@@ -425,13 +451,20 @@ depends = [
   "check:docs",
   "check:skills",
   "check:amp",
+  "check:claude",
   "test:set-release-version",
   "test:verify-release",
   "test:assemble-release",
+  "test:sign-update",
+  "test:update-tools",
+  "test:read-head",
   "check:release-shape",
   "test:release-shape",
+  "test:sign-macos",
+  "test:signed-dmg",
   "test:installer-version",
   "test:fetch-wix",
+  "test:cpu-smoke-removal",
   "test:rust",
   "deny:rust",
   "check:app-pins",

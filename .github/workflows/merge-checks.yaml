@@ -4,7 +4,7 @@ name: Merge Checks
 # Linux, Windows, and macOS, the app's build on Windows and its mode dispatch on
 # macOS, the image build and smoke test on amd64 and arm64, the release dry run,
 # and the documented install blocks against the dry run's MSI. GitHub-hosted
-# runners only, because this repository is public; see docs/conventions/security.md.
+# runners only, because this repository is public; see docs/security/workflow-permissions.md.
 
 on:
   pull_request:
@@ -24,7 +24,7 @@ jobs:
   check:
     name: Check
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -35,7 +35,7 @@ jobs:
         with:
           version: 2026.9.17
           # SHA-256 of the extracted mise binary, not of the archive the action
-          # downloads. update with the version; see docs/operations/agent-sessions.md.
+          # downloads. update with the version; see docs/agent-work/session-setup.md.
           sha256: 63049bc35fb9065e8dc35ac8b25fdae53e9bd6f1885a843aedeba398e046a1ee
       # rustup is on the hosted runner; naming no toolchain installs the one
       # cli/rust-toolchain.toml pins. a rustup older than 1.28 cannot do that
@@ -43,8 +43,24 @@ jobs:
       - name: Install Pinned Rust Toolchain
         working-directory: cli
         run: rustup show active-toolchain || rustup toolchain install
+      - name: Prepare The Editor Renderer
+        run: mise run prepare:app-render
+      - name: Install Chromium OS Libraries On This Disposable Runner
+        run: mise exec -- node app/crates/app/tests/render/node_modules/playwright-core/cli.js install-deps chromium
       - name: Run Checks
         run: mise run check
+      - name: Render The Editor
+        run: mise run test:app-render
+      - name: Keep Editor Renders And Measurements
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: editor-renders
+          path: |
+            app/target/render/output/*.png
+            app/target/render/output/results.json
+          retention-days: 14
+          if-no-files-found: warn
 
   # no cache action: a cache would be a trust boundary for a job that builds
   # code, and the build is small.
@@ -72,7 +88,7 @@ jobs:
       - name: Lint With Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Run Tests
-        run: cargo test --locked
+        run: cargo test --locked --no-fail-fast
       # another OS user must be refused the instance lock while it is held. the
       # script runs the debug helper as `nobody` through sudo, which the Linux and
       # macOS hosted runners allow without a password; a hosted Windows runner has
@@ -98,7 +114,7 @@ jobs:
         if: runner.os == 'Linux'
         env:
           MARSHAL_EXPECT_RELEASE: "1"
-        run: cargo test --locked --release --test base_address --test instance_roots --test build_definition --test release_overrides --test agent_overrides
+        run: cargo test --locked --release --test base_address --test instance_roots --test build_definition --test release_overrides --test agent_overrides --test scaleset_client
       # the real-Docker tests need the base stage and a daemon; the Windows and macOS
       # hosted runners have no Linux daemon, and a missing daemon or image fails each
       # test, so it cannot be skipped unseen. the image is never pushed, so the job
@@ -157,7 +173,7 @@ jobs:
   # the app's whole workspace, which needs the Windows web view and so cannot run in
   # mise run check. `tauri-cli` is installed from source at the pin in
   # app/tauri-cli.version, the one place the pin is set, so it compiles on every run.
-  # no cache action, for the reason the rust job gives. docs/operations/app.md records
+  # no cache action, for the reason the rust job gives. docs/marshal/building.md records
   # how the timeout was set.
   app:
     name: Build App On Windows
@@ -207,12 +223,10 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # the app's whole workspace on macOS, and the Mac app M2 adds: its tests, the
-  # unsigned Marshal.app at bundle version 0.0.0, and an unsigned disk image of it with
-  # the layout docs/operations/app.md gives, both kept for the Mac run. `tauri-cli` is
-  # installed as in the Windows job, from source at the pin with --locked; nothing is
-  # signed, notarized or published here. no cache action, for the reason the rust job
-  # gives.
+  # the app's whole workspace on macOS, with the Mac app M2 adds: its lint and
+  # tests. release-build.yaml's app job, which the dry run below runs, builds the
+  # unsigned Marshal.app and its disk image and keeps both as the marshal-macos-app
+  # artifact for the Mac run. no cache action, for the reason the rust job gives.
   app-macos:
     name: Build App On macOS
     runs-on: macos-latest
@@ -228,69 +242,11 @@ jobs:
           persist-credentials: false
       - name: Install Pinned Rust Toolchain
         run: rustup show active-toolchain || rustup toolchain install
-      - name: Install tauri-cli At The Pin
-        run: |
-          version="$(bash ../.github/scripts/tauri-cli-version.sh)"
-          cargo install tauri-cli --version "=${version}" --locked --root "${RUNNER_TEMP}/tauri-cli"
-          echo "${RUNNER_TEMP}/tauri-cli/bin" >> "$GITHUB_PATH"
       - name: Lint With Clippy
         run: cargo clippy --locked --workspace --all-targets --features marshal-app/fake-engine -- -D warnings
       # the process tests need the fake docker client, which only this feature builds
       - name: Run Tests
         run: cargo test --locked --workspace --features marshal-app/fake-engine --no-fail-fast
-      # a debug build lets a test run Marshal from anywhere; this builds the location
-      # rule's tests in the release profile with the variable set, so the test that a
-      # release build ignores it fails if it does not.
-      - name: Test That A Release Build Ignores The Location Variable
-        env:
-          MARSHAL_EXPECT_RELEASE: "1"
-          MARSHAL_TEST_ANY_LOCATION: "1"
-        run: cargo test --locked --release --package marshal-session --lib location
-      # 0.0.0 is the bundle version a dry run gets, since 0.0.0-dev is not a valid one
-      - name: Build The Mac App
-        working-directory: app/crates/app
-        run: cargo tauri build --bundles app --config '{"version":"0.0.0"}'
-      - name: Fail If The Build Changed A Tracked File
-        run: |
-          git diff --exit-code
-          untracked="$(git ls-files --others --exclude-standard --full-name -- :/)"
-          if [[ -n "$untracked" ]]; then
-            echo "error: the build left files that are neither tracked nor ignored:" >&2
-            echo "$untracked" >&2
-            exit 1
-          fi
-      - name: Check The Bundle's Layout
-        run: |
-          app=target/release/bundle/macos/Marshal.app
-          plist="${app}/Contents/Info.plist"
-          [[ "$(ls "${app}/Contents/MacOS")" == marshal-app ]]
-          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" == app.axross.marshal ]]
-          [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" == 0.0.0 ]]
-          [[ "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")" == 26.0 ]]
-          [[ "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$plist")" == true ]]
-          test -f "${app}/Contents/Resources/icon.icns"
-          test -f "${app}/Contents/Resources/THIRD-PARTY-NOTICES.txt"
-      # an artifact keeps no file modes, so the app goes in a ditto archive, which does
-      - name: Make The Unsigned Disk Image And App Archive
-        run: |
-          /usr/bin/ditto -c -k --keepParent target/release/bundle/macos/Marshal.app \
-            "${RUNNER_TEMP}/marshal-0.0.0-macos-arm64-app.zip"
-          stage="${RUNNER_TEMP}/marshal-dmg"
-          mkdir -p "$stage"
-          /usr/bin/ditto target/release/bundle/macos/Marshal.app "${stage}/Marshal.app"
-          /bin/ln -s /Applications "${stage}/Applications"
-          /usr/bin/hdiutil create -volname Marshal -srcfolder "$stage" -format UDZO -ov \
-            "${RUNNER_TEMP}/marshal-0.0.0-macos-arm64.dmg"
-      - name: Keep The Built App And Disk Image
-        uses: actions/upload-artifact@v7
-        with:
-          name: marshal-app-macos
-          path: |
-            ${{ runner.temp }}/marshal-0.0.0-macos-arm64-app.zip
-            ${{ runner.temp }}/marshal-0.0.0-macos-arm64.dmg
-          retention-days: 14
-          if-no-files-found: error
-          overwrite: true
 
   # the same reusable workflow release.yaml calls, at a dry-run version; it
   # publishes and attests nothing.
@@ -302,7 +258,120 @@ jobs:
     with:
       version: 0.0.0-dryrun.${{ github.run_number }}
 
-  # the install, check, and uninstall blocks of docs/operations/cli.md, extracted
+  # the feed round trip: release.yaml's sign-update scripts sign the dry run's MSI and
+  # the feed check passes the feed it writes and refuses altered ones. it builds
+  # only on a push to main or a pull request that changes what it covers; on
+  # others it passes without building, so a required check never waits.
+  update-feed:
+    name: Update Feed Round Trip
+    needs: release-build
+    runs-on: ubuntu-latest
+    # twice the longest whole-job time measured, 6 min 59 s in run 46947392252,
+    # rounded up to 5 minutes.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    env:
+      RELEASE_VERSION: 0.0.0-dryrun.${{ github.run_number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide Whether The Round Trip Runs
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" != pull_request ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$BASE" "$HEAD")"
+          pattern='^(\.github/workflows/(release|release-build|merge-checks)\.yaml|\.github/scripts/|app/tauri-cli\.|app/Cargo\.lock|app/crates/feed/|app/crates/app/(Cargo\.toml|tauri\.conf\.json|src/updates\.rs|tests/update_feed\.rs))'
+          if grep -qE "$pattern" <<<"$changed"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "This pull request changes nothing the feed round trip covers."
+          fi
+      - name: Install Pinned Rust Toolchain
+        if: steps.scope.outputs.run == 'true'
+        working-directory: app
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Install The Pinned cargo-deny
+        if: steps.scope.outputs.run == 'true'
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.9.17
+          # SHA-256 of the extracted mise binary, not of the archive the action
+          # downloads. update with the version; see docs/agent-work/session-setup.md.
+          sha256: 63049bc35fb9065e8dc35ac8b25fdae53e9bd6f1885a843aedeba398e046a1ee
+          install_args: cargo-deny
+          cache: false
+      - name: Build The Update Tools
+        if: steps.scope.outputs.run == 'true'
+        run: bash .github/scripts/build-update-tools.sh "${RUNNER_TEMP}/update-tools"
+      - name: Download The Dry Run's Release Files
+        if: steps.scope.outputs.run == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.release-build.outputs.artifact }}
+          path: ${{ runner.temp }}/release
+      - name: Sign The Dry Run's MSI And Check The Feed
+        if: steps.scope.outputs.run == 'true'
+        run: bash .github/scripts/tests/feed-round-trip.sh "${RUNNER_TEMP}/update-tools" "${RUNNER_TEMP}/release" "$RELEASE_VERSION" "${RUNNER_TEMP}/round-trip"
+      - name: Keep The Round Trip's Files
+        if: steps.scope.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: update-feed-round-trip
+          path: ${{ runner.temp }}/round-trip
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
+
+  # the round trip's last step: the updater plugin's own verification, in the
+  # app's updater test, accepts the feed and the MSI and refuses a changed file,
+  # another key and another version. skipped when update-feed did not build.
+  update-feed-app:
+    name: Update Feed In The App On Windows
+    needs: update-feed
+    if: needs.update-feed.outputs.run == 'true'
+    runs-on: windows-latest
+    # twice the longest whole-job time measured, 4 min 27 s in run 46772391574,
+    # rounded up to 5 minutes.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Pinned Rust Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Download The Round Trip's Files
+        uses: actions/download-artifact@v8
+        with:
+          name: update-feed-round-trip
+          path: ${{ runner.temp }}/round-trip
+      - name: Run The App's Updater Test On The Feed
+        env:
+          MARSHAL_UPDATE_FEED_DIR: ${{ runner.temp }}/round-trip
+        run: cargo test --locked --package marshal-app --test update_feed -- --ignored
+
+  # the install, check, and uninstall blocks of docs/marshal-cli/install-on-windows.md, extracted
   # from the document: first against stand-ins, then against the dry run's real
   # MSI with only gh stubbed. it downloads the dry run's artifact and holds
   # contents: read; nothing is attested or published.
@@ -364,6 +433,8 @@ jobs:
           persist-credentials: false
       - name: Verify NDK Download Rejection
         run: bash images/actions-runner/tests/check-download.sh
+      - name: Verify GitHub CLI Install Refusals
+        run: bash images/actions-runner/tests/check-gh-install.sh
       # no registry login and no push, so the job holds no credential.
       - name: Build Runner Image
         run: docker build --tag actions-runner:ci images/actions-runner

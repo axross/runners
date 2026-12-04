@@ -8,7 +8,11 @@ Title: use a Conventional Commits header — `<type>[scope][!]: <description>`
 .claude/skills/conventional-commits/SKILL.md.
 
 Keep the pull request small and single-purpose; split unrelated changes into
-separate pull requests.
+separate pull requests. A change expected to be too large for one pull request
+is planned as several, under the pull request size guideline in
+.claude/skills/software-development/references/pull-request-size.md. Name any
+size exception the pull request relies on, or the owner's decision to deliver
+an oversized change as one pull request, who decided and why, in the Summary.
 -->
 
 ## Summary
@@ -24,8 +28,10 @@ pages rot or sit behind access walls, so summarize their key points inline.
 
 <!--
 Link the tracking issue with a closing keyword so merging closes it. Put
-closing keywords only here in the body, never in commit messages. If there
-is no related issue, say so here instead of deleting the section.
+closing keywords only here in the body, never in commit messages. A part of a
+split change, other than its last, writes "Part of #" instead, per
+docs/agent-work/change-delivery.md#a-change-delivered-in-several-pull-requests.
+If there is no related issue, say so here instead of deleting the section.
 -->
 
 Closes #
@@ -35,7 +41,7 @@ Closes #
 <!--
 copy diff-verifiable and designated out-of-tree criteria verbatim with status,
 evidence links, plan revision, and omitted-criterion accounting, per
-docs/operations/development-workflow.md. Keep this section; the reviewer uses
+docs/agent-work/acceptance-evidence.md. Keep this section; the reviewer uses
 it without opening the tracking issue.
 -->
 

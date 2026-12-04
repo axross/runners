@@ -1,7 +1,7 @@
 //! the banner that leads the list: what the agent is doing or why it is stopped, in
 //! the words of the boards, with the one action that resolves it.
 
-use marshal_cli::agent::machine::NOT_STARTED_AT_LAUNCH;
+use marshal_cli::agent::machine::{NOT_STARTED_AT_LAUNCH, RESUME_NO_GATEWAY, RESUME_WAITING};
 use marshal_cli::agent::snapshot::WarningKind;
 use serde::Serialize;
 
@@ -10,6 +10,7 @@ use crate::confirm::confirmation;
 use crate::control::{Action, Control, Look, control};
 use crate::host::HostWords;
 use crate::input::Cause;
+use crate::next_step::{NextStep, json_refused};
 use crate::state::{Context, ImageStatus, Resident, Stop};
 use crate::text::{LOG_FOLDER, counted, plain};
 use crate::tokens;
@@ -82,23 +83,6 @@ fn banner(
         action: None,
         announcement,
     }
-}
-
-/// whether the snapshot says the migration of `config.json` is in `state`.
-fn migration_is(context: &Context<'_>, state: &str) -> bool {
-    context
-        .snapshot
-        .and_then(|snapshot| snapshot.configuration.migration.as_ref())
-        .is_some_and(|migration| migration.state == state)
-}
-
-/// whether `config.json` was refused at its migration: the one failure that leaves no
-/// configuration in use, as the others run `config.json`'s.
-fn json_refused(context: &Context<'_>) -> bool {
-    migration_is(context, "failed")
-        && context
-            .snapshot
-            .is_some_and(|snapshot| snapshot.configuration.in_use.is_none())
 }
 
 /// the heading and the sentence that leads the body, as the live region reads them.
@@ -314,16 +298,18 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
         Stop::NoConfiguration => {
             let heading = "Stopped: there is no configuration";
             let lead = format!("{path} does not exist");
-            let next = if migration_is(context, "pending") {
-                crate::text::MIGRATE_ON_NEXT_START
-            } else {
-                "Create it as Marshal's operations document describes, then choose Start All."
+            let next = match NextStep::of(context) {
+                NextStep::QuitAndLaunch => crate::text::MIGRATE_ON_NEXT_START.to_string(),
+                step => format!(
+                    "Create it as Marshal's operations document describes, then {}.",
+                    step.choose()
+                ),
             };
             banner(
                 BannerKind::NoConfiguration,
                 Tone::Error,
                 heading,
-                vec![lead.clone(), next.to_string()],
+                vec![lead.clone(), next],
                 spoken(heading, &lead),
             )
         }
@@ -344,17 +330,18 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
                 lines.push(plain(message));
             }
             let lead = lines.first().cloned().unwrap_or_default();
-            lines.push(if json {
-                format!(
-                    "Fix {}, then quit Marshal and launch it again.",
-                    path.strip_suffix("config.toml").map_or_else(
-                        || "config.json".to_string(),
-                        |folder| { format!("{folder}config.json") }
-                    )
+            let file = if json {
+                path.strip_suffix("config.toml").map_or_else(
+                    || "config.json".to_string(),
+                    |folder| format!("{folder}config.json"),
                 )
             } else {
-                format!("Fix {path}, then choose Start All.")
-            });
+                path.clone()
+            };
+            lines.push(format!(
+                "Fix {file}, then {}.",
+                NextStep::of(context).choose()
+            ));
             banner(
                 BannerKind::InvalidConfiguration,
                 Tone::Error,
@@ -386,13 +373,18 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
         Stop::NoPoolStarted => {
             let heading = "Stopped: no pool could start";
             let (lead, lines) = if context.every_pool_lacks_a_token() {
-                let lead = "Every pool was skipped because its repository has no token.";
-                (
-                    lead,
-                    vec![format!(
-                        "{lead} Set a token for each repository, then choose Start All."
-                    )],
-                )
+                let (lead, next) = if context.pools.iter().any(|pool| pool.organization.is_some()) {
+                    (
+                        "Every pool was skipped because it has no token.",
+                        "Set the tokens in the Tokens tab, then choose Start All.",
+                    )
+                } else {
+                    (
+                        "Every pool was skipped because its repository has no token.",
+                        "Set a token for each repository, then choose Start All.",
+                    )
+                };
+                (lead, vec![format!("{lead} {next}")])
             } else {
                 let lead = "Each pool below says why.";
                 (
@@ -435,11 +427,11 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
                 .and_then(|snapshot| snapshot.lifecycle.as_ref())
                 .and_then(|lifecycle| lifecycle.resume.as_deref());
             let next = match resume {
-                Some("waiting") => {
+                Some(RESUME_WAITING) => {
                     "They start again on their own once the network they stopped on has \
                      settled; on another network they stay stopped until you choose Start All."
                 }
-                Some("no_gateway") => {
+                Some(RESUME_NO_GATEWAY) => {
                     "They will not start again on their own on this network. Choose Start All \
                      to run them again."
                 }
@@ -733,7 +725,7 @@ fn unknown_state(state: &str) -> Banner {
 }
 
 fn no_tokens(context: &Context<'_>) -> Option<Banner> {
-    let repositories = tokens::repositories(context);
+    let repositories = tokens::token_owners(context);
     if repositories.is_empty() || repositories.iter().any(|repository| repository.has_token) {
         return None;
     }
@@ -749,8 +741,17 @@ fn no_tokens(context: &Context<'_>) -> Option<Banner> {
     {
         return None;
     }
-    let heading = "No repository has a token yet";
-    let line = "Set a token for each repository, then choose Start All.";
+    let (heading, line) = if repositories.iter().any(|owner| owner.organization) {
+        (
+            "No token is set yet",
+            "Set the tokens in the Tokens tab, then choose Start All.",
+        )
+    } else {
+        (
+            "No repository has a token yet",
+            "Set a token for each repository, then choose Start All.",
+        )
+    };
     Some(banner(
         BannerKind::NoTokens,
         Tone::Warning,
@@ -775,6 +776,7 @@ fn truncated(context: &Context<'_>) -> Option<Banner> {
             "configuration problems",
         ),
         (omitted.repositories, "repository", "repositories"),
+        (omitted.organizations, "organisation", "organisations"),
         (omitted.leftovers, leftover.as_str(), leftovers.as_str()),
         (omitted.images, words.image_short, images.as_str()),
     ]

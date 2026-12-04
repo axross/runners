@@ -1,5 +1,5 @@
 //! what a new configuration does to the pools of the one in use, under the rules of
-//! `docs/operations/cli.md`: pools are matched by name; a pool whose only change is
+//! `docs/marshal-cli/config-protocol.md`: pools are matched by name; a pool whose only change is
 //! its runner count gains or loses its highest-numbered slots; any other change of a
 //! pool, of the image or of the budget restarts it. a pool that lists no labels
 //! carries the routing label, so a new routing label restarts those pools only.
@@ -216,6 +216,33 @@ mod tests {
                 row("b", Change::Restarted, true)
             ]
         );
+    }
+
+    #[test]
+    fn changing_on_demand_mode_or_alias_restarts_only_that_pool() {
+        let other = pool("other", 2, "");
+        let always_on = plan(&format!("{}{other}", pool("logical", 1, "")));
+        let on_demand = plan(&format!(
+            "{}{other}",
+            pool("logical", 1, "scale_set = \"axpc-linux\"")
+        ));
+        let renamed = plan(&format!(
+            "{}{other}",
+            pool("logical", 1, "scale_set = \"axpc-jobs\"")
+        ));
+        for (before, after) in [
+            (&always_on, &on_demand),
+            (&on_demand, &renamed),
+            (&on_demand, &always_on),
+        ] {
+            assert_eq!(
+                changes(before, after),
+                [
+                    row("logical", Change::Restarted, true),
+                    row("other", Change::Unchanged, false)
+                ]
+            );
+        }
     }
 
     #[test]

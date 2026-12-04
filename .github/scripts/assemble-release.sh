@@ -1,22 +1,37 @@
 #!/usr/bin/env bash
-# writes SHA256SUMS for the release's two files and is the only thing that
-# does: release-build.yaml's assemble job writes the unsigned set's, and
-# release.yaml's assemble-signed job writes the signed set's. <directory> holds
-# exactly the app executable and the MSI named for <version>, and no SHA256SUMS.
+# writes SHA256SUMS for a release set and is the only thing that does:
+# release-build.yaml's assemble job writes the unsigned set's, and release.yaml's
+# assemble-signed job writes the signed set's. the first argument is the mode.
+# <directory> holds exactly the files of the mode and no SHA256SUMS:
+#   unsigned: the app executable and the MSI named for <version>;
+#   signed:   those two, the Mac disk image and latest.json, the update feed.
 # each file's SHA-256 must equal the hash handed over for it, so a file that
-# changed since its hash was taken is refused. the two lines come out in a fixed
-# order, and the result must pass `sha256sum --check --strict`.
+# changed since its hash was taken is refused, and a mode that is given the wrong
+# number of hashes is refused. the lines come out in a fixed order, the
+# executable, the MSI, the disk image and then latest.json, and the result must
+# pass `sha256sum --check --strict`.
 # runs on Linux, where sha256sum is GNU's, as verify-release.sh does.
 set -euo pipefail
 
-if [[ $# -ne 4 ]]; then
-  echo "Usage: assemble-release.sh <version> <directory> <windows exe sha256> <windows msi sha256>" >&2
+usage() {
+  echo "Usage: assemble-release.sh unsigned <version> <directory> <windows exe sha256> <windows msi sha256>" >&2
+  echo "       assemble-release.sh signed <version> <directory> <windows exe sha256> <windows msi sha256> <macos dmg sha256> <latest.json sha256>" >&2
   exit 2
-fi
-version="$1"
-directory="$2"
-windows_sha256="$3"
-windows_msi_sha256="$4"
+}
+
+[[ $# -ge 1 ]] || usage
+mode="$1"
+case "$mode" in
+  unsigned) [[ $# -eq 5 ]] || usage ;;
+  signed) [[ $# -eq 7 ]] || usage ;;
+  *) usage ;;
+esac
+version="$2"
+directory="$3"
+windows_sha256="$4"
+windows_msi_sha256="$5"
+macos_dmg_sha256="${6:-}"
+latest_sha256="${7:-}"
 
 refuse() {
   echo "error: $*" >&2
@@ -29,20 +44,28 @@ refuse() {
 
 windows="marshal-${version}-windows-x64.exe"
 windows_msi="marshal-${version}-windows-x64.msi"
+macos_dmg="marshal-${version}-macos-arm64.dmg"
+# the files in SHA256SUMS order, and the hash each must have.
+files=("$windows" "$windows_msi")
+hashes=("$windows_sha256" "$windows_msi_sha256")
+if [[ "$mode" == signed ]]; then
+  files+=("$macos_dmg" latest.json)
+  hashes+=("$macos_dmg_sha256" "$latest_sha256")
+fi
 
-expected="$(printf '%s\n' "$windows" "$windows_msi" | LC_ALL=C sort)"
+expected="$(printf '%s\n' "${files[@]}" | LC_ALL=C sort)"
 present="$(find "$directory" -mindepth 1 -maxdepth 1 -printf '%P\n' | LC_ALL=C sort)"
 if [[ "$present" != "$expected" ]]; then
-  refuse "the files are not exactly ${windows} and ${windows_msi}:
+  refuse "the ${mode} files are not exactly ${files[*]}:
 ${present}"
 fi
-for file in "$windows" "$windows_msi"; do
+for file in "${files[@]}"; do
   if [[ -L "${directory}/${file}" || ! -f "${directory}/${file}" ]]; then
     refuse "${file} is not a regular file"
   fi
 done
 
-for hash in "$windows_sha256" "$windows_msi_sha256"; do
+for hash in "${hashes[@]}"; do
   [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || refuse "'${hash}' is not a SHA-256"
 done
 
@@ -53,12 +76,13 @@ check_hash() {
   actual="${line%% *}"
   [[ "$actual" == "$2" ]] || refuse "$1 has SHA-256 ${actual}, not the ${2} it was handed"
 }
-check_hash "$windows" "$windows_sha256"
-check_hash "$windows_msi" "$windows_msi_sha256"
+for index in "${!files[@]}"; do
+  check_hash "${files[$index]}" "${hashes[$index]}"
+done
 
-printf '%s  %s\n' \
-  "$windows_sha256" "$windows" \
-  "$windows_msi_sha256" "$windows_msi" >"${directory}/SHA256SUMS"
+for index in "${!files[@]}"; do
+  printf '%s  %s\n' "${hashes[$index]}" "${files[$index]}"
+done >"${directory}/SHA256SUMS"
 if ! (cd "$directory" && sha256sum --check --strict SHA256SUMS); then
   rm -f "${directory}/SHA256SUMS"
   refuse "SHA256SUMS does not match the files it was just written from"

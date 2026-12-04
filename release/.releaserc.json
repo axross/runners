@@ -7,6 +7,7 @@
       {
         "preset": "conventionalcommits",
         "releaseRules": [
+          { "breaking": true, "release": "minor" },
           { "type": "build", "scope": "deps", "release": "patch" }
         ]
       }
@@ -58,6 +59,8 @@
         "assets": [
           "../release-files/marshal-*-windows-x64.exe",
           "../release-files/marshal-*-windows-x64.msi",
+          "../release-files/marshal-*-macos-arm64.dmg",
+          "../release-files/latest.json",
           "../release-files/SHA256SUMS"
         ],
         "successCommentCondition": false,

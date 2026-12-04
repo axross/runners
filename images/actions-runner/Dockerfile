@@ -1,4 +1,4 @@
-FROM ghcr.io/actions/actions-runner:2.337.0@sha256:e5496277be5d09bc968b3d64911b74e219ac4a3f2edce956a3ecf9271bea1ef4 AS base
+FROM ghcr.io/actions/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300 AS base
 
 FROM base AS android-ndks
 ENV ANDROID_SDK_ROOT=/home/runner/.android/sdk
@@ -156,6 +156,11 @@ RUN set -eu; \
         *) echo "runner is not in the docker group." >&2; exit 1;; \
     esac
 
+# the GitHub CLI, for jobs that call gh. install-gh.sh holds the one release and
+# the sha-256 of each architecture's package, which the README says how to refresh.
+COPY install-gh.sh /tmp/install-gh.sh
+RUN bash /tmp/install-gh.sh
+
 # ruby/setup-ruby resolves its prebuilt Rubies to this fixed path, so the tool
 # cache lives here rather than under the runner work directory.
 ENV RUNNER_TOOL_CACHE=/opt/hostedtoolcache
@@ -191,7 +196,7 @@ USER runner
 
 # the image contract labels: the CLI embeds this file and reads its contract
 # version from them. a runner bump in the FROM line above edits both runner
-# labels by hand; see docs/operations/cli.md.
-LABEL com.github.axross.runners.contract="2" \
-      com.github.axross.runners.runner-version="2.337.0" \
-      com.github.axross.runners.runner-released="2026-08-26"
+# labels by hand; see docs/marshal-cli/runner-images.md.
+LABEL com.github.axross.runners.contract="3" \
+      com.github.axross.runners.runner-version="2.338.2" \
+      com.github.axross.runners.runner-released="2026-10-26"
