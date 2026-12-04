@@ -89,9 +89,9 @@ happens:
   removes a pool, lowers its `runners` or restarts it stops those slots, and each
   stopped slot deletes its VM; see
   [Editing the Configuration](../marshal-cli/config-protocol.md#editing-the-configuration).
-- Start an app update. Its drain ends the VMs later, not at once: on axmc's Tart
-  backend it waits for every runner as if it were busy, because that backend reads no
-  runner output, so a stuck VM survives until the drain's 6-hour bound; see
+- Start an app update. Its drain stops and deletes at once the VM of a runner whose
+  output carried `Listening for Jobs` and not `Running job:`, and waits for any other
+  until the guest's run ends or the drain's 6-hour bound; see
   [The Update Drain](../marshal-cli/agent-lifecycle.md#the-update-drain).
 - Let the runner container exit. The slot then deletes the VM when the job ends; see
   the slot's cycle in [The Golden VM Contract](./linux-vm.md#the-golden-vm-contract).

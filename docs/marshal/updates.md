@@ -97,7 +97,8 @@ and the running app stays as it was: the app drops the update, starts its agent 
 after any failed install and checks again an hour later.
 
 Only when the move back fails too does the plugin keep the old bundle as `Marshal
-(previous version).app` beside it, or in the home folder. Then nothing is at
+(previous version).app` beside it, or in the home folder, or, if neither can be written,
+in the system temporary folder, which macOS empties on its own. Then nothing is at
 `Marshal.app`. The running app keeps its icon, since its process and its open files are
 untouched, but it cannot start an agent from a path that holds no file, so it refuses
 (`OwnExecutable::check`: `the executable <path> cannot be read`, and the connect step
@@ -149,8 +150,8 @@ order, of the watch on a process that the app did not start (including a running
 whose recorded start time differs) and of the not-restored report are unit tests of `marshal-app` built for macOS
 only, with throwaway-key fixtures described in
 `app/crates/app/tests/fixtures/mac-update/README.md`. `mise run test:app` does not run
-them; on a Mac, `cargo test --locked -p marshal-app --lib --features fake-engine` in
-`app/` does, and the `app-macos` job of `merge-checks.yaml` runs them on a macOS hosted
+them; on a Mac, the command that [Testing](../conventions/testing.md#check-commands)
+gives for the Mac updater's tests does, and the `app-macos` job of `merge-checks.yaml` runs them on a macOS hosted
 runner. A test that makes a folder unwritable fails when run as root.
 
 **The Mac entry in the feed round trip.** `tests/update_feed.rs` runs on macOS too, in the
@@ -159,7 +160,7 @@ a feed whose archive a macOS job packed with the `tar` command and flags of `sig
 and the Linux `update-feed` job signed with a throwaway key, and it accepts the archive and
 refuses a changed archive, another key and another version, as the Windows job does for the
 MSI. The pack job also checks the archive's entries on the real `bsdtar`: each starts with
-`Marshal.app/` and none is an AppleDouble `._` entry. No pull request run reaches an
+`Marshal.app/`, and no path component starts with `._` or is `..`. No pull request run reaches an
 Environment. [The Mac update
 archive](../marshal-cli/release-artifacts.md#the-mac-update-archive) and the round trip's
 jobs are owned in Release artifacts.
@@ -238,8 +239,8 @@ archive's hash from `sign-macos` through `--recorded`, and publishes it, atteste
 an archive has no `darwin-aarch64` entry, so a Mac check on it finds none for its
 platform, which the app reads as no release, and changes nothing. The first release
 after W4's last pull request is the first to carry a feed, and the first after M4's pull
-request 2 is the first to carry the Mac entry. [The update
-feed's tools and checks](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)
+request 2 is the first to carry the Mac entry. [The round trip in the
+merge checks](../marshal-cli/release-artifacts.md#the-round-trip-in-the-merge-checks)
 owns the jobs and the scripts.
 
 ### The Update-Feed Key

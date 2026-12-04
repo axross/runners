@@ -12,12 +12,11 @@ Apart from the CLI recovery release, `v0.2.0`, whose `sign-macos` ran under the
 `release` Environment, no job of `release.yaml` signed anything between W1's installer
 pull request and the next signing job to join the chain. W4's feed pull request
 joined first, with `update-tool` and `sign-update`; `sign-update` signs the update
-feed's MSI under `release` with the update-feed key. M4's pull request 2 adds the Mac
-update archive to the same signing, so `sign-update` now waits for `sign-macos`. M2's
-disk-image pull request 3
+feed's MSI under `release` with the update-feed key. M2's disk-image pull request 3
 then brought back `sign-macos` and `verify-macos`, rewritten for the app and the disk
-image, between `sign-update` and `assemble-signed`, which needs them again. Both
-jobs are in `release.yaml`. `sign-update` and `sign-macos` each declare the `release`
+image, between `sign-update` and `assemble-signed`, which needs them again. M4's pull
+request 2 later added the Mac update archive to the same signing, so `sign-update`
+waited for `sign-macos` from then on. Both jobs are in `release.yaml`. `sign-update` and `sign-macos` each declare the `release`
 Environment, and each waits for an approval of it. `sign-update` reads only the two
 update-feed secrets and `sign-macos` reads only the five Apple secrets, each in the
 steps that need them. [Signing the Mac App](#signing-the-mac-app) describes M2's two
@@ -281,11 +280,11 @@ that holds no signing identity, with the team ID and the submission ID that
   hardened runtime and a secure timestamp, and its designated requirement is form A
   or B, nothing else being accepted;
 - `spctl` accepts the app for execution;
-- every entry of the update archive starts with `Marshal.app/`, none has a path
-  component that starts with `._`, and it unpacks to exactly one `Marshal.app`, whose
-  file list, `Info.plist` values and code directory hash equal the disk image's
-  app's, and which verifies with `codesign --verify --strict`, in the team and with
-  the designated requirement that the disk image's app has.
+- the update archive passes the checks that
+  [The Mac Update Archive](./release-artifacts.md#the-mac-update-archive) lists for
+  `verify-macos`: its entries, the single `Marshal.app` it unpacks to, and that app's
+  equality with the disk image's app, verified by `codesign --verify --strict` in the
+  team and with the designated requirement that the disk image's app has.
 
 It prints `MEASURED:` lines for both `spctl` answers, which form of the designated
 requirement matched and the requirement itself, and outputs the requirement as

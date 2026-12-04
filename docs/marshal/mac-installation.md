@@ -28,8 +28,9 @@ design is tested in CI on a macOS runner against a local feed and against a dry-
 signed with a throwaway key. It has not been checked
 on a real Mac yet, so the exchange, the relaunch and the absence of an administrator's
 password prompt are expected, not observed; that check is still pending and is the maintainer's run on a real Mac at the overhaul's final verification. The
-update needs the bundle, and the folder it is in, to belong to the user who runs
-Marshal; otherwise nothing is downloaded, and the log says why once for each version. A
+update needs the user who runs Marshal to be able to make an entry in the bundle's
+folder and to own the bundle, as [Updates](../marshal/updates.md#updates) says;
+otherwise nothing is downloaded, and the log says why once for each version. A
 copy that runs from outside Applications does not update. If an update could
 not be installed and Marshal left `Marshal (previous version).app` beside it, or in the
 home folder, quit Marshal, move that bundle back to `Marshal.app` in Applications and

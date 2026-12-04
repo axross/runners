@@ -148,7 +148,7 @@ record a change to either workflow, to the build call in
     secret, and no pull-request run reaches one; they pack the dry run's Mac update
     archive on macOS and run `sign-update`'s own scripts, extracted from `release.yaml`,
     on it and the MSI
-    ([CLI](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)), with
+    ([CLI](../marshal-cli/release-artifacts.md#the-round-trip-in-the-merge-checks)), with
     a throwaway key made for the run.
   - **No secret is printed.** In a signing job, secret values reach the scripts through `env:` and
     files written with mode 0600 under the runner's temporary directory, and each
@@ -407,6 +407,10 @@ Residual risks, accepted:
   at the first release after W4's feed pull request, with the real key, and
   `sign-macos` and `verify-macos` at the first release after M2's pull request 3, which
   is also the first run of `assemble-signed`'s script with the disk image. The first
+  release after M4's pull request 2 also runs for the first time, with Apple's tools
+  and the real key, `sign-macos`'s update-archive step, `verify-macos`'s archive check on a
+  notarized app, `sign-update`'s signature of the archive and `assemble-signed`'s
+  `--recorded` feed check. The first
   real run of `sign-macos`, 0.3.0's run 47220548831, stopped at its identities step
   before any signing, so the first full run is still to come. Nothing
   before merge can exercise them. The stand-in suites, the merge checks' round trip

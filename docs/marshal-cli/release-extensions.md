@@ -11,9 +11,9 @@ description: "Which roadmap slice may extend the release graph, and what else mu
 F0 owns the release workflows' structure. W1, M2 and M4 MUST follow the
 extension contracts below in their own pull requests, and W4's pull requests and
 M2's followed them. W1 implemented the app release, W4's feed pull request added the
-feed's jobs, and M2's pull request 3 made it the
-[five-file, nine-job app release](../marshal-cli/release-artifacts.md#releases); M4
-is a requirement for a later change, not a job already implemented.
+feed's jobs, and M2's pull request 3 made it a five-file, nine-job app release, and M4's pull request 2
+added the Mac update archive, making the
+[six-file, nine-job app release](../marshal-cli/release-artifacts.md#releases).
 
 W4's feed pull request gave `assemble-release.sh` a mode, as its first argument:
 `unsigned` for `release-build.yaml` and `signed` for `assemble-signed`, which
@@ -97,7 +97,8 @@ build's two SHA-256 values. W4's feed pull request gave it an `unsigned` or `sig
 mode as its first argument. `release-build.yaml` uses the unsigned mode, which
 refuses signed-only files; `assemble-signed` uses the signed mode, which requires
 every listed signed-only file and refuses unlisted files. W4's pull request added
-`latest.json` to that list, and M2 added its disk image. The disk image's
+`latest.json` to that list, M2 added its disk image, and M4's pull request 2 the Mac
+update archive, whose expected SHA-256 also comes from `sign-macos`. The disk image's
 expected SHA-256 comes from `sign-macos`, checked by `verify-macos`;
 `assemble-signed` writes `latest.json` itself and checks it before writing
 `SHA256SUMS`.
@@ -332,7 +333,7 @@ M4's pull request 2 added the archive to these jobs as steps and inputs, not job
   checks' pack job, with a test case for the rule and one for an unmeasured `tar`.
 - The merge checks' feed round trip packs a dry-run archive on macOS, signs it
   with a throwaway key, and runs the updater's verification on macOS as well as
-  Windows ([the round trip](./release-artifacts.md#the-update-feeds-tools-and-checks)).
+  Windows ([the round trip](./release-artifacts.md#the-round-trip-in-the-merge-checks)).
   No dry run or pull request run reaches the Environment.
 
 ### Extending the Shape Check

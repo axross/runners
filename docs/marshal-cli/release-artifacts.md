@@ -365,16 +365,18 @@ stapled on its own, as in the disk image. The archive's path through the release
    in a step marked `# sign-macos: update-archive` with a 3-minute bound. The flags
    make every entry start with `Marshal.app/` and leave out AppleDouble `._`
    entries, since the updater drops the first path component of each entry unchecked.
-   The step hashes the archive, hands the hash over as the job output
-   `macos_update_sha256`, and uploads the archive as `marshal-macos-update`, outside
-   `marshal-release` and the signed disk image's artifact. The job's `check` step
+   The step hashes the archive and hands the hash over as the job output
+   `macos_update_sha256`; a later step uploads the archive as `marshal-macos-update`,
+   outside `marshal-release` and the signed disk image's artifact. The job's `check` step
    keeps its file rule, which is the app archive and the disk image, and gains `tar`
    in its tool list.
 2. `verify-macos` checks that the archive's hash is `sign-macos`'s output, that
-   every entry starts with `Marshal.app/` and none has a path component that starts
-   with `._`, that it unpacks to exactly one `Marshal.app`, and that this app's file
-   list, `Info.plist` values and code directory hash equal the disk image's app's,
-   with its strict signature, team and designated requirement.
+   every entry starts with `Marshal.app/` and no path component starts with `._` or
+   is `..`, that it unpacks to exactly one `Marshal.app`, and that this app's file
+   list (with each file's executable bit), `Info.plist` values and code directory
+   hash equal the disk image's app's, with its strict signature, team and designated
+   requirement. The `..` refusal is what keeps the updater's unchecked first path
+   component safe: the plugin joins the rest of each entry's path and unpacks it.
 3. `sign-update` signs it with `signer sign --app-version <version>`, as it signs
    the MSI, after refusing it unless its hash is `sign-macos`'s output.
 4. `assemble-signed` copies it into the set, writes the `darwin-aarch64` entry,
@@ -387,8 +389,10 @@ The app job measures `tar` as well as `ditto` and `hdiutil`, so a missing `tar`
 fails before any secret is read. The dry run never packs the archive in the app job:
 the merge checks' round trip does, below.
 
-**The round trip in the merge checks.** Five jobs of `merge-checks.yaml` run it.
-The archive must be packed by macOS's `tar`, signed by `sign-update`'s own scripts,
+### The Round Trip in the Merge Checks
+
+Five jobs of `merge-checks.yaml` run the round trip of the Mac update archive and the
+MSI through the feed. The archive must be packed by macOS's `tar`, signed by `sign-update`'s own scripts,
 which run only on Linux, and read by the updater on macOS, so the round trip crosses
 systems:
 
@@ -398,8 +402,8 @@ systems:
    `marshal-macos-app`, refuses it unless its hash is the app job's `app_sha256`
    output, unpacks it with `ditto -x -k`, packs the dry run's
    `marshal-<version>-macos-arm64.app.tar.gz` with the same `tar` command and flags
-   as `sign-macos`, checks that every entry starts with `Marshal.app/` and none has
-   a path component that starts with `._`, which is CI's evidence that the flags
+   as `sign-macos`, checks that every entry starts with `Marshal.app/` and no path
+   component starts with `._` or is `..`, which is CI's evidence that the flags
    work with the real `bsdtar`, and uploads the archive and hands its hash over as a
    job output. `check-macos-app-jobs.mjs` holds its `tar` flags equal to
    `sign-macos`'s.
@@ -538,9 +542,8 @@ fails it too.
   no `repository`, `run-id` or `github-token` input. Every `run:` starts with
   `# sign-macos: <name>` and holds no `${{ }}`; the scripts call each signing tool by
   its absolute `$SYSTEM_BIN` path, run only commands from a short list, and assign none
-  of `PATH`, `BASH_ENV` and `ENV`. Its `hdiutil create` arguments equal the app job's,
-  and its `tar` flags before the archive's name equal those of the merge checks' pack
-  job. The marker of a script may hold hyphens, as `# sign-macos: update-archive`.
+  of `PATH`, `BASH_ENV` and `ENV`. Its `hdiutil create` arguments equal the app job's.
+  The marker of a script may hold hyphens, as `# sign-macos: update-archive`.
   The clean-up step and the notary-log upload carry `if: always()`, and no other step
   of it carries a condition.
 - **`verify-macos`.** It runs on `macos-latest`, holds exactly `contents: read`,

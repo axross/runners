@@ -259,8 +259,10 @@ keeps a mark for each container while its run lasts, and `job_activity` reports 
 once the output has carried `Running job:` after the runner's timestamp, idle once it
 has carried `Listening for Jobs` and not `Running job:`, and unknown, which the drain
 treats as busy, for a container with neither line or none running. The marks are the
-runner's own, so the Linux pools and a macOS pool read them alike; the recorded output
-the tests use is a Linux runner's. [The update drain](./agent-lifecycle.md#the-update-drain)
+runner's own, so a macOS pool is expected to read them as the Linux pools do; the
+recorded output the tests use is a Linux runner's, and no real macOS guest has run
+under the drain yet; the maintainer's run on a real Mac at the overhaul's final
+verification observes it. [The update drain](./agent-lifecycle.md#the-update-drain)
 owns the lines' exact rules.
 
 | When, on a Tart runner during a drain                 | Result                                                                                           |

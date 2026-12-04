@@ -183,20 +183,21 @@ runs; these are the rules it is reviewed against.
   bundle on the Mac, only after the agent it asked to drain has ended and its process
   has exited, so the agent's Job Object cannot end the installer, and nothing installs
   from another client's drain.
-- **The Mac's exchange never asks for a password.** Tauri's updater, when it cannot
+- **The Mac's exchange is kept off the password prompt in the expected case.** Tauri's updater, when it cannot
   exchange the bundle, asks an administrator for a password through an AppleScript
   prompt. The app downloads and installs only when it can make an entry in its bundle's
   folder and the bundle belongs to its user, checked before the download and again before
-  the exchange, so that prompt is not reached; otherwise it logs once per version and
+  the exchange, so that prompt is not reached in the expected case; otherwise it logs once per version and
   changes nothing. The relaunch is a `/bin/sh` with fixed arguments that opens the new
   bundle with `/usr/bin/open` after the old process ends; no part of the feed or the
   archive reaches a command line. The Mac entry is `darwin-aarch64`, taken under the same
   key, signed-version and address rules as the Windows entry. The archive it names is
   packed in `sign-macos` from the app the disk image holds, so it carries the same
   Developer ID signature and notarization as the disk image's app, and `verify-macos`
-  refuses it unless every entry is under `Marshal.app/`, none is an AppleDouble `._`
-  entry, and its app equals the disk image's. The updater drops the first path
-  component of each entry unchecked, which is why those entries are checked.
+  refuses it unless it passes the entry and app checks that
+  [The Mac Update Archive](../marshal-cli/release-artifacts.md#the-mac-update-archive)
+  lists. The updater drops the first path component of each entry unchecked and
+  unpacks the rest of the path, which is why `..` and AppleDouble entries are refused.
 - **The rehearsal build is not a release.** The `rehearsal` feature replaces the feed,
   the key and the download prefix and allows plain HTTP, for a local rehearsal on a Mac
   only. It is off by default, no workflow or mise task enables it, and a test fails if
@@ -227,6 +228,11 @@ Residual risks, accepted:
   quarantine attribute, so Gatekeeper does not assess it at launch. A follow-up on a
   real Mac checks it.
 - A failed Mac install can leave the old bundle as `Marshal (previous version).app`
-  beside the app or in the home folder when the updater cannot move it back; the app
-  says where, and the person moves it back by hand
+  beside the app or in the home folder, or, when neither can be written, in the
+  system temporary folder, which macOS empties on its own, when the updater cannot
+  move it back; the app says where, and the person moves it back by hand
   ([Updates](../marshal/updates.md#updates)).
+- A refused exchange after a passed check, for example a bundle directory its owner
+  cannot write or a folder changed after the check, still reaches the updater's
+  administrator prompt. The prompt is not observed on a real Mac yet; the maintainer's
+  run on a real Mac at the overhaul's final verification checks it.
