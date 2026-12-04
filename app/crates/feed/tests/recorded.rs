@@ -1,7 +1,9 @@
 //! the feed check's `--recorded` option, run as the release run runs it: a file that
 //! `SHA256SUMS` cannot list because a job after the build made it is checked against the hash
 //! that job handed over, and the option's refusals each have their own case. the feed and
-//! the files are the fixtures' throwaway key's and signature, as in `feed.rs`.
+//! the files are the fixtures' throwaway key's and signatures, as in `feed.rs`, except that
+//! the installer and the archive hold different bytes, so that a hash used for the wrong
+//! file is refused.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -28,9 +30,10 @@ impl Drop for Sandbox {
 
 /// a directory holding a feed with a Windows and a Mac entry, the two files they name, the
 /// throwaway public key, and a `SHA256SUMS` that lists the MSI and not the archive, as the
-/// build's does.
+/// build's does. The two files hold different bytes, and each has its own signature.
 struct Release {
     sandbox: Sandbox,
+    msi_sha256: String,
     archive_sha256: String,
 }
 
@@ -55,28 +58,40 @@ impl Release {
         ));
         std::fs::create_dir_all(&directory).unwrap();
         let sandbox = Sandbox(directory);
-        let bytes = fixture("release-file.bin");
-        let hash = sha256_hex(&bytes);
-        let signature = String::from_utf8(fixture("signed-1.4.0.sig"))
-            .unwrap()
-            .trim()
-            .to_string();
-        for file in [MSI, ARCHIVE] {
-            std::fs::write(sandbox.0.join(file), &bytes).unwrap();
-        }
-        std::fs::write(sandbox.0.join("SHA256SUMS"), format!("{hash}  {MSI}\n")).unwrap();
-        std::fs::write(sandbox.0.join("key.pub"), fixture("key.pub")).unwrap();
+        let msi = fixture("release-file.bin");
+        let archive = fixture("recorded-archive.bin");
+        let signature = |name: &str| String::from_utf8(fixture(name)).unwrap().trim().to_string();
+        let (msi_sha256, archive_sha256) = (sha256_hex(&msi), sha256_hex(&archive));
+        assert_ne!(
+            msi_sha256, archive_sha256,
+            "the two files must differ, or a hash used for the wrong file would pass"
+        );
+        std::fs::write(sandbox.0.join(MSI), &msi).unwrap();
+        std::fs::write(sandbox.0.join(ARCHIVE), &archive).unwrap();
+        std::fs::write(
+            sandbox.0.join("SHA256SUMS"),
+            format!("{msi_sha256}  {MSI}\n"),
+        )
+        .unwrap();
+        std::fs::write(sandbox.0.join("key.pub"), fixture("recorded-key.pub")).unwrap();
         let feed = serde_json::json!({
             "version": "1.4.0",
             "platforms": {
-                "windows-x86_64": { "url": release_address("1.4.0", MSI), "signature": signature },
-                "darwin-aarch64": { "url": release_address("1.4.0", ARCHIVE), "signature": signature },
+                "windows-x86_64": {
+                    "url": release_address("1.4.0", MSI),
+                    "signature": signature("recorded-msi-1.4.0.sig"),
+                },
+                "darwin-aarch64": {
+                    "url": release_address("1.4.0", ARCHIVE),
+                    "signature": signature("recorded-archive-1.4.0.sig"),
+                },
             }
         });
         std::fs::write(sandbox.0.join("latest.json"), feed.to_string()).unwrap();
         Self {
             sandbox,
-            archive_sha256: hash,
+            msi_sha256,
+            archive_sha256,
         }
     }
 
@@ -200,9 +215,46 @@ fn a_changed_file_is_refused_against_the_hash_handed_over() {
     let other = "0".repeat(64);
     let mut arguments = release.both(&[]);
     arguments.extend(["--recorded".to_string(), format!("{ARCHIVE}={other}")]);
+    let output = release.run(&arguments);
     refused(
-        &release.run(&arguments),
-        &format!("and the recorded hash is {other}"),
+        &output,
+        &format!(
+            "{ARCHIVE}'s SHA-256 is {}, and the recorded hash is {other}",
+            release.archive_sha256
+        ),
+    );
+    // the installer is checked against its line of SHA256SUMS, not the recorded hash
+    assert!(
+        !String::from_utf8_lossy(&output.stderr).contains(MSI),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn the_installer_is_held_to_its_line_of_the_sums_and_the_archive_to_the_hash_handed_over() {
+    let release = Release::new("installer");
+    // the sums list the archive's hash for the installer, so the installer is the file
+    // refused, with its own hash and the sums' line, and the archive is accepted on its own
+    std::fs::write(
+        release.sandbox.0.join("SHA256SUMS"),
+        format!("{}  {MSI}\n", release.archive_sha256),
+    )
+    .unwrap();
+    let mut arguments = release.both(&[]);
+    arguments.extend(["--recorded".to_string(), release.recorded()]);
+    let output = release.run(&arguments);
+    refused(
+        &output,
+        &format!(
+            "{MSI}'s SHA-256 is {}, and the recorded hash is {}",
+            release.msi_sha256, release.archive_sha256
+        ),
+    );
+    assert!(
+        !String::from_utf8_lossy(&output.stderr).contains(ARCHIVE),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
 }
 

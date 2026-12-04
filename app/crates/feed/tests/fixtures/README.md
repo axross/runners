@@ -10,6 +10,11 @@ the rotated trust must accept. `unrelated-1.4.0.sig` is a 1.4.0 signature from a
 whose public half is not here, so every key here refuses it. No release key is here;
 the private keys were not kept.
 
+`recorded-key.pub` is a further key, for `recorded.rs` alone: `recorded-msi-1.4.0.sig` is
+its signature for 1.4.0 over `release-file.bin`, and `recorded-archive-1.4.0.sig` its
+signature for 1.4.0 over `recorded-archive.bin`, bytes that differ from the installer's,
+so that a hash used for the wrong file is refused.
+
 They were made once with Python's `cryptography` package (Ed25519) and `hashlib`'s
 BLAKE2b-512, following the minisign format.
 

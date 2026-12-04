@@ -341,6 +341,33 @@ fn the_updater_is_configured_as_the_plan_says_with_no_dangerous_option() {
 }
 
 #[test]
+fn no_tauri_configuration_file_turns_a_cargo_feature_on() {
+    for file in ["tauri.conf.json", "tauri.macos.conf.json"] {
+        assert!(
+            app_json(file)["build"]["features"].is_null(),
+            "{file} sets build.features, which turns the rehearsal build on without a flag"
+        );
+    }
+}
+
+#[test]
+fn the_macos_configuration_changes_no_plugin_and_no_build_setting() {
+    // Tauri merges this file over the shared one in the macOS build, so a `plugins` table
+    // here would replace the updater's pinned configuration for the Mac release alone
+    // while the tests above read only the shared file
+    let configuration = app_json("tauri.macos.conf.json");
+    assert_eq!(
+        configuration
+            .as_object()
+            .expect("an object")
+            .keys()
+            .collect::<Vec<_>>(),
+        ["app", "bundle"],
+        "the macOS file may change the window and the bundle, and nothing the updater reads"
+    );
+}
+
+#[test]
 fn no_window_is_granted_an_updater_command() {
     for capability in ["main-window", "confirmation-window"] {
         let granted =
@@ -396,8 +423,8 @@ fn no_default_feature_workflow_or_task_enables_the_rehearsal_build() {
 }
 
 /// whether a workflow or task file builds with the rehearsal feature: a flag that turns
-/// every feature on, the package's feature path, or a feature flag on a command that
-/// names the rehearsal. A line is read as tokens split on whitespace and on `"`, `'`, `,`,
+/// every feature on, the package's feature path, or a feature or `--config` flag on a
+/// command that names the rehearsal. A line is read as tokens split on whitespace and on `"`, `'`, `,`,
 /// `[`, `]`, `;` and `&`, so a quoted command, an inline array and a command ended by `;`
 /// are read like a bare one. A prose mention of the rehearsal, as in a comment, is not one.
 /// A command continued with a backslash is read as one line. A YAML list with `- --features`
@@ -408,7 +435,14 @@ fn turns_on_the_rehearsal(text: &str) -> bool {
             .split(|c: char| c.is_whitespace() || "\"',[];&".contains(c))
             .filter(|token| !token.is_empty())
             .collect();
-        let flag = |token: &&str| token.starts_with("--features") || token.starts_with("-F");
+        // `cargo build` takes `-F`; the tauri CLI that the release workflows build with takes
+        // `-f`, and both take the features as `--features`, or in `--config`'s JSON
+        let flag = |token: &&str| {
+            token.starts_with("--features")
+                || token.starts_with("--config")
+                || token.starts_with("-F")
+                || token.starts_with("-f")
+        };
         line.contains("marshal-app/rehearsal")
             || tokens.contains(&"--all-features")
             || (line.contains("rehearsal") && tokens.iter().any(flag))
@@ -422,6 +456,9 @@ fn the_rehearsal_scan_flags_each_form_of_turning_it_on_and_not_a_mention() {
         "cargo build --features=rehearsal,fake-engine",
         "cargo build -F rehearsal",
         "cargo build -Frehearsal",
+        "cargo tauri build -f rehearsal",
+        "cargo tauri build -frehearsal",
+        "cargo tauri build --config '{\"build\":{\"features\":[\"rehearsal\"]}}'",
         "cargo build --features marshal-app/rehearsal",
         "cargo build -p marshal-app --all-features",
         "cargo build --features \\\n  rehearsal",
