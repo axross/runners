@@ -35,10 +35,12 @@
 # their designated requirement forms, normalizer and clause splitter equal
 # test-signed-dmg.sh's, that sign-macos's tar flags equal the feed round trip's pack
 # job's, that test-signed-dmg.sh and that pack job run check-update-archive.sh and keep
-# no entry rule of their own, and that the pack job checks the repository out without
-# credentials and holds `contents: read`, and that the app job measures every tool they
-# call, and shows each of those checks fail on an altered copy. takes an optional workflow file for
-# the job cases; the default is release.yaml. needs GNU sed and sha256sum, so it
+# no entry rule of their own, which their tar lines pin (a listing with tar, with bsdtar
+# or without a dash each has an altered copy), and that the pack job checks the
+# repository out, without credentials, and holds `contents: read` with no Environment and
+# no secret (an altered copy for each of those), and that the app job measures every
+# tool they call, and shows each of those checks fail on an altered copy. takes an
+# optional workflow file for the job cases; the default is release.yaml. needs GNU sed and sha256sum, so it
 # runs on Linux (CI), not on macOS.
 set -euo pipefail
 
@@ -74,7 +76,7 @@ update_sha256="$(printf '%s\n' "$update_content" | sha256sum | cut -d' ' -f1)"
 
 node "${here}/check-macos-app-jobs.mjs" "$repository"
 # shellcheck disable=SC2016 # the text the sed edits find is literal, not an expansion.
-for check in hdiutil-arguments tar-flags tar-flags-after-a-valued-option pack-job-checker-removed pack-job-lists-entries pack-job-checkout-keeps-credentials pack-job-write-permission signed-dmg-checker-removed signed-dmg-lists-entries checker-unmeasured-tool requirement-form-a requirement-form-b requirement-normalizer requirement-clauses unmeasured-tool unmeasured-tar unmeasured-literal-tool unmeasured-literal-xcrun-tool; do
+for check in hdiutil-arguments tar-flags tar-flags-after-a-valued-option pack-job-checker-removed pack-job-lists-entries pack-job-lists-entries-with-bsdtar pack-job-lists-entries-without-a-dash pack-job-no-checkout pack-job-checkout-keeps-credentials pack-job-write-permission pack-job-environment pack-job-secret signed-dmg-checker-removed signed-dmg-lists-entries checker-unmeasured-tool requirement-form-a requirement-form-b requirement-normalizer requirement-clauses unmeasured-tool unmeasured-tar unmeasured-literal-tool unmeasured-literal-xcrun-tool; do
   altered="${work}/altered-${check}"
   mkdir -p "${altered}/.github/workflows" "${altered}/.github/scripts/tests"
   cp "${repository}/.github/scripts/check-update-archive.sh" "${altered}/.github/scripts/"
@@ -90,7 +92,12 @@ for check in hdiutil-arguments tar-flags tar-flags-after-a-valued-option pack-jo
       ;;
     pack-job-checker-removed) sed -i '/check-update-archive\.sh/d' "${altered}/.github/workflows/merge-checks.yaml" ;;
     pack-job-lists-entries) sed -i '/COPYFILE_DISABLE=1 \/usr\/bin\/tar/a\          entries="$(/usr/bin/tar -tzf "$archive")"' "${altered}/.github/workflows/merge-checks.yaml" ;;
+    pack-job-lists-entries-with-bsdtar) sed -i '/COPYFILE_DISABLE=1 \/usr\/bin\/tar/a\          entries="$(/usr/bin/bsdtar -tzf "$archive")"' "${altered}/.github/workflows/merge-checks.yaml" ;;
+    pack-job-lists-entries-without-a-dash) sed -i '/COPYFILE_DISABLE=1 \/usr\/bin\/tar/a\          entries="$(/usr/bin/tar tzf "$archive")"' "${altered}/.github/workflows/merge-checks.yaml" ;;
+    pack-job-no-checkout) sed -i '/^  update-feed-pack:/,/Download The Unsigned Mac App/{/- name: Checkout$/,/persist-credentials: false/d}' "${altered}/.github/workflows/merge-checks.yaml" ;;
     pack-job-checkout-keeps-credentials) sed -i '/^  update-feed-pack:/,/Download The Unsigned Mac App/s/persist-credentials: false/persist-credentials: true/' "${altered}/.github/workflows/merge-checks.yaml" ;;
+    pack-job-environment) sed -i '/^  update-feed-pack:/,/^    steps:/s/^    runs-on: macos-latest$/&\n    environment: release/' "${altered}/.github/workflows/merge-checks.yaml" ;;
+    pack-job-secret) sed -i '/^  update-feed-pack:/,/^    steps:/s/^      RELEASE_VERSION: .*$/&\n      X: ${{ secrets.X }}/' "${altered}/.github/workflows/merge-checks.yaml" ;;
     pack-job-write-permission) sed -i '/^  update-feed-pack:/,/^    outputs:/s/contents: read/contents: write/' "${altered}/.github/workflows/merge-checks.yaml" ;;
     signed-dmg-checker-removed) sed -i '/check-update-archive\.sh" "\$update_archive"/d' "${altered}/.github/scripts/tests/test-signed-dmg.sh" ;;
     signed-dmg-lists-entries) sed -i '/check-update-archive\.sh" "\$update_archive"/a\update_entries="$("$SYSTEM_BIN/tar" -tzf "$update_archive")"' "${altered}/.github/scripts/tests/test-signed-dmg.sh" ;;

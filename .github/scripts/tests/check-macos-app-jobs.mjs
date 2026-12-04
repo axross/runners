@@ -9,9 +9,10 @@
 //   - the update archive's entry rules are in one script, check-update-archive.sh,
 //     which test-check-update-archive.sh tests: test-signed-dmg.sh runs it once and
 //     lists no entry of its own, and merge-checks.yaml's update-feed-pack job runs it
-//     once on the archive it packed and lists no entry of its own either. that job
-//     checks the repository out for it, without keeping credentials, and holds
-//     `contents: read` and no Environment or secret;
+//     once on the archive it packed and lists no entry of its own either, which is held
+//     by their tar lines: the unpack in test-signed-dmg.sh and the pack in the job are
+//     the only ones. that job checks the repository out for it, without keeping
+//     credentials, and holds `contents: read` and no Environment or secret;
 //   - the jobs' `hdiutil create` arguments equal release-build.yaml's app job's;
 //   - sign-macos's two designated requirement forms, its normalizer and its clause
 //     splitter equal test-signed-dmg.sh's, so that verify-macos accepts exactly the
@@ -146,8 +147,11 @@ if (signingTar.length !== 1) {
 // the entry rules are the script's alone. test-signed-dmg.sh runs it once, on the
 // update archive, and the pack job runs it once, on the archive its tar just packed;
 // neither lists the archive's entries itself, which is how two copies of the rules
-// drifted apart. the pack job needs the repository to run the script, so it checks it
-// out, and it keeps the isolation of the merge checks' other jobs.
+// drifted apart. that is held by pinning each one's tar lines, not by the forms of a
+// listing, which a rewrite (bsdtar, or old-style flags without a dash) slips past: the
+// pack job's only tar line is the pack, and test-signed-dmg.sh's is the unpack. the
+// pack job needs the repository to run the script, so it checks it out, and it keeps
+// the isolation of the merge checks' other jobs.
 const signedDmgTest = readFileSync(
   join(root, ".github/scripts/tests/test-signed-dmg.sh"),
   "utf8",
@@ -158,8 +162,17 @@ const checkerLines = (script) =>
     .split("\n")
     .filter((line) => line.includes(entryChecker))
     .map((line) => line.trim());
-const listsEntries = (script) =>
-  /\btar\b[^\n]*\s(?:-t\w*|--list)\b/.test(code(script));
+// a line that names tar or bsdtar as a command: the word after a space, a path
+// separator, a quote or a shell operator, and before one, so the `.tar.gz` of an
+// archive's name is not one.
+const TAR_COMMAND = /(?:^|[\s/"'(=;&|])(?:bsd)?tar(?=[\s"'$;&|)]|$)/;
+const tarLines = (script) =>
+  code(script)
+    .split("\n")
+    .filter((line) => TAR_COMMAND.test(line))
+    .map((line) => line.trim());
+const signedDmgUnpack =
+  '"$SYSTEM_BIN/tar" -xzf "$update_archive" -C "${work}/update" || fail "tar cannot unpack the update archive"';
 const signedDmgCall = `SYSTEM_BIN="$SYSTEM_BIN" bash "\${scripts}/${entryChecker}" "$update_archive" || exit 1`;
 const packCall = `bash "$GITHUB_WORKSPACE/.github/scripts/${entryChecker}" "$archive"`;
 const exactlyOne = (lines, call) => lines.length === 1 && lines[0] === call;
@@ -168,9 +181,9 @@ if (!exactlyOne(checkerLines(signedDmgTest), signedDmgCall)) {
     `test-signed-dmg.sh does not run ${entryChecker} exactly once, as: ${signedDmgCall}`,
   );
 }
-if (listsEntries(signedDmgTest)) {
+if (!exactlyOne(tarLines(signedDmgTest), signedDmgUnpack)) {
   problems.push(
-    `test-signed-dmg.sh lists the update archive's entries itself, which ${entryChecker} does`,
+    `test-signed-dmg.sh runs tar other than once, to unpack the update archive, as: ${signedDmgUnpack}; it may not list the archive's entries itself, which ${entryChecker} does`,
   );
 }
 const packScripts = runScripts(packJob).map(({ script }) => script);
@@ -179,9 +192,10 @@ if (!exactlyOne(packScripts.flatMap(checkerLines), packCall)) {
     `the update-feed-pack job does not run ${entryChecker} exactly once, as: ${packCall}`,
   );
 }
-if (packScripts.some(listsEntries)) {
+const packTarLines = packScripts.flatMap(tarLines);
+if (packTarLines.length !== 1 || tarFlags(packTarLines[0]) === null) {
   problems.push(
-    `the update-feed-pack job lists the update archive's entries itself, which ${entryChecker} does`,
+    `the update-feed-pack job runs tar other than in its one pack line; it may not list the update archive's entries itself, which ${entryChecker} does`,
   );
 }
 const packCheckouts = (packJob?.steps ?? []).filter((step) =>

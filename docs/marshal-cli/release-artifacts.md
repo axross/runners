@@ -417,7 +417,8 @@ systems:
    holds `contents: read` and reaches no Environment or secret.
    `check-macos-app-jobs.mjs` holds its `tar` flags equal to `sign-macos`'s, holds
    that it and `verify-macos`'s `test-signed-dmg.sh` each run the script once and list
-   no entry themselves, and holds the checkout and the permission.
+   no entry themselves, by pinning their `tar` lines to the pack and the unpack, and
+   holds the checkout and the permission.
    `mise run test:update-archive` produces each refusal of the script.
 3. `Update Feed Round Trip` (`update-feed`, Linux) signs the MSI and the archive and
    checks the feed, as described below.

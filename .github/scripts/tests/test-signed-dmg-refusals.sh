@@ -8,9 +8,10 @@
 # Info.plist differ from the unsigned archive's or that lost an executable bit, an
 # unsigned, ad-hoc, misnamed, other team's app or one without the hardened runtime, a designated requirement
 # that is not the default one (another team, an extra clause, an alternative),
-# an app spctl rejects, a malformed team ID, and an update archive that is not an
-# archive, holds an entry outside Marshal.app/, an AppleDouble entry or an entry that
-# climbs out of the folder, or whose app has other files or a file that lost its
+# an app spctl rejects, an app with no code directory hash to compare, a malformed
+# team ID, and an update archive that is not an archive, holds no entries, holds an
+# entry outside Marshal.app/, an AppleDouble entry or an entry that climbs out of the
+# folder, or whose app has other files or a file that lost its
 # executable bit, another Info.plist, another code directory hash or requirement
 # than the disk image's app, or is unsigned, ad-hoc, of another team or identifier or
 # without the hardened runtime. a positive control passes first,
