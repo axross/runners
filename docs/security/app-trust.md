@@ -197,7 +197,7 @@ runs; these are the rules it is reviewed against.
   refuses it unless it passes the entry and app checks that
   [The Mac Update Archive](../marshal-cli/release-artifacts.md#the-mac-update-archive)
   lists. The updater drops the first path component of each entry unchecked and
-  unpacks the rest of the path, which is why `..` and AppleDouble entries are refused.
+  unpacks the rest of the path, which is why `..`, AppleDouble and link entries are refused.
 - **The rehearsal build is not a release.** The `rehearsal` feature replaces the feed,
   the key and the download prefix and allows plain HTTP, for a local rehearsal on a Mac
   only. It is off by default, no workflow or mise task enables it, and a test fails if

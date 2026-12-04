@@ -4,11 +4,11 @@
 # system's tar, and produces each refusal: a file that is not an archive, an archive
 # with no entry, an entry outside Marshal.app/ (a file, and a folder whose name only
 # begins like it), an AppleDouble entry (a file, and a folder on the way), and an entry
-# that climbs out of the folder (in the middle of the path and at its end). names that
-# only contain `._` or `..` inside a component pass, and so does a plain Marshal.app, so no
-# refusal is shown for a rule that is wider than it says. a
-# missing file and the wrong number of arguments are refused as well. every case checks
-# the exit status and the cause the script names.
+# that climbs out of the folder (in the middle of the path and at its end), and a link
+# entry (a symbolic link, and a hard link). names that only contain `._` or `..` inside a
+# component pass, and so does a plain Marshal.app, so no refusal is shown for a rule that
+# is wider than it says. a missing file and the wrong number of arguments are refused as
+# well. every case checks the exit status and the cause the script names.
 set -euo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/check-update-archive.sh"
@@ -37,6 +37,21 @@ archive() {
     index=$((index + 1))
   done
   tar -czf "${work}/${name}.tar.gz" -P ${transforms[@]+"${transforms[@]}"} -C "$folder" Marshal.app ${extra[@]+"${extra[@]}"} 2>/dev/null
+}
+
+# link_archive <name> <kind>: the archive ${work}/<name>.tar.gz of a Marshal.app that
+# also holds `link`, a symbolic link to /tmp when <kind> is symbolic, and otherwise a
+# second name of a file, which tar stores as a hard link.
+link_archive() {
+  local name="$1" kind="$2" folder="${work}/${1}-source"
+  mkdir -p "${folder}/Marshal.app/Contents"
+  printf 'plist\n' >"${folder}/Marshal.app/Contents/Info.plist"
+  if [[ "$kind" == symbolic ]]; then
+    ln -s /tmp "${folder}/Marshal.app/link"
+  else
+    ln "${folder}/Marshal.app/Contents/Info.plist" "${folder}/Marshal.app/link"
+  fi
+  tar -czf "${work}/${name}.tar.gz" -C "$folder" Marshal.app
 }
 
 # expect <case> <exit status> <text the output must contain> <script arguments...>
@@ -84,6 +99,12 @@ expect "an entry that climbs out in the middle of its path" 1 "entries that clim
 
 archive climbing-end Marshal.app/Contents/..
 expect "an entry that ends in .." 1 "entries that climb out of the folder: Marshal.app/Contents/.." "${work}/climbing-end.tar.gz"
+
+link_archive symlink-entry symbolic
+expect "a symbolic link entry" 1 "the update archive has link entries: lrwx" "${work}/symlink-entry.tar.gz"
+
+link_archive hardlink-entry hard
+expect "a hard link entry" 1 "the update archive has link entries: h" "${work}/hardlink-entry.tar.gz"
 
 expect "a file that does not exist" 1 "is not a file" "${work}/absent.tar.gz"
 expect "no argument" 2 "Usage: check-update-archive.sh <update archive>" 

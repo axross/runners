@@ -282,7 +282,8 @@ that holds no signing identity, with the team ID and the submission ID that
 - `spctl` accepts the app for execution;
 - the update archive passes the checks that
   [The Mac Update Archive](./release-artifacts.md#the-mac-update-archive) lists for
-  `verify-macos`: its entries, the single `Marshal.app` it unpacks to, and that app's
+  `verify-macos`: its entries (under `Marshal.app/`, with no AppleDouble, climbing or
+  link entry), the single `Marshal.app` it unpacks to, and that app's
   equality with the disk image's app, verified by `codesign --verify --strict` in the
   team and with the designated requirement that the disk image's app has.
 

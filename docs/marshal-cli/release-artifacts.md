@@ -372,13 +372,17 @@ stapled on its own, as in the disk image. The archive's path through the release
    in its tool list.
 2. `verify-macos` checks that the archive's hash is `sign-macos`'s output, that
    `check-update-archive.sh` accepts it (it lists an entry, every entry starts with
-   `Marshal.app/`, and no path component starts with `._` or is `..`), that it unpacks
+   `Marshal.app/`, no path component starts with `._` or is `..`, and no entry is a
+   symbolic or hard link), that it unpacks
    to exactly one `Marshal.app`, and that this app's file list (with each file's
    executable bit), `Info.plist` values and code directory hash equal the disk image's
    app's, with its strict signature, team and designated requirement. The script is
    the one place the entry rules are written, and the merge checks' pack job runs it
    too. The `..` refusal is what keeps the updater's unchecked first path component
-   safe: the plugin joins the rest of each entry's path and unpacks it.
+   safe: the plugin joins the rest of each entry's path and unpacks it. The link
+   refusal keeps it safe from an entry that unpacks through a link an earlier entry
+   created; the signed app holds none, since its layout is one executable, the
+   icon and the notices.
 3. `sign-update` signs it with `signer sign --app-version <version>`, as it signs
    the MSI, after refusing it unless its hash is `sign-macos`'s output.
 4. `assemble-signed` copies it into the set, writes the `darwin-aarch64` entry,
