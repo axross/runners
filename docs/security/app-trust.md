@@ -139,17 +139,18 @@ Residual risks, accepted on a single-user host:
 
 ## Updates Come Only From the Signed Feed
 
-The Windows app installs a new release by itself, so whoever can put a file in front of
-it could run code as the user. [App](../marshal/updates.md#updates) owns how an update
+The app, on Windows and on the Mac, installs a new release by itself, so whoever can put
+a file in front of it could run code as the user. [App](../marshal/updates.md#updates) owns how an update
 runs; these are the rules it is reviewed against.
 
 - **Only the app mode updates.** Only the app mode registers Tauri's updater plugin, on
-  Windows; the agent, exporter and shim modes never do. The flow runs in Rust, and no
+  Windows and on the Mac; the agent, exporter and shim modes never do. The flow runs in Rust, and no
   capability grants the web view an updater command, which a test of the capability
   files shows.
 - **One feed, one key.** The feed is
   `https://github.com/axross/runners/releases/latest/download/latest.json`, the only
-  endpoint `tauri.conf.json` names. The app verifies every downloaded MSI against the
+  endpoint `tauri.conf.json` names. The app verifies every downloaded update file, the MSI
+  or the Mac's app archive, against the
   one public key committed there, with `requireSignedVersion`, so the signature's
   trusted comment must name the feed's version. A build with no committed key, or a
   development build at `0.0.0-dev`, never checks.
@@ -165,7 +166,11 @@ runs; these are the rules it is reviewed against.
   check and its tests exist, and `assemble-signed` runs the check on every release's
   feed before `SHA256SUMS` is written. The release shape check holds the exact-text
   guard for this rule, so `--public-key` stays confined to the merge checks'
-  throwaway-key round trip.
+  throwaway-key round trip. The Mac archive's hash is not in the build's `SHA256SUMS`,
+  which the build writes before `sign-macos` packs the archive, so the check takes it
+  through `--recorded` from `sign-macos`'s job output, and the pinned run line names
+  that one file; a hash handed over this way is never looked up in `SHA256SUMS` and is
+  refused if `SHA256SUMS` lists the file too.
 - **Only newer, only from this repository.** The app takes a release only when its
   version is newer than its own, and only when the download address is `https`, on
   `github.com` with no port or credentials, under
@@ -174,9 +179,30 @@ runs; these are the rules it is reviewed against.
   downgrades are off, which a test of the configuration shows.
 - **Bounded requests.** A check gives up after 30 s and a download after 10 minutes.
   Neither uses the GitHub REST API or a token.
-- **The installer is started by the app.** The app starts `msiexec` only after the
-  agent it asked to drain has ended and its process has exited, so the agent's Job
-  Object cannot end the installer, and nothing installs from another client's drain.
+- **The installer is started by the app.** The app starts `msiexec`, or exchanges its
+  bundle on the Mac, only after the agent it asked to drain has ended and its process
+  has exited, so the agent's Job Object cannot end the installer, and nothing installs
+  from another client's drain.
+- **The Mac's exchange is kept off the password prompt in the expected case.** Tauri's updater, when it cannot
+  exchange the bundle, asks an administrator for a password through an AppleScript
+  prompt. The app downloads and installs only when it can make an entry in its bundle's
+  folder and the bundle belongs to its user, checked before the download and again before
+  the exchange, so that prompt is not reached in the expected case; otherwise it logs once per version and
+  changes nothing. The relaunch is a `/bin/sh` with fixed arguments that opens the new
+  bundle with `/usr/bin/open` after the old process ends; no part of the feed or the
+  archive reaches a command line. The Mac entry is `darwin-aarch64`, taken under the same
+  key, signed-version and address rules as the Windows entry. The archive it names is
+  packed in `sign-macos` from the app the disk image holds, so it carries the same
+  Developer ID signature and notarization as the disk image's app, and `verify-macos`
+  refuses it unless it passes the entry and app checks that
+  [The Mac Update Archive](../marshal-cli/release-artifacts.md#the-mac-update-archive)
+  lists. The updater drops the first path component of each entry unchecked and
+  unpacks the rest of the path, which is why `..`, AppleDouble and link entries are refused.
+- **The rehearsal build is not a release.** The `rehearsal` feature replaces the feed,
+  the key and the download prefix and allows plain HTTP, for a local rehearsal on a Mac
+  only. It is off by default, no workflow or mise task enables it, and a test fails if
+  one does; a default build carries the committed feed, key and download rule and no
+  `dangerous` option, which tests also show.
 - **The record across an update holds no secret.** It is a version and a time in
   Marshal's local data folder, applies for 30 minutes to that version only, and every
   launch removes it.
@@ -198,3 +224,15 @@ Residual risks, accepted:
   `update-tool`.
 - Tauri's updater keeps each downloaded MSI in the temporary folder
   (tauri-apps/plugins-workspace#2389); Windows' storage cleanup removes it.
+- It is inferred, not verified, that an app the updater installs carries no
+  quarantine attribute, so Gatekeeper does not assess it at launch. A follow-up on a
+  real Mac checks it.
+- A failed Mac install can leave the old bundle as `Marshal (previous version).app`
+  beside the app or in the home folder, or, when neither can be written, in the
+  system temporary folder, which macOS empties on its own, when the updater cannot
+  move it back; the app says where, and the person moves it back by hand
+  ([Updates](../marshal/updates.md#updates)).
+- A refused exchange after a passed check, for example a bundle directory its owner
+  cannot write or a folder changed after the check, still reaches the updater's
+  administrator prompt. The prompt is not observed on a real Mac yet; the maintainer's
+  run on a real Mac at the overhaul's final verification checks it.

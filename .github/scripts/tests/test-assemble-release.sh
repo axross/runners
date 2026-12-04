@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # runs assemble-release.sh against temporary directories, in both modes: the
 # SHA256SUMS lines in their fixed order that sha256sum accepts (two for
-# unsigned, four for signed, the feed last), and a refusal for each way the
+# unsigned, five for signed, the feed last), and a refusal for each way the
 # directory or a hash can be wrong, which both modes share. the signed mode
-# also refuses a changed or misplaced disk image or latest.json, and each mode
+# also refuses a changed or misplaced disk image, update archive or latest.json, and each mode
 # refuses the other's file set and the other's number of hashes. each case checks the exit
 # status and the cause the script names, and a refusal also checks that no
 # SHA256SUMS was left.
@@ -17,6 +17,7 @@ version=1.2.3
 windows="marshal-${version}-windows-x64.exe"
 windows_msi="marshal-${version}-windows-x64.msi"
 macos_dmg="marshal-${version}-macos-arm64.dmg"
+macos_update="marshal-${version}-macos-arm64.app.tar.gz"
 
 hash_of() {
   local line
@@ -31,6 +32,7 @@ make_set() {
   printf 'windows installer\n' >"$2/$windows_msi"
   if [[ "$1" == signed ]]; then
     printf 'mac disk image\n' >"$2/$macos_dmg"
+    printf 'mac update archive\n' >"$2/$macos_update"
     printf '{"version":"%s"}\n' "$version" >"$2/latest.json"
   fi
 }
@@ -63,12 +65,13 @@ hashes() {
   echo "$(hash_of "$2/$windows")" "$(hash_of "$2/$windows_msi")"
   if [[ "$1" == signed ]]; then
     hash_of "$2/$macos_dmg"
+    hash_of "$2/$macos_update"
     hash_of "$2/latest.json"
   fi
 }
 
 # the mode's SHA256SUMS: one line per file, the executable, the MSI, the disk
-# image and then the feed.
+# image, the update archive and then the feed.
 sums_of() {
   printf '%s  %s\n' \
     "$(hash_of "$2/$windows")" "$windows" \
@@ -76,6 +79,7 @@ sums_of() {
   if [[ "$1" == signed ]]; then
     printf '%s  %s\n' \
       "$(hash_of "$2/$macos_dmg")" "$macos_dmg" \
+      "$(hash_of "$2/$macos_update")" "$macos_update" \
       "$(hash_of "$2/latest.json")" latest.json
   fi
 }
@@ -97,7 +101,7 @@ chmod +x "${work}/rejecting/sha256sum"
 for mode in unsigned signed; do
   d="${work}/${mode}"
   if [[ "$mode" == signed ]]; then
-    lines=4
+    lines=5
   else
     lines=2
   fi
@@ -123,7 +127,8 @@ for mode in unsigned signed; do
   dry_files=(marshal-0.0.0-dryrun.7-windows-x64.exe marshal-0.0.0-dryrun.7-windows-x64.msi)
   if [[ "$mode" == signed ]]; then
     mv "${d}/dry/$macos_dmg" "${d}/dry/marshal-0.0.0-dryrun.7-macos-arm64.dmg"
-    dry_files+=(marshal-0.0.0-dryrun.7-macos-arm64.dmg latest.json)
+    mv "${d}/dry/$macos_update" "${d}/dry/marshal-0.0.0-dryrun.7-macos-arm64.app.tar.gz"
+    dry_files+=(marshal-0.0.0-dryrun.7-macos-arm64.dmg marshal-0.0.0-dryrun.7-macos-arm64.app.tar.gz latest.json)
   fi
   dry_hashes="$(cd "${d}/dry" && sha256sum "${dry_files[@]}" | awk '{ printf "%s ", $1 }')"
   dry_status=0
@@ -235,18 +240,18 @@ expect "signed: a disk image whose hash differs from the one handed over" 1 "${m
 make_set signed "${work}/dmg-bad-hash"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
 set -- $(hashes signed "${work}/dmg-bad-hash")
-expect "signed: a disk image hash that is not a SHA-256" 1 "is not a SHA-256" signed "${work}/dmg-bad-hash" "$1" "$2" "not-a-hash" "$4"
+expect "signed: a disk image hash that is not a SHA-256" 1 "is not a SHA-256" signed "${work}/dmg-bad-hash" "$1" "$2" "not-a-hash" "$4" "$5"
 
 make_set signed "${work}/dmg-swapped"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
 set -- $(hashes signed "${work}/dmg-swapped")
-expect "signed: the disk image's and latest.json's hashes handed over in the wrong order" 1 "has SHA-256" signed "${work}/dmg-swapped" "$1" "$2" "$4" "$3"
+expect "signed: the disk image's and the update archive's hashes handed over in the wrong order" 1 "has SHA-256" signed "${work}/dmg-swapped" "$1" "$2" "$4" "$3" "$5"
 
 make_set signed "${work}/dmg-missing"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
 set -- $(hashes signed "${work}/dmg-missing")
 rm "${work}/dmg-missing/$macos_dmg"
-expect "signed: a set without the disk image" 1 "the signed files are not exactly ${windows} ${windows_msi} ${macos_dmg} latest.json" signed "${work}/dmg-missing" "$@"
+expect "signed: a set without the disk image" 1 "the signed files are not exactly ${windows} ${windows_msi} ${macos_dmg} ${macos_update} latest.json" signed "${work}/dmg-missing" "$@"
 
 make_set signed "${work}/dmg-other-version"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
@@ -268,6 +273,50 @@ mv "${work}/dmg-symlink/$macos_dmg" "${work}/dmg-elsewhere"
 ln -s "${work}/dmg-elsewhere" "${work}/dmg-symlink/$macos_dmg"
 expect "signed: a disk image that is a symlink" 1 "${macos_dmg} is not a regular file" signed "${work}/dmg-symlink" "$@"
 
+# the signed mode's update archive, the fourth file, which comes after the disk image
+# and before the feed.
+make_set signed "${work}/update-changed"
+# shellcheck disable=SC2046 # the hashes are separate arguments.
+set -- $(hashes signed "${work}/update-changed")
+printf 'changed\n' >>"${work}/update-changed/$macos_update"
+expect "signed: an update archive whose hash differs from the one handed over" 1 "${macos_update} has SHA-256" signed "${work}/update-changed" "$@"
+
+make_set signed "${work}/update-bad-hash"
+# shellcheck disable=SC2046 # the hashes are separate arguments.
+set -- $(hashes signed "${work}/update-bad-hash")
+expect "signed: an update archive hash that is not a SHA-256" 1 "is not a SHA-256" signed "${work}/update-bad-hash" "$1" "$2" "$3" "not-a-hash" "$5"
+
+make_set signed "${work}/update-swapped"
+# shellcheck disable=SC2046 # the hashes are separate arguments.
+set -- $(hashes signed "${work}/update-swapped")
+expect "signed: the update archive's and latest.json's hashes handed over in the wrong order" 1 "has SHA-256" signed "${work}/update-swapped" "$1" "$2" "$3" "$5" "$4"
+
+make_set signed "${work}/update-missing"
+# shellcheck disable=SC2046 # the hashes are separate arguments.
+set -- $(hashes signed "${work}/update-missing")
+rm "${work}/update-missing/$macos_update"
+expect "signed: a set without the update archive" 1 "the signed files are not exactly ${windows} ${windows_msi} ${macos_dmg} ${macos_update} latest.json" signed "${work}/update-missing" "$@"
+
+make_set signed "${work}/update-other-version"
+# shellcheck disable=SC2046 # the hashes are separate arguments.
+set -- $(hashes signed "${work}/update-other-version")
+mv "${work}/update-other-version/$macos_update" "${work}/update-other-version/marshal-1.2.4-macos-arm64.app.tar.gz"
+expect "signed: an update archive named for another version" 1 "the signed files are not exactly" signed "${work}/update-other-version" "$@"
+
+make_set signed "${work}/update-directory"
+# shellcheck disable=SC2046 # the hashes are separate arguments.
+set -- $(hashes signed "${work}/update-directory")
+rm "${work}/update-directory/$macos_update"
+mkdir "${work}/update-directory/$macos_update"
+expect "signed: an update archive that is a directory" 1 "${macos_update} is not a regular file" signed "${work}/update-directory" "$@"
+
+make_set signed "${work}/update-symlink"
+# shellcheck disable=SC2046 # the hashes are separate arguments.
+set -- $(hashes signed "${work}/update-symlink")
+mv "${work}/update-symlink/$macos_update" "${work}/update-elsewhere"
+ln -s "${work}/update-elsewhere" "${work}/update-symlink/$macos_update"
+expect "signed: an update archive that is a symlink" 1 "${macos_update} is not a regular file" signed "${work}/update-symlink" "$@"
+
 # the signed mode's feed, the last file.
 make_set signed "${work}/feed-changed"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
@@ -278,18 +327,18 @@ expect "signed: a changed latest.json" 1 "latest.json has SHA-256" signed "${wor
 make_set signed "${work}/feed-bad-hash"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
 set -- $(hashes signed "${work}/feed-bad-hash")
-expect "signed: a latest.json hash that is not a SHA-256" 1 "is not a SHA-256" signed "${work}/feed-bad-hash" "$1" "$2" "$3" "not-a-hash"
+expect "signed: a latest.json hash that is not a SHA-256" 1 "is not a SHA-256" signed "${work}/feed-bad-hash" "$1" "$2" "$3" "$4" "not-a-hash"
 
 make_set signed "${work}/feed-swapped"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
 set -- $(hashes signed "${work}/feed-swapped")
-expect "signed: the MSI's and latest.json's hashes handed over in the wrong order" 1 "has SHA-256" signed "${work}/feed-swapped" "$1" "$4" "$3" "$2"
+expect "signed: the MSI's and latest.json's hashes handed over in the wrong order" 1 "has SHA-256" signed "${work}/feed-swapped" "$1" "$5" "$3" "$4" "$2"
 
 make_set signed "${work}/feed-missing"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
 set -- $(hashes signed "${work}/feed-missing")
 rm "${work}/feed-missing/latest.json"
-expect "signed: a set without latest.json" 1 "the signed files are not exactly ${windows} ${windows_msi} ${macos_dmg} latest.json" signed "${work}/feed-missing" "$@"
+expect "signed: a set without latest.json" 1 "the signed files are not exactly ${windows} ${windows_msi} ${macos_dmg} ${macos_update} latest.json" signed "${work}/feed-missing" "$@"
 
 make_set signed "${work}/feed-directory"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
@@ -305,13 +354,20 @@ mv "${work}/feed-symlink/latest.json" "${work}/feed-elsewhere"
 ln -s "${work}/feed-elsewhere" "${work}/feed-symlink/latest.json"
 expect "signed: a latest.json that is a symlink" 1 "latest.json is not a regular file" signed "${work}/feed-symlink" "$@"
 
-# the unsigned mode takes no disk image and no feed.
+# the unsigned mode takes no disk image, no update archive and no feed.
 make_set signed "${work}/unsigned-dmg-source"
 make_set unsigned "${work}/unsigned-dmg"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
 set -- $(hashes unsigned "${work}/unsigned-dmg")
 cp "${work}/unsigned-dmg-source/$macos_dmg" "${work}/unsigned-dmg/$macos_dmg"
 expect "unsigned: a disk image in the directory" 1 "the unsigned files are not exactly" unsigned "${work}/unsigned-dmg" "$@"
+
+make_set signed "${work}/unsigned-update-source"
+make_set unsigned "${work}/unsigned-update"
+# shellcheck disable=SC2046 # the hashes are separate arguments.
+set -- $(hashes unsigned "${work}/unsigned-update")
+cp "${work}/unsigned-update-source/$macos_update" "${work}/unsigned-update/$macos_update"
+expect "unsigned: an update archive in the directory" 1 "the unsigned files are not exactly" unsigned "${work}/unsigned-update" "$@"
 
 make_set unsigned "${work}/unsigned-feed"
 # shellcheck disable=SC2046 # the hashes are separate arguments.
@@ -340,8 +396,8 @@ expect_usage "a mode alone" signed
 expect_usage "unsigned with too few arguments" unsigned "$version" "${work}/usage" "$1"
 expect_usage "unsigned with a hash too many" unsigned "$version" "${work}/usage" "$1" "$2" "$3"
 expect_usage "signed with two hashes" signed "$version" "${work}/usage" "$1" "$2"
-expect_usage "signed with three hashes, as before the disk image" signed "$version" "${work}/usage" "$1" "$2" "$4"
-expect_usage "signed with five hashes" signed "$version" "${work}/usage" "$1" "$2" "$3" "$4" "$4"
+expect_usage "signed with four hashes, as before the update archive" signed "$version" "${work}/usage" "$1" "$2" "$3" "$5"
+expect_usage "signed with six hashes" signed "$version" "${work}/usage" "$1" "$2" "$3" "$4" "$5" "$5"
 expect_usage "a mode that is neither unsigned nor signed" release "$version" "${work}/usage" "$1" "$2" "$3"
 expect_usage "the old form, with no mode" "$version" "${work}/usage" "$1" "$2"
 if [[ -e "${work}/usage/SHA256SUMS" ]]; then

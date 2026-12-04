@@ -27,9 +27,10 @@ record a change to either workflow, to the build call in
   declaring `release`, and each waits for the maintainer's approval, so besides the
   dispatch, after the commit check in
   [Each Release](../releases/publish.md#each-release), those approvals are the other
-  decisions. A run takes up to two review actions, because the reviewer is expected to
-  approve both jobs in one action when both are pending, which the first release run
-  confirms; `sign-update` also waits for `update-tool`. The CLI recovery release,
+  decisions. A run takes up to two review actions. `sign-update` needs `sign-macos`
+  and `update-tool`, so its approval request appears only after `sign-macos` has
+  finished, and notarization can keep that job running for up to about 30 minutes;
+  the reviewer approves the two jobs in separate actions. The CLI recovery release,
   `v0.2.0`, was the earlier use: its `sign-macos` ran under `release` and waited for
   the same approval.
 - **The branch guard is advisory.** Every job in `release.yaml` has
@@ -78,8 +79,9 @@ record a change to either workflow, to the build call in
 - **The files are checked twice before they are used.** The attest job, and the
   release gate [`verify-release.sh`](../../.github/scripts/verify-release.sh) that
   semantic-release runs before it tags anything, each refuse unless the files are
-  exactly the app executable, the MSI and the disk image named for the version,
-  `latest.json` and `SHA256SUMS`, `SHA256SUMS` lists exactly the other four, and
+  exactly the app executable, the MSI, the disk image and the Mac update archive named
+  for the version, `latest.json` and `SHA256SUMS`, `SHA256SUMS` lists exactly the other
+  five, and
   `sha256sum --check --strict` passes. The
   attest job attests every file `SHA256SUMS` lists. The MSI is a per-user package
   that the build leg packs the release app into unchanged and tests; it is not
@@ -96,8 +98,9 @@ record a change to either workflow, to the build call in
   installer pull request until W4's feed pull request, no job signed, declared an
   Environment or read a signing secret, apart from the CLI recovery release,
   `v0.2.0`, whose `sign-macos` signed and notarized its macOS files under the
-  `release` Environment. Now `sign-update` signs the update feed's MSI under it,
-  and M2's disk-image pull request 3 brought back `sign-macos` and `verify-macos`.
+  `release` Environment. Now `sign-update` signs the update feed's MSI and the Mac
+  update archive under it, and M2's disk-image pull request 3 brought back
+  `sign-macos` and `verify-macos`.
   The Signing in the Release Run section of
   [CLI](../marshal-cli/signing.md#signing-in-the-release-run) says what they do, and its
   Signing Contracts are in force. The record below covers both:
@@ -140,10 +143,12 @@ record a change to either workflow, to the build call in
     request can edit it, so it guards against mistakes, not against a hostile pull
     request, and [CLI](../marshal-cli/release-extensions.md#extending-the-release-workflows) names
     what it does not read. What keeps pull requests away is the branch rule on the
-    Environment and that `release.yaml` runs only on a dispatch. The `update-feed` jobs of
-    `merge-checks.yaml` hold `contents: read`, reach no Environment and read no
-    secret; they run `sign-update`'s own scripts, extracted from `release.yaml`
-    ([CLI](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)), with
+    Environment and that `release.yaml` runs only on a dispatch. The feed round trip's
+    jobs of `merge-checks.yaml` hold `contents: read`, reach no Environment and read no
+    secret, and no pull-request run reaches one; they pack the dry run's Mac update
+    archive on macOS and run `sign-update`'s own scripts, extracted from `release.yaml`,
+    on it and the MSI
+    ([CLI](../marshal-cli/release-artifacts.md#the-round-trip-in-the-merge-checks)), with
     a throwaway key made for the run.
   - **No secret is printed.** In a signing job, secret values reach the scripts through `env:` and
     files written with mode 0600 under the runner's temporary directory, and each
@@ -179,7 +184,8 @@ record a change to either workflow, to the build call in
     sets, job dependencies, restoration point and each extension's obligations.
 - **M2's Mac app signing jobs are in the release run.** M2's pull request 3 moved
   `sign-macos` and `verify-macos`, rewritten for the app and the disk image, into
-  `release.yaml` between `sign-update` and `assemble-signed`, which needs them. The
+  `release.yaml` between `sign-update` and `assemble-signed`, which needs them (M4's
+  pull request 2 adds the update archive, and `sign-update` then needs `sign-macos`). The
   shape check and `actionlint` read them, and the rules for them are in the
   What the Release Tests Cover section of
   [CLI](../marshal-cli/release-artifacts.md#what-the-release-tests-cover). Its
@@ -205,8 +211,15 @@ record a change to either workflow, to the build call in
     Developer ID Application signature alone.
   - **`verify-macos` holds no secret and no signing identity.** It runs a repository
     script, checks that the unsigned app archive is the one the app job hashed, that
-    the disk image is the one `sign-macos` hashed, and that the notary log is of the
-    submission `sign-macos` made.
+    the disk image and the update archive are the ones `sign-macos` hashed, that the
+    notary log is of the submission `sign-macos` made, and that the update archive
+    holds the disk image's app.
+  - **The update archive is signed for the feed on `sign-macos`'s hash.** `sign-update`
+    needs `sign-macos`, downloads the archive and signs it only after its SHA-256 equals
+    the one `sign-macos` output, since the build's `SHA256SUMS` cannot list a file packed
+    after the build. `assemble-signed` checks the feed with the same hash, handed over
+    through `--recorded`, and `assemble-release.sh` checks the archive against it again
+    before `SHA256SUMS` lists it. The archive is in the signed set only and attested.
   - **The disk image is the only container notarized and stapled.** It holds only
     `Marshal.app` and a link to `/Applications`, so opening it runs no code, and
     notarizing it notarizes the app inside. The app carries no entitlement.
@@ -360,7 +373,7 @@ Residual risks, accepted:
   above is the only control on agents. The maintainer accepted this in choosing a
   manual dispatch with no ruleset.
 - **A hostile change on main gets signed if it is approved (in the release run for `sign-update` and `sign-macos`).**
-  `sign-update` signs whatever MSI the dispatched commit builds, with the update-feed key, and `sign-macos` signs whatever app the dispatched commit builds, with the maintainer's Developer ID. The
+  `sign-update` signs whatever MSI the dispatched commit builds, and the Mac update archive that `sign-macos` packs from the app it signs, with the update-feed key, and `sign-macos` signs whatever app the dispatched commit builds, with the maintainer's Developer ID. The
   control is the check in
   [Each Release](../releases/publish.md#each-release), before each
   dispatch and before the approval, that every commit on main since the last
@@ -394,6 +407,10 @@ Residual risks, accepted:
   at the first release after W4's feed pull request, with the real key, and
   `sign-macos` and `verify-macos` at the first release after M2's pull request 3, which
   is also the first run of `assemble-signed`'s script with the disk image. The first
+  release after M4's pull request 2 also runs for the first time, with Apple's tools
+  and the real key, `sign-macos`'s update-archive step, `verify-macos`'s archive check on a
+  notarized app, `sign-update`'s signature of the archive and `assemble-signed`'s
+  `--recorded` feed check. The first
   real run of `sign-macos`, 0.3.0's run 47220548831, stopped at its identities step
   before any signing, so the first full run is still to come. Nothing
   before merge can exercise them. The stand-in suites, the merge checks' round trip

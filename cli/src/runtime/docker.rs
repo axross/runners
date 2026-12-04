@@ -3,7 +3,7 @@
 //! describes the argument lists, budgets and the shim.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -32,7 +32,7 @@ use super::docker_args::{
     volume_chown_arguments, volume_create_arguments,
 };
 use super::exports::Exports;
-use super::job_marks::{Activity, JobMarks};
+use super::job_marks::{Activity, ContainerMarks, JobMarks};
 use super::log::Log;
 use super::retained::Retained;
 use super::scrub::scrub_error_text;
@@ -231,24 +231,9 @@ pub struct DockerBackend<C> {
     clock: C,
     log: Rc<dyn Log>,
     running: RefCell<BTreeSet<String>>,
-    /// what each job container's output has said about its job, while its run lasts.
-    marks: RefCell<BTreeMap<String, Rc<Cell<JobMarks>>>>,
+    marks: ContainerMarks,
     retained: Retained,
     exports: Exports,
-}
-
-/// keeps a job container's marks while its run lasts, a dropped future included.
-struct MarksGuard<'a> {
-    map: &'a RefCell<BTreeMap<String, Rc<Cell<JobMarks>>>>,
-    name: String,
-}
-
-impl Drop for MarksGuard<'_> {
-    fn drop(&mut self) {
-        if let Ok(mut map) = self.map.try_borrow_mut() {
-            map.remove(&self.name);
-        }
-    }
 }
 
 /// removes a container from the running set when its run ends, a dropped future
@@ -286,7 +271,7 @@ impl<C: Clock> DockerBackend<C> {
             clock,
             log,
             running: RefCell::new(BTreeSet::new()),
-            marks: RefCell::new(BTreeMap::new()),
+            marks: ContainerMarks::default(),
             retained: Retained::default(),
             exports,
         }
@@ -782,14 +767,7 @@ impl<C: Clock> Backend for DockerBackend<C> {
             .diagnostic
             .is_none()
             .then(|| RunningGuard::enter(&self.running, &spec.name));
-        let marks = Rc::new(Cell::new(JobMarks::default()));
-        self.marks
-            .borrow_mut()
-            .insert(spec.name.clone(), Rc::clone(&marks));
-        let _marks = MarksGuard {
-            map: &self.marks,
-            name: spec.name.clone(),
-        };
+        let (_marks, marks) = self.marks.enter(&spec.name);
         let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
         let log = &*self.log;
         let (_, _, status) = tokio::join!(
@@ -807,10 +785,7 @@ impl<C: Clock> Backend for DockerBackend<C> {
     }
 
     fn job_activity(&self, container: &str) -> Activity {
-        self.marks
-            .borrow()
-            .get(container)
-            .map_or(Activity::Unknown, |marks| marks.get().activity())
+        self.marks.activity(container)
     }
 
     async fn stop_containers(&self, request: &StopRequest) -> Result<(), BackendError> {

@@ -11,9 +11,9 @@ description: "Which roadmap slice may extend the release graph, and what else mu
 F0 owns the release workflows' structure. W1, M2 and M4 MUST follow the
 extension contracts below in their own pull requests, and W4's pull requests and
 M2's followed them. W1 implemented the app release, W4's feed pull request added the
-feed's jobs, and M2's pull request 3 made it the
-[five-file, nine-job app release](../marshal-cli/release-artifacts.md#releases); M4
-is a requirement for a later change, not a job already implemented.
+feed's jobs, and M2's pull request 3 made it a five-file, nine-job app release, and M4's pull request 2
+added the Mac update archive, making the
+[six-file, nine-job app release](../marshal-cli/release-artifacts.md#releases).
 
 W4's feed pull request gave `assemble-release.sh` a mode, as its first argument:
 `unsigned` for `release-build.yaml` and `signed` for `assemble-signed`, which
@@ -57,10 +57,12 @@ command-line release from an app release. Each stage's release set is:
 | W1's installer pull request  | `marshal-<version>-windows-x64.exe` (the bytes of `marshal-app.exe`), `marshal-<version>-windows-x64.msi` (W1's MSI), `SHA256SUMS`                           |
 | M2's disk-image pull request | adds `marshal-<version>-macos-arm64.dmg`, in the signed set only                                                                                             |
 | W4's feed pull request       | adds `latest.json`, in the signed set only                                                                                                                   |
+| M4's pull request 2          | adds `marshal-<version>-macos-arm64.app.tar.gz`, in the signed set only                                                                                      |
 
 From W1's installer pull request, `marshal-release` is the unsigned build and dry-run
-set: the two Windows files and `SHA256SUMS`. `marshal-release-signed` adds the feed,
-which `sign-update` signs, and the disk image, which `sign-macos` signs. The bare executable MUST retain
+set: the two Windows files and `SHA256SUMS`. `marshal-release-signed` adds the feed
+and the Mac update archive, which `sign-update` signs, and the disk image, which
+`sign-macos` signs. The bare executable MUST retain
 the build's bytes, and the MSI MUST install it unchanged. Every release's
 `SHA256SUMS` MUST list every other release file, computed after all signing;
 `attest` MUST attest every file that list names.
@@ -74,10 +76,10 @@ The required job dependencies are:
   the Windows set and publishes it as `marshal-release-signed`.
 - **With M2:** `sign-macos` and `verify-macos` returned between `build` and
   `assemble-signed`, which waits for them.
-- **With W4:** `update-tool` needs `plan`; `sign-update` needs `plan`, `build` and
-  `update-tool`; `assemble-signed` also needs `update-tool` and `sign-update`.
-  M2's dependencies join these, and the two sets coexist when both extensions are
-  present.
+- **With W4:** `update-tool` needs `plan`; `sign-update` needs `plan`, `build`,
+  `update-tool` and `sign-macos`, which packs the Mac update archive it signs;
+  `assemble-signed` also needs `update-tool` and `sign-update`. M2's dependencies
+  join these, and the two sets coexist when both extensions are present.
 - **Always:** every job except `plan` MUST need `plan` directly and carry
   `if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''`.
   `attest` and `release` MUST download only `marshal-release-signed`. Neither
@@ -95,7 +97,8 @@ build's two SHA-256 values. W4's feed pull request gave it an `unsigned` or `sig
 mode as its first argument. `release-build.yaml` uses the unsigned mode, which
 refuses signed-only files; `assemble-signed` uses the signed mode, which requires
 every listed signed-only file and refuses unlisted files. W4's pull request added
-`latest.json` to that list, and M2 added its disk image. The disk image's
+`latest.json` to that list, M2 added its disk image, and M4's pull request 2 the Mac
+update archive, whose expected SHA-256 also comes from `sign-macos`. The disk image's
 expected SHA-256 comes from `sign-macos`, checked by `verify-macos`;
 `assemble-signed` writes `latest.json` itself and checks it before writing
 `SHA256SUMS`.
@@ -300,9 +303,43 @@ each rule. M2 added the same rules for `sign-macos`, each with a case for its
 signing job.
 
 M4's Mac update archive's app MUST be signed and notarized in `sign-macos` using
-M2's steps. Its feed signature is made in `sign-update`; if M4 signs that archive
-there, M4's plan MUST add `sign-macos` to `sign-update`'s dependencies. M4 owns the
-archive commands, and its `darwin-aarch64` feed entry follows W4's contract.
+M2's steps. Its feed signature is made in `sign-update`, so M4's plan added
+`sign-macos` to `sign-update`'s dependencies. M4 owns the archive commands, and its
+`darwin-aarch64` feed entry follows W4's contract.
+
+M4's pull request 2 added the archive to these jobs as steps and inputs, not jobs:
+
+- `sign-macos` packs the signed app after M2's disk image is stapled and hashed, in a
+  step marked `# sign-macos: update-archive` with a 3-minute bound, and outputs the
+  archive's hash. Its `check` step keeps its file rule and gains `tar` in its tool
+  list, and so does the app job's measured-tools step, which gains nothing else. A
+  marker may hold hyphens.
+- `verify-macos` checks the archive's hash against `sign-macos`'s output, and that
+  its app is the disk image's. `sign-update` downloads the archive, refuses it unless
+  its hash is `sign-macos`'s output, and signs it. The build's `SHA256SUMS` cannot list
+  an archive that `sign-macos` packs after the build, so this is the check that
+  replaces the line check for it.
+- `assemble-signed` downloads the archive, copies it into the set, writes the
+  `darwin-aarch64` entry beside `windows-x86_64`, runs the feed check with
+  `--recorded <archive name>=<hash from sign-macos>`, and hands the hash to
+  `assemble-release.sh`, which adds the archive after the disk image and before
+  `latest.json` in the signed set only. `verify-release.sh`, `.releaserc.json` and
+  the attested subjects list it.
+- The shape check pins what is new: `tar` in the tool lists, `sign-update`'s need
+  on `sign-macos`, the archive's download step, name, copy and hash, the feed check
+  run line with its `--recorded` option, the hand-over from `sign-macos`'s
+  `update-archive` step to `verify-macos`'s `test-signed-dmg.sh` call, and the attested
+  subjects. The Mac-jobs
+  checker, `check-macos-app-jobs.mjs`, adds rules beside its equal-`hdiutil` rule:
+  `sign-macos`'s `tar` flags before the archive's name equal those of the merge
+  checks' pack job, with a test case for the rule and one for an unmeasured `tar`; and
+  the archive's entry rules are in `check-update-archive.sh` alone, which the pack job
+  and `verify-macos`'s `test-signed-dmg.sh` each run once, with a test case for each
+  of its refusals, `mise run test:update-archive`.
+- The merge checks' feed round trip packs a dry-run archive on macOS, signs it
+  with a throwaway key, and runs the updater's verification on macOS as well as
+  Windows ([the round trip](./release-artifacts.md#the-round-trip-in-the-merge-checks)).
+  No dry run or pull request run reaches the Environment.
 
 ### Extending the Shape Check
 

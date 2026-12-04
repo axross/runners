@@ -9,17 +9,19 @@ name: Release
 # the signer and the feed check with no Environment and no secret. sign-update and
 # sign-macos each declare the `release` Environment, which holds both key sets,
 # and each reads only its own secrets: sign-update the two update-feed secrets, to
-# sign the build's MSI with the signer, and sign-macos the five Apple secrets, to
-# sign and notarize the Mac app and its disk image. verify-macos checks that disk
-# image with no Environment and no secret. assemble-signed is where every file of
-# the release meets: it checks the build's set, writes the update feed from the
-# signature and checks it, takes in the disk image with the hash sign-macos
-# handed over, and writes SHA256SUMS over all of it, and attest and release read
-# only what it uploads. the maintainer's dispatch and the approval each of
-# sign-update and sign-macos waits for are the decisions of a release.
+# sign the build's MSI and the Mac update archive with the signer, and sign-macos
+# the five Apple secrets, to sign and notarize the Mac app and its disk image, and to
+# pack the signed app as the update archive. verify-macos checks that disk image
+# and archive with no Environment and no secret. assemble-signed is where every file
+# of the release meets: it checks the build's set, writes the update feed from the
+# signatures and checks it, takes in the disk image and the update archive with the
+# hashes sign-macos handed over, and writes SHA256SUMS over all of it, and attest
+# and release read only what it uploads. the maintainer's dispatch and the
+# approval each of sign-update and sign-macos waits for are the decisions of a
+# release.
 # .github/scripts/check-release-shape.mjs, which `mise run check` runs, fails if
 # these jobs drift from that shape; docs/marshal-cli/release-extensions.md says
-# how M2 extended them.
+# how M2 and M4 extended them.
 
 on:
   workflow_dispatch:
@@ -145,13 +147,15 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-  # signs the build's MSI for the update feed, under the `release` Environment,
-  # with only the hash-checked cargo-tauri and system tools and no checkout. the
-  # two secrets reach only the sign step, through its env, and only the detached
-  # signature is uploaded. merge-checks.yaml extracts the marked scripts.
+  # signs the build's MSI and the Mac update archive for the update feed, under the
+  # `release` Environment, with only the hash-checked cargo-tauri and system tools
+  # and no checkout. the archive is packed by sign-macos after the build, so it
+  # waits for that job and is checked against the hash that job output. the two
+  # secrets reach only the sign step, through its env, and only the detached
+  # signatures are uploaded. merge-checks.yaml extracts the marked scripts.
   sign-update:
     name: Sign The Update
-    needs: [plan, build, update-tool]
+    needs: [plan, build, update-tool, sign-macos]
     if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -169,10 +173,16 @@ jobs:
         with:
           name: update-tools
           path: ${{ runner.temp }}/update-tools
-      - name: Check The Installer And The Signer
+      - name: Download The Mac Update Archive
+        uses: actions/download-artifact@v8
+        with:
+          name: marshal-macos-update
+          path: update
+      - name: Check The Update Files And The Signer
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}
+          MACOS_UPDATE_SHA256: ${{ needs.sign-macos.outputs.macos_update_sha256 }}
         run: |
           # sign-update: check
           set -euo pipefail
@@ -198,6 +208,19 @@ jobs:
             cp "unsigned/${file}" "signing/${file}"
             echo "${file} has the hash it was handed."
           done < checked-files
+          # the build's SHA256SUMS cannot list the archive, which sign-macos packs
+          # after the build, so its hash is the one sign-macos output.
+          archive="marshal-${VERSION}-macos-arm64.app.tar.gz"
+          hash_pattern='^[0-9a-f]{64}$'
+          [[ "$MACOS_UPDATE_SHA256" =~ $hash_pattern ]] || refuse "the sign-macos hash '${MACOS_UPDATE_SHA256}' is not a SHA-256"
+          if [[ -L "update/${archive}" || ! -f "update/${archive}" ]]; then
+            refuse "update/${archive} is not a regular file"
+          fi
+          line="$("$SYSTEM_BIN/sha256sum" "update/${archive}")"
+          [[ "${line%% *}" == "$MACOS_UPDATE_SHA256" ]] || refuse "${archive} has SHA-256 ${line%% *}, not the ${MACOS_UPDATE_SHA256} that sign-macos output"
+          cp "update/${archive}" "signing/${archive}"
+          printf '%s\n' "$archive" >> checked-files
+          echo "${archive} has the hash sign-macos output."
       # unshare --map-root-user needs the user namespace limit AppArmor sets on
       # Ubuntu 24.04 and later lifted. a runner without the limit never calls sudo.
       - name: Lift The User Namespace Limit
@@ -211,7 +234,7 @@ jobs:
           fi
       # the signer runs without a network, under unshare. the secrets are checked
       # here, where they are set.
-      - name: Sign The Installer
+      - name: Sign The Update Files
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_FEED_SIGNING_KEY }}
@@ -249,7 +272,8 @@ jobs:
   # `security` as arguments, the one exception to "no secret on a command line"
   # that docs/security/release-authority.md records. it takes the unsigned Mac app from
   # the build's app job, signs it, and builds, signs, notarizes and staples the
-  # disk image the release publishes.
+  # disk image the release publishes, then packs the same signed app as the update
+  # archive that sign-update signs for the feed.
   sign-macos:
     name: Sign And Notarize The Mac App
     needs: [plan, build]
@@ -261,6 +285,7 @@ jobs:
       contents: read
     outputs:
       macos_dmg_sha256: ${{ steps.hash.outputs.dmg_sha256 }}
+      macos_update_sha256: ${{ steps.update.outputs.update_sha256 }}
       team_id: ${{ steps.identities.outputs.team_id }}
       submission_id: ${{ steps.notarize.outputs.submission_id }}
     steps:
@@ -314,7 +339,7 @@ jobs:
           [[ "$APP_SHA256" =~ $hash_pattern ]] || refuse "the build's app_sha256 '${APP_SHA256}' is not a SHA-256"
 
           # every tool the job calls, by the path it calls it at.
-          bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil"
+          bin_tools="security codesign openssl plutil shasum xcrun ditto hdiutil tar"
           for tool in $bin_tools; do
             [[ -x "$SYSTEM_BIN/${tool}" ]] || refuse "$SYSTEM_BIN/${tool} is missing"
           done
@@ -733,6 +758,29 @@ jobs:
           hash="${line%% *}"
           echo "${hash}  ${image}"
           echo "dmg_sha256=${hash}" >>"$GITHUB_OUTPUT"
+      # the archive the updater installs from: the app the disk image holds, the one
+      # signed above, packed as merge-checks.yaml's update-feed-pack job packs the dry
+      # run's, with the same tar flags, which check-macos-app-jobs.mjs compares. the
+      # flags keep every entry under Marshal.app/ and leave out AppleDouble `._`
+      # entries, since the updater drops the first path component of each entry
+      # unchecked. verify-macos checks the result.
+      - name: Pack And Hash The Update Archive
+        id: update
+        timeout-minutes: 3
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          # sign-macos: update-archive
+          set -euo pipefail
+          : "${SYSTEM_BIN:=/usr/bin}"
+
+          archive="update/marshal-${VERSION}-macos-arm64.app.tar.gz"
+          mkdir -p update
+          COPYFILE_DISABLE=1 "$SYSTEM_BIN/tar" --no-mac-metadata --no-xattrs -czf "$archive" -C app Marshal.app
+          line="$("$SYSTEM_BIN/shasum" -a 256 "$archive")"
+          hash="${line%% *}"
+          echo "${hash}  ${archive}"
+          echo "update_sha256=${hash}" >>"$GITHUB_OUTPUT"
       # runs whether the job passed or failed, and is the only step besides the
       # notary log upload that may.
       - name: Delete The Keychain And The Key Files
@@ -773,10 +821,19 @@ jobs:
           path: signed
           retention-days: 14
           if-no-files-found: error
+      # outside marshal-release and marshal-macos-arm64-signed: the archive is not a
+      # release file until assemble-signed copies it into the signed set.
+      - name: Upload The Update Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: marshal-macos-update
+          path: update
+          retention-days: 14
+          if-no-files-found: error
 
-  # no Environment and no secret. it checks the signed disk image and the app in it
-  # with the tools a reader of the release would use, on a runner that holds no
-  # signing identity.
+  # no Environment and no secret. it checks the signed disk image and the app in it,
+  # and that the update archive holds the same app, with the tools a reader of the
+  # release would use, on a runner that holds no signing identity.
   verify-macos:
     name: Verify The Signed Mac Disk Image
     needs: [plan, build, sign-macos]
@@ -807,13 +864,19 @@ jobs:
         with:
           name: notary-log-macos
           path: notary
-      # the archive must be the one the app job hashed, and the disk image the one
-      # sign-macos hashed.
+      - name: Download The Mac Update Archive
+        uses: actions/download-artifact@v8
+        with:
+          name: marshal-macos-update
+          path: update
+      # the archive must be the one the app job hashed, and the disk image and the
+      # update archive the ones sign-macos hashed.
       - name: Check The Files Against Their Jobs' Hashes
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           APP_SHA256: ${{ needs.build.outputs.app_sha256 }}
           MACOS_DMG_SHA256: ${{ needs.sign-macos.outputs.macos_dmg_sha256 }}
+          MACOS_UPDATE_SHA256: ${{ needs.sign-macos.outputs.macos_update_sha256 }}
         run: |
           # verify-macos: hash
           set -euo pipefail
@@ -829,8 +892,10 @@ jobs:
           }
           check_hash "unsigned/marshal-${VERSION}-macos-arm64-app.zip" "$APP_SHA256" "the app job"
           check_hash "signed/marshal-${VERSION}-macos-arm64.dmg" "$MACOS_DMG_SHA256" "sign-macos"
-      # also checks that the notary log is of the submission sign-macos output, and
-      # outputs the app's designated requirement.
+          check_hash "update/marshal-${VERSION}-macos-arm64.app.tar.gz" "$MACOS_UPDATE_SHA256" "sign-macos"
+      # also checks that the notary log is of the submission sign-macos output, that
+      # the update archive's app is the disk image's, and outputs the app's designated
+      # requirement.
       - name: Test The Signed Disk Image
         id: test
         timeout-minutes: 5
@@ -840,14 +905,14 @@ jobs:
           SUBMISSION_ID: ${{ needs.sign-macos.outputs.submission_id }}
         run: |
           # verify-macos: test
-          bash .github/scripts/tests/test-signed-dmg.sh "$VERSION" "unsigned/marshal-${VERSION}-macos-arm64-app.zip" "signed/marshal-${VERSION}-macos-arm64.dmg" notary/notary-log.json "$TEAM_ID" "$SUBMISSION_ID"
+          bash .github/scripts/tests/test-signed-dmg.sh "$VERSION" "unsigned/marshal-${VERSION}-macos-arm64-app.zip" "signed/marshal-${VERSION}-macos-arm64.dmg" notary/notary-log.json "$TEAM_ID" "$SUBMISSION_ID" "update/marshal-${VERSION}-macos-arm64.app.tar.gz"
 
-  # writes latest.json from sign-update's signature and checks it with the
+  # writes latest.json from sign-update's signatures and checks it with the
   # hash-checked feed check against the committed public key, then writes
   # SHA256SUMS over the set that is published: the files as the build made them,
-  # each checked against its line in the build's SHA256SUMS, the disk image, which
-  # assemble-release.sh checks against the hash sign-macos handed over, and the
-  # feed.
+  # each checked against its line in the build's SHA256SUMS, the disk image and the
+  # update archive, which the feed check and assemble-release.sh check against the
+  # hashes sign-macos handed over, and the feed.
   assemble-signed:
     name: Assemble The Signed Release Files
     needs: [plan, build, update-tool, sign-update, sign-macos, verify-macos]
@@ -883,15 +948,22 @@ jobs:
         with:
           name: marshal-macos-arm64-signed
           path: signed-macos
+      - name: Download The Mac Update Archive
+        uses: actions/download-artifact@v8
+        with:
+          name: marshal-macos-update
+          path: update-macos
       - name: Check The Hashes, Write The Feed And Check It, And Write SHA256SUMS
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           FEED_CHECK_SHA256: ${{ needs.update-tool.outputs.feed_check_sha256 }}
           MACOS_DMG_SHA256: ${{ needs.sign-macos.outputs.macos_dmg_sha256 }}
+          MACOS_UPDATE_SHA256: ${{ needs.sign-macos.outputs.macos_update_sha256 }}
         run: |
           set -euo pipefail
           windows="marshal-${VERSION}-windows-x64.exe"
           windows_msi="marshal-${VERSION}-windows-x64.msi"
+          macos_archive="marshal-${VERSION}-macos-arm64.app.tar.gz"
           # listed_hash <name>: the hash the build's SHA256SUMS lists for the name,
           # which exactly one line must.
           listed_hash() {
@@ -915,13 +987,17 @@ jobs:
           mkdir dist
           cp "unsigned/${windows}" "unsigned/${windows_msi}" dist
           cp "signed-macos/marshal-${VERSION}-macos-arm64.dmg" dist
+          cp "update-macos/${macos_archive}" dist
           # one <platform>=<file>=<signature> argument per signed file.
           bash .github/scripts/write-update-feed.sh "$VERSION" dist/latest.json \
-            "windows-x86_64=dist/${windows_msi}=signature/${windows_msi}.sig"
-          # against the committed public key, before anything is published.
-          "$check" dist/latest.json "$VERSION" unsigned/SHA256SUMS "windows-x86_64=dist/${windows_msi}" || exit 1
+            "windows-x86_64=dist/${windows_msi}=signature/${windows_msi}.sig" \
+            "darwin-aarch64=dist/${macos_archive}=signature/${macos_archive}.sig"
+          # against the committed public key, before anything is published. the
+          # archive's hash is sign-macos's output, since the build's SHA256SUMS
+          # cannot list a file packed after the build.
+          "$check" dist/latest.json "$VERSION" unsigned/SHA256SUMS "windows-x86_64=dist/${windows_msi}" "darwin-aarch64=dist/${macos_archive}" --recorded "${macos_archive}=${MACOS_UPDATE_SHA256}" || exit 1
           line="$(sha256sum dist/latest.json)"
-          bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_DMG_SHA256" "${line%% *}"
+          bash .github/scripts/assemble-release.sh signed "$VERSION" dist "$windows_sha256" "$windows_msi_sha256" "$MACOS_DMG_SHA256" "$MACOS_UPDATE_SHA256" "${line%% *}"
       - name: Upload The Signed Release Files
         uses: actions/upload-artifact@v7
         with:
@@ -957,15 +1033,16 @@ jobs:
           windows="marshal-${VERSION}-windows-x64.exe"
           windows_msi="marshal-${VERSION}-windows-x64.msi"
           macos_dmg="marshal-${VERSION}-macos-arm64.dmg"
-          attested="$(printf '%s\n' latest.json "$windows" "$windows_msi" "$macos_dmg" | LC_ALL=C sort)"
-          expected="$(printf '%s\n' SHA256SUMS latest.json "$windows" "$windows_msi" "$macos_dmg" | LC_ALL=C sort)"
+          macos_update="marshal-${VERSION}-macos-arm64.app.tar.gz"
+          attested="$(printf '%s\n' latest.json "$windows" "$windows_msi" "$macos_dmg" "$macos_update" | LC_ALL=C sort)"
+          expected="$(printf '%s\n' SHA256SUMS latest.json "$windows" "$windows_msi" "$macos_dmg" "$macos_update" | LC_ALL=C sort)"
           present="$(find . -mindepth 1 -maxdepth 1 -printf '%P\n' | LC_ALL=C sort)"
           if [[ "$present" != "$expected" ]]; then
-            echo "error: the release files are not exactly ${windows}, ${windows_msi}, ${macos_dmg}, latest.json and SHA256SUMS:" >&2
+            echo "error: the release files are not exactly ${windows}, ${windows_msi}, ${macos_dmg}, ${macos_update}, latest.json and SHA256SUMS:" >&2
             echo "$present" >&2
             exit 1
           fi
-          for file in SHA256SUMS latest.json "$windows" "$windows_msi" "$macos_dmg"; do
+          for file in SHA256SUMS latest.json "$windows" "$windows_msi" "$macos_dmg" "$macos_update"; do
             if [[ ! -f "$file" ]]; then
               echo "error: ${file} is not a regular file" >&2
               exit 1
@@ -973,7 +1050,7 @@ jobs:
           done
           listed="$(awk '{ print $2 }' SHA256SUMS | LC_ALL=C sort)"
           if [[ "$listed" != "$attested" ]]; then
-            echo "error: SHA256SUMS does not list exactly ${windows}, ${windows_msi}, ${macos_dmg} and latest.json" >&2
+            echo "error: SHA256SUMS does not list exactly ${windows}, ${windows_msi}, ${macos_dmg}, ${macos_update} and latest.json" >&2
             exit 1
           fi
           sha256sum --check --strict SHA256SUMS
@@ -981,6 +1058,7 @@ jobs:
             echo "windows=${windows}"
             echo "windows_msi=${windows_msi}"
             echo "macos_dmg=${macos_dmg}"
+            echo "macos_update=${macos_update}"
           } >> "$GITHUB_OUTPUT"
       - name: Attest The Build Provenance
         uses: actions/attest@v4
@@ -989,6 +1067,7 @@ jobs:
             release-files/${{ steps.files.outputs.windows }}
             release-files/${{ steps.files.outputs.windows_msi }}
             release-files/${{ steps.files.outputs.macos_dmg }}
+            release-files/${{ steps.files.outputs.macos_update }}
             release-files/latest.json
 
   release:

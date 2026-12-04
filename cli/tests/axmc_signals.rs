@@ -531,7 +531,7 @@ async fn on_axmc_the_sixth_signal_stop_within_an_hour_stops_with_resumed_too_oft
 
 #[tokio::test(flavor = "current_thread")]
 async fn on_axmc_a_sleep_during_a_drain_ends_the_agent_for_the_update_and_arms_no_resume() {
-    signal_during_a_drain(MacHost::sleep, "slept").await;
+    signal_during_a_drain(MacHost::sleep, "slept", None).await;
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -540,15 +540,41 @@ async fn on_axmc_a_network_change_during_a_drain_ends_the_agent_for_the_update_a
     signal_during_a_drain(
         |host| host.set_network(OTHER_WIFI_NETWORK),
         "network_changed",
+        None,
     )
     .await;
 }
 
-/// the Tart backend reads no job activity here, so the drain waits for the runner, and
-/// the signal stop ends the agent for the update with its reason `code` kept, so the new
-/// app sends no `start_all`; the agent ends, so no resume is left armed.
-async fn signal_during_a_drain(signal: impl FnOnce(&MacHost), code: &str) {
+/// the runner in the VM prints the two lines a busy runner writes, which the Tart
+/// backend reads as the job activity the drain waits on.
+const BUSY_RUNNER: &str = "stdout\t2026-11-12 08:00:01Z: Listening for Jobs\nstderr\t2026-11-12 08:03:00Z: Running job: build";
+
+#[tokio::test(flavor = "current_thread")]
+async fn on_axmc_a_sleep_during_a_drain_of_a_busy_runner_ends_the_agent_for_the_update_and_arms_no_resume()
+ {
+    signal_during_a_drain(MacHost::sleep, "slept", Some(BUSY_RUNNER)).await;
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn on_axmc_a_network_change_during_a_drain_of_a_busy_runner_ends_the_agent_for_the_update_and_arms_no_resume()
+ {
+    signal_during_a_drain(
+        |host| host.set_network(OTHER_WIFI_NETWORK),
+        "network_changed",
+        Some(BUSY_RUNNER),
+    )
+    .await;
+}
+
+/// the drain waits for the runner, whose lines `says` gives, or whose output carries no
+/// mark when it is `None`, and the signal stop ends the agent for the update with its
+/// reason `code` kept, so the new app sends no `start_all`; the agent ends, so no resume
+/// is left armed.
+async fn signal_during_a_drain(signal: impl FnOnce(&MacHost), code: &str, says: Option<&str>) {
     let host = holding_host();
+    if let Some(lines) = says {
+        host.docker_script("run_says", lines);
+    }
     let stub = github();
     let agent = host.agent(&stub.address, &["linuxone"]);
     let mut conn = Conn::open(&agent.roots).await;

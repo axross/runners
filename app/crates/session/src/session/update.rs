@@ -105,7 +105,9 @@ impl<D: Dial> Session<D> {
                 self.verified = Some(verified);
                 self.maybe_drain();
             }
-            Ok(None) => self.log.info("The update feed has no newer release."),
+            Ok(None) => self
+                .log
+                .info("The update feed has no release this app takes."),
             Err(why) => self.log.warn(&format!(
                 "The update check failed: {why}. The next check is in an hour."
             )),
@@ -332,9 +334,10 @@ impl<D: Dial> Session<D> {
             return;
         }
         let Some(process) = drain.process.clone() else {
-            self.log
-                .warn("The agent's process was not watched, so the app cannot tell it exited.");
-            self.agent_gone(false);
+            self.leave_drain(Err(
+                "The agent's process was not watched, so the app cannot tell it exited and nothing installs."
+                    .to_string(),
+            ));
             return;
         };
         let report = self.report.clone();
@@ -347,6 +350,20 @@ impl<D: Dial> Session<D> {
     /// the agent's process exited, or did not within 60 s: install, start this app's
     /// own agent, or handle the agent's end as any drop.
     pub(super) fn agent_gone(&mut self, gone: bool) {
+        self.leave_drain(if gone {
+            Ok(())
+        } else {
+            Err(format!(
+                "The agent's process did not exit within {} s, so nothing installs.",
+                EXIT_WITHIN.as_secs()
+            ))
+        });
+    }
+
+    /// ends this app's drain: on `Ok` the agent's process has exited and the drain's
+    /// purpose goes on; on `Err` the app could not see it exit, `why` is logged, and
+    /// nothing installs.
+    fn leave_drain(&mut self, exit: Result<(), String>) {
         let Some(drain) = self.drain.take() else {
             return;
         };
@@ -355,11 +372,8 @@ impl<D: Dial> Session<D> {
         // last snapshot, which shows the agent quitting or stopping
         self.next_launch = Some(launch_for(stopped));
         self.stage = Stage::Attempting;
-        if !gone {
-            self.log.warn(&format!(
-                "The agent's process did not exit within {} s, so nothing installs.",
-                EXIT_WITHIN.as_secs()
-            ));
+        if let Err(why) = exit {
+            self.log.warn(&why);
             if drain.purpose == Purpose::Install {
                 self.drop_update();
             }

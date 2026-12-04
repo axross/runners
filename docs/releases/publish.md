@@ -149,13 +149,15 @@ Do these once, before the first dispatch:
    assembles, attests and releases; `sign-update` and `sign-macos` each wait for an
    approval, under the `release` Environment, so the run pauses at each until the
    maintainer approves it, and step 1's check at the dispatch comes before both.
-   The run can pause up to two times, because the maintainer is expected to approve
-   both jobs in one action when both are pending, which the first release run
-   confirms. A failure in `build`, `update-tool`, `sign-update`, `sign-macos`,
+   The run can pause up to two times. `sign-update` needs `sign-macos`, so its
+   approval request appears only after `sign-macos` has finished, and notarization
+   can keep that job running for up to about 30 minutes; the two approvals are
+   separate actions, not one. A failure in `build`, `update-tool`, `sign-update`, `sign-macos`,
    `verify-macos`, `assemble-signed` or `attest` stops the run before any tag is
    pushed; fix it in a pull request and dispatch again.
 5. After a green run, check that the release exists and carries exactly the app
-   executable, the MSI, the disk image, `latest.json` and `SHA256SUMS`:
+   executable, the MSI, the disk image, the Mac update archive
+   (`marshal-<version>-macos-arm64.app.tar.gz`), `latest.json` and `SHA256SUMS`:
 
    ```bash
    gh release view v<version> --repo axross/runners --json isDraft,assets --jq '{isDraft, assets: [.assets[].name]}'

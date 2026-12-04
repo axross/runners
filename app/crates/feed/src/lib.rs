@@ -209,7 +209,7 @@ pub struct Entry {
 }
 
 /// a release file the feed check is given: the feed entry it is for, its name, its
-/// bytes, and the SHA-256 the build recorded for it.
+/// bytes, and the SHA-256 recorded for it.
 pub struct Released<'a> {
     pub platform: &'a str,
     pub name: &'a str,
@@ -234,7 +234,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 
 /// the release run's check of the feed it wrote, before anything is published: the feed
 /// names `version` and exactly the platforms of `files`, and each entry's address is its
-/// file under this release's tag, its file's SHA-256 is the one the build recorded, and
+/// file under this release's tag, its file's SHA-256 is the recorded one, and
 /// its signature verifies against `public_key` and names `version`. Every problem is
 /// listed, not only the first.
 ///
@@ -292,7 +292,7 @@ pub fn check_feed(
         let actual = sha256_hex(file.bytes);
         if !actual.eq_ignore_ascii_case(file.recorded_sha256.trim()) {
             refusals.push(Refusal::Feed(format!(
-                "{}'s SHA-256 is {actual}, and the build recorded {}",
+                "{}'s SHA-256 is {actual}, and the recorded hash is {}",
                 file.name,
                 file.recorded_sha256.trim()
             )));

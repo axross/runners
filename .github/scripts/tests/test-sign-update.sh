@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # runs release.yaml's sign-update scripts through run-sign-update.sh against a
 # stand-in cargo-tauri and a stand-in unshare, which record how they were called.
-# covered, each as a case below: a signature for the build's MSI, made by the
-# hash-checked signer under unshare with the two secrets in its environment and
-# nowhere in the output; and a refusal, before the signer runs, of a changed MSI,
-# an MSI the build's SHA256SUMS does not list once, a changed signer, and an
-# empty key or password. a two-file list signs both files, and corruption of
-# either refuses the whole list before any signer runs. merge-checks.yaml's
+# covered, each as a case below: a signature for the build's MSI and for the Mac update
+# archive, made by the hash-checked signer under unshare with the two secrets in its
+# environment and nowhere in the output; and a refusal, before the signer runs, of a
+# changed MSI, an MSI the build's SHA256SUMS does not list once, an update archive
+# that is a symbolic link or whose hash is not the one sign-macos output (changed, or
+# not a hash at all), a changed signer, and an empty key or password. a two-file list signs both files and the archive,
+# and corruption of any refuses the whole list before any signer runs. merge-checks.yaml's
 # update-feed job runs the same scripts with the real signer and a throwaway key.
 # the extractor's --job form refuses, each as a case: the wrong number of arguments
 # (status 2 and the usage), a job the workflow lacks, and a run step whose script
@@ -22,6 +23,7 @@ trap 'rm -rf -- "$work"' EXIT
 
 version=1.2.3
 msi="marshal-${version}-windows-x64.msi"
+archive="marshal-${version}-macos-arm64.app.tar.gz"
 key="KEY-6c1f0e93a7"
 password="PASSWORD-2b9d44e0"
 
@@ -76,7 +78,9 @@ fail() {
 }
 
 # run_case <name> <SHA256SUMS file> [VAR=value...] -- <file>...: runs the scripts
-# in a directory of the case's own; sets status, output and record.
+# in a directory of the case's own, with the update archive archive_path and the hash
+# archive_sha256 that sign-macos is taken to have output for it; sets status, output and
+# record.
 run_case() {
   local name="$1" sums="$2"
   shift 2
@@ -92,8 +96,9 @@ run_case() {
   echo "$record" >"${work}/record-path"
   status=0
   output="$(env SIGN_VERSION="$version" SIGN_TAURI_CLI_SHA256="$tool_sha256" \
+    SIGN_MACOS_UPDATE_SHA256="$archive_sha256" \
     SIGN_KEY="$key" SIGN_PASSWORD="$password" SIGN_SYSTEM_BIN="$bin" "${environment[@]}" \
-    bash "$runner" "${work}/${name}/run" "$sums" "${work}/cargo-tauri" "$@" 2>&1)" || status=$?
+    bash "$runner" "${work}/${name}/run" "$sums" "${work}/cargo-tauri" "$archive_path" "$@" 2>&1)" || status=$?
 }
 
 # expect_refusal <name> <text>: the case failed naming <text>, and never signed.
@@ -111,24 +116,34 @@ expect_refusal() {
 
 printf 'windows installer\n' >"${work}/${msi}"
 (cd "$work" && sha256sum "$msi" >"${work}/SHA256SUMS")
+# the Mac update archive, which the build's SHA256SUMS does not list, and the hash
+# sign-macos is taken to have output for it.
+printf 'mac update archive\n' >"${work}/${archive}"
+line="$(sha256sum "${work}/${archive}")"
+archive_sha256="${line%% *}"
+archive_path="${work}/${archive}"
 
 run_case pass "${work}/SHA256SUMS" -- "${work}/${msi}"
 if [[ $status -ne 0 ]]; then
-  fail "a signature for the build's MSI: exit ${status}: ${output}"
+  fail "a signature for the build's MSI and the update archive: exit ${status}: ${output}"
 else
   signature="${output##*$'\n'}"
-  if [[ "$signature" != */signature/"${msi}.sig" || ! -f "$signature" ]]; then
-    fail "the signature is not signature/${msi}.sig: ${signature}"
-  elif [[ "$(<"${record}.signer")" != "signer sign --app-version ${version} signing/${msi}" ]]; then
+  msi_signature="$(tail -n 2 <<<"$output" | head -n 1)"
+  expected_calls="$(printf 'signer sign --app-version %s signing/%s\n' "$version" "$msi" "$version" "$archive")"
+  if [[ "$msi_signature" != */signature/"${msi}.sig" || ! -f "$msi_signature" ]]; then
+    fail "the MSI's signature is not signature/${msi}.sig: ${msi_signature}"
+  elif [[ "$signature" != */signature/"${archive}.sig" || ! -f "$signature" ]]; then
+    fail "the update archive's signature is not signature/${archive}.sig: ${signature}"
+  elif [[ "$(<"${record}.signer")" != "$expected_calls" ]]; then
     fail "the signer was called as: $(<"${record}.signer")"
-  elif [[ "$(<"${record}.unshare")" != "--map-root-user --net" ]]; then
+  elif [[ "$(<"${record}.unshare")" != $'--map-root-user --net\n--map-root-user --net' ]]; then
     fail "the signer did not run under unshare --map-root-user --net: $(cat "${record}.unshare" 2>&1)"
-  elif [[ "$(<"${record}.secrets")" != "key=${key} password=${password}" ]]; then
+  elif [[ "$(<"${record}.secrets")" != "$(printf 'key=%s password=%s\n' "$key" "$password" "$key" "$password")" ]]; then
     fail "the signer did not get the two secrets: $(<"${record}.secrets")"
   elif [[ "$output" == *"$key"* || "$output" == *"$password"* ]]; then
     fail "a secret appears in the job's output"
   else
-    echo "ok   a signature for the build's MSI, by the signer under unshare, with the secrets in its environment only"
+    echo "ok   a signature for the build's MSI and the update archive, by the signer under unshare, with the secrets in its environment only"
   fi
 fi
 
@@ -186,26 +201,26 @@ run_case two-files "${work}/two-file-sums" SIGN_WORKFLOW="${work}/two-files.yaml
 if [[ $status -ne 0 ]]; then
   fail "two checked files: exit ${status}: ${output}"
 else
-  expected_calls="$(printf 'signer sign --app-version %s signing/%s\n' "$version" "$msi" "$version" "$extra")"
-  expected_paths="$(printf '%s/run/job/signature/%s.sig\n' "${work}/two-files" "$msi" "${work}/two-files" "$extra")"
+  expected_calls="$(printf 'signer sign --app-version %s signing/%s\n' "$version" "$msi" "$version" "$extra" "$version" "$archive")"
+  expected_paths="$(printf '%s/run/job/signature/%s.sig\n' "${work}/two-files" "$msi" "${work}/two-files" "$extra" "${work}/two-files" "$archive")"
   if [[ "$(<"${record}.signer")" != "$expected_calls" ]]; then
     fail "two checked files: the signer calls were: $(<"${record}.signer")"
-  elif [[ "$(<"${record}.unshare")" != $'--map-root-user --net\n--map-root-user --net' ]]; then
-    fail "two checked files: both signer calls must run under unshare"
-  elif [[ "$(<"${record}.secrets")" != "$(printf 'key=%s password=%s\n' "$key" "$password" "$key" "$password")" ]]; then
-    fail "two checked files: both signer calls must receive the secrets"
-  elif [[ "$(printf '%s\n' "$output" | tail -n 2)" != "$expected_paths" ]]; then
-    fail "two checked files: the runner did not return both signature paths: ${output}"
+  elif [[ "$(<"${record}.unshare")" != $'--map-root-user --net\n--map-root-user --net\n--map-root-user --net' ]]; then
+    fail "two checked files: every signer call must run under unshare"
+  elif [[ "$(<"${record}.secrets")" != "$(printf 'key=%s password=%s\n' "$key" "$password" "$key" "$password" "$key" "$password")" ]]; then
+    fail "two checked files: every signer call must receive the secrets"
+  elif [[ "$(printf '%s\n' "$output" | tail -n 3)" != "$expected_paths" ]]; then
+    fail "two checked files: the runner did not return every signature path: ${output}"
   elif [[ "$output" == *"$key"* || "$output" == *"$password"* ]]; then
     fail "two checked files: a secret appears in the output"
   else
-    for file in "$msi" "$extra"; do
+    for file in "$msi" "$extra" "$archive"; do
       signature="${work}/two-files/run/job/signature/${file}.sig"
       if [[ ! -f "$signature" || "$(<"$signature")" != c2lnbmF0dXJl ]]; then
         fail "two checked files: no expected signature for ${file}"
       fi
     done
-    echo "ok   both checked files signed under unshare, with secrets only in the environment"
+    echo "ok   both checked files and the update archive signed under unshare, with secrets only in the environment"
   fi
 fi
 
@@ -239,6 +254,27 @@ expect_refusal "an empty key" "must both be set"
 
 run_case empty-password "${work}/SHA256SUMS" SIGN_PASSWORD= -- "${work}/${msi}"
 expect_refusal "an empty password" "must both be set"
+
+# the update archive is checked against the hash sign-macos output, not the build's list.
+mkdir -p "${work}/changed-archive"
+cp "${work}/${archive}" "${work}/changed-archive/${archive}"
+printf 'changed\n' >>"${work}/changed-archive/${archive}"
+archive_path="${work}/changed-archive/${archive}"
+run_case changed-archive "${work}/SHA256SUMS" -- "${work}/${msi}"
+expect_refusal "an update archive that differs from the hash sign-macos output" "${archive} has SHA-256"
+# a link to the right archive has the right hash, so only the regular-file guard refuses it.
+mkdir -p "${work}/linked-archive"
+ln -s "${work}/${archive}" "${work}/linked-archive/${archive}"
+archive_path="${work}/linked-archive/${archive}"
+run_case linked-archive "${work}/SHA256SUMS" -- "${work}/${msi}"
+expect_refusal "an update archive that is a symbolic link" "update/${archive} is not a regular file"
+archive_path="${work}/${archive}"
+run_case other-archive-hash "${work}/SHA256SUMS" SIGN_MACOS_UPDATE_SHA256="$(printf '0%.0s' {1..64})" -- "${work}/${msi}"
+expect_refusal "a sign-macos hash that is not the archive's" "not the $(printf '0%.0s' {1..64}) that sign-macos output"
+for bad in "not-a-hash" "${archive_sha256}0" "$(tr 'a-f' 'A-F' <<<"$archive_sha256")"; do
+  run_case "bad-archive-hash-${#bad}-${bad:0:3}" "${work}/SHA256SUMS" SIGN_MACOS_UPDATE_SHA256="$bad" -- "${work}/${msi}"
+  expect_refusal "a sign-macos hash '${bad:0:12}' that is not a SHA-256" "is not a SHA-256"
+done
 
 # expect_extractor_refusal <name> <status> <text> <argument>...: extract-run-scripts.mjs
 # --job exits with <status> printing <text>. each call starts from an empty

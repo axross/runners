@@ -19,9 +19,9 @@ mod wall;
 
 pub use choose::{Chosen, Confirmable, Then, choose};
 pub use connect::RETRY_EVERY;
-pub use launcher::OwnExecutable;
+pub use launcher::{Children, OwnExecutable};
 pub use library::{Agent, Library, dial_error, failure};
-pub use location::{ANY_LOCATION_VARIABLE, in_applications, may_control_agent};
+pub use location::{ANY_LOCATION_VARIABLE, bundle_of, in_applications, may_control_agent};
 pub use log::{AppLog, KEPT_FILES, MAX_FILE_BYTES};
 pub use login_item::{LOGIN_ITEM_RECORD_FILE, LoginItem};
 pub use marker::MarkerFile;

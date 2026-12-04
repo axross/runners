@@ -2,15 +2,60 @@
 //! plain detached child with no console window, so it outlives the app. Nothing goes
 //! through Tauri's shell plugin.
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use marshal_cli::agent::Launch;
 use marshal_cli::agent::executable::{Executable, Look};
 
-use crate::seam::{Launcher, Log};
+use crate::seam::{Launcher, Log, Process};
+
+/// the agents this app started, by process ID, and whether each has exited: the launcher
+/// waits on its own child anyway, so the app can tell the end of an agent it started from
+/// that wait, which cannot be confused with a later process that reuses the ID.
+#[derive(Default)]
+pub struct Children {
+    exits: Mutex<BTreeMap<u32, Arc<AtomicBool>>>,
+}
+
+impl Children {
+    fn started(&self, pid: u32) -> Arc<AtomicBool> {
+        let exited = Arc::new(AtomicBool::new(false));
+        self.exits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(pid, Arc::clone(&exited));
+        exited
+    }
+
+    /// the child this app started with process ID `pid` that still runs, or `None` when it
+    /// started none with that ID or the one it started has exited, since the ID may by now
+    /// be another process's.
+    #[must_use]
+    pub fn get(&self, pid: u32) -> Option<Arc<dyn Process>> {
+        let exited = self
+            .exits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&pid)
+            .map(Arc::clone)?;
+        (!exited.load(Ordering::SeqCst)).then(|| Arc::new(Child { exited }) as Arc<dyn Process>)
+    }
+}
+
+struct Child {
+    exited: Arc<AtomicBool>,
+}
+
+impl Process for Child {
+    fn has_exited(&self) -> bool {
+        self.exited.load(Ordering::SeqCst)
+    }
+}
 
 /// the Windows flag that detaches the agent from the app's console, if the app has one:
 /// the agent then has no console at all, and so no console window.
@@ -42,6 +87,9 @@ pub struct OwnExecutable {
     log: Arc<dyn Log>,
     /// variables the child is given besides this process's own; only a test sets any.
     environment: Vec<(OsString, OsString)>,
+    /// where each agent this launcher starts is noted until it exits, when the app keeps
+    /// one.
+    children: Option<Arc<Children>>,
 }
 
 impl OwnExecutable {
@@ -52,7 +100,15 @@ impl OwnExecutable {
             path,
             log,
             environment: Vec::new(),
+            children: None,
         }
+    }
+
+    /// notes each agent this launcher starts in `children`, until it exits.
+    #[must_use]
+    pub fn with_children(mut self, children: Arc<Children>) -> Self {
+        self.children = Some(children);
+        self
     }
 
     /// gives the agent these variables as well, for a test that moves it to a scratch
@@ -105,12 +161,21 @@ impl Launcher for OwnExecutable {
             .spawn()
             .map_err(|error| format!("the process could not be started: {error}"))?;
         let log = Arc::clone(&self.log);
+        let exited = self
+            .children
+            .as_ref()
+            .map(|children| children.started(child.id()));
         // the agent's end is logged, and the process is reaped
-        std::thread::spawn(move || match child.wait() {
-            Ok(status) => log.info(&format!("The agent process ended: {status}.")),
-            Err(error) => log.warn(&format!(
-                "The agent process could not be waited for: {error}"
-            )),
+        std::thread::spawn(move || {
+            match child.wait() {
+                Ok(status) => log.info(&format!("The agent process ended: {status}.")),
+                Err(error) => log.warn(&format!(
+                    "The agent process could not be waited for: {error}"
+                )),
+            }
+            if let Some(exited) = exited {
+                exited.store(true, Ordering::SeqCst);
+            }
         });
         Ok(())
     }

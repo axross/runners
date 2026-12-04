@@ -328,7 +328,8 @@ Apply the lens for each kind of file in the diff.
   A publish or attest step outside `release.yaml`, a job that both runs the npm tree
   and holds `id-token: write`, an asset other than the app executable
   `marshal-<v>-windows-x64.exe`, the MSI `marshal-<v>-windows-x64.msi`, the Mac disk
-  image `marshal-<v>-macos-arm64.dmg`, the update feed `latest.json` and `SHA256SUMS`, such as a helper binary or a command-line file, an MSI custom action
+  image `marshal-<v>-macos-arm64.dmg`, the Mac update archive
+  `marshal-<v>-macos-arm64.app.tar.gz`, the update feed `latest.json` and `SHA256SUMS`, such as a helper binary or a command-line file, an MSI custom action
   that runs code other than the start of the installed app under
   `AUTOLAUNCHAPP=True` and the uninstall's deletion of the HKCU Run value `Marshal`,
   an MSI that asks for elevation, writes `PATH`, or shares the command line's upgrade
@@ -361,9 +362,11 @@ Apply the lens for each kind of file in the diff.
   or release job that reads the unsigned set are findings. A change to the identifier `app.axross.marshal`, the team pin, or the
   G2 intermediate's pin without its source and the record's update is a finding.
   The update feed's jobs in `release.yaml` are `update-tool`, `sign-update` and
-  `assemble-signed`'s feed steps. The `merge-checks.yaml` dry runs `update-feed` and
-  `update-feed-app` are not release-run jobs, and are findings only if they declare an
-  `environment:`, read a secret or publish. Also findings: a feed job in
+  `assemble-signed`'s feed steps. The `merge-checks.yaml` dry runs `update-feed-scope`,
+  `update-feed-pack`, `update-feed`, `update-feed-app` and `update-feed-app-macos` are
+  not release-run jobs, and are findings only if they declare an
+  `environment:`, read a secret or publish, or, in `update-feed-pack`, keep an entry rule
+  for the Mac update archive that `check-update-archive.sh` holds. Also findings: a feed job in
   `release-build.yaml`; an
   update-feed secret read outside `sign-update`'s sign step; a checkout,
   another action, a package manager or a download in `sign-update`; the signer run
@@ -376,7 +379,11 @@ Apply the lens for each kind of file in the diff.
   records; the two update-feed secrets on a command line or in output; a
   `latest.json` published without passing the feed check against the committed
   release-verification public key, or left outside `SHA256SUMS` and the
-  attestation; a change to
+  attestation; a Mac update archive signed or listed in the feed on a hash other than
+  the one `sign-macos` output, a feed check hash handed over with `--recorded` for a file
+  other than that archive, a `sign-update` that does not need `sign-macos`, and a `tar`
+  of the archive in `sign-macos` whose flags differ from the merge checks' pack job's;
+  a change to
   `app/crates/feed/release-public-key.txt` without the rotation record and procedure
   that The Update-Feed Key in [Updates](./docs/marshal/updates.md#the-update-feed-key)
   describes; an accepted advisory added to `app/tauri-cli.deny.toml` without the
@@ -388,7 +395,9 @@ Apply the lens for each kind of file in the diff.
   workflow; in `sign-macos`, a read of `APPLE_INSTALLER_P12_BASE64`, a signing tool not called by
   its `/usr/bin/` path, a `codesign --deep`, an app signed without the hardened
   runtime, a timestamp or the identifier `app.axross.marshal`, a disk image made with
-  other `hdiutil create` arguments than the app job's, and a notarization result read
+  other `hdiutil create` arguments than the app job's, an update archive packed from
+  another app than the one the disk image holds or without `COPYFILE_DISABLE=1` and
+  `--no-mac-metadata --no-xattrs`, and a notarization result read
   from the exit code instead of the status; and, in the `app-macos` job of
   `release-build.yaml`, a secret, a signing step, a cache, an action but checkout and
   artifact upload, a build that does not carry the release version, or a measured-tools list that leaves out a tool the

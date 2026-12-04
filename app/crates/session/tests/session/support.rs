@@ -552,6 +552,8 @@ struct UpdatesState {
     install_error: Option<String>,
     /// processes by ID: whether each has exited, and when it does
     processes: Vec<(u32, Arc<FakeProcessState>)>,
+    /// IDs of processes that cannot be opened for watching
+    unwatchable: Vec<u32>,
     record: Vec<RecordEvent>,
 }
 
@@ -596,6 +598,12 @@ impl Updates {
         locked(&self.0)
             .processes
             .push((pid, Arc::new(FakeProcessState::default())));
+        self
+    }
+
+    /// a process with this ID that `Processes::open` cannot watch: it fails.
+    pub fn unwatchable(&self, pid: u32) -> &Self {
+        locked(&self.0).unwatchable.push(pid);
         self
     }
 
@@ -690,6 +698,9 @@ impl Process for FakeProcess {
 
 impl Processes for Updates {
     fn open(&self, pid: u32) -> Result<Option<Arc<dyn Process>>, String> {
+        if locked(&self.0).unwatchable.contains(&pid) {
+            return Err(format!("/bin/ps gave no answer for process {pid}"));
+        }
         let state = locked(&self.0)
             .processes
             .iter()

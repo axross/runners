@@ -2,9 +2,9 @@
 # runs verify-release.sh, the release gate, against temporary release
 # directories, and checks that the asset globs in release/.releaserc.json match
 # exactly the files the gate passes, so the upload and the gate agree on the
-# names. the release set is the app executable, the MSI, the Mac disk image,
-# latest.json and a SHA256SUMS that lists the other four. each case checks the exit status and
-# the cause the script names.
+# names. the release set is the app executable, the MSI, the Mac disk image, the Mac
+# update archive, latest.json and a SHA256SUMS that lists the other five. each case
+# checks the exit status and the cause the script names.
 set -euo pipefail
 
 gate="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/verify-release.sh"
@@ -16,18 +16,20 @@ version=1.2.3
 windows="marshal-${version}-windows-x64.exe"
 windows_msi="marshal-${version}-windows-x64.msi"
 macos_dmg="marshal-${version}-macos-arm64.dmg"
-all_files="${windows}, ${windows_msi}, ${macos_dmg}, latest.json and SHA256SUMS"
-listed_files="${windows}, ${windows_msi}, ${macos_dmg} and latest.json"
+macos_update="marshal-${version}-macos-arm64.app.tar.gz"
+all_files="${windows}, ${windows_msi}, ${macos_dmg}, ${macos_update}, latest.json and SHA256SUMS"
+listed_files="${windows}, ${windows_msi}, ${macos_dmg}, ${macos_update} and latest.json"
 
-# release_files <directory> [<executable name> [<msi name> [<disk image name>]]]
+# release_files <directory> [<executable name> [<msi name> [<disk image name> [<update archive name>]]]]
 release_files() {
-  local directory="$1" windows_name="${2:-$windows}" msi_name="${3:-$windows_msi}" dmg_name="${4:-$macos_dmg}"
+  local directory="$1" windows_name="${2:-$windows}" msi_name="${3:-$windows_msi}" dmg_name="${4:-$macos_dmg}" update_name="${5:-$macos_update}"
   mkdir -p "$directory"
   printf 'windows app\n' >"${directory}/${windows_name}"
   printf 'windows installer\n' >"${directory}/${msi_name}"
   printf 'mac disk image\n' >"${directory}/${dmg_name}"
+  printf 'mac update archive\n' >"${directory}/${update_name}"
   printf '{"version":"1.2.3"}\n' >"${directory}/latest.json"
-  (cd "$directory" && sha256sum "$windows_name" "$msi_name" "$dmg_name" latest.json >SHA256SUMS)
+  (cd "$directory" && sha256sum "$windows_name" "$msi_name" "$dmg_name" "$update_name" latest.json >SHA256SUMS)
 }
 
 failures=0
@@ -73,8 +75,8 @@ expect "the release phase with the exact files" 0 "are complete and match SHA256
   release "$version" "${work}/exact"
 
 # the asset globs @semantic-release/github uploads, relative to release/, must
-# each match one file and together the app executable, the MSI, the disk image,
-# latest.json and SHA256SUMS.
+# each match one file and together the app executable, the MSI, the disk image, the
+# update archive, latest.json and SHA256SUMS.
 expect_assets() {
   local directory="$1" pattern hits names=() problem=""
   local -a assets
@@ -83,8 +85,8 @@ expect_assets() {
     const github = config.plugins.find((plugin) => [].concat(plugin)[0] === "@semantic-release/github");
     for (const asset of github[1].assets) console.log(typeof asset === "string" ? asset : asset.path);
   ' "$config")
-  if [[ ${#assets[@]} -ne 5 ]]; then
-    problem="${config} lists ${#assets[@]} asset globs, not 5"
+  if [[ ${#assets[@]} -ne 6 ]]; then
+    problem="${config} lists ${#assets[@]} asset globs, not 6"
   fi
   for pattern in "${assets[@]}"; do
     [[ -z "$problem" ]] || break
@@ -99,7 +101,7 @@ expect_assets() {
     fi
     names+=("$hits")
   done
-  if [[ -z "$problem" && "$(printf '%s\n' "${names[@]}" | sort)" != "$(printf '%s\n' SHA256SUMS latest.json "$windows" "$windows_msi" "$macos_dmg" | sort)" ]]; then
+  if [[ -z "$problem" && "$(printf '%s\n' "${names[@]}" | sort)" != "$(printf '%s\n' SHA256SUMS latest.json "$windows" "$windows_msi" "$macos_dmg" "$macos_update" | sort)" ]]; then
     problem="the asset globs match ${names[*]}, not ${all_files}"
   fi
   if [[ -n "$problem" ]]; then
@@ -125,6 +127,11 @@ release_files "${work}/missing-dmg"
 rm "${work}/missing-dmg/${macos_dmg}"
 expect "a missing disk image" 1 "are not exactly ${all_files}" \
   release "$version" "${work}/missing-dmg"
+
+release_files "${work}/missing-update"
+rm "${work}/missing-update/${macos_update}"
+expect "a missing update archive" 1 "are not exactly ${all_files}" \
+  release "$version" "${work}/missing-update"
 
 release_files "${work}/missing-feed"
 rm "${work}/missing-feed/latest.json"
@@ -159,6 +166,16 @@ mkdir "${work}/directory-dmg/${macos_dmg}"
 expect "a disk image that is a directory" 1 "${macos_dmg} is not a regular file" \
   release "$version" "${work}/directory-dmg"
 
+release_files "${work}/other-version-update" "$windows" "$windows_msi" "$macos_dmg" "marshal-1.2.4-macos-arm64.app.tar.gz"
+expect "an update archive named for another version" 1 "are not exactly ${all_files}" \
+  release "$version" "${work}/other-version-update"
+
+release_files "${work}/directory-update"
+rm "${work}/directory-update/${macos_update}"
+mkdir "${work}/directory-update/${macos_update}"
+expect "an update archive that is a directory" 1 "${macos_update} is not a regular file" \
+  release "$version" "${work}/directory-update"
+
 release_files "${work}/directory-msi"
 rm "${work}/directory-msi/${windows_msi}"
 mkdir "${work}/directory-msi/${windows_msi}"
@@ -188,17 +205,22 @@ expect "a SHA256SUMS that lists only the MSI" 1 "SHA256SUMS does not list exactl
   release "$version" "${work}/no-installers-listed"
 
 release_files "${work}/dmg-unlisted"
-(cd "${work}/dmg-unlisted" && sha256sum "$windows" "$windows_msi" latest.json >SHA256SUMS)
+(cd "${work}/dmg-unlisted" && sha256sum "$windows" "$windows_msi" "$macos_update" latest.json >SHA256SUMS)
 expect "a SHA256SUMS that does not list the disk image" 1 "SHA256SUMS does not list exactly ${listed_files}" \
   release "$version" "${work}/dmg-unlisted"
 
+release_files "${work}/update-unlisted"
+(cd "${work}/update-unlisted" && sha256sum "$windows" "$windows_msi" "$macos_dmg" latest.json >SHA256SUMS)
+expect "a SHA256SUMS that does not list the update archive" 1 "SHA256SUMS does not list exactly ${listed_files}" \
+  release "$version" "${work}/update-unlisted"
+
 release_files "${work}/feed-unlisted"
-(cd "${work}/feed-unlisted" && sha256sum "$windows" "$windows_msi" "$macos_dmg" >SHA256SUMS)
+(cd "${work}/feed-unlisted" && sha256sum "$windows" "$windows_msi" "$macos_dmg" "$macos_update" >SHA256SUMS)
 expect "a SHA256SUMS that does not list latest.json" 1 "SHA256SUMS does not list exactly ${listed_files}" \
   release "$version" "${work}/feed-unlisted"
 
 release_files "${work}/feed-listed-twice"
-(cd "${work}/feed-listed-twice" && sha256sum "$windows" "$windows_msi" "$macos_dmg" latest.json latest.json >SHA256SUMS)
+(cd "${work}/feed-listed-twice" && sha256sum "$windows" "$windows_msi" "$macos_dmg" "$macos_update" latest.json latest.json >SHA256SUMS)
 expect "a SHA256SUMS that lists latest.json twice" 1 "SHA256SUMS does not list exactly ${listed_files}" \
   release "$version" "${work}/feed-listed-twice"
 
@@ -216,6 +238,11 @@ release_files "${work}/mismatch-dmg"
 printf 'tampered\n' >>"${work}/mismatch-dmg/${macos_dmg}"
 expect "a disk image checksum mismatch" 1 "a release file does not match SHA256SUMS" \
   release "$version" "${work}/mismatch-dmg"
+
+release_files "${work}/mismatch-update"
+printf 'tampered\n' >>"${work}/mismatch-update/${macos_update}"
+expect "an update archive checksum mismatch" 1 "a release file does not match SHA256SUMS" \
+  release "$version" "${work}/mismatch-update"
 
 release_files "${work}/mismatch-installer"
 printf 'tampered\n' >>"${work}/mismatch-installer/${windows_msi}"

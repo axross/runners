@@ -345,10 +345,11 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   `smappservice-rs` adds as above, and no procedural macro. Those calls are safe, so the
   app's own code stays without `unsafe`. For updates (see [Updates Come Only From the Signed
   Feed](./app-trust.md#updates-come-only-from-the-signed-feed)): `tauri-plugin-updater`, pinned to
-  `=2.14.1`, on Windows only, with its defaults off and only `rustls-tls` on, so it
-  links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on
-  Windows, the crate the library already uses, to wait on the agent's process without
-  `unsafe` code; `tokio`'s `time` feature on Windows for that wait; and `serde_json`,
+  `=2.14.1`, on Windows and on macOS, with its defaults off and only `rustls-tls` on, so
+  it links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on
+  Windows, the crate the library already uses, to check without `unsafe` code whether the
+  agent's process has exited; the wait itself is the session's own `Process` default,
+  which polls with the `tokio` the session already builds; and `serde_json`,
   at the version the session builds, which the code `generate_context!` writes for the
   updater's configuration needs. The
   `marshal-feed` crate takes `minisign-verify`, `base64`, `semver`, `url` and `sha2`,
@@ -356,7 +357,18 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   that its feed check verifies exactly as the plugin does, and `serde` and
   `serde_json`, at the versions the session builds, to read the feed and the app's
   configuration; on macOS they add
-  `minisign-verify` to the tree. The token store's crates come through the library, and
+  `minisign-verify` to the tree. On macOS the plugin builds in, without a feature, what
+  installs an app bundle: `tar` 0.4 and `flate2`, which unpack the update's `tar.gz`
+  archive, and `osakit` 0.3 with `objc2-osa-kit` 0.3.2, which the plugin runs to ask an
+  administrator for a password when it cannot exchange the bundle itself. The app keeps
+  that fallback off its path in the expected case: it checks that its user can make an entry in the bundle's
+  folder and owns the bundle before it downloads and again before it installs, and
+  never calls the plugin's install otherwise (see [Updates](../marshal/updates.md#updates)). The plugin's other
+  new macOS crates are `filetime`, `xattr`, `tempfile`, `rustix`, `tokio-util` and two
+  `futures` crates; all are MIT or Apache-2.0, `objc2-osa-kit` shares the `objc2`
+  repository's licence, and its version is one of the pairs `app/notices/generate.sh`
+  lists. The app's own code stays without `unsafe`: the exchange, the relaunch and the
+  ownership check use the standard library, `/bin/sh`, `/usr/bin/open` and `/bin/ps`. The token store's crates come through the library, and
   [CLI](../marshal-cli/dependencies.md#dependencies) lists them. A new direct dependency of an
   app crate MUST be added here with its reason, and needs the maintainer's review.
 - **No crate sends telemetry or a crash report.** Marshal sends none. The app's only

@@ -60,6 +60,7 @@
           "../release-files/marshal-*-windows-x64.exe",
           "../release-files/marshal-*-windows-x64.msi",
           "../release-files/marshal-*-macos-arm64.dmg",
+          "../release-files/marshal-*-macos-arm64.app.tar.gz",
           "../release-files/latest.json",
           "../release-files/SHA256SUMS"
         ],

@@ -111,3 +111,52 @@ fn the_unchanged_executable_is_started_in_agent_mode_with_the_launch_as_its_argu
     );
     fs::remove_dir_all(directory).unwrap();
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_child_the_launcher_started_is_seen_to_exit_by_its_own_wait() {
+    use marshal_session::Children;
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = temp_dir("launcher-children");
+    let path = directory.join("marshal-app");
+    let (pid_file, release) = (directory.join("pid"), directory.join("release"));
+    // the agent writes its process ID, then waits for the file that lets it exit
+    fs::write(
+        &path,
+        format!(
+            "#!/bin/sh\necho $$ > '{}'\nwhile [ ! -e '{}' ]; do /bin/sleep 0.05; done\n",
+            pid_file.display(),
+            release.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    let children = Arc::new(Children::default());
+    let (launcher, _) = launcher(&path);
+    let launcher = launcher.with_children(Arc::clone(&children));
+    launcher.start_agent(Launch::Running).unwrap();
+    let pid = loop {
+        if let Some(pid) = fs::read_to_string(&pid_file)
+            .ok()
+            .and_then(|text| text.trim().parse::<u32>().ok())
+        {
+            break pid;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    let child = children.get(pid).expect("the launcher noted its child");
+    assert!(children.get(pid.wrapping_add(1)).is_none());
+    assert!(!child.has_exited());
+    assert!(
+        !Arc::clone(&child)
+            .wait(std::time::Duration::from_millis(300))
+            .await,
+        "the child exited while it was held"
+    );
+    fs::write(&release, b"").unwrap();
+    assert!(child.wait(std::time::Duration::from_secs(10)).await);
+    // an ID whose child has exited may be another process's by now
+    assert!(children.get(pid).is_none());
+    fs::remove_dir_all(directory).unwrap();
+}
