@@ -234,11 +234,13 @@ fn a_changed_file_is_refused_against_the_hash_handed_over() {
 #[test]
 fn the_installer_is_held_to_its_line_of_the_sums_and_the_archive_to_the_hash_handed_over() {
     let release = Release::new("installer");
-    // the sums list the archive's hash for the installer, so the installer is the file
-    // refused, with its own hash and the sums' line, and the archive is accepted on its own
+    // the sums list a hash that is neither file's for the installer, so the installer is
+    // the file refused, with its own hash and the sums' line, which is not the recorded
+    // hash, and the archive is accepted on its own
+    let listed = "1".repeat(64);
     std::fs::write(
         release.sandbox.0.join("SHA256SUMS"),
-        format!("{}  {MSI}\n", release.archive_sha256),
+        format!("{listed}  {MSI}\n"),
     )
     .unwrap();
     let mut arguments = release.both(&[]);
@@ -247,8 +249,8 @@ fn the_installer_is_held_to_its_line_of_the_sums_and_the_archive_to_the_hash_han
     refused(
         &output,
         &format!(
-            "{MSI}'s SHA-256 is {}, and the recorded hash is {}",
-            release.msi_sha256, release.archive_sha256
+            "{MSI}'s SHA-256 is {}, and the recorded hash is {listed}",
+            release.msi_sha256
         ),
     );
     assert!(
