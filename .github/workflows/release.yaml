@@ -178,7 +178,7 @@ jobs:
         with:
           name: marshal-macos-update
           path: update
-      - name: Check The Installer And The Signer
+      - name: Check The Update Files And The Signer
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           TAURI_CLI_SHA256: ${{ needs.update-tool.outputs.tauri_cli_sha256 }}
@@ -234,7 +234,7 @@ jobs:
           fi
       # the signer runs without a network, under unshare. the secrets are checked
       # here, where they are set.
-      - name: Sign The Installer
+      - name: Sign The Update Files
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_FEED_SIGNING_KEY }}

@@ -72,7 +72,7 @@ update_sha256="$(printf '%s\n' "$update_content" | sha256sum | cut -d' ' -f1)"
 
 node "${here}/check-macos-app-jobs.mjs" "$repository"
 # shellcheck disable=SC2016 # the text the sed edits find is literal, not an expansion.
-for check in hdiutil-arguments tar-flags requirement-form-a requirement-form-b requirement-normalizer requirement-clauses unmeasured-tool unmeasured-tar unmeasured-literal-tool unmeasured-literal-xcrun-tool; do
+for check in hdiutil-arguments tar-flags tar-flags-after-a-valued-option requirement-form-a requirement-form-b requirement-normalizer requirement-clauses unmeasured-tool unmeasured-tar unmeasured-literal-tool unmeasured-literal-xcrun-tool; do
   altered="${work}/altered-${check}"
   mkdir -p "${altered}/.github/workflows" "${altered}/.github/scripts/tests"
   cp "${repository}/.github/workflows/release.yaml" "${repository}/.github/workflows/release-build.yaml" "${repository}/.github/workflows/merge-checks.yaml" "${altered}/.github/workflows/"
@@ -80,6 +80,11 @@ for check in hdiutil-arguments tar-flags requirement-form-a requirement-form-b r
   case "$check" in
     hdiutil-arguments) sed -i 's/-format UDZO -ov "\$image"; do/-format UDBZ -ov "$image"; do/' "${altered}/.github/workflows/release.yaml" ;;
     tar-flags) sed -i 's/--no-mac-metadata --no-xattrs -czf "\$archive" -C app/--no-xattrs -czf "$archive" -C app/' "${altered}/.github/workflows/release.yaml" ;;
+    tar-flags-after-a-valued-option)
+      # both lines gain an option that takes a separate value, and only the flags after it differ.
+      sed -i 's/"\$SYSTEM_BIN\/tar" --no-mac-metadata --no-xattrs -czf/"$SYSTEM_BIN\/tar" --format ustar --no-xattrs -czf/' "${altered}/.github/workflows/release.yaml"
+      sed -i 's|/usr/bin/tar --no-mac-metadata --no-xattrs -czf|/usr/bin/tar --format ustar --no-mac-metadata --no-xattrs -czf|' "${altered}/.github/workflows/merge-checks.yaml"
+      ;;
     requirement-form-a) sed -i '/^ *form_a=/s/6\.2\.6/6.2.7/' "${altered}/.github/workflows/release.yaml" ;;
     requirement-form-b) sed -i '/^ *form_b=/s/6\.1\.9\]/6.1.8]/' "${altered}/.github/workflows/release.yaml" ;;
     requirement-normalizer) sed -i "s| -e 's/^ //'||" "${altered}/.github/workflows/release.yaml" ;;
@@ -643,7 +648,7 @@ check_deep_seen() {
 }
 
 check_flags() {
-  local keychain="${case_dir}/tmp/marshal-signing.keychain-db" dir="${case_dir}/tmp/marshal-signing" stage="${case_dir}/tmp/marshal-dmg" expected sign_app build sign_image submit staple validate
+  local keychain="${case_dir}/tmp/marshal-signing.keychain-db" dir="${case_dir}/tmp/marshal-signing" stage="${case_dir}/tmp/marshal-dmg" expected sign_app build sign_image submit staple validate hash_image
   for expected in \
     "security create-keychain -p ${keychain_password} ${keychain}" \
     "security unlock-keychain -p ${keychain_password} ${keychain}" \
@@ -665,7 +670,9 @@ check_flags() {
     "xcrun notarytool log ${submission} --key ${dir}/AuthKey.p8 --key-id ${key_id} --issuer ${issuer} ${case_dir}/tmp/marshal-notary/notary-log.json" \
     "xcrun stapler staple signed/${image}" \
     "xcrun stapler validate signed/${image}" \
+    "shasum -a 256 signed/${image}" \
     "tar --no-mac-metadata --no-xattrs -czf update/${update_archive} -C app Marshal.app" \
+    "shasum -a 256 update/${update_archive}" \
     "xcrun --find notarytool" \
     "xcrun --find stapler"; do
     if ! grep -q -F -e "$expected" "$record"; then
@@ -688,11 +695,12 @@ check_flags() {
   submit="$(line_of "notarytool submit")"
   staple="$(line_of "stapler staple")"
   validate="$(line_of "stapler validate")"
+  hash_image="$(line_of "shasum -a 256 signed/${image}")"
   pack="$(line_of " tar ")"
   if ! ((sign_app < build && build < sign_image && sign_image < submit && submit < staple && staple < validate)); then
     echo "the tools ran in the wrong order: sign the app ${sign_app}, build the image ${build}, sign the image ${sign_image}, submit ${submit}, staple ${staple}, validate ${validate}"
-  elif ! ((sign_app < pack)); then
-    echo "the update archive was packed before the app was signed: sign the app ${sign_app}, pack ${pack}"
+  elif ! ((sign_app < pack && validate < pack && hash_image < pack)); then
+    echo "the update archive was packed before the app was signed, or before the disk image was stapled and hashed: sign the app ${sign_app}, validate ${validate}, hash the image ${hash_image}, pack ${pack}"
   elif [[ "$(grep -c ' tar ' "$record")" -ne 1 ]]; then
     echo "tar ran $(grep -c ' tar ' "$record") times, not once"
   fi
@@ -733,7 +741,6 @@ check_outputs() {
   [[ "$(find "${case_dir}/ws/signed" -mindepth 1 | wc -l | tr -d ' ')" -eq 1 ]] || echo "the signed directory holds other files than the disk image"
   [[ "$(find "${case_dir}/ws/update" -mindepth 1 | wc -l | tr -d ' ')" -eq 1 ]] || echo "the update directory holds other files than the update archive"
   grep -q '^# signed$' "${case_dir}/ws/update/${update_archive}" || echo "the update archive was packed from an app that was not signed"
-  grep -q '^# stapled$' "${case_dir}/ws/update/${update_archive}" && echo "the update archive holds a stapled file"
   [[ -s "${case_dir}/tmp/marshal-notary/notary-log.json" ]] || echo "the notary log is not where the upload step reads it"
 }
 

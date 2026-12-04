@@ -390,7 +390,7 @@ expect_fail "a secret expanded inside the sign step's run" "release.yaml: jobs.s
 expect_fail "the sign step's own secret expanded inside its run" "${sign_step_secret_rule}" \
   "$release" "$sign_marker" "$sign_marker"$'          echo "${{ secrets.UPDATE_FEED_SIGNING_KEY }}"\n'
 expect_fail "a secret in the sign step's condition" "release.yaml: jobs.sign-update.steps[5].if reads" \
-  "$release" $'      - name: Sign The Installer\n' $'      - name: Sign The Installer\n        if: ${{ secrets.NPM_TOKEN != \'\' }}\n'
+  "$release" $'      - name: Sign The Update Files\n' $'      - name: Sign The Update Files\n        if: ${{ secrets.NPM_TOKEN != \'\' }}\n'
 expect_fail "the key read from another secret" "the sign step must set TAURI_SIGNING_PRIVATE_KEY to" \
   "$release" "$sign_key" $'          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.OTHER_KEY }}\n'
 expect_fail "the password read from another secret" "the sign step must set TAURI_SIGNING_PRIVATE_KEY_PASSWORD to" \
@@ -602,6 +602,69 @@ expect_fail "assemble-signed with a changed download path and a copy that follow
   "$release" "$update_download" $'          name: marshal-macos-update\n          path: update\n' \
   "$release" "$update_copy" 'cp "update/${macos_archive}" dist'
 
+echo "-- the update archive's hand-over from sign-macos to verify-macos --"
+update_upload=$'          name: marshal-macos-update\n          path: update\n          retention-days: 14\n'
+update_upload_problem="release.yaml sign-macos must upload update as marshal-macos-update exactly once"
+expect_fail "sign-macos that does not upload the archive" "$update_upload_problem" \
+  "$release" $'      - name: Upload The Update Archive\n        uses: actions/upload-artifact@v7\n        with:\n'"${update_upload}"$'          if-no-files-found: error\n' ""
+expect_fail "sign-macos that uploads the archive from another folder" "$update_upload_problem" \
+  "$release" "$update_upload" $'          name: marshal-macos-update\n          path: signed\n          retention-days: 14\n'
+expect_fail "sign-macos that uploads the archive's artifact twice" "$update_upload_problem" \
+  "$release" $'          name: marshal-macos-arm64-signed\n          path: signed\n          retention-days: 14\n' "$update_upload"
+update_output_problem="release.yaml sign-macos: the output macos_update_sha256 is not \`\${{ steps.update.outputs.update_sha256 }}\`"
+expect_fail "sign-macos with the archive's hash output taken from the disk image's step" "$update_output_problem" \
+  "$release" 'macos_update_sha256: ${{ steps.update.outputs.update_sha256 }}' 'macos_update_sha256: ${{ steps.hash.outputs.dmg_sha256 }}'
+expect_fail "sign-macos with the archive's hash output taken from another variable" "$update_output_problem" \
+  "$release" 'macos_update_sha256: ${{ steps.update.outputs.update_sha256 }}' 'macos_update_sha256: ${{ steps.update.outputs.hash }}'
+expect_fail "sign-macos without the archive's hash output" "$update_output_problem" \
+  "$release" $'      macos_update_sha256: ${{ steps.update.outputs.update_sha256 }}\n' ""
+update_step_problem="release.yaml sign-macos must have exactly one \"# sign-macos: update-archive\" step, with \`id: update\`"
+expect_fail "sign-macos whose archive step has another id" "$update_step_problem" \
+  "$release" $'        id: update\n' $'        id: archive\n'
+expect_fail "sign-macos whose archive step has no id" "$update_step_problem" \
+  "$release" $'        id: update\n' ""
+expect_fail "sign-macos without its archive step's marker" "$update_step_problem" \
+  "$release" $'          # sign-macos: update-archive\n' $'          # sign-macos: archive\n'
+expect_fail "sign-macos whose archive step does not write the hash output" "the update-archive step must hold the line echo \"update_sha256=\${hash}\" >>\"\$GITHUB_OUTPUT\" exactly once" \
+  "$release" 'echo "update_sha256=${hash}" >>"$GITHUB_OUTPUT"' 'echo "archive_sha256=${hash}" >>"$GITHUB_OUTPUT"'
+expect_fail "sign-macos whose archive step writes the hash output twice" "the update-archive step must hold the line echo \"update_sha256=\${hash}\" >>\"\$GITHUB_OUTPUT\" exactly once" \
+  "$release" 'echo "update_sha256=${hash}" >>"$GITHUB_OUTPUT"' $'echo "update_sha256=${hash}" >>"$GITHUB_OUTPUT"\n          echo "update_sha256=${hash}" >>"$GITHUB_OUTPUT"'
+expect_fail "sign-macos whose archive step names another path for the archive" "the update-archive step must hold the line archive=\"update/marshal-\${VERSION}-macos-arm64.app.tar.gz\" exactly once" \
+  "$release" 'archive="update/marshal-${VERSION}-macos-arm64.app.tar.gz"' 'archive="signed/marshal-${VERSION}-macos-arm64.app.tar.gz"'
+verify_download=$'          name: marshal-macos-update\n          path: update\n      # the archive must be the one the app job hashed'
+verify_download_problem="release.yaml verify-macos must download marshal-macos-update into update exactly once"
+expect_fail "verify-macos that does not download the archive" "$verify_download_problem" \
+  "$release" $'      - name: Download The Mac Update Archive\n        uses: actions/download-artifact@v8\n        with:\n'"$verify_download" $'      # the archive must be the one the app job hashed'
+expect_fail "verify-macos that downloads the archive into another folder" "$verify_download_problem" \
+  "$release" "$verify_download" $'          name: marshal-macos-update\n          path: unsigned\n      # the archive must be the one the app job hashed'
+expect_fail "verify-macos that downloads another artifact for the archive" "$verify_download_problem" \
+  "$release" "$verify_download" $'          name: marshal-macos-app\n          path: update\n      # the archive must be the one the app job hashed'
+verify_call='"$SUBMISSION_ID" "update/marshal-${VERSION}-macos-arm64.app.tar.gz"'
+verify_call_problem="release.yaml verify-macos must call test-signed-dmg.sh exactly once, with seven arguments and \"update/marshal-\${VERSION}-macos-arm64.app.tar.gz\", the archive it downloaded, as the seventh"
+expect_fail "verify-macos that checks another file as the archive" "$verify_call_problem" \
+  "$release" "$verify_call" '"$SUBMISSION_ID" "signed/marshal-${VERSION}-macos-arm64.dmg"'
+expect_fail "verify-macos that passes no archive" "$verify_call_problem" \
+  "$release" "$verify_call" '"$SUBMISSION_ID"'
+expect_fail "verify-macos that passes an eighth argument" "$verify_call_problem" \
+  "$release" "$verify_call" "${verify_call} extra"
+expect_fail "verify-macos that does not run the test script" "$verify_call_problem" \
+  "$release" 'bash .github/scripts/tests/test-signed-dmg.sh ' 'echo '
+# the feed check's option, spelled with quotes the shell takes off.
+expect_fail "assemble-signed that records a second hash with the option quoted" "$recorded_problem" \
+  "$release" "$recorded_option" "${recorded_option} \"--recorded\" \"\${windows_msi}=\${windows_msi_sha256}\""
+expect_fail "assemble-signed that records the archive's hash a second time with the option single-quoted" "$recorded_problem" \
+  "$release" "$recorded_option" "${recorded_option} '--recorded' \"\${macos_archive}=\${MACOS_UPDATE_SHA256}\""
+# a write to the archive by its file name, which the variable's uses do not cover.
+archive_literal='"dist/marshal-${VERSION}-macos-arm64.app.tar.gz"'
+expect_fail "assemble-signed that copies another file over the archive by its literal name" "$update_copy_problem" \
+  "$release" "$update_copy" "${update_copy}"$'\n          cp other.tar.gz '"${archive_literal}"
+expect_fail "assemble-signed that writes the archive by its literal name" "names the update archive besides its name, its copy, its feed entry and the feed check" \
+  "$release" "$update_copy" "${update_copy}"$'\n          echo tampered > '"${archive_literal}"
+expect_fail "assemble-signed with a second line that holds the feed entry's text" "names the update archive besides its name, its copy, its feed entry and the feed check" \
+  "$release" "$update_copy" "${update_copy}"$'\n          cp other.tar.gz "darwin-aarch64=dist/${macos_archive}=x"'
+expect_fail "assemble-signed whose feed write names the archive another way" "names the update archive besides its name, its copy, its feed entry and the feed check" \
+  "$release" '"darwin-aarch64=dist/${macos_archive}=signature/${macos_archive}.sig"' '"darwin-aarch64=dist/${macos_archive}=signature/${windows_msi}.sig"'
+
 echo "-- the disk image in assemble-signed --"
 dmg_env=$'          MACOS_DMG_SHA256: ${{ needs.sign-macos.outputs.macos_dmg_sha256 }}\n'"$update_env"$'        run: |\n          set -euo pipefail\n          windows='
 dmg_env_problem="release.yaml assemble-signed: MACOS_DMG_SHA256 is not \`\${{ needs.sign-macos.outputs.macos_dmg_sha256 }}\`, sign-macos's output"
@@ -806,8 +869,8 @@ expect_fail "a condition on a step of verify-macos" "release.yaml verify-macos: 
   "$release" $'      - name: Test The Signed Disk Image\n' $'      - name: Test The Signed Disk Image\n        if: false\n'
 expect_fail "a condition on a step of sign-macos that is neither its clean-up nor its log upload" "release.yaml sign-macos: the condition \`false\` of step \"Sign The App\" is allowed only on the clean-up and notary-log upload steps" \
   "$release" $'      - name: Sign The App\n' $'      - name: Sign The App\n        if: false\n'
-expect_fail "a condition on the sign step" "release.yaml sign-update: step \"Sign The Installer\" has a condition" \
-  "$release" $'      - name: Sign The Installer\n' $'      - name: Sign The Installer\n        if: false\n'
+expect_fail "a condition on the sign step" "release.yaml sign-update: step \"Sign The Update Files\" has a condition" \
+  "$release" $'      - name: Sign The Update Files\n' $'      - name: Sign The Update Files\n        if: false\n'
 expect_fail "a condition on a step of update-tool" "release.yaml update-tool: step \"Build The Update Tools\" has a condition" \
   "$release" $'      - name: Build The Update Tools\n' $'      - name: Build The Update Tools\n        if: false\n'
 
@@ -826,8 +889,8 @@ expect_fail "a shell set for the whole workflow" "release.yaml sign-update: the 
   "$release" $'permissions:\n  contents: read\n' $'permissions:\n  contents: read\n\ndefaults:\n  run:\n    shell: bash\n'
 expect_fail "a shell set for sign-update's job" "release.yaml sign-update: sign-update sets defaults.run.shell" \
   "$release" "$sign_runner" "${sign_runner}"$'    defaults:\n      run:\n        shell: bash\n'
-expect_fail "a shell set for a step of sign-update" "release.yaml sign-update: step \"Sign The Installer\" sets shell" \
-  "$release" $'      - name: Sign The Installer\n' $'      - name: Sign The Installer\n        shell: bash\n'
+expect_fail "a shell set for a step of sign-update" "release.yaml sign-update: step \"Sign The Update Files\" sets shell" \
+  "$release" $'      - name: Sign The Update Files\n' $'      - name: Sign The Update Files\n        shell: bash\n'
 expect_fail "a checkout in sign-update" "release.yaml sign-update: step \"Checkout\" checks out the repository" \
   "$release" "$sign_runner"$'    steps:\n' "$sign_runner"$'    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n'
 expect_fail "another action in sign-update" "uses actions/setup-node@v7; only actions/download-artifact and actions/upload-artifact are allowed" \
@@ -861,7 +924,7 @@ expect_fail "sudo outside the userns step" "calls \$SYSTEM_BIN/sudo, which is no
   "$release" "$check_marker" "$check_marker"$'          "$SYSTEM_BIN/sudo" true\n'
 expect_fail "sudo called by name in sign-update" "calls sudo by name, not by its system path" \
   "$release" "$check_marker" "$check_marker"$'          sudo true\n'
-expect_fail "the limit file's value read outside the userns step" "step \"Check The Installer And The Signer\" runs a quoted or expanded word as a command" \
+expect_fail "the limit file's value read outside the userns step" "step \"Check The Update Files And The Signer\" runs a quoted or expanded word as a command" \
   "$release" "$check_marker" "$check_marker"$'          [[ "$(<"$knob")" != 0 ]]\n'
 expect_fail "SBIN used by sign-update" "uses SYSTEM_SBIN; sign-update calls only" \
   "$release" "$check_marker" "$check_marker"$'          "$SYSTEM_SBIN/sysctl" x\n'
@@ -869,9 +932,9 @@ expect_fail "SYSTEM_BIN used without its line" "uses SYSTEM_BIN without the line
   "$release" "$check_marker"$'          set -euo pipefail\n          : "${SYSTEM_BIN:=/usr/bin}"\n' "$check_marker"$'          set -euo pipefail\n'
 expect_fail "another default for SYSTEM_BIN" "gives SYSTEM_BIN a default other than /usr/bin" \
   "$release" "$check_marker"$'          set -euo pipefail\n          : "${SYSTEM_BIN:=/usr/bin}"' "$check_marker"$'          set -euo pipefail\n          : "${SYSTEM_BIN:=/tmp/bin}"'
-expect_fail "SYSTEM_BIN assigned in sign-update" "the script of step \"Check The Installer And The Signer\" assigns SYSTEM_BIN" \
+expect_fail "SYSTEM_BIN assigned in sign-update" "the script of step \"Check The Update Files And The Signer\" assigns SYSTEM_BIN" \
   "$release" "$check_marker" "$check_marker"$'          SYSTEM_BIN=/tmp/bin\n'
-expect_fail "a script the analysis cannot read" "the script of step \"Check The Installer And The Signer\" cannot be analysed: an unterminated double quote" \
+expect_fail "a script the analysis cannot read" "the script of step \"Check The Update Files And The Signer\" cannot be analysed: an unterminated double quote" \
   "$release" "$check_marker" "$check_marker"$'          echo "unterminated\n'
 expect_fail "a command substitution run as a command in sign-update" "runs a command substitution as a command" "$release" "$check_marker" "$check_marker"$'          $(echo true)\n'
 expect_fail "a quoted command substitution run as a command" "runs a quoted command substitution as a command" "$release" "$check_marker" "$check_marker"$'          "$(echo true)" x\n'
@@ -937,7 +1000,7 @@ expect_fail "the signer run with a network" "the sign step does not run the sign
   "$release" '--map-root-user --net' '--map-root-user'
 expect_fail "the signer run in the check step" "runs the signer outside the sign step" \
   "$release" "$check_marker" "$check_marker"$'          "$SYSTEM_BIN/unshare" --map-root-user --net "${RUNNER_TEMP}/update-tools/cargo-tauri" signer sign x\n'
-expect_fail "unshare used for another command in the check step" "step \"Check The Installer And The Signer\" calls \$SYSTEM_BIN/unshare; only the sign step may, to run the signer" \
+expect_fail "unshare used for another command in the check step" "step \"Check The Update Files And The Signer\" calls \$SYSTEM_BIN/unshare; only the sign step may, to run the signer" \
   "$release" "$check_marker" "$check_marker"$'          "$SYSTEM_BIN/unshare" --map-root-user /bin/sh -c true\n'
 expect_fail "a second unshare call in the sign step, in braces" "the sign step must call \$SYSTEM_BIN/unshare exactly once, to run the signer, not 2 times" \
   "$release" "$sign_marker" "$sign_marker"$'          "${SYSTEM_BIN}/unshare" --map-root-user /bin/sh -c true\n'

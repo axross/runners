@@ -99,14 +99,15 @@ if (signingImaging.length !== 1) {
   );
 }
 
-// the flags of the one `COPYFILE_DISABLE=1 tar ... <archive>` line of a script, up to
-// the archive's name, or null when the script has none or more than one. the line
+// the flags of the one `COPYFILE_DISABLE=1 tar ... "$archive"` line of a script,
+// everything between tar and the archive's name, so an option that takes a separate
+// value does not end them, or null when the script has none or more than one. the line
 // calls tar through SYSTEM_BIN, as sign-macos's tools are, or by its literal path, as
 // the pack job's are.
 function tarFlags(script) {
   const matches = [
     ...code(script).matchAll(
-      /^\s*COPYFILE_DISABLE=1\s+(?:"\$SYSTEM_BIN\/tar"|\/usr\/bin\/tar)\s+((?:-[-\w]+\s+)+)[^-\s]/gm,
+      /^\s*COPYFILE_DISABLE=1\s+(?:"\$SYSTEM_BIN\/tar"|\/usr\/bin\/tar)\s+(.*?)\s+"\$archive"/gm,
     ),
   ];
   return matches.length === 1 ? collapsedFlags(matches[0][1]) : null;

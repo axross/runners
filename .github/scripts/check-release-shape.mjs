@@ -1453,6 +1453,8 @@ const MACOS_UPDATE_OUTPUT =
 // the option that hands the feed check the archive's hash, which the build's
 // SHA256SUMS cannot list, and the one value it takes.
 const RECORDED_OPTION = "--recorded";
+// a word as the shell reads it when one pair of matching quotes surrounds all of it.
+const unquoted = (word) => word.replace(/^(["'])(.*)\1$/, "$2");
 const RECORDED_VALUE = '"${macos_archive}=${MACOS_UPDATE_SHA256}"';
 // the update archive's artifact, where assemble-signed downloads it, the one line
 // that names the file and the one line that copies it into dist. like the disk
@@ -1461,6 +1463,24 @@ const MAC_UPDATE_ARTIFACT = "marshal-macos-update";
 const MAC_UPDATE_PATH = "update-macos";
 const MAC_UPDATE_NAME =
   'macos_archive="marshal-${VERSION}-macos-arm64.app.tar.gz"';
+// the archive's literal name, which no line but MAC_UPDATE_NAME may spell out.
+const MAC_UPDATE_FILE_SUFFIX = "-macos-arm64.app.tar.gz";
+// the one line, continuations joined, that writes the feed with both signed files.
+const FEED_WRITE_LINE =
+  'bash .github/scripts/write-update-feed.sh "$VERSION" dist/latest.json "windows-x86_64=dist/${windows_msi}=signature/${windows_msi}.sig" "darwin-aarch64=dist/${macos_archive}=signature/${macos_archive}.sig"';
+// what sign-macos hands the later jobs: the output that carries the archive's hash and
+// the step output it comes from, the line that writes it, the line that names the
+// archive in the folder the job uploads, and that folder, which verify-macos downloads
+// the artifact into and reads the archive from.
+const MAC_UPDATE_HASH_OUTPUT = "${{ steps.update.outputs.update_sha256 }}";
+const MAC_UPDATE_OUTPUT_LINE =
+  'echo "update_sha256=${hash}" >>"$GITHUB_OUTPUT"';
+const MAC_UPDATE_ARCHIVE_LINE =
+  'archive="update/marshal-${VERSION}-macos-arm64.app.tar.gz"';
+const MAC_UPDATE_UPLOAD_PATH = "update";
+const MAC_UPDATE_TEST_ARGUMENT =
+  '"update/marshal-${VERSION}-macos-arm64.app.tar.gz"';
+const MAC_TEST_SCRIPT = "test-signed-dmg.sh";
 // the disk image's artifact, where assemble-signed downloads it, and the one line
 // that copies it into dist. no test runs the job's script, so these three are
 // pinned to match each other.
@@ -1483,7 +1503,9 @@ const FEED_CHECK_WORDS = {
  * does not have the feed check run line once, after it, with
  * unsigned/SHA256SUMS among its arguments, or holds on any other line the whole
  * word check, the whole word FEED_CHECK_SHA256, or the text update-tools or
- * marshal-feed-check anywhere in the line. it also records any line before the
+ * marshal-feed-check anywhere in the line, and a run line that does not hold the
+ * option RECORDED_OPTION exactly once, however its word is quoted, followed by
+ * RECORDED_VALUE. it also records any line before the
  * run that names latest.json but does not write it with write-update-feed.sh,
  * and any lines after the run other than FEED_HASH_LINE and then
  * ASSEMBLE_SIGNED_CALL. it compares text, so harmless text that holds one of
@@ -1556,8 +1578,10 @@ function checkFeedCheckBlock(scripts, where) {
   }
   const argumentsOfRun = lines[runs[0]].match(FEED_CHECK_RUN)[1];
   const given = argumentsOfRun.split(/\s+/);
+  // the shell takes `"--recorded"` as the option too, so the option is counted with
+  // its quotes taken off; its value must still be written exactly.
   const recorded = given.flatMap((argument, index) =>
-    argument === RECORDED_OPTION ? [index] : [],
+    unquoted(argument) === RECORDED_OPTION ? [index] : [],
   );
   if (recorded.length !== 1 || given[recorded[0] + 1] !== RECORDED_VALUE) {
     problem(
@@ -1614,7 +1638,8 @@ function checkDiskImageCopy(assemble, scripts, where) {
  * records an assemble-signed that does not download the update archive's artifact
  * exactly once, into MAC_UPDATE_PATH, that does not name the archive with exactly
  * MAC_UPDATE_NAME once, or that has a line other than that one, the one cp, the
- * feed's entry for it and the feed check's recorded hash that names it.
+ * one feed write and the feed check's run that names it, by its variable or by its
+ * literal file name.
  */
 function checkUpdateArchiveCopy(assemble, scripts, where) {
   const downloads = stepsOf(assemble).filter(
@@ -1635,8 +1660,11 @@ function checkUpdateArchiveCopy(assemble, scripts, where) {
     downloads.length === 1 ? text(downloads[0].with?.path) : MAC_UPDATE_PATH;
   const wanted = `cp "${from}/\${macos_archive}" dist`;
   const named = codeLines(scripts)
-    .map((line) => line.trim())
-    .filter((line) => line.includes("macos_archive"));
+    .map((line) => line.trim().replace(/\s+/g, " "))
+    .filter(
+      (line) =>
+        line.includes("macos_archive") || line.includes(MAC_UPDATE_FILE_SUFFIX),
+    );
   const names = named.filter((line) => line.startsWith("macos_archive="));
   if (names.length !== 1 || names[0] !== MAC_UPDATE_NAME) {
     problem(
@@ -1652,14 +1680,102 @@ function checkUpdateArchiveCopy(assemble, scripts, where) {
   const others = named.filter(
     (line) =>
       !line.startsWith("macos_archive=") &&
-      !line.startsWith("cp ") &&
-      !line.includes(`darwin-aarch64=dist/\${macos_archive}=`) &&
+      line !== wanted &&
+      line !== FEED_WRITE_LINE &&
       !FEED_CHECK_RUN.test(line),
   );
   if (others.length > 0) {
     problem(
       `${where} has a line that names the update archive besides its name, its copy, its feed entry and the feed check: ${others[0]}`,
     );
+  }
+}
+
+/**
+ * records a sign-macos or verify-macos that breaks the update archive's hand-over,
+ * which the consumer side checks in checkUpdateArchiveCopy cannot see. sign-macos
+ * must output macos_update_sha256 as exactly MAC_UPDATE_HASH_OUTPUT, have exactly one
+ * `# sign-macos: update-archive` step with `id: update` that names the archive with
+ * MAC_UPDATE_ARCHIVE_LINE and writes MAC_UPDATE_OUTPUT_LINE, and upload
+ * MAC_UPDATE_UPLOAD_PATH as MAC_UPDATE_ARTIFACT exactly once. verify-macos must
+ * download MAC_UPDATE_ARTIFACT into MAC_UPDATE_UPLOAD_PATH exactly once, and call
+ * MAC_TEST_SCRIPT exactly once with seven arguments, the seventh being
+ * MAC_UPDATE_TEST_ARGUMENT.
+ */
+function checkUpdateArchiveHandOver() {
+  if (macSigning) {
+    const where = `release.yaml ${MAC_SIGNING_JOB}`;
+    const output = text(macSigning.outputs?.macos_update_sha256).trim();
+    if (output !== MAC_UPDATE_HASH_OUTPUT) {
+      problem(
+        `${where}: the output macos_update_sha256 is not \`${MAC_UPDATE_HASH_OUTPUT}\`, the update archive's hash`,
+      );
+    }
+    const packs = stepsOf(macSigning).filter(
+      (step) => markerOf(step, MAC_SIGNING_JOB) === "update-archive",
+    );
+    if (packs.length !== 1 || packs[0].id !== "update") {
+      problem(
+        `${where} must have exactly one "# ${MAC_SIGNING_JOB}: update-archive" step, with \`id: update\``,
+      );
+    } else {
+      const lines = codeLines(packs[0].run).map((line) => line.trim());
+      for (const wanted of [MAC_UPDATE_ARCHIVE_LINE, MAC_UPDATE_OUTPUT_LINE]) {
+        if (lines.filter((line) => line === wanted).length !== 1) {
+          problem(
+            `${where}: the update-archive step must hold the line ${wanted} exactly once`,
+          );
+        }
+      }
+    }
+    const uploads = stepsOf(macSigning).filter(
+      (step) =>
+        text(step.uses).startsWith("actions/upload-artifact@") &&
+        step.with?.name === MAC_UPDATE_ARTIFACT,
+    );
+    if (
+      uploads.length !== 1 ||
+      uploads[0].with?.path !== MAC_UPDATE_UPLOAD_PATH
+    ) {
+      problem(
+        `${where} must upload ${MAC_UPDATE_UPLOAD_PATH} as ${MAC_UPDATE_ARTIFACT} exactly once`,
+      );
+    }
+  }
+  const verify = jobs[MAC_VERIFY_JOB];
+  if (verify) {
+    const where = `release.yaml ${MAC_VERIFY_JOB}`;
+    const downloads = stepsOf(verify).filter(
+      (step) =>
+        text(step.uses).startsWith("actions/download-artifact@") &&
+        step.with?.name === MAC_UPDATE_ARTIFACT,
+    );
+    if (
+      downloads.length !== 1 ||
+      downloads[0].with?.path !== MAC_UPDATE_UPLOAD_PATH
+    ) {
+      problem(
+        `${where} must download ${MAC_UPDATE_ARTIFACT} into ${MAC_UPDATE_UPLOAD_PATH} exactly once`,
+      );
+    }
+    const calls = scriptsOf(verify).flatMap((step) =>
+      codeLines(step.run)
+        .map((line) => line.trim().split(/\s+/))
+        .filter((words) =>
+          words.some((word) => word.endsWith(MAC_TEST_SCRIPT)),
+        ),
+    );
+    const scriptAt = (words) =>
+      words.findIndex((word) => word.endsWith(MAC_TEST_SCRIPT));
+    if (
+      calls.length !== 1 ||
+      calls[0].length - scriptAt(calls[0]) - 1 !== 7 ||
+      calls[0][calls[0].length - 1] !== MAC_UPDATE_TEST_ARGUMENT
+    ) {
+      problem(
+        `${where} must call ${MAC_TEST_SCRIPT} exactly once, with seven arguments and ${MAC_UPDATE_TEST_ARGUMENT}, the archive it downloaded, as the seventh`,
+      );
+    }
   }
 }
 
@@ -2115,6 +2231,7 @@ if (release && releaseBuild) {
   checkSigningJob();
   checkMacSigningJob();
   checkVerifyMacos();
+  checkUpdateArchiveHandOver();
   checkPlainJob("update-tool", ".github/scripts/build-update-tools.sh");
   checkUpdateTool();
   checkPlainJob("assemble-signed", ".github/scripts/assemble-release.sh");

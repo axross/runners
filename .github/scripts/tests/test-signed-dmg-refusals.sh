@@ -113,7 +113,10 @@ case "$tool" in
             else
               echo "Signed Time=Nov 3, 2026 at 10:00:00"
             fi
-            echo "CDHash=$(meta "$target" cdhash)"
+            # a signature without a hash line is one codesign printed none for
+            if [[ -n "$(meta "$target" cdhash)" ]]; then
+              echo "CDHash=$(meta "$target" cdhash)"
+            fi
             echo "TeamIdentifier=$(meta "$target" team)"
           } >&2
         fi
@@ -227,7 +230,7 @@ run_case() {
   mkdir "${update_source}/Marshal.app/Contents/_CodeSignature"
   printf 'resources\n' >"${update_source}/Marshal.app/Contents/_CodeSignature/CodeResources"
   case "$update_change" in
-    "" | not-an-archive) ;;
+    "" | not-an-archive | no-members) ;;
     extra-entry) printf 'x\n' >"${update_source}/README" && update_extra=(README) ;;
     appledouble) printf 'x\n' >"${update_source}/Marshal.app/Contents/._Info.plist" ;;
     climbing) printf 'x\n' >"${update_source}/escaped" && update_extra=(Marshal.app/../escaped) ;;
@@ -238,6 +241,9 @@ run_case() {
   esac
   if [[ "$update_change" == not-an-archive ]]; then
     printf 'not an archive\n' >"${directory}/update.tar.gz"
+  elif [[ "$update_change" == no-members ]]; then
+    # a valid archive that holds nothing, so its entry list is empty
+    tar -czf "${directory}/update.tar.gz" -T /dev/null
   else
     # -P keeps a member name such as Marshal.app/../escaped, which tar otherwise rewrites.
     tar -czf "${directory}/update.tar.gz" -P -C "$update_source" Marshal.app ${update_extra[@]+"${update_extra[@]}"}
@@ -360,6 +366,8 @@ run_case "a team ID that is not one" 1 "is not a 10-character team ID" no
 
 update_change=not-an-archive
 run_case "an update archive that is not an archive" 1 "tar cannot list the update archive" yes
+update_change=no-members
+run_case "an update archive that holds no entries" 1 "the update archive holds no entries" yes
 update_change=extra-entry
 run_case "an update archive with an entry outside Marshal.app/" 1 "entries that do not start with Marshal.app/: README" yes
 update_change=appledouble
@@ -382,6 +390,8 @@ app_meta="#@ update_identifier=${identifier}.dmg"$'\n'
 run_case "an update archive whose app has another identifier" 1 "the update archive's app's identifier" yes
 app_meta=$'#@ update_runtime=0\n'
 run_case "an update archive whose app lacks the hardened runtime" 1 "the update archive's app has the hardened runtime" yes
+app_meta=$'#@ app_cdhash=\n'
+run_case "a disk image whose app has no code directory hash to compare" 1 "codesign printed no code directory hash for the app" yes
 app_meta=$'#@ update_cdhash=fedcba9876543210fedcba9876543210fedcba98\n'
 run_case "an update archive whose app has another code directory hash" 1 "the update archive's app's code directory hash is the disk image's app's" yes
 app_meta="#@ update_requirement=${requirement//${team}/${other_team}}"$'\n'

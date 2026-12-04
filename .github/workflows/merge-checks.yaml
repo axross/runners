@@ -306,8 +306,9 @@ jobs:
 
   # packs the dry run's unsigned Marshal.app as the Mac update archive, with the tar
   # command of release.yaml's sign-macos, which .github/scripts/tests/check-macos-app-jobs.mjs
-  # holds equal to this one's flags. the entries are checked on the real bsdtar:
-  # each starts with Marshal.app/ and none is an AppleDouble file. the archive's hash
+  # holds equal to this one's flags. the entries are checked on the real bsdtar, by
+  # the rules of verify-macos's test-signed-dmg.sh: each starts with Marshal.app/, and
+  # none is an AppleDouble file or climbs out of its folder. the archive's hash
   # is a job output, handed over apart from the artifact as sign-macos's is.
   update-feed-pack:
     name: Update Feed Pack The Mac Archive
@@ -352,6 +353,10 @@ jobs:
           fi
           if grep -qE '(^|/)\._' <<<"$entries"; then
             echo "error: ${archive##*/} holds an AppleDouble entry" >&2
+            exit 1
+          fi
+          if grep -qE '(^|/)\.\.(/|$)' <<<"$entries"; then
+            echo "error: ${archive##*/} holds an entry that climbs out of its folder" >&2
             exit 1
           fi
           line="$(/usr/bin/shasum -a 256 "$archive")"
