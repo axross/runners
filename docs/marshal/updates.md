@@ -77,7 +77,8 @@ it would replace a bundle that no agent of its own runs from.
 
 **A bundle the app cannot replace.** Before it downloads or drains for an update, the
 Mac app checks that it can make an entry in its bundle's folder and that the bundle
-belongs to its user. If not, nothing is downloaded, drained or installed, and the log
+belongs to its user. The owner it reads is that of the path the updater moves, so a
+symlink at the bundle's path counts by its own owner, not by its target's. If not, nothing is downloaded, drained or installed, and the log
 says once for that version, at warning level, `The update to <version> is available, but
 Marshal cannot replace itself`, with the folder that cannot be changed or the bundle
 that belongs to another user. This keeps Tauri's updater from reaching its fallback for

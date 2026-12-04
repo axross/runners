@@ -30,7 +30,8 @@ fn not_in_a_bundle(executable: &Path) -> String {
 
 /// `Ok` when this user can exchange `bundle`: an entry can be made in its folder, and the
 /// bundle belongs to the user who made it. Otherwise the updater's exchange would be
-/// refused, and it would then ask for an administrator's password.
+/// refused, and it would then ask for an administrator's password. The owner is the one of
+/// the path itself, not of a symlink's target, because the updater moves the path.
 pub(super) fn replaceable(bundle: &Path) -> Result<(), String> {
     let folder = bundle
         .parent()
@@ -41,7 +42,7 @@ pub(super) fn replaceable(bundle: &Path) -> Result<(), String> {
     let mine = made
         .map_err(|error| format!("{} cannot be changed: {error}", folder.display()))?
         .uid();
-    let owner = fs::metadata(bundle)
+    let owner = fs::symlink_metadata(bundle)
         .map_err(|error| format!("{} cannot be read: {error}", bundle.display()))?
         .uid();
     owned_by(bundle, owner, mine)
