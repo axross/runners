@@ -44,6 +44,12 @@ pub(super) fn replaceable(bundle: &Path) -> Result<(), String> {
     let owner = fs::metadata(bundle)
         .map_err(|error| format!("{} cannot be read: {error}", bundle.display()))?
         .uid();
+    owned_by(bundle, owner, mine)
+}
+
+/// `Ok` when the bundle's owner is the user whose entry was just made, the user the
+/// exchange runs as.
+pub(super) fn owned_by(bundle: &Path, owner: u32, mine: u32) -> Result<(), String> {
     if owner != mine {
         return Err(format!(
             "{} belongs to another user, so it cannot be replaced without a password",

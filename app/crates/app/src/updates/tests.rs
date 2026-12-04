@@ -27,7 +27,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use super::macos::{
-    Watch, Watched, answer, exited, install_failure, open_after_exit, own_bundle, replaceable,
+    Watch, Watched, answer, exited, install_failure, open_after_exit, own_bundle, owned_by,
+    replaceable,
 };
 use super::{Allowed, Downloaded, Feed, builds_download_allowed, feed};
 
@@ -491,6 +492,17 @@ fn a_bundle_in_a_read_only_folder_is_not_replaceable_and_no_probe_is_left() {
 }
 
 #[test]
+fn a_bundle_is_replaceable_only_by_the_user_who_owns_it() {
+    let bundle = Path::new("/Applications/Marshal.app");
+    assert_eq!(owned_by(bundle, 501, 501), Ok(()));
+    let why = owned_by(bundle, 0, 501).unwrap_err();
+    assert!(
+        why.contains("/Applications/Marshal.app belongs to another user"),
+        "{why}"
+    );
+}
+
+#[test]
 fn a_bundle_that_is_not_there_is_not_replaceable() {
     let applications = Applications::new("missing");
     let why = replaceable(&applications.folder.join("Gone.app")).unwrap_err();
@@ -545,9 +557,12 @@ async fn an_install_that_fails_after_the_signature_verified_leaves_the_bundle_in
 
     let why = downloaded.exchange().unwrap_err();
 
-    assert!(
-        !why.contains("verification") && !why.contains("different key"),
-        "the install failed on the signature, not after it: {why}"
+    // the plugin's own error for a payload that is no gzip stream: the install got past
+    // the signature, `replaceable` and the check of the volume, and failed reading the
+    // archive, before it exchanged anything
+    assert_eq!(
+        why, "invalid gzip header",
+        "the install failed in the plugin's archive read, after the signature: {why}"
     );
     assert_eq!(applications.running(), INSTALLED_EXECUTABLE);
     assert_eq!(

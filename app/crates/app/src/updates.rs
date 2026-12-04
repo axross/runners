@@ -160,7 +160,7 @@ impl<R: Runtime> Feed<R> {
                 self.tell_once(
                     &update.version,
                     &format!(
-                        "The update to {} is available, but Marshal cannot replace itself: {why}. Nothing is downloaded or installed until the app and its folder belong to this user, or until Marshal is installed again from the disk image.",
+                        "The update to {} is available, but Marshal cannot replace itself: {why}. Nothing is downloaded or installed until this user can change the app's folder and owns the app, for example in ~/Applications, or until Marshal is installed again from the disk image.",
                         update.version
                     ),
                 );
