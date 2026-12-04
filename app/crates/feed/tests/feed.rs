@@ -292,6 +292,25 @@ fn a_recorded_sum_is_found_in_either_form() {
     assert_eq!(recorded_sha256(&sums, "c.msi"), None);
 }
 
+/// the names of the app crate's Tauri configuration files, `tauri.conf.json` and its
+/// platform files such as `tauri.macos.conf.json`, sorted.
+fn tauri_configuration_files() -> Vec<String> {
+    let folder = format!("{}/../app", env!("CARGO_MANIFEST_DIR"));
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .expect("the app crate's folder")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .filter(|name| name.starts_with("tauri") && name.ends_with(".conf.json"))
+        .collect();
+    names.sort();
+    names
+}
+
 /// the app's configuration file, relative to the app crate.
 fn app_json(relative: &str) -> serde_json::Value {
     let path = format!("{}/../app/{relative}", env!("CARGO_MANIFEST_DIR"));
@@ -342,9 +361,16 @@ fn the_updater_is_configured_as_the_plan_says_with_no_dangerous_option() {
 
 #[test]
 fn no_tauri_configuration_file_turns_a_cargo_feature_on() {
-    for file in ["tauri.conf.json", "tauri.macos.conf.json"] {
+    // Tauri merges in the file of whichever platform it builds for, so every
+    // `tauri*.conf.json` of the app crate is read, not a fixed pair
+    let files = tauri_configuration_files();
+    assert!(
+        files.contains(&"tauri.conf.json".to_string()),
+        "the shared file is not among {files:?}"
+    );
+    for file in files {
         assert!(
-            app_json(file)["build"]["features"].is_null(),
+            app_json(&file)["build"]["features"].is_null(),
             "{file} sets build.features, which turns the rehearsal build on without a flag"
         );
     }
@@ -353,7 +379,7 @@ fn no_tauri_configuration_file_turns_a_cargo_feature_on() {
 #[test]
 fn the_macos_configuration_changes_no_plugin_and_no_build_setting() {
     // Tauri merges this file over the shared one in the macOS build, so a `plugins` table
-    // here would replace the updater's pinned configuration for the Mac release alone
+    // here would override the updater's pinned configuration for the Mac release alone
     // while the tests above read only the shared file
     let configuration = app_json("tauri.macos.conf.json");
     assert_eq!(
@@ -423,7 +449,7 @@ fn no_default_feature_workflow_or_task_enables_the_rehearsal_build() {
 }
 
 /// whether a workflow or task file builds with the rehearsal feature: a flag that turns
-/// every feature on, the package's feature path, or a feature or `--config` flag on a
+/// every feature on, the package's feature path, or a feature or `--config` (`-c`) flag on a
 /// command that names the rehearsal. A line is read as tokens split on whitespace and on `"`, `'`, `,`,
 /// `[`, `]`, `;` and `&`, so a quoted command, an inline array and a command ended by `;`
 /// are read like a bare one. A prose mention of the rehearsal, as in a comment, is not one.
@@ -436,10 +462,12 @@ fn turns_on_the_rehearsal(text: &str) -> bool {
             .filter(|token| !token.is_empty())
             .collect();
         // `cargo build` takes `-F`; the tauri CLI that the release workflows build with takes
-        // `-f`, and both take the features as `--features`, or in `--config`'s JSON
+        // `-f`, and both take the features as `--features`, or in the JSON of `--config`,
+        // which the tauri CLI also takes as `-c`
         let flag = |token: &&str| {
             token.starts_with("--features")
                 || token.starts_with("--config")
+                || *token == "-c"
                 || token.starts_with("-F")
                 || token.starts_with("-f")
         };
@@ -459,6 +487,7 @@ fn the_rehearsal_scan_flags_each_form_of_turning_it_on_and_not_a_mention() {
         "cargo tauri build -f rehearsal",
         "cargo tauri build -frehearsal",
         "cargo tauri build --config '{\"build\":{\"features\":[\"rehearsal\"]}}'",
+        "cargo tauri build -c '{\"build\":{\"features\":[\"rehearsal\"]}}'",
         "cargo build --features marshal-app/rehearsal",
         "cargo build -p marshal-app --all-features",
         "cargo build --features \\\n  rehearsal",
