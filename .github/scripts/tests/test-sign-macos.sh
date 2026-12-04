@@ -34,8 +34,10 @@
 # Installer secret, that their hdiutil create arguments equal the app job's, that
 # their designated requirement forms, normalizer and clause splitter equal
 # test-signed-dmg.sh's, that sign-macos's tar flags equal the feed round trip's pack
-# job's and that the app job measures every tool they call, and shows
-# each of those checks fail on an altered copy. takes an optional workflow file for
+# job's, that test-signed-dmg.sh and that pack job run check-update-archive.sh and keep
+# no entry rule of their own, and that the pack job checks the repository out without
+# credentials and holds `contents: read`, and that the app job measures every tool they
+# call, and shows each of those checks fail on an altered copy. takes an optional workflow file for
 # the job cases; the default is release.yaml. needs GNU sed and sha256sum, so it
 # runs on Linux (CI), not on macOS.
 set -euo pipefail
@@ -72,9 +74,10 @@ update_sha256="$(printf '%s\n' "$update_content" | sha256sum | cut -d' ' -f1)"
 
 node "${here}/check-macos-app-jobs.mjs" "$repository"
 # shellcheck disable=SC2016 # the text the sed edits find is literal, not an expansion.
-for check in hdiutil-arguments tar-flags tar-flags-after-a-valued-option requirement-form-a requirement-form-b requirement-normalizer requirement-clauses unmeasured-tool unmeasured-tar unmeasured-literal-tool unmeasured-literal-xcrun-tool; do
+for check in hdiutil-arguments tar-flags tar-flags-after-a-valued-option pack-job-checker-removed pack-job-lists-entries pack-job-checkout-keeps-credentials pack-job-write-permission signed-dmg-checker-removed signed-dmg-lists-entries checker-unmeasured-tool requirement-form-a requirement-form-b requirement-normalizer requirement-clauses unmeasured-tool unmeasured-tar unmeasured-literal-tool unmeasured-literal-xcrun-tool; do
   altered="${work}/altered-${check}"
   mkdir -p "${altered}/.github/workflows" "${altered}/.github/scripts/tests"
+  cp "${repository}/.github/scripts/check-update-archive.sh" "${altered}/.github/scripts/"
   cp "${repository}/.github/workflows/release.yaml" "${repository}/.github/workflows/release-build.yaml" "${repository}/.github/workflows/merge-checks.yaml" "${altered}/.github/workflows/"
   cp "${repository}/.github/scripts/tests/test-signed-dmg.sh" "${altered}/.github/scripts/tests/"
   case "$check" in
@@ -85,6 +88,13 @@ for check in hdiutil-arguments tar-flags tar-flags-after-a-valued-option require
       sed -i 's/"\$SYSTEM_BIN\/tar" --no-mac-metadata --no-xattrs -czf/"$SYSTEM_BIN\/tar" --format ustar --no-xattrs -czf/' "${altered}/.github/workflows/release.yaml"
       sed -i 's|/usr/bin/tar --no-mac-metadata --no-xattrs -czf|/usr/bin/tar --format ustar --no-mac-metadata --no-xattrs -czf|' "${altered}/.github/workflows/merge-checks.yaml"
       ;;
+    pack-job-checker-removed) sed -i '/check-update-archive\.sh/d' "${altered}/.github/workflows/merge-checks.yaml" ;;
+    pack-job-lists-entries) sed -i '/COPYFILE_DISABLE=1 \/usr\/bin\/tar/a\          entries="$(/usr/bin/tar -tzf "$archive")"' "${altered}/.github/workflows/merge-checks.yaml" ;;
+    pack-job-checkout-keeps-credentials) sed -i '/^  update-feed-pack:/,/Download The Unsigned Mac App/s/persist-credentials: false/persist-credentials: true/' "${altered}/.github/workflows/merge-checks.yaml" ;;
+    pack-job-write-permission) sed -i '/^  update-feed-pack:/,/^    outputs:/s/contents: read/contents: write/' "${altered}/.github/workflows/merge-checks.yaml" ;;
+    signed-dmg-checker-removed) sed -i '/check-update-archive\.sh" "\$update_archive"/d' "${altered}/.github/scripts/tests/test-signed-dmg.sh" ;;
+    signed-dmg-lists-entries) sed -i '/check-update-archive\.sh" "\$update_archive"/a\update_entries="$("$SYSTEM_BIN/tar" -tzf "$update_archive")"' "${altered}/.github/scripts/tests/test-signed-dmg.sh" ;;
+    checker-unmeasured-tool) sed -i '/^ok() {/i\"$SYSTEM_BIN/stat" -f %z "$archive" >/dev/null' "${altered}/.github/scripts/check-update-archive.sh" ;;
     requirement-form-a) sed -i '/^ *form_a=/s/6\.2\.6/6.2.7/' "${altered}/.github/workflows/release.yaml" ;;
     requirement-form-b) sed -i '/^ *form_b=/s/6\.1\.9\]/6.1.8]/' "${altered}/.github/workflows/release.yaml" ;;
     requirement-normalizer) sed -i "s| -e 's/^ //'||" "${altered}/.github/workflows/release.yaml" ;;

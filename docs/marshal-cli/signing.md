@@ -299,7 +299,8 @@ with the same `hdiutil create` arguments, and measures the tools.
 `test-sign-macos.sh` runs the signing scripts and `verify-macos`'s hash step against
 stand-ins, and checks that the wired jobs' `hdiutil create` arguments equal the app
 job's, that `sign-macos`'s `tar` flags equal the pack job's in the merge checks'
-feed round trip, that its designated requirement forms,
+feed round trip, that `test-signed-dmg.sh` and that pack job run
+`check-update-archive.sh` for the archive's entries, that its designated requirement forms,
 normalizer and clause splitter equal `test-signed-dmg.sh`'s, so that `verify-macos`
 accepts exactly the forms `sign-macos` accepts, and that the app job measures every
 tool the scripts call.

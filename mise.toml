@@ -438,12 +438,16 @@ run = "bash .github/scripts/tests/test-release-shape.sh"
 description = "Run release.yaml's sign-macos steps against recording stand-ins of the macOS signing tools: every refusal, the flags, hdiutil's retries, the update archive's pack step, the clean-up, verify-macos's hash step, and that the jobs' disk image arguments and tools and the pack step's tar flags match the app job's and the feed round trip's"
 run = "bash .github/scripts/tests/test-sign-macos.sh"
 
+[tasks."test:update-archive"]
+description = "Run the Mac update archive's entry check, which the merge checks' pack job and verify-macos both run, against archives made with tar and produce each refusal: a file that is not an archive, no entry, an entry outside Marshal.app/, an AppleDouble entry and an entry that climbs out of its folder"
+run = "bash .github/scripts/tests/test-check-update-archive.sh"
+
 [tasks."test:signed-dmg"]
 description = "Run release.yaml's verify-macos disk image and update archive check against stand-ins and produce each of its refusals"
 run = "bash .github/scripts/tests/test-signed-dmg-refusals.sh"
 
 [tasks.check]
-description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin, Claude SessionStart and check-before-stop hook tests, release script tests, the update signing and feed tests, release shape check and its test, assemble test, head-reader tests, the Mac app signing and disk image tests, installer version, WiX fetch and CPU smoke removal tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
+description = "Run every gate: format check, lint, link check, docs validators, skills lock, Amp plugin, Claude SessionStart and check-before-stop hook tests, release script tests, the update signing and feed tests, release shape check and its test, assemble test, head-reader tests, the Mac app signing, update archive entry and disk image tests, installer version, WiX fetch and CPU smoke removal tests, Rust tests, Rust dependency check, the app's toolchain and tauri-cli pin checks, lockfile check, licence notices, tests, page tests and dependency check"
 depends = [
   "format:check",
   "lint",
@@ -461,6 +465,7 @@ depends = [
   "check:release-shape",
   "test:release-shape",
   "test:sign-macos",
+  "test:update-archive",
   "test:signed-dmg",
   "test:installer-version",
   "test:fetch-wix",

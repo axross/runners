@@ -371,12 +371,14 @@ stapled on its own, as in the disk image. The archive's path through the release
    keeps its file rule, which is the app archive and the disk image, and gains `tar`
    in its tool list.
 2. `verify-macos` checks that the archive's hash is `sign-macos`'s output, that
-   every entry starts with `Marshal.app/` and no path component starts with `._` or
-   is `..`, that it unpacks to exactly one `Marshal.app`, and that this app's file
-   list (with each file's executable bit), `Info.plist` values and code directory
-   hash equal the disk image's app's, with its strict signature, team and designated
-   requirement. The `..` refusal is what keeps the updater's unchecked first path
-   component safe: the plugin joins the rest of each entry's path and unpacks it.
+   `check-update-archive.sh` accepts it (it lists an entry, every entry starts with
+   `Marshal.app/`, and no path component starts with `._` or is `..`), that it unpacks
+   to exactly one `Marshal.app`, and that this app's file list (with each file's
+   executable bit), `Info.plist` values and code directory hash equal the disk image's
+   app's, with its strict signature, team and designated requirement. The script is
+   the one place the entry rules are written, and the merge checks' pack job runs it
+   too. The `..` refusal is what keeps the updater's unchecked first path component
+   safe: the plugin joins the rest of each entry's path and unpacks it.
 3. `sign-update` signs it with `signer sign --app-version <version>`, as it signs
    the MSI, after refusing it unless its hash is `sign-macos`'s output.
 4. `assemble-signed` copies it into the set, writes the `darwin-aarch64` entry,
@@ -402,11 +404,17 @@ systems:
    `marshal-macos-app`, refuses it unless its hash is the app job's `app_sha256`
    output, unpacks it with `ditto -x -k`, packs the dry run's
    `marshal-<version>-macos-arm64.app.tar.gz` with the same `tar` command and flags
-   as `sign-macos`, checks that every entry starts with `Marshal.app/` and no path
-   component starts with `._` or is `..`, which is CI's evidence that the flags
-   work with the real `bsdtar`, and uploads the archive and hands its hash over as a
-   job output. `check-macos-app-jobs.mjs` holds its `tar` flags equal to
-   `sign-macos`'s.
+   as `sign-macos`, runs `check-update-archive.sh` on it, which is CI's evidence that
+   the flags work with the real `bsdtar`, and uploads the archive and hands its hash
+   over as a job output. The job checks the repository out, without keeping
+   credentials, to run the script, so that its entry rules are the ones `verify-macos`
+   applies and not a copy of them. The plan had the job check nothing out and keep the
+   rules inline; the maintainer approved the checkout in its place, and the job still
+   holds `contents: read` and reaches no Environment or secret.
+   `check-macos-app-jobs.mjs` holds its `tar` flags equal to `sign-macos`'s, holds
+   that it and `verify-macos`'s `test-signed-dmg.sh` each run the script once and list
+   no entry themselves, and holds the checkout and the permission.
+   `mise run test:update-archive` produces each refusal of the script.
 3. `Update Feed Round Trip` (`update-feed`, Linux) signs the MSI and the archive and
    checks the feed, as described below.
 4. `Update Feed In The App On Windows` and `Update Feed In The App On macOS`

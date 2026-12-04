@@ -26,11 +26,11 @@
 #     codesign's) or form B (Xcode's, TN3127), which it prints and, under GitHub
 #     Actions, outputs as designated_requirement;
 #   - spctl accepts the app for execution;
-#   - every entry of the update archive starts with Marshal.app/ and none has a path
-#     component that starts with `._` (an AppleDouble entry) or is `..`, it unpacks to
-#     exactly one Marshal.app, and that app's files, Info.plist values and code
-#     directory hash are the disk image's app's, with the same strict signature,
-#     team, hardened runtime and designated requirement.
+#   - the update archive passes check-update-archive.sh (it lists an entry, every entry
+#     starts with Marshal.app/ and none has a path component that starts with `._`, an
+#     AppleDouble entry, or is `..`), it unpacks to exactly one Marshal.app, and that
+#     app's files, Info.plist values and code directory hash are the disk image's app's,
+#     with the same strict signature, team, hardened runtime and designated requirement.
 # every tool is called through SYSTEM_BIN and SYSTEM_SBIN, whose defaults are the
 # macOS paths. macOS ships bash 3.2, so this uses nothing newer. see
 # docs/marshal/mac-app.md.
@@ -47,6 +47,7 @@ notary_log="$4"
 team="$5"
 submission="$6"
 update_archive="$7"
+scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 : "${SYSTEM_BIN:=/usr/bin}"
 : "${SYSTEM_SBIN:=/usr/sbin}"
@@ -220,16 +221,9 @@ echo "MEASURED: spctl --assess --type execute (exit ${assessment_status}): $(tr 
 assert_matches "spctl accepts the app" "$assessment" ': accepted$'
 
 echo "== the update archive =="
-update_entries="$("$SYSTEM_BIN/tar" -tzf "$update_archive")" || fail "tar cannot list the update archive"
-[[ -n "$update_entries" ]] || fail "the update archive holds no entries"
-outside="$(grep -v -E '^Marshal\.app/' <<<"$update_entries" | head -n 3 | tr '\n' ' ' || true)"
-[[ -z "$outside" ]] || fail "the update archive has entries that do not start with Marshal.app/: ${outside}"
-ok "every entry of the update archive starts with Marshal.app/"
-metadata="$(grep -E '(^|/)\._' <<<"$update_entries" | head -n 3 | tr '\n' ' ' || true)"
-[[ -z "$metadata" ]] || fail "the update archive has AppleDouble entries: ${metadata}"
-ok "the update archive has no AppleDouble entry"
-climbing="$(grep -E '(^|/)\.\.(/|$)' <<<"$update_entries" | head -n 3 | tr '\n' ' ' || true)"
-[[ -z "$climbing" ]] || fail "the update archive has entries that climb out of the folder: ${climbing}"
+# the entry rules are check-update-archive.sh's, which merge-checks.yaml's pack job runs
+# too; it prints the refusal itself.
+SYSTEM_BIN="$SYSTEM_BIN" bash "${scripts}/check-update-archive.sh" "$update_archive" || exit 1
 mkdir "${work}/update"
 "$SYSTEM_BIN/tar" -xzf "$update_archive" -C "${work}/update" || fail "tar cannot unpack the update archive"
 update_top="$(cd "${work}/update" && find . -mindepth 1 -maxdepth 1 -print | LC_ALL=C sort | tr '\n' ' ')"

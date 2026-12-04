@@ -306,10 +306,13 @@ jobs:
 
   # packs the dry run's unsigned Marshal.app as the Mac update archive, with the tar
   # command of release.yaml's sign-macos, which .github/scripts/tests/check-macos-app-jobs.mjs
-  # holds equal to this one's flags. the entries are checked on the real bsdtar, by
-  # the rules of verify-macos's test-signed-dmg.sh: each starts with Marshal.app/, and
-  # none is an AppleDouble file or climbs out of its folder. the archive's hash
-  # is a job output, handed over apart from the artifact as sign-macos's is.
+  # holds equal to this one's flags. the entries are checked on the real bsdtar by
+  # .github/scripts/check-update-archive.sh, the script that verify-macos's
+  # test-signed-dmg.sh runs on the release's archive too, so the two jobs hold an
+  # archive to one set of rules; that is why this job checks the repository out, with
+  # no credentials kept and, as the others, `contents: read` and no Environment or
+  # secret. the archive's hash is a job output, handed over apart from the artifact
+  # as sign-macos's is.
   update-feed-pack:
     name: Update Feed Pack The Mac Archive
     needs: [update-feed-scope, release-build]
@@ -325,6 +328,10 @@ jobs:
     env:
       RELEASE_VERSION: 0.0.0-dryrun.${{ github.run_number }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Download The Unsigned Mac App
         uses: actions/download-artifact@v8
         with:
@@ -346,19 +353,7 @@ jobs:
           archive="update/marshal-${RELEASE_VERSION}-macos-arm64.app.tar.gz"
           mkdir update
           COPYFILE_DISABLE=1 /usr/bin/tar --no-mac-metadata --no-xattrs -czf "$archive" -C app Marshal.app
-          entries="$(/usr/bin/tar -tzf "$archive")"
-          if [[ -z "$entries" ]] || grep -qvE '^Marshal\.app/' <<<"$entries"; then
-            echo "error: an entry of ${archive##*/} does not start with Marshal.app/" >&2
-            exit 1
-          fi
-          if grep -qE '(^|/)\._' <<<"$entries"; then
-            echo "error: ${archive##*/} holds an AppleDouble entry" >&2
-            exit 1
-          fi
-          if grep -qE '(^|/)\.\.(/|$)' <<<"$entries"; then
-            echo "error: ${archive##*/} holds an entry that climbs out of its folder" >&2
-            exit 1
-          fi
+          bash "$GITHUB_WORKSPACE/.github/scripts/check-update-archive.sh" "$archive"
           line="$(/usr/bin/shasum -a 256 "$archive")"
           echo "${line%% *}  ${archive##*/}"
           echo "update_sha256=${line%% *}" >> "$GITHUB_OUTPUT"

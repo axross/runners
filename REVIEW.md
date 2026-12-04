@@ -365,7 +365,8 @@ Apply the lens for each kind of file in the diff.
   `assemble-signed`'s feed steps. The `merge-checks.yaml` dry runs `update-feed-scope`,
   `update-feed-pack`, `update-feed`, `update-feed-app` and `update-feed-app-macos` are
   not release-run jobs, and are findings only if they declare an
-  `environment:`, read a secret or publish. Also findings: a feed job in
+  `environment:`, read a secret or publish, or, in `update-feed-pack`, keep an entry rule
+  for the Mac update archive that `check-update-archive.sh` holds. Also findings: a feed job in
   `release-build.yaml`; an
   update-feed secret read outside `sign-update`'s sign step; a checkout,
   another action, a package manager or a download in `sign-update`; the signer run

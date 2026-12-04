@@ -328,9 +328,12 @@ M4's pull request 2 added the archive to these jobs as steps and inputs, not job
 - The shape check pins what is new: `tar` in the tool lists, `sign-update`'s need
   on `sign-macos`, the archive's download step, name, copy and hash, the feed check
   run line with its `--recorded` option, and the attested subjects. The Mac-jobs
-  checker, `check-macos-app-jobs.mjs`, adds one rule beside its equal-`hdiutil` rule:
+  checker, `check-macos-app-jobs.mjs`, adds rules beside its equal-`hdiutil` rule:
   `sign-macos`'s `tar` flags before the archive's name equal those of the merge
-  checks' pack job, with a test case for the rule and one for an unmeasured `tar`.
+  checks' pack job, with a test case for the rule and one for an unmeasured `tar`; and
+  the archive's entry rules are in `check-update-archive.sh` alone, which the pack job
+  and `verify-macos`'s `test-signed-dmg.sh` each run once, with a test case for each
+  of its refusals, `mise run test:update-archive`.
 - The merge checks' feed round trip packs a dry-run archive on macOS, signs it
   with a throwaway key, and runs the updater's verification on macOS as well as
   Windows ([the round trip](./release-artifacts.md#the-round-trip-in-the-merge-checks)).

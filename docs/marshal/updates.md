@@ -160,8 +160,9 @@ merge checks' `Update Feed In The App On macOS` job. It reads the `darwin-aarch6
 a feed whose archive a macOS job packed with the `tar` command and flags of `sign-macos`
 and the Linux `update-feed` job signed with a throwaway key, and it accepts the archive and
 refuses a changed archive, another key and another version, as the Windows job does for the
-MSI. The pack job also checks the archive's entries on the real `bsdtar`: each starts with
-`Marshal.app/`, and no path component starts with `._` or is `..`. No pull request run reaches an
+MSI. The pack job also checks the archive's entries on the real `bsdtar`, with the script that
+`verify-macos` runs on the release's archive: each entry starts with `Marshal.app/`, and
+no path component starts with `._` or is `..`. No pull request run reaches an
 Environment. [The Mac update
 archive](../marshal-cli/release-artifacts.md#the-mac-update-archive) and the round trip's
 jobs are owned in Release artifacts.
