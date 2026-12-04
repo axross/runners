@@ -142,8 +142,11 @@ restoration point and rewritten for the app and the disk image, outside
 `.github/workflows/`. Pull request 3 moved the jobs into `release.yaml` between
 `sign-update` and `assemble-signed`, made `assemble-signed` need them again and
 deleted that file. Each job is the job as pull request 2 wrote it, apart from the
-comments that the move made false. The first release after pull request 3 is the
-first run of either job with a real signing identity.
+comments that the move made false. `sign-macos` has run once with a real signing
+identity, in release run 47220548831 for 0.3.0. It stopped at its identities step,
+which counted one identity twice, and a later change corrected that count. No
+signing, notarization or verification step has run, so the first signed release is
+the first full run of either job.
 [`test-sign-macos.sh`](../../.github/scripts/tests/test-sign-macos.sh)
 and
 [`test-signed-dmg-refusals.sh`](../../.github/scripts/tests/test-signed-dmg-refusals.sh)
@@ -269,7 +272,9 @@ requirement matched and the requirement itself, and outputs the requirement as
 and it happens in the release run: a dry run cannot sign. At M2's first release the
 maintainer compares that requirement with the one recorded for `marshal`.
 
-Nothing here has run with a real signing identity. The dry run builds the unsigned app, its archive and an unsigned disk image
+Only the identities step of `sign-macos` has run with a real signing identity,
+as described above, and no signing, notarization or verification step has run. The
+dry run builds the unsigned app, its archive and an unsigned disk image
 with the same `hdiutil create` arguments, and measures the tools.
 `test-sign-macos.sh` runs the signing scripts and `verify-macos`'s hash step against
 stand-ins, and checks that the wired jobs' `hdiutil create` arguments equal the app
@@ -278,7 +283,7 @@ normalizer and clause splitter equal `test-signed-dmg.sh`'s, so that `verify-mac
 accepts exactly the forms `sign-macos` accepts, and that the app job measures every
 tool the scripts call.
 `test-signed-dmg-refusals.sh` runs the checking script against stand-ins. The first
-signed release is therefore the first real run of `sign-macos` and `verify-macos`. A
+signed release is therefore the first full run of `sign-macos` and `verify-macos`. A
 defect stops that release before its tag, and a later pull request fixes it.
 
 ## Reading a Signature
