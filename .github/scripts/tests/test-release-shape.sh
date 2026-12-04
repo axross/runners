@@ -7,11 +7,12 @@
 # the script analysis, the case-insensitive flags of the secret and status
 # patterns, the words kept out of assemble-signed, the forms of a write to
 # SHA256SUMS, the protected variable names and the commands that name a variable
-# to assign it. members of a ban list and alternatives inside one regex are not
-# individually covered. the cases cover: an Environment on any job or step but
-# sign-update and sign-macos, in a `.yml` workflow, or in a workflow a pull
-# request calls; a signing secret read by an indirect name, an APPLE_ secret read
-# anywhere but sign-macos, an UPDATE_FEED_ secret read anywhere but sign-update's
+# to assign it. that holds per call, not per condition, so the update archive's
+# hand-over, whose calls join several conditions, has a case for each. members of a
+# ban list and alternatives inside one regex are not individually covered. the cases
+# cover: an Environment on any job or step but sign-update and sign-macos, in a `.yml`
+# workflow, or in a workflow a pull request calls; a signing secret read by an
+# indirect name, an APPLE_ secret read anywhere but sign-macos, an UPDATE_FEED_ secret read anywhere but sign-update's
 # sign step, in any case, sign-macos reading an UPDATE_FEED_ secret or
 # APPLE_INSTALLER_P12_BASE64, or reading an Apple secret in a step or an entry
 # that does not name it, sign-update reading an APPLE_ secret, any secret read in
@@ -34,14 +35,20 @@
 # user namespace step that is missing, repeated, not before the sign step,
 # unguarded, another command or another text; in sign-macos, a runner other than
 # macos-latest, other permissions, no Environment, a checkout, another action or
-# an artifact input, a script without its marker, a tool called by name or outside
+# an artifact input, an update archive hash output taken from another step, an
+# archive step with another id, no marker or a second one, with its archive or
+# output line changed or repeated, and an upload of the archive that is missing,
+# repeated or from another folder, a script without its marker, a tool called by name or outside
 # its list, a command outside its list, a write to GITHUB_ENV beyond the one
 # export or to GITHUB_PATH, a condition or `always()` anywhere but its clean-up
 # and notary log upload, a check step that does not name a tool, and `hdiutil
 # create` arguments other than the app job's, and a check step or the app job's
 # measuring step that leaves tar out; in verify-macos, a runner other
 # than macos-latest, other permissions, an Environment, a cache, a checkout that
-# keeps credentials; in assemble-signed, a disk image hash other than sign-macos's
+# keeps credentials, a download of the update archive that is missing, repeated, from
+# another artifact or into another folder, and a call of test-signed-dmg.sh that is
+# missing, repeated, one argument short with the archive still last, or checking
+# another file; in assemble-signed, a disk image hash other than sign-macos's
 # output, a download of the disk image under another name or into another path, a
 # copy that does not match that path, the same for the update archive, a feed
 # check without its --recorded hash or with another, a changed call and a changed
@@ -601,6 +608,21 @@ expect_fail "assemble-signed with a line that names the archive besides its uses
 expect_fail "assemble-signed with a changed download path and a copy that follows it" "must be into update-macos, not update" \
   "$release" "$update_download" $'          name: marshal-macos-update\n          path: update\n' \
   "$release" "$update_copy" 'cp "update/${macos_archive}" dist'
+# the feed check's option, spelled with quotes the shell takes off.
+expect_fail "assemble-signed that records a second hash with the option quoted" "$recorded_problem" \
+  "$release" "$recorded_option" "${recorded_option} \"--recorded\" \"\${windows_msi}=\${windows_msi_sha256}\""
+expect_fail "assemble-signed that records the archive's hash a second time with the option single-quoted" "$recorded_problem" \
+  "$release" "$recorded_option" "${recorded_option} '--recorded' \"\${macos_archive}=\${MACOS_UPDATE_SHA256}\""
+# a write to the archive by its file name, which the variable's uses do not cover.
+archive_literal='"dist/marshal-${VERSION}-macos-arm64.app.tar.gz"'
+expect_fail "assemble-signed that copies another file over the archive by its literal name" "$update_copy_problem" \
+  "$release" "$update_copy" "${update_copy}"$'\n          cp other.tar.gz '"${archive_literal}"
+expect_fail "assemble-signed that writes the archive by its literal name" "names the update archive besides its name, its copy, its feed entry and the feed check" \
+  "$release" "$update_copy" "${update_copy}"$'\n          echo tampered > '"${archive_literal}"
+expect_fail "assemble-signed with a second line that holds the feed entry's text" "names the update archive besides its name, its copy, its feed entry and the feed check" \
+  "$release" "$update_copy" "${update_copy}"$'\n          cp other.tar.gz "darwin-aarch64=dist/${macos_archive}=x"'
+expect_fail "assemble-signed whose feed write names the archive another way" "names the update archive besides its name, its copy, its feed entry and the feed check" \
+  "$release" '"darwin-aarch64=dist/${macos_archive}=signature/${macos_archive}.sig"' '"darwin-aarch64=dist/${macos_archive}=signature/${windows_msi}.sig"'
 
 echo "-- the update archive's hand-over from sign-macos to verify-macos --"
 update_upload=$'          name: marshal-macos-update\n          path: update\n          retention-days: 14\n'
@@ -649,21 +671,18 @@ expect_fail "verify-macos that passes an eighth argument" "$verify_call_problem"
   "$release" "$verify_call" "${verify_call} extra"
 expect_fail "verify-macos that does not run the test script" "$verify_call_problem" \
   "$release" 'bash .github/scripts/tests/test-signed-dmg.sh ' 'echo '
-# the feed check's option, spelled with quotes the shell takes off.
-expect_fail "assemble-signed that records a second hash with the option quoted" "$recorded_problem" \
-  "$release" "$recorded_option" "${recorded_option} \"--recorded\" \"\${windows_msi}=\${windows_msi_sha256}\""
-expect_fail "assemble-signed that records the archive's hash a second time with the option single-quoted" "$recorded_problem" \
-  "$release" "$recorded_option" "${recorded_option} '--recorded' \"\${macos_archive}=\${MACOS_UPDATE_SHA256}\""
-# a write to the archive by its file name, which the variable's uses do not cover.
-archive_literal='"dist/marshal-${VERSION}-macos-arm64.app.tar.gz"'
-expect_fail "assemble-signed that copies another file over the archive by its literal name" "$update_copy_problem" \
-  "$release" "$update_copy" "${update_copy}"$'\n          cp other.tar.gz '"${archive_literal}"
-expect_fail "assemble-signed that writes the archive by its literal name" "names the update archive besides its name, its copy, its feed entry and the feed check" \
-  "$release" "$update_copy" "${update_copy}"$'\n          echo tampered > '"${archive_literal}"
-expect_fail "assemble-signed with a second line that holds the feed entry's text" "names the update archive besides its name, its copy, its feed entry and the feed check" \
-  "$release" "$update_copy" "${update_copy}"$'\n          cp other.tar.gz "darwin-aarch64=dist/${macos_archive}=x"'
-expect_fail "assemble-signed whose feed write names the archive another way" "names the update archive besides its name, its copy, its feed entry and the feed check" \
-  "$release" '"darwin-aarch64=dist/${macos_archive}=signature/${macos_archive}.sig"' '"darwin-aarch64=dist/${macos_archive}=signature/${windows_msi}.sig"'
+# each of the next four reaches one condition of the hand-over alone: the call's argument
+# count with the archive still last, and the "exactly once" of a call, a download and an
+# archive step.
+expect_fail "verify-macos that drops an argument and keeps the archive last" "$verify_call_problem" \
+  "$release" 'notary/notary-log.json "$TEAM_ID" "$SUBMISSION_ID"' 'notary/notary-log.json "$SUBMISSION_ID"'
+verify_line='bash .github/scripts/tests/test-signed-dmg.sh "$VERSION" "unsigned/marshal-${VERSION}-macos-arm64-app.zip" "signed/marshal-${VERSION}-macos-arm64.dmg" notary/notary-log.json "$TEAM_ID" "$SUBMISSION_ID" "update/marshal-${VERSION}-macos-arm64.app.tar.gz"'
+expect_fail "verify-macos that calls the test script twice" "$verify_call_problem" \
+  "$release" "$verify_line" "${verify_line}"$'\n          '"${verify_line}"
+expect_fail "verify-macos that downloads the archive twice" "$verify_download_problem" \
+  "$release" "$verify_download" $'          name: marshal-macos-update\n          path: update\n      - name: Download The Mac Update Archive Again\n        uses: actions/download-artifact@v8\n        with:\n          name: marshal-macos-update\n          path: update\n      # the archive must be the one the app job hashed'
+expect_fail "sign-macos with a second step marked update-archive" "$update_step_problem" \
+  "$release" $'          # sign-macos: cleanup\n' $'          # sign-macos: update-archive\n'
 
 echo "-- the disk image in assemble-signed --"
 dmg_env=$'          MACOS_DMG_SHA256: ${{ needs.sign-macos.outputs.macos_dmg_sha256 }}\n'"$update_env"$'        run: |\n          set -euo pipefail\n          windows='

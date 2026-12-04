@@ -33,7 +33,10 @@
 //     control flow that skips the feed check run, such as an earlier `exit` or an
 //     enclosing condition: it finds the run line once, after the hashing block,
 //     and does not check that it executes; and a step that is an action, not a
-//     script, after the script.
+//     script, after the script;
+//   - in verify-macos, control flow that skips the call of test-signed-dmg.sh,
+//     such as an earlier `exit` or an enclosing condition: it finds the call line
+//     once and does not check that it executes.
 // it also does not see a write to SHA256SUMS in release-build.yaml's assemble
 // job other than by a redirection, tee, cp or mv, or a step condition in attest
 // or release that skips a step, such as `if: false`. the userns step is the one
@@ -1504,11 +1507,11 @@ const FEED_CHECK_WORDS = {
  * unsigned/SHA256SUMS among its arguments, or holds on any other line the whole
  * word check, the whole word FEED_CHECK_SHA256, or the text update-tools or
  * marshal-feed-check anywhere in the line, and a run line that does not hold the
- * option RECORDED_OPTION exactly once, however its word is quoted, followed by
- * RECORDED_VALUE. it also records any line before the
- * run that names latest.json but does not write it with write-update-feed.sh,
- * and any lines after the run other than FEED_HASH_LINE and then
- * ASSEMBLE_SIGNED_CALL. it compares text, so harmless text that holds one of
+ * option RECORDED_OPTION exactly once, counted also when one pair of quotes
+ * surrounds the whole word, followed by RECORDED_VALUE. it also records any line
+ * before the run that names latest.json but does not write it with
+ * write-update-feed.sh, and any lines after the run other than FEED_HASH_LINE and
+ * then ASSEMBLE_SIGNED_CALL. it compares text, so harmless text that holds one of
  * those is refused too, and it does not see whether the run line executes.
  */
 function checkFeedCheckBlock(scripts, where) {
@@ -1700,7 +1703,8 @@ function checkUpdateArchiveCopy(assemble, scripts, where) {
  * MAC_UPDATE_UPLOAD_PATH as MAC_UPDATE_ARTIFACT exactly once. verify-macos must
  * download MAC_UPDATE_ARTIFACT into MAC_UPDATE_UPLOAD_PATH exactly once, and call
  * MAC_TEST_SCRIPT exactly once with seven arguments, the seventh being
- * MAC_UPDATE_TEST_ARGUMENT.
+ * MAC_UPDATE_TEST_ARGUMENT. it finds the call line and does not check that it
+ * executes.
  */
 function checkUpdateArchiveHandOver() {
   if (macSigning) {
