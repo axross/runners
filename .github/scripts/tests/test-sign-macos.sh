@@ -55,6 +55,8 @@ version=1.2.3
 team=ABCDE12345
 identifier=app.axross.marshal
 application_identity=A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1
+# the hash the find-identity stand-in gives its Apple Development identity.
+development_identity=C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1
 application_name="Developer ID Application: Test Maintainer (${team})"
 keychain_password=6b1f0e9c2d4a8b7e3f5c1a0d9e8b7c6a5f4e3d2c1b0a9f8e
 submission=8c4f2a1e-0b3d-4a6e-9f7c-1d2e3f4a5b6c
@@ -211,18 +213,34 @@ case "$tool" in
         esac
         ;;
       find-identity)
-        # a listing; with `valid`, an identity marked invalid is left out.
+        # find-identity prints "Matching identities" (every identity) and then
+        # "Valid identities only" (those not marked invalid, numbered again); with
+        # -v it prints only the valid ones, without the headers (assumed; no runner
+        # log has shown it yet). the scenario's `invalid` is `application` (every
+        # Application identity is invalid) or `duplicate` (the second Application
+        # identity is).
         listing() {
           local n=0 i
           for ((i = 1; i <= $(scn application_count 1); i++)); do
+            if [[ "$1" == valid ]]; then
+              case "$(scn invalid none)/${i}" in
+                application/* | duplicate/2) continue ;;
+              esac
+            fi
             n=$((n + 1))
-            if [[ "$1" == valid && "$(scn invalid none)" == application ]]; then continue; fi
             printf '  %d) %s "Developer ID Application: Test Maintainer (%s)"\n' "$n" "$(identity_hash A "$i")" "$(scn application_team ABCDE12345)"
           done
           printf '  %d) %s "Apple Development: someone (ZZZZZZZZZZ)"\n' "$((n + 1))" "$(identity_hash C 1)"
-          echo "     $((n + 1)) identities found"
+          if [[ "$1" == valid ]]; then echo "     $((n + 1)) valid identities found"; else echo "     $((n + 1)) identities found"; fi
         }
-        if [[ "$1" == -v ]]; then listing valid; else listing all; fi
+        if [[ "$1" == -v ]]; then
+          listing valid
+        else
+          printf '\nPolicy: X.509 Basic\n  Matching identities\n'
+          listing all
+          printf '\n  Valid identities only\n'
+          listing valid
+        fi
         ;;
       find-certificate)
         # find-certificate -a -Z -c <name> -p <keychain>: the SHA-1 hash and the
@@ -680,6 +698,26 @@ check_flags() {
   fi
 }
 
+# check_identities_logged: the identities step logs the two-section listing and
+# then, after its label line, the -v listing.
+check_identities_logged() {
+  local label="valid identities (find-identity -v):" expected actual
+  expected="$(printf '%s\n  1) %s "%s"\n  2) %s "Apple Development: someone (ZZZZZZZZZZ)"\n     2 valid identities found' "$label" "$application_identity" "$application_name" "$development_identity")"
+  actual="$(grep -x -A3 -F -e "$label" "${case_dir}/visible" || true)"
+  [[ "$actual" == "$expected" ]] || echo "the log does not hold the -v listing after '${label}': ${actual}"
+  grep -q -x '  Matching identities' "${case_dir}/visible" && grep -q -x '  Valid identities only' "${case_dir}/visible" || echo "the log does not hold the two-section listing"
+}
+
+check_default_run() {
+  local problem
+  problem="$(check_flags)"
+  if [[ -n "$problem" ]]; then
+    echo "$problem"
+    return
+  fi
+  check_identities_logged
+}
+
 check_outputs() {
   local image_hash packed_hash
   image_hash="$(sha256sum "${case_dir}/ws/signed/${image}" | cut -d' ' -f1)"
@@ -743,7 +781,7 @@ check_not_signed() {
 # --- the cases ---------------------------------------------------------------
 
 reset_case
-run_case "a passing run" pass "Deleted the keychain, the certificate files and the key file." some check_flags
+run_case "a passing run" pass "Deleted the keychain, the certificate files and the key file." some check_default_run
 reset_case
 s_application_p12="${secret_application:0:8}"$'\n'"${secret_application:8}"
 run_case "a passing run with an LF-wrapped P12 secret" pass "Imported the Developer ID G2 certificate and the Developer ID Application identity." some
@@ -838,6 +876,9 @@ done
 reset_case
 scenario_lines="invalid=application"
 run_case "an Application identity that is not valid in the keychain" fail "is not valid in this keychain" some
+reset_case
+scenario_lines=$'application_count=2\ninvalid=duplicate'
+run_case "a valid Application identity with an invalid duplicate" fail "holds 2 Developer ID Application identities" some
 reset_case
 scenario_lines="application_team=ZZZZZ99999"
 run_case "an Application certificate of another team" fail "Developer ID Application certificate names team 'ZZZZZ99999'" some

@@ -406,7 +406,9 @@ Residual risks, accepted:
   The last command-line release ran F0's signing; `sign-update` first runs for real
   at the first release after W4's feed pull request, with the real key, and
   `sign-macos` and `verify-macos` at the first release after M2's pull request 3, which
-  is also the first run of `assemble-signed`'s script with the disk image. Nothing
+  is also the first run of `assemble-signed`'s script with the disk image. The first
+  real run of `sign-macos`, 0.3.0's run 47220548831, stopped at its identities step
+  before any signing, so the first full run is still to come. Nothing
   before merge can exercise them. The stand-in suites, the merge checks' round trip
   and the shape check cover the flow, not Apple's answers or the real key. A failure
   stops that release before its tag.
