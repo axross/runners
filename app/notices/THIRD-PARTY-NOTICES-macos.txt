@@ -3169,7 +3169,7 @@ DEALINGS IN THE SOFTWARE.
 MIT License
 
 Used by:
-  * tauri-plugin-opener 2.7.2 - https://github.com/tauri-apps/plugins-workspace
+  * tauri-plugin-opener 2.7.3 - https://github.com/tauri-apps/plugins-workspace
   * tauri-plugin-updater 2.14.1 - https://github.com/tauri-apps/plugins-workspace
 
 MIT License
