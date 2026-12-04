@@ -23,7 +23,6 @@ wildcards = "deny"
 # each skip lets one older version be built beside the current one, on Windows only.
 skip = [
   { crate = "syn:^2", reason = "thiserror-impl 1, windows-implement and windows-interface, under win32job, use syn 2, while every other derive uses syn 3" },
-  { crate = "windows-link:^0.1", reason = "the windows 0.61 family under win32job uses windows-link 0.1, while windows-sys 0.61 uses 0.2" },
 ]
 
 [sources]

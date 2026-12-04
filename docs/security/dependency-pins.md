@@ -80,7 +80,7 @@ allowlist, and one version of each crate. `serde_derive` and the crates it uses
 runtime, the HTTPS client's URL parser, the Windows pipe crate, and the Windows Job
 Object crate bring. They are locked by `Cargo.lock` checksums and covered by
 `cargo-deny` like the other crates, and a new procedural-macro crate needs the
-maintainer's review, as does a second version of a crate beyond the two that
+maintainer's review, as does a second version of a crate beyond the one that
 `deny.toml` lists. The TOML configuration reader and its write path add `toml_edit`
 and the crates it uses, `toml_parser`, `toml_writer`, `toml_datetime`, `winnow`,
 `indexmap`, `hashbrown`, and `equivalent`. All come from crates.io under `MIT` or
@@ -281,7 +281,7 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
 - **Duplicates are reported, not denied.** `deny.toml` sets `multiple-versions` to
   `warn`, because Tauri's tree carries many duplicate versions and each would need a
   skip that the next Tauri release changes. This is the app only: the CLI's
-  duplicates stay denied beyond its two listed skips. Wildcard version requirements
+  duplicates stay denied beyond its one listed skip. Wildcard version requirements
   are denied except for the path dependencies the app's crates and `marshal-cli` have
   on each other.
 - **Procedural macros are accepted as a class, in the app only.** Tauri's tree holds
