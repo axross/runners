@@ -510,6 +510,14 @@ fn a_bundle_that_is_not_there_is_not_replaceable() {
 }
 
 #[test]
+fn a_symlink_at_the_bundle_path_is_judged_by_the_link_and_not_its_target() {
+    let applications = Applications::new("symlink");
+    let link = applications.folder.join("Linked.app");
+    std::os::unix::fs::symlink(applications.folder.join("Gone.app"), &link).unwrap();
+    assert_eq!(replaceable(&link), Ok(()));
+}
+
+#[test]
 fn a_copy_that_does_not_run_in_place_gets_no_updater() {
     let applications = Applications::new("outside");
     let app = app("http://127.0.0.1:1/latest.json");
