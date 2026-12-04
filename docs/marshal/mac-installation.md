@@ -32,9 +32,10 @@ update needs the user who runs Marshal to be able to make an entry in the bundle
 folder and to own the bundle, as [Updates](../marshal/updates.md#updates) says;
 otherwise nothing is downloaded, and the log says why once for each version. A
 copy that runs from outside Applications does not update. If an update could
-not be installed and Marshal left `Marshal (previous version).app` beside it, or in the
-home folder, quit Marshal, move that bundle back to `Marshal.app` in Applications and
-open it; [Updates](../marshal/updates.md#updates) says more, and how to fix a bundle that
+not be installed and Marshal left the previous version beside it, in the home folder or
+in the system temporary folder (the log names the path), quit Marshal, move that bundle
+back to `Marshal.app` in Applications and open it, before macOS empties the temporary
+folder; [Updates](../marshal/updates.md#updates) says more, and how to fix a bundle that
 cannot be replaced.
 
 To upgrade by hand, for example when Marshal cannot replace itself, quit Marshal, which

@@ -69,9 +69,9 @@ exchanges `Marshal.app` in place, and the app starts a `/bin/sh`, in its own pro
 group, that waits for the app's process to end and then opens the new bundle at the same
 path with `/usr/bin/open`; the app then ends. The record is in
 `~/Library/Application Support/marshal/` and applies as on Windows. A bundle is replaced
-only when the app is able to do so without an administrator's password, which is checked
-before a download and again before the exchange, as the next paragraph says. A copy that
-runs from outside `/Applications` and `~/Applications`, which the location guard refuses
+only when the check passes that it can do so without an administrator's password; the app
+makes it before a download and again before the exchange, as the next paragraph says. A
+copy that runs from outside `/Applications` and `~/Applications`, which the location guard refuses
 an agent, has no updater: it reads no feed, downloads nothing and drains nothing, since
 it would replace a bundle that no agent of its own runs from.
 
@@ -81,9 +81,11 @@ belongs to its user. The owner it reads is that of the path the updater moves, s
 symlink at the bundle's path counts by its own owner, not by its target's. If not, nothing is downloaded, drained or installed, and the log
 says once for that version, at warning level, `The update to <version> is available, but
 Marshal cannot replace itself`, with the folder that cannot be changed or the bundle
-that belongs to another user. This keeps Tauri's updater from reaching its fallback for
-a refused exchange, which asks for an administrator's password through an AppleScript
-prompt. The app stays at its version, and the next hourly check looks again. A bundle
+that belongs to another user. In the expected case this keeps Tauri's updater from
+reaching its fallback for a refused exchange, which asks for an administrator's password
+through an AppleScript prompt; an exchange refused after a passed check still reaches it,
+a risk [App trust](../security/app-trust.md) accepts. The app stays at its version, and
+the next hourly check looks again. A bundle
 copied in by another account, or installed with `sudo`, belongs to that account: give it
 to the user who runs Marshal, with `sudo chown -R "$(id -un)" /Applications/Marshal.app`
 run by an administrator. A standard user cannot make entries in `/Applications`, so on
@@ -242,8 +244,8 @@ archive's hash from `sign-macos` through `--recorded`, and publishes it, atteste
 an archive has no `darwin-aarch64` entry, so a Mac check on it finds none for its
 platform, which the app reads as no release, and changes nothing. The first release
 after W4's last pull request is the first to carry a feed, and the first after M4's pull
-request 2 is the first to carry the Mac entry. [The round trip in the
-merge checks](../marshal-cli/release-artifacts.md#the-round-trip-in-the-merge-checks)
+request 2 is the first to carry the Mac entry. [The update feed's tools and
+checks](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)
 owns the jobs and the scripts.
 
 ### The Update-Feed Key

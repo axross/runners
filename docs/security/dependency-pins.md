@@ -361,7 +361,7 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   installs an app bundle: `tar` 0.4 and `flate2`, which unpack the update's `tar.gz`
   archive, and `osakit` 0.3 with `objc2-osa-kit` 0.3.2, which the plugin runs to ask an
   administrator for a password when it cannot exchange the bundle itself. The app keeps
-  that fallback off its path: it checks that its user can make an entry in the bundle's
+  that fallback off its path in the expected case: it checks that its user can make an entry in the bundle's
   folder and owns the bundle before it downloads and again before it installs, and
   never calls the plugin's install otherwise (see [Updates](../marshal/updates.md#updates)). The plugin's other
   new macOS crates are `filetime`, `xattr`, `tempfile`, `rustix`, `tokio-util` and two
