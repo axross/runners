@@ -206,9 +206,10 @@ case "$tool" in
       find-identity)
         # find-identity prints "Matching identities" (every identity) and then
         # "Valid identities only" (those not marked invalid, numbered again); with
-        # -v it prints only the valid ones, without the headers. the scenario's
-        # `invalid` is `application` (every Application identity is invalid) or
-        # `duplicate` (the second Application identity is).
+        # -v it prints only the valid ones, without the headers (assumed; no runner
+        # log has shown it yet). the scenario's `invalid` is `application` (every
+        # Application identity is invalid) or `duplicate` (the second Application
+        # identity is).
         listing() {
           local n=0 i
           for ((i = 1; i <= $(scn application_count 1); i++)); do
