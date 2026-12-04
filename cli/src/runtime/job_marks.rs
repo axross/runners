@@ -3,6 +3,10 @@
 //! each after a UTC timestamp and a colon; only that fixed text is compared, and a
 //! job's name is never kept.
 
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
 /// the two lines a runner container's output has carried; a mark never clears, so the
 /// order of lines across its two streams does not matter.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -56,6 +60,49 @@ impl JobMarks {
     }
 }
 
+/// what each job container's output has said about its job, while its run lasts: the
+/// one map both backends keep for the update drain to read.
+#[derive(Default)]
+pub(crate) struct ContainerMarks(RefCell<BTreeMap<String, Rc<Cell<JobMarks>>>>);
+
+impl ContainerMarks {
+    /// starts `name`'s marks, to be noted into by the run's output, until the guard
+    /// drops.
+    pub(crate) fn enter(&self, name: &str) -> (MarksGuard<'_>, Rc<Cell<JobMarks>>) {
+        let marks = Rc::new(Cell::new(JobMarks::default()));
+        self.0
+            .borrow_mut()
+            .insert(name.to_string(), Rc::clone(&marks));
+        let guard = MarksGuard {
+            map: self,
+            name: name.to_string(),
+        };
+        (guard, marks)
+    }
+
+    /// what `name`'s marks say, or unknown when no run of it is in progress.
+    pub(crate) fn activity(&self, name: &str) -> Activity {
+        self.0
+            .borrow()
+            .get(name)
+            .map_or(Activity::Unknown, |marks| marks.get().activity())
+    }
+}
+
+/// keeps a job container's marks while its run lasts, a dropped future included.
+pub(crate) struct MarksGuard<'a> {
+    map: &'a ContainerMarks,
+    name: String,
+}
+
+impl Drop for MarksGuard<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut map) = self.map.0.try_borrow_mut() {
+            map.remove(&self.name);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,6 +146,23 @@ mod tests {
             ]),
             Activity::Idle
         );
+    }
+
+    #[test]
+    fn a_containers_marks_last_while_its_run_does() {
+        let containers = ContainerMarks::default();
+        assert_eq!(containers.activity("job"), Activity::Unknown);
+        {
+            let (_run, marks) = containers.enter("job");
+            marks.set(
+                marks
+                    .get()
+                    .observe("2026-11-12 08:00:01Z: Listening for Jobs"),
+            );
+            assert_eq!(containers.activity("job"), Activity::Idle);
+            assert_eq!(containers.activity("other"), Activity::Unknown);
+        }
+        assert_eq!(containers.activity("job"), Activity::Unknown);
     }
 
     #[test]
