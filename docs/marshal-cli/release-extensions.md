@@ -327,7 +327,9 @@ M4's pull request 2 added the archive to these jobs as steps and inputs, not job
   the attested subjects list it.
 - The shape check pins what is new: `tar` in the tool lists, `sign-update`'s need
   on `sign-macos`, the archive's download step, name, copy and hash, the feed check
-  run line with its `--recorded` option, and the attested subjects. The Mac-jobs
+  run line with its `--recorded` option, the hand-over from `sign-macos`'s
+  `update-archive` step to `verify-macos`'s `test-signed-dmg.sh` call, and the attested
+  subjects. The Mac-jobs
   checker, `check-macos-app-jobs.mjs`, adds rules beside its equal-`hdiutil` rule:
   `sign-macos`'s `tar` flags before the archive's name equal those of the merge
   checks' pack job, with a test case for the rule and one for an unmeasured `tar`; and

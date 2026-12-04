@@ -556,13 +556,19 @@ fails it too.
   `# sign-macos: <name>` and holds no `${{ }}`; the scripts call each signing tool by
   its absolute `$SYSTEM_BIN` path, run only commands from a short list, and assign none
   of `PATH`, `BASH_ENV` and `ENV`. Its `hdiutil create` arguments equal the app job's.
-  The marker of a script may hold hyphens, as `# sign-macos: update-archive`.
-  The clean-up step and the notary-log upload carry `if: always()`, and no other step
-  of it carries a condition.
+  The marker of a script may hold hyphens, as `# sign-macos: update-archive`. Its
+  `macos_update_sha256` output is exactly `${{ steps.update.outputs.update_sha256 }}`;
+  its one `update-archive` step has `id: update` and holds
+  `archive="update/marshal-${VERSION}-macos-arm64.app.tar.gz"` and
+  `echo "update_sha256=${hash}" >>"$GITHUB_OUTPUT"` once each; and it uploads `update`
+  as `marshal-macos-update` once. The clean-up step and the notary-log upload carry
+  `if: always()`, and no other step of it carries a condition.
 - **`verify-macos`.** It runs on `macos-latest`, holds exactly `contents: read`,
   declares no Environment, sets `timeout-minutes` to at most 20, and checks out with
   `persist-credentials: false`. No step of it uses an `actions/cache` action, and no
-  step of it carries an `if`.
+  step of it carries an `if`. It downloads `marshal-macos-update` into `update` once
+  and calls `test-signed-dmg.sh` once, with seven arguments, the seventh being
+  `"update/marshal-${VERSION}-macos-arm64.app.tar.gz"`.
 - **`update-tool`.** It runs on `ubuntu-latest`, holds exactly `contents: read`, sets
   `timeout-minutes` to at most 15, checks out with `persist-credentials: false`, uses
   `jdx/mise-action` with `cache: false` and no `actions/cache`, runs
