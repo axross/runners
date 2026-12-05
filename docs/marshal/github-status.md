@@ -19,7 +19,9 @@ Each runner with a registration gets a GitHub column beside its local state, in 
 that begin "GitHub:": checking…, offline, idle, running a job, not listed, or not shown
 when the agent's value left the runner out for size. A runner reads as checking until
 its repository was checked after both the window opened and the runner entered its
-current state, so a list read before then never makes it not listed. While checks are
+current state, so a list read before then never makes it not listed. The window looks a
+runner up under its `registered_name` from the snapshot, which on a native macOS pool is
+not the name of its job VM, and under its `workload` where a row has none. While checks are
 paused, or GitHub cannot answer for the repository, the last values read since the
 runner entered its state stay, marked with their time, even when they were read before
 the window opened. A busy runner
