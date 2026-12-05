@@ -186,7 +186,7 @@ a reader ignores one it does not know.
 | `organizations`                                          | Each organisation login in lower case, `has_token` and its pools                                                                                            |
 | `pools`                                                  | `name`, `repository`, `state`, `reason`, `has_token`, `runners_up`, `slots`, `runners`, `diagnostics`                                                       |
 | `pools[].organization`, `pools[].runner_group`           | Present only for an organisation pool, which has no `repository` field                                                                                      |
-| `pools[].runners`                                        | `slot`, `state`, `workload`, `workload_kind`, `reason`, `since`                                                                                             |
+| `pools[].runners`                                        | `slot`, `state`, `workload`, `workload_kind`, `registered_name`, `reason`, `since`                                                                          |
 | `pools[].diagnostics`                                    | `limit`, `written`, `in_sink`, `containers`, `findings`, `manual_recovery`                                                                                  |
 | `pools[].on_demand`                                      | On-demand pools only: `name`, `state`, `status`, `refused_host`, `reason`, `store_error_kind`, `store_error_code`, `cleanup_incomplete`, `registrations`    |
 | `pools[].on_demand.name`                                 | The configured scale-set name, not the logical pool name                                                                                                    |
@@ -215,7 +215,13 @@ A `waiting_for_vm_limit` runner's macOS job VM waits for a place under the macOS
 limit, and a `waiting_for_vm_deletion` runner waits for the deletion of the VM its
 `workload` names; both occur only on axmc's Tart backend, and each `reason` says what
 the slot waits for. `workload_kind` is `vm` when the `workload` is a Tart VM, and is
-absent for a container. A backing-off runner gives the reason it backs off: a token store
+absent for a container. `registered_name` is the name GitHub lists the runner under. It
+is present for a `running` runner, and absent for a slot with no registered runner,
+including a `waiting_for_vm_deletion` one, whose `workload` is a VM waiting to be deleted. It
+equals the `workload` of a container and differs from the `workload` of a macOS job VM,
+which is named apart from its runner. A reader looks a runner up at GitHub by its
+`registered_name`, and by its `workload` where a row has none. The field is an addition
+within version 2. A backing-off runner gives the reason it backs off: a token store
 failure's kind and code, or what GitHub answered, scrubbed of any token and never a
 command. A `held` runner is one whose job host a host prerequisite refuses, with
 that prerequisite's reason, scrubbed the same way and cut to 500 characters; it

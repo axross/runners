@@ -99,6 +99,72 @@ async fn the_resident_agent_runs_a_macos_and_a_linux_pool_and_a_quit_deletes_bot
     assert!(host.containers().is_empty(), "{:?}", host.containers());
 }
 
+#[tokio::test(flavor = "current_thread")]
+async fn the_snapshot_names_the_registered_runner_beside_its_job_vm_or_container() {
+    let host = holding_host(&[macos("macone", 1), linux("linuxone", 1)]);
+    let linux_golden = host.vm_names()[0].clone();
+    host.tart_script(
+        "vms",
+        &format!("{linux_golden}\tstopped\tlocal\t\t\t\n{MACOS_GOLDEN}\tstopped\tlocal\t\t\t"),
+    );
+    host.tart_script("exec_stdout-marshal-probe", PROBE_50_GB);
+    host.tart_script("macos_hold", "");
+    let stub = github();
+    let agent = host.agent(&stub.address, &["macone", "linuxone"]);
+    let conn = support::agent::Conn::open(&agent.roots).await;
+    let snapshot = conn
+        .until("both runners", |snapshot| snapshot.runners_up == 2)
+        .await;
+    let runner = |pool: &str| {
+        snapshot
+            .pools
+            .iter()
+            .find(|candidate| candidate.name == pool)
+            .unwrap()
+            .runners[0]
+            .clone()
+    };
+    // the names the agent asked GitHub to register, in the order it asked
+    let registered: Vec<String> = stub
+        .requests()
+        .iter()
+        .filter(|request| request.path.ends_with("/generate-jitconfig"))
+        .map(|request| {
+            let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+            body["name"].as_str().unwrap().to_string()
+        })
+        .collect();
+    let named = |prefix: &str| -> Vec<&String> {
+        registered
+            .iter()
+            .filter(|name| name.starts_with(prefix))
+            .collect()
+    };
+
+    let mac = runner("macone");
+    let vm = mac.workload.clone().unwrap();
+    assert!(vm.starts_with("marshal-job-macone-1-"), "{vm}");
+    assert_eq!(
+        named("macone-1-"),
+        [mac.registered_name.as_ref().expect("a registered name")],
+        "{mac:#?}"
+    );
+    assert_ne!(mac.registered_name.as_deref(), Some(vm.as_str()));
+
+    let linux = runner("linuxone");
+    let container = linux.workload.clone().unwrap();
+    assert_eq!(
+        linux.registered_name.as_deref(),
+        Some(container.as_str()),
+        "a container carries its runner's name"
+    );
+    assert_eq!(named("linuxone-1-"), [&container]);
+
+    conn.ok("quit").await;
+    let (code, stderr) = agent.finish(Duration::from_secs(30)).await;
+    assert_eq!(code, Some(0), "{stderr}");
+}
+
 #[test]
 fn a_linux_and_macos_configuration_runs_each_pool_in_a_vm_of_its_os() {
     let host = holding_host(&[macos("macone", 1), linux("linuxone", 1)]);

@@ -348,35 +348,49 @@ impl View<'_> {
                 let label = format!("{} slot {number}", entry.name);
                 match slots.get(label.as_str()) {
                     Some(row) => {
-                        let (state, workload, reason) = match &row.state {
-                            SlotState::Registering => ("registering", None, None),
-                            SlotState::BackingOff(why) => ("backing_off", None, Some(why.clone())),
-                            SlotState::Held(why) => ("held", None, Some(why.clone())),
-                            SlotState::Waiting(HostWait::VmLimit) => {
-                                ("waiting_for_vm_limit", None, Some(row.state.to_string()))
+                        let (state, workload, registered_name, reason) = match &row.state {
+                            SlotState::Registering => ("registering", None, None, None),
+                            SlotState::BackingOff(why) => {
+                                ("backing_off", None, None, Some(why.clone()))
                             }
+                            SlotState::Held(why) => ("held", None, None, Some(why.clone())),
+                            SlotState::Waiting(HostWait::VmLimit) => (
+                                "waiting_for_vm_limit",
+                                None,
+                                None,
+                                Some(row.state.to_string()),
+                            ),
                             SlotState::Waiting(HostWait::VmDeletion(vm)) => (
                                 "waiting_for_vm_deletion",
                                 Some(vm.clone()),
+                                None,
                                 Some(row.state.to_string()),
                             ),
-                            SlotState::Running(name) => ("running", Some(name.clone()), None),
-                            SlotState::RunningVm(vm) => ("running", Some(vm.clone()), None),
-                            SlotState::Drained => {
-                                ("stopped", None, Some("stopped for an update".to_string()))
+                            SlotState::Running(name) => {
+                                ("running", Some(name.clone()), Some(name.clone()), None)
                             }
-                            SlotState::Leaving(why) => ("stopped", None, Some(why.clone())),
+                            SlotState::RunningVm { vm, runner } => {
+                                ("running", Some(vm.clone()), Some(runner.clone()), None)
+                            }
+                            SlotState::Drained => (
+                                "stopped",
+                                None,
+                                None,
+                                Some("stopped for an update".to_string()),
+                            ),
+                            SlotState::Leaving(why) => ("stopped", None, None, Some(why.clone())),
                         };
                         RunnerInfo {
                             slot: number,
                             state: state.to_string(),
                             workload_kind: matches!(
                                 row.state,
-                                SlotState::RunningVm(_)
+                                SlotState::RunningVm { .. }
                                     | SlotState::Waiting(HostWait::VmDeletion(_))
                             )
                             .then(|| "vm".to_string()),
                             workload,
+                            registered_name,
                             reason,
                             since: millis(row.since),
                         }
@@ -386,6 +400,7 @@ impl View<'_> {
                         state: "stopped".to_string(),
                         workload: None,
                         workload_kind: None,
+                        registered_name: None,
                         reason: None,
                         since: millis(self.inner.since),
                     },
@@ -908,13 +923,35 @@ mod tests {
 
         board.set_slot(
             "pool slot 1",
-            SlotState::RunningVm("marshal-job-pool-1-x".to_string()),
+            SlotState::RunningVm {
+                vm: "marshal-job-pool-1-x".to_string(),
+                runner: "pool-1-x".to_string(),
+            },
         );
         let running = &runners(&board)[0];
         assert_eq!(running.workload.as_deref(), Some("marshal-job-pool-1-x"));
         assert_eq!(running.workload_kind.as_deref(), Some("vm"));
+        assert_eq!(running.registered_name.as_deref(), Some("pool-1-x"));
         // a Linux job on axmc runs in a container inside its VM
         board.set_slot("pool slot 1", SlotState::Running("pool-1-x".to_string()));
-        assert_eq!(runners(&board)[0].workload_kind, None);
+        let container = &runners(&board)[0];
+        assert_eq!(container.workload_kind, None);
+        assert_eq!(container.registered_name.as_deref(), Some("pool-1-x"));
+    }
+
+    #[test]
+    fn only_a_slot_that_holds_a_registered_runner_names_one() {
+        let board = Board::default();
+        board.set_slot("pool slot 1", SlotState::Registering);
+        board.set_slot("pool slot 2", SlotState::Held("no disk".to_string()));
+        board.set_slot(
+            "pool slot 3",
+            SlotState::Waiting(HostWait::VmDeletion("marshal-job-pool-3-x".to_string())),
+        );
+        assert!(
+            runners(&board)
+                .iter()
+                .all(|runner| runner.registered_name.is_none())
+        );
     }
 }

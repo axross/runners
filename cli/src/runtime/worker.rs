@@ -422,7 +422,10 @@ impl<B: Backend, K: Clock, R: Registrar> Context<'_, B, K, R> {
                     "{}: starting the runner in VM {vm}.",
                     self.report.label
                 ));
-                SlotState::RunningVm(vm)
+                SlotState::RunningVm {
+                    vm,
+                    runner: name.clone(),
+                }
             }
             None => {
                 log.info(&format!(

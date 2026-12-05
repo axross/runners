@@ -130,7 +130,7 @@ pub struct RepositoryStatus {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct RunnerStatus {
-    /// the runner's name, which is the snapshot's `workload`.
+    /// the runner's name, as the snapshot's [`RunnerInfo::github_name`] gives it.
     #[serde(default)]
     pub name: String,
     /// `offline`, `idle` or `busy`; an open set.
