@@ -348,37 +348,24 @@ impl View<'_> {
                 let label = format!("{} slot {number}", entry.name);
                 match slots.get(label.as_str()) {
                     Some(row) => {
-                        let (state, workload, registered_name, reason) = match &row.state {
-                            SlotState::Registering => ("registering", None, None, None),
-                            SlotState::BackingOff(why) => {
-                                ("backing_off", None, None, Some(why.clone()))
+                        let (state, workload, reason) = match &row.state {
+                            SlotState::Registering => ("registering", None, None),
+                            SlotState::BackingOff(why) => ("backing_off", None, Some(why.clone())),
+                            SlotState::Held(why) => ("held", None, Some(why.clone())),
+                            SlotState::Waiting(HostWait::VmLimit) => {
+                                ("waiting_for_vm_limit", None, Some(row.state.to_string()))
                             }
-                            SlotState::Held(why) => ("held", None, None, Some(why.clone())),
-                            SlotState::Waiting(HostWait::VmLimit) => (
-                                "waiting_for_vm_limit",
-                                None,
-                                None,
-                                Some(row.state.to_string()),
-                            ),
                             SlotState::Waiting(HostWait::VmDeletion(vm)) => (
                                 "waiting_for_vm_deletion",
                                 Some(vm.clone()),
-                                None,
                                 Some(row.state.to_string()),
                             ),
-                            SlotState::Running(name) => {
-                                ("running", Some(name.clone()), Some(name.clone()), None)
+                            SlotState::Running(name) => ("running", Some(name.clone()), None),
+                            SlotState::RunningVm { vm, .. } => ("running", Some(vm.clone()), None),
+                            SlotState::Drained => {
+                                ("stopped", None, Some("stopped for an update".to_string()))
                             }
-                            SlotState::RunningVm { vm, runner } => {
-                                ("running", Some(vm.clone()), Some(runner.clone()), None)
-                            }
-                            SlotState::Drained => (
-                                "stopped",
-                                None,
-                                None,
-                                Some("stopped for an update".to_string()),
-                            ),
-                            SlotState::Leaving(why) => ("stopped", None, None, Some(why.clone())),
+                            SlotState::Leaving(why) => ("stopped", None, Some(why.clone())),
                         };
                         RunnerInfo {
                             slot: number,
@@ -390,7 +377,7 @@ impl View<'_> {
                             )
                             .then(|| "vm".to_string()),
                             workload,
-                            registered_name,
+                            registered_name: row.state.registered_name().map(str::to_string),
                             reason,
                             since: millis(row.since),
                         }

@@ -57,6 +57,22 @@ pub enum SlotState {
     Leaving(String),
 }
 
+impl SlotState {
+    /// the name the slot's runner is registered under, while the slot holds one.
+    pub fn registered_name(&self) -> Option<&str> {
+        match self {
+            Self::Running(name) => Some(name),
+            Self::RunningVm { runner, .. } => Some(runner),
+            Self::Registering
+            | Self::BackingOff(_)
+            | Self::Held(_)
+            | Self::Waiting(_)
+            | Self::Drained
+            | Self::Leaving(_) => None,
+        }
+    }
+}
+
 /// how `status` and the snapshot's reason say a slot waits for the macOS VM limit.
 pub const VM_LIMIT_WAIT: &str = "waiting for the macOS VM limit";
 
