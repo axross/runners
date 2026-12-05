@@ -530,7 +530,7 @@ async fn organization_keys_and_token_limits_are_checked_before_sending() {
     assert!(
         announced
             .iter()
-            .any(|line| line.contains("the token is empty"))
+            .any(|line| line.contains("The token is empty"))
     );
     assert!(announced.iter().any(|line| line.contains("at most 1,280")));
     assert!(!everything(&session).contains(&too_long));
@@ -638,7 +638,7 @@ async fn organization_token_failures_use_session_feedback_without_echoing_secret
         ),
         (
             Failure::Refused(format!("the agent refused {token}")),
-            "the agent refused <token>",
+            "The agent refused <token>",
         ),
         (Failure::Lost, "lost contact"),
         (

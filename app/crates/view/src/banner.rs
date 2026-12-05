@@ -12,7 +12,7 @@ use crate::host::HostWords;
 use crate::input::Cause;
 use crate::next_step::{NextStep, json_refused};
 use crate::state::{Context, ImageStatus, Resident, Stop};
-use crate::text::{LOG_FOLDER, counted, plain};
+use crate::text::{counted, plain};
 use crate::tokens;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -95,8 +95,8 @@ fn with_action(mut banner: Banner, action: Option<Control>) -> Banner {
     banner
 }
 
-fn log_says_why() -> String {
-    format!("the log in {LOG_FOLDER} says why")
+fn log_says_why(words: &HostWords) -> String {
+    format!("the log in {} says why", words.log_folder)
 }
 
 /// the agent's words for a refusal, with "this CLI" in the words Marshal uses.
@@ -182,7 +182,7 @@ fn left_headline(count: usize, words: &HostWords) -> String {
     }
 }
 
-fn left_line(names: &[&str]) -> String {
+fn left_line(names: &[&str], words: &HostWords) -> String {
     let verb = if names.len() == 1 {
         "remains"
     } else {
@@ -192,7 +192,7 @@ fn left_line(names: &[&str]) -> String {
         "{} {verb}; the next start removes {}. {}.",
         crate::text::list_of(&names.iter().map(|name| plain(name)).collect::<Vec<_>>()),
         if names.len() == 1 { "it" } else { "them" },
-        crate::text::capitalised(&log_says_why()),
+        crate::text::capitalised(&log_says_why(words)),
     )
 }
 
@@ -212,7 +212,7 @@ fn leftovers(context: &Context<'_>) -> Option<(String, Vec<String>)> {
     let (unconfigured, removable) = (names(true), names(false));
     let mut lines = Vec::new();
     if !removable.is_empty() {
-        lines.push(left_line(&removable));
+        lines.push(left_line(&removable, words));
     }
     if !unconfigured.is_empty() {
         lines.push(unconfigured_line(&unconfigured, words));
@@ -406,7 +406,10 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
                 crate::text::RESTART_FAILURES,
                 crate::text::restart_window_minutes()
             );
-            let lead = format!("{}.", crate::text::capitalised(&log_says_why()));
+            let lead = format!(
+                "{}.",
+                crate::text::capitalised(&log_says_why(&context.input.words))
+            );
             banner(
                 BannerKind::RestartLimit,
                 Tone::Error,
@@ -469,8 +472,8 @@ fn build_failed(context: &Context<'_>) -> Banner {
         lines.push(plain(message));
     }
     lines.push(format!(
-        "{}'s output is in the log in {LOG_FOLDER}.",
-        context.input.words.engine
+        "{}'s output is in the log in {}.",
+        context.input.words.engine, context.input.words.log_folder
     ));
     let lead = lines.first().cloned().unwrap_or_default();
     with_action(
@@ -501,7 +504,7 @@ fn building(context: &Context<'_>, stopping: bool) -> Banner {
     }
     let heading = &format!("Building the {}", context.input.words.image);
     let so_far = format!(
-        "{} so far. {}'s output goes to the log in {LOG_FOLDER}.",
+        "{} so far. {}'s output goes to the log in {}.",
         elapsed(
             context
                 .input
@@ -509,7 +512,8 @@ fn building(context: &Context<'_>, stopping: bool) -> Banner {
                 .now_ms
                 .saturating_sub(build_started(context))
         ),
-        context.input.words.engine
+        context.input.words.engine,
+        context.input.words.log_folder
     );
     let line = match &context.image_name {
         Some(name) => format!("{name} · {so_far}"),
@@ -575,7 +579,7 @@ fn lost_contact(context: &Context<'_>, last_heard_ms: u64, cause: Cause) -> Bann
         Cause::RestartFailed => (
             format!(
                 "Marshal started the agent again and it did not answer; {}.",
-                log_says_why()
+                log_says_why(&context.input.words)
             ),
             Some(control(
                 context,
@@ -620,7 +624,10 @@ fn running(context: &Context<'_>) -> Option<Banner> {
             Tone::Warning,
             &heading,
             vec![
-                format!("{lead} {}.", crate::text::capitalised(&log_says_why())),
+                format!(
+                    "{lead} {}.",
+                    crate::text::capitalised(&log_says_why(&context.input.words))
+                ),
                 "No pools are listed until it restarts.".to_string(),
             ],
             spoken(&heading, &lead),

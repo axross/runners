@@ -447,7 +447,7 @@ fn a_save_that_failed_says_so_in_the_field_and_in_the_announcement() {
         (
             NotSaved::Refused("the agent could not read the store.".into()),
             "Not saved: the agent could not read the store. The field is empty; enter the token again.",
-            "Token for owner/docs not saved. the agent could not read the store. The field is empty; enter the token again.",
+            "Token for owner/docs not saved. The agent could not read the store. The field is empty; enter the token again.",
         ),
     ];
     for (failure, field, announced) in cases {
@@ -470,6 +470,26 @@ fn a_save_that_failed_says_so_in_the_field_and_in_the_announcement() {
             announced
         );
     }
+}
+
+#[test]
+fn the_macs_announcement_of_a_refused_save_starts_its_sentence_with_a_capital() {
+    let refused = NotSaved::Store {
+        detail: Some("User interaction is not allowed".into()),
+    };
+    assert_eq!(
+        refused.message(&marshal_view::MACOS),
+        "Not saved: the login keychain refused the token (User interaction is not allowed). The field is empty; enter the token again."
+    );
+    assert_eq!(
+        TokenResult::NotSaved(refused).announcement("owner/docs", &marshal_view::MACOS),
+        "Token for owner/docs not saved. The login keychain refused the token: User interaction is not allowed. The field is empty; enter the token again."
+    );
+    assert_eq!(
+        TokenResult::NotSaved(NotSaved::Store { detail: None })
+            .announcement("owner/docs", &marshal_view::MACOS),
+        "Token for owner/docs not saved. The login keychain refused the token. The field is empty; enter the token again."
+    );
 }
 
 #[test]

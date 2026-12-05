@@ -185,7 +185,7 @@ impl<'a> Context<'a> {
             configuration_path: snapshot
                 .map(|snapshot| plain(&snapshot.configuration.path))
                 .filter(|path| !path.is_empty())
-                .unwrap_or_else(|| crate::text::DEFAULT_CONFIGURATION.to_string()),
+                .unwrap_or_else(|| input.words.default_configuration.to_string()),
             image: ImageStatus::of(image_info),
             image_name: image_info
                 .map(|image| plain(&image.name))

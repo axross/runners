@@ -100,7 +100,9 @@ Keychain Access, then enter the token again. An organisation's item has the acco
 
 The window draws W1's states in the Mac's words: the login keychain for the store,
 the menu bar, Activity Monitor, the golden VM and VMs for the image and the
-containers, and "Waiting for Tart" where W1 waits for Docker. `marshal_view::HOST`
+containers, "Waiting for Tart" where W1 waits for Docker, `~/Library/Logs/marshal/` for
+the log folder, and `~/Library/Application Support/marshal/config.toml` for the
+configuration when the agent names none. `marshal_view::HOST`
 picks the set at compile time; the view takes it from its input, so either set is
 drawn and tested on any operating system. Each set also names its platform, which is
 what chooses the Settings tab's wording, so a view never has one system's words and the
