@@ -346,6 +346,32 @@ async fn an_owner_or_repository_that_would_leave_the_repos_path_is_refused_unsen
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn an_organisation_that_would_leave_the_orgs_path_is_refused_unsent() {
+    let stub = Stub::start(Vec::new());
+    let registrar = GitHubRegistrar::new(Some(&stub.address), HttpLimits::default()).unwrap();
+    for organization in [".", "..", "", "example/org"] {
+        let error = registrar
+            .request_jit(&JitRequest {
+                target: &PoolTarget::Organization {
+                    organization: organization.to_string(),
+                    runner_group: "selected-private".to_string(),
+                },
+                name: "org-linux-2-20240305060708009",
+                labels: &["self-hosted".to_string()],
+                token: &Secret::new(TOKEN.to_string()),
+            })
+            .await
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            error, "the organisation is not usable in a URL",
+            "{organization:?}"
+        );
+    }
+    assert!(stub.requests().is_empty());
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn a_base_address_that_is_not_loopback_is_refused_in_a_debug_build() {
     for bad in [
         "https://api.github.com",

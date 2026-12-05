@@ -52,7 +52,7 @@ pub use settings::{
 };
 pub use settled::{FALL_DELAY_MS, Settled};
 pub use summary::Summary;
-pub use text::{DEFAULT_CONFIGURATION, LOG_FOLDER, plain};
+pub use text::plain;
 pub use tokens::{
     TokenForm, TokenRow, TokenState, TokensTab, discarded_announcement, pools_started_by,
 };

@@ -3,12 +3,6 @@
 
 use marshal_cli::instance::restart::{DELAYS, STOPPING_FAILURE, WINDOW};
 
-/// where the agent's logs are, as the window names it.
-pub const LOG_FOLDER: &str = "%LOCALAPPDATA%\\marshal\\logs\\";
-
-/// where the configuration is when the agent does not say.
-pub const DEFAULT_CONFIGURATION: &str = "%LOCALAPPDATA%\\marshal\\config.toml";
-
 /// what to do so a pending migration of `config.json` runs: it runs only when the
 /// agent starts.
 pub const MIGRATE_ON_NEXT_START: &str =

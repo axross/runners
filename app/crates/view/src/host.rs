@@ -1,5 +1,6 @@
 //! the words that name the operating system Marshal runs on and what runs its jobs:
-//! where tokens are kept, where the icon lives, how a stuck process is ended, which
+//! where tokens are kept, where the agent's logs and its default configuration are,
+//! where the icon lives, how a stuck process is ended, which
 //! document says how to recover, what a runner runs in and what Build makes. The view
 //! takes them from its input, which has W1's Windows words unless the app gives the
 //! host's, so every view can be drawn and tested in either set on any operating system.
@@ -19,6 +20,10 @@ pub struct HostWords {
     pub platform: Platform,
     /// the store that keeps tokens.
     pub store: &'static str,
+    /// where the agent's logs are.
+    pub log_folder: &'static str,
+    /// where the configuration is when the agent does not say.
+    pub default_configuration: &'static str,
     /// the main window's footer note on closing it.
     pub close_note: &'static str,
     /// why another Marshal may hold the lock, and how to find it.
@@ -47,6 +52,8 @@ pub struct HostWords {
 pub const WINDOWS: HostWords = HostWords {
     platform: Platform::Windows,
     store: "Windows Credential Manager",
+    log_folder: "%LOCALAPPDATA%\\marshal\\logs\\",
+    default_configuration: "%LOCALAPPDATA%\\marshal\\config.toml",
     close_note: "Closing this window keeps Marshal running in the notification area.",
     lock_held: "Another Marshal process holds the runner lock, and Marshal cannot tell which: one that is starting or ending, an older version, or another Windows user's. Marshal checks again every 5 s. If it stays, look in Task Manager for marshal.exe or marshal-app.exe, or sign the other user out.",
     end_stuck_agent: "End marshal-app.exe in Task Manager, then open Marshal again; the next start removes the containers it left.",
@@ -70,6 +77,8 @@ pub const WINDOWS: HostWords = HostWords {
 pub const MACOS: HostWords = HostWords {
     platform: Platform::Macos,
     store: "the login keychain",
+    log_folder: "~/Library/Logs/marshal/",
+    default_configuration: "~/Library/Application Support/marshal/config.toml",
     close_note: "Closing this window keeps Marshal running in the menu bar.",
     lock_held: "Another Marshal process holds the runner lock, and Marshal cannot tell which: one that is starting or ending, an older version such as the marshal command, or another user's. Marshal checks again every 5 s. If it stays, look in Activity Monitor for marshal or Marshal, or log the other user out.",
     end_stuck_agent: "Force quit Marshal's agent in Activity Monitor, then open Marshal again; the next start deletes the VMs it left.",
@@ -121,6 +130,8 @@ mod tests {
     fn the_macs_words_name_nothing_of_windows_or_docker() {
         let all = [
             MACOS.store,
+            MACOS.log_folder,
+            MACOS.default_configuration,
             MACOS.close_note,
             MACOS.lock_held,
             MACOS.end_stuck_agent,
@@ -143,6 +154,8 @@ mod tests {
                 "container",
                 "Docker",
                 "image",
+                "%LOCALAPPDATA%",
+                "\\",
             ] {
                 assert!(!text.contains(windows), "{text:?} names {windows:?}");
             }

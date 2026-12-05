@@ -500,20 +500,27 @@ async fn organization_and_repository_tokens_keep_separate_keys_and_methods() {
 #[tokio::test(start_paused = true)]
 async fn organization_keys_and_token_limits_are_checked_before_sending() {
     let (agent, session) = connected("running").await;
+    let refusal = "An organisation is written as its login alone.";
     for key in ["", "owner/docs", "../x", "-org", "o rg", "org_x"] {
-        assert!(
+        assert_eq!(
             session
                 .handle
                 .set_organization_token(key.into(), fake_token("abcdefghijklmnop1234"))
                 .await
-                .is_err()
+                .unwrap_err()
+                .to_string(),
+            refusal,
+            "{key:?}"
         );
-        assert!(
+        assert_eq!(
             session
                 .handle
                 .remove_organization_token(key.into())
                 .await
-                .is_err()
+                .unwrap_err()
+                .to_string(),
+            refusal,
+            "{key:?}"
         );
     }
     let too_long = format!("{}😀", "a".repeat(1279));
@@ -530,7 +537,7 @@ async fn organization_keys_and_token_limits_are_checked_before_sending() {
     assert!(
         announced
             .iter()
-            .any(|line| line.contains("the token is empty"))
+            .any(|line| line.contains("The token is empty"))
     );
     assert!(announced.iter().any(|line| line.contains("at most 1,280")));
     assert!(!everything(&session).contains(&too_long));
@@ -638,7 +645,7 @@ async fn organization_token_failures_use_session_feedback_without_echoing_secret
         ),
         (
             Failure::Refused(format!("the agent refused {token}")),
-            "the agent refused <token>",
+            "The agent refused <token>",
         ),
         (Failure::Lost, "lost contact"),
         (

@@ -17,7 +17,6 @@ use crate::pools::{PoolCard, cards};
 use crate::settings::{self, SettingsTab};
 use crate::state::{Context, ImageStatus, Resident, Stop};
 use crate::summary::{Summary, summary};
-use crate::text::LOG_FOLDER;
 use crate::tokens::{self, TokensTab};
 
 /// the tab the window opens on.
@@ -112,7 +111,8 @@ fn full_window(context: &Context<'_>) -> FullWindow {
         } => (
             "Marshal cannot reach its agent",
             vec![format!(
-                "The agent did not start, or stopped answering and did not come back after one restart. The log in {LOG_FOLDER} says why."
+                "The agent did not start, or stopped answering and did not come back after one restart. The log in {} says why.",
+                context.input.words.log_folder
             )],
             Some(try_again()),
         ),

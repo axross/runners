@@ -399,7 +399,7 @@
     "profile": "axpc",
     "outcome": "reject",
     "problems": [
-      "line 16: pool[1].scale_set: ambiguous routing for pools that may serve the same repository; this scale-set name is also a label at pool[0]; choose a scale-set name that no organization pool of the same owner uses as a label"
+      "line 16: pool[1].scale_set: ambiguous routing for pools that may serve the same repository; this scale-set name is also a label at pool[0]; choose a scale-set name that no organisation pool of the same owner uses as a label"
     ],
     "contains": [],
     "lacks": []

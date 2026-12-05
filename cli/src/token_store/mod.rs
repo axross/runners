@@ -49,7 +49,7 @@ pub struct NotAnOrganization;
 
 impl fmt::Display for NotAnOrganization {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("an organization is written as its login alone")
+        f.write_str("an organisation is written as its login alone")
     }
 }
 
@@ -286,6 +286,14 @@ mod tests {
                 "{text:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_refused_organisation_key_says_so_in_british_spelling() {
+        assert_eq!(
+            NotAnOrganization.to_string(),
+            "an organisation is written as its login alone"
+        );
     }
 
     #[test]

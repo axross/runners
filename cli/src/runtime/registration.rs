@@ -224,7 +224,7 @@ impl GitHubRegistrar {
                 runner_group,
             } => {
                 if !is_owner(organization) {
-                    return Err("the organization is not usable in a URL".to_string());
+                    return Err("the organisation is not usable in a URL".to_string());
                 }
                 let id = self
                     .groups

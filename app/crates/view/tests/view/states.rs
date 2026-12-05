@@ -203,6 +203,67 @@ fn a_missing_configuration_without_a_path_names_the_default_location() {
 }
 
 #[test]
+fn the_mac_names_its_own_default_configuration_when_the_agent_gives_none() {
+    let snapshot = patched("stopped_no_configuration", |value| {
+        value["configuration"]["path"] = "".into();
+    });
+    let view = build(&Input::new(Connection::Connected, Some(&snapshot), now()).words(MACOS));
+    assert_eq!(
+        first_banner(&view).lines[0],
+        "~/Library/Application Support/marshal/config.toml does not exist"
+    );
+}
+
+#[test]
+fn the_mac_names_its_own_log_folder_and_no_windows_path() {
+    let mac_log = "~/Library/Logs/marshal/";
+    let in_banners = |name: &str| {
+        let snapshot = load(name);
+        let view = build(&Input::new(Connection::Connected, Some(&snapshot), now()).words(MACOS));
+        view.banners()
+            .iter()
+            .flat_map(|banner| banner.lines.clone())
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    for name in [
+        "building",
+        "build_failed",
+        "stopped_restart_limit",
+        "restarting",
+        "leftover",
+    ] {
+        let text = in_banners(name);
+        assert!(text.contains(mac_log), "{name}: {text:?}");
+        assert!(!text.contains("%LOCALAPPDATA%"), "{name}: {text:?}");
+    }
+    let running = load("running");
+    let lost = build(
+        &Input::new(
+            Connection::LostContact {
+                last_heard_ms: at(3, 50, 0),
+                cause: Cause::RestartFailed,
+            },
+            Some(&running),
+            now(),
+        )
+        .words(MACOS),
+    );
+    let text = lost
+        .banners()
+        .iter()
+        .flat_map(|banner| banner.lines.clone())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains(mac_log), "lost contact: {text:?}");
+    assert!(!text.contains("%LOCALAPPDATA%"), "lost contact: {text:?}");
+    let none = build(&Input::new(Connection::NoAgent, None, now()).words(MACOS));
+    let lines = none.full().expect("a full window").lines.join("\n");
+    assert!(lines.contains(mac_log), "{lines:?}");
+    assert!(!lines.contains("%LOCALAPPDATA%"), "{lines:?}");
+}
+
+#[test]
 fn an_invalid_configuration_lists_each_problem_on_its_own_line() {
     let snapshot = patched("stopped_invalid_configuration", |value| {
         value["configuration"]["problems"] = serde_json::json!([

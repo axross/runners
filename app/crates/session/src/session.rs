@@ -157,7 +157,7 @@ impl TokenScope {
                 TokenKey::parse(text).map_err(|_| "A repository is written owner/name.".to_string())
             }
             Self::Organization => TokenKey::parse_organization(text)
-                .map_err(|_| "An organization is written as its login alone.".to_string()),
+                .map_err(|_| "An organisation is written as its login alone.".to_string()),
         }
     }
 }

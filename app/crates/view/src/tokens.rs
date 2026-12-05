@@ -474,7 +474,7 @@ impl NotSaved {
     }
 
     fn announcement(&self, repository: &str, words: &HostWords) -> String {
-        let store = words.store;
+        let store = capitalised(words.store);
         match self {
             Self::LostContact => discarded_announcement(repository, true),
             Self::TooLong => format!(
@@ -492,7 +492,7 @@ impl NotSaved {
             ),
             Self::Refused(words) => format!(
                 "Token for {repository} not saved. {}. {ENTER_AGAIN}",
-                plain(words).trim_end_matches('.')
+                capitalised(plain(words).trim_end_matches('.'))
             ),
         }
     }
