@@ -268,6 +268,13 @@ fn an_unset_pool_value_says_what_the_agent_reads_it_as_on_each_host() {
             .expect("the host offers the field");
         field.absent.clone()
     };
+    // both hosts spell the organisation the way the rest of the window does
+    for profile in [Profile::Axpc, Profile::Axmc] {
+        assert_eq!(
+            absent(profile, "repository"),
+            "Not set — owner/name, unless the pool names an organisation"
+        );
+    }
     // a Windows pool is Linux only, and requires its runners
     assert_eq!(absent(Profile::Axpc, "runners"), "Not set — required");
     assert_eq!(absent(Profile::Axpc, "cpus"), "Not set — 2");

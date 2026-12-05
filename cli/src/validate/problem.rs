@@ -394,7 +394,7 @@ pub fn rule_text<'k>(kind: &'k Kind, wording: &Wording) -> RuleText<'k> {
             )
         }
         Kind::ScaleSetOrganizationLabel { other } => format!(
-            "ambiguous routing for pools that may serve the same repository; this scale-set name is also a label at {}; choose a scale-set name that no organization pool of the same owner uses as a label",
+            "ambiguous routing for pools that may serve the same repository; this scale-set name is also a label at {}; choose a scale-set name that no organisation pool of the same owner uses as a label",
             entry_path(*other)
         ),
         Kind::MacosVmsOverLimit { total, limit } => format!(

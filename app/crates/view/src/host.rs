@@ -1,5 +1,6 @@
 //! the words that name the operating system Marshal runs on and what runs its jobs:
-//! where tokens are kept, where the icon lives, how a stuck process is ended, which
+//! where tokens are kept, where the agent's logs and its default configuration are,
+//! where the icon lives, how a stuck process is ended, which
 //! document says how to recover, what a runner runs in and what Build makes. The view
 //! takes them from its input, which has W1's Windows words unless the app gives the
 //! host's, so every view can be drawn and tested in either set on any operating system.

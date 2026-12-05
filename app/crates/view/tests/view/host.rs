@@ -121,6 +121,7 @@ fn the_macs_view_adds_no_windows_or_docker_words() {
                 "task manager",
                 ".exe",
                 "runner image",
+                "%localappdata%",
             ] {
                 assert!(
                     !lower.contains(windows),

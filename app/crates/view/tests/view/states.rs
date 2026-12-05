@@ -237,6 +237,26 @@ fn the_mac_names_its_own_log_folder_and_no_windows_path() {
         assert!(text.contains(mac_log), "{name}: {text:?}");
         assert!(!text.contains("%LOCALAPPDATA%"), "{name}: {text:?}");
     }
+    let running = load("running");
+    let lost = build(
+        &Input::new(
+            Connection::LostContact {
+                last_heard_ms: at(3, 50, 0),
+                cause: Cause::RestartFailed,
+            },
+            Some(&running),
+            now(),
+        )
+        .words(MACOS),
+    );
+    let text = lost
+        .banners()
+        .iter()
+        .flat_map(|banner| banner.lines.clone())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains(mac_log), "lost contact: {text:?}");
+    assert!(!text.contains("%LOCALAPPDATA%"), "lost contact: {text:?}");
     let none = build(&Input::new(Connection::NoAgent, None, now()).words(MACOS));
     let lines = none.full().expect("a full window").lines.join("\n");
     assert!(lines.contains(mac_log), "{lines:?}");
