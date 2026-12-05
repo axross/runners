@@ -1,6 +1,6 @@
 # Selecting Review Workflows
 
-Name each review checkpoint once, select the invocation route for each without changing what the checkpoint means, and keep the created review children from outliving their round. Three terms cover every review the loop runs. A different reviewer or tool changes neither a checkpoint's input, finding authority, limits, nor completion conditions.
+Name each review checkpoint once, select the invocation route for each without changing what the checkpoint means, and use each created review child for a single round. Three terms cover every review the loop runs. A different reviewer or tool changes neither a checkpoint's input, finding authority, limits, nor completion conditions.
 
 ## Review Terms
 
@@ -51,13 +51,13 @@ An override of the same kind is stated per host. These examples travel with the 
 
 Where an override names a hosted trigger, follow the configured review service's completion contract, address findings and obtain fresh re-review after fixes. Do not also run the fallback.
 
-Under the fallback, verify the child's posted result, then end the review child through its supported lifecycle operation as [Review Session and Thread Cleanup](#review-session-and-thread-cleanup) states. Automatic one-shot termination counts when observed; an idle resumable session is not proof of closure.
+For example, a project using the fallback in Claude Code can start a fresh non-fork subagent with the assignment below. A fork inherits the author's conversation. Check the pull request for the child's review, then apply [Review Session and Thread Cleanup](#review-session-and-thread-cleanup). A message can resume a completed subagent, or one stopped by `TaskStop` once its run exits. As of 2026-12-03, Claude Code documents no history-preserving close operation for that individual subagent. See the [subagent lifecycle](https://code.claude.com/docs/en/sub-agents#resume-subagents).
 
 **Fallback child assignment:**
 
 > Review pull request [URL] from source/workspace [identity], material revisions [identities], per the project's `REVIEW.md` (its review policy file). Inspect the actual change, surrounding code, acceptance-criteria projection and required artifacts [locators]; verify author claims against those materials. Do not edit the implementation or delegate. Post your review directly to the pull request with inline comments as a COMMENT-type review, using the adopted report format, including a no-findings result when appropriate. Report the posted result locator, reviewed material, host-enforced restrictions and any limitations or instruction-only constraints, naming each item you did not check and whether you could reach it, then finish.
 
-Verified against [Codex's GitHub review documentation](https://developers.openai.com/codex/integrations/github/), [Claude Code's subagent documentation](https://code.claude.com/docs/en/sub-agents), and Amp's [agent-to-agent](https://ampcode.com/docs/orbs/agent-to-agent) and [thread lifecycle](https://ampcode.com/docs/threads) documentation on 2026-11-05. Claude Code forks inherit the parent conversation and do not provide the fresh context the fallback requires. Example documentation is not evidence of a successful live review in the current host.
+Verified against [Codex's GitHub review documentation](https://developers.openai.com/codex/integrations/github/), [Claude Code's subagent documentation](https://code.claude.com/docs/en/sub-agents), and Amp's [agent-to-agent](https://ampcode.com/docs/orbs/agent-to-agent) and [thread lifecycle](https://ampcode.com/docs/threads) documentation on 2026-11-05. Example documentation is not evidence of a successful live review in the current host.
 
 **Guidelines:**
 
@@ -68,19 +68,18 @@ Verified against [Codex's GitHub review documentation](https://developers.openai
 - MUST preserve access to required policy, artifacts and surrounding code, and ground the review in that material and applicable requirements. Treat author explanations, claimed verdicts and self-assessed acceptance-criterion statuses as unverified claims, not evidence of correctness.
 - MUST have the reviewer return its posted result's locator. A private child reply or the parent's reposted summary is not the posted reviewer-origin result required for completion. A missing result-publication capability is an unavailable route under the definition above, and a private review cannot substitute for the required published result.
 - MUST check the current host's permitted tool contracts and, where needed, official documentation rather than assume an example's tool is installed or a nested publication route is available.
-- MUST use available, permitted tool restrictions for a review child while retaining required material access and direct publication through the pull request's review mechanism. Distinguish host-enforced restrictions from instruction-only constraints; a prompt prohibition alone does not establish enforced read-only access.
+- MUST use available, permitted tool restrictions for a review child while retaining required material access and direct publication through the pull request's review mechanism. Report which restrictions the host enforces and which depend on instructions. For example, a [Claude Code tool deny-list](https://code.claude.com/docs/en/sub-agents#restrict-which-tools-a-subagent-can-use) that removes `Write` and `Edit` can leave a connector's file-update tool or a writable shell available. Identify any such remaining write paths when reporting the reviewer's restrictions.
 
 ## Review Session and Thread Cleanup
 
-A review child is a temporary resource for one review round. Close it after its result is posted and verified, rather than keeping it until merge or reusing its context for another round. This cleanup is distinct from releasing a merged or closed change's branch and working copy.
-
-Review validity and cleanup outcome are separate facts. A failed close does not invalidate an already verified posted review, but the failure still requires action and a concrete human handoff.
+Review publication and child cleanup have separate outcomes. A stopped child can leave the review gate unmet. A verified review remains valid if its child's close operation fails. Check publication and apply the lifecycle documented for the child at the end of its round, separately from releasing a merged change's resources.
 
 **Guidelines:**
 
-- MUST retain each created review session/thread's checkable identity, round, posted-result locator and closure status in the existing permitted run record; distinguish a durable identity from a transient worker handle. On recovery, inspect actual posting and closure state before retrying or requesting another assessment.
-- MUST close each review child the run created after verifying its posted result, using an available supported end/close/archive operation and preserving review history and posted evidence. Verify closure rather than infer it from the reviewer's final message; record observed automatic termination where the host provides it.
-- MUST ask the human for missing cleanup permission when a permission boundary prevents closure, then attempt cleanup if that permission is granted and the operation is permitted. Carry forward existing permission and actual denial evidence rather than repeat an unchanged request or bypass a prohibition.
-- MUST tell the human when cleanup cannot be completed for another reason, or permission remains unavailable, identify the exact session/thread and reason, and ask them to close it with concrete host-specific steps. Resolve the operation from current host documentation; do not invent a command or merely say "clean up manually".
-- MAY complete the overall change despite failed review-child cleanup once all applicable permission-request, cleanup-attempt and concrete human-handoff obligations above are fulfilled and all other gates are satisfied; report the remaining resource and actual outcome without claiming successful closure.
-- MUST preserve incomplete review/publication evidence when a run fails or stops before a result is posted, release its review child when safe through a permitted route, and apply the same failure handoff if closure is impossible. Closing a child supplies no missing review result, and lost publication responses require outcome inspection before retrying.
+- MUST record each created child's checkable identity, round, publication outcome and cleanup outcome in the permitted run record. Include the result locator when posted. Distinguish a durable identity from a transient worker handle. On recovery, inspect the actual review target and child state before retrying or requesting another assessment.
+- MUST keep a review that requires publication pending until its post is verified, including when a child fails or stops. If publication is uncertain, inspect the target before any retry. Clean up the child when safe, preserving its history and posted evidence.
+- MUST record observed automatic termination as closure where the host provides it. Otherwise, if the host supports an end, close or archive operation for that child type, use it and verify closure. A final message or idle status alone cannot establish closure.
+- MUST ask the human for missing cleanup permission when a permission boundary prevents a supported close, then attempt cleanup if permission is granted and the operation is permitted. Carry forward existing permission and denial evidence.
+- MUST identify the exact child and reason when a supported close fails or permission remains unavailable, and give the human concrete steps from current host documentation to close it. Once that handoff and all other gates are complete, the change may finish with the failed cleanup reported.
+- MUST record the observed status and the current host documentation locator when a child has only completed or stopped and the documentation provides no end, close or archive operation for that child type. Leave the child unused for the rest of the run, including after recovery. Never message or resume it. This completes cleanup for the round without claiming closure or requesting human cleanup.
+- MUST keep cleanup unresolved when the child's status or the host's lifecycle capabilities are uncertain. Identify the missing evidence before choosing a cleanup outcome.

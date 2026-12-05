@@ -10,7 +10,6 @@ For self-review, the same agent that wrote the change must deliberately switch r
 
 - MUST stop editing before beginning a review pass.
 - MUST reread the original request and the acceptance criteria before inspecting implementation details.
-- MUST run `git status` and inspect the relevant `git diff` before opening changed files.
 - MUST treat prior implementation reasoning as unverified until the diff and verification evidence support it.
 - MUST judge only the diff and its observable behavior, not the author's stated intent.
 - MUST perform a second-pass re-review after fixing any Critical or Major finding, because the fix is itself new, unreviewed code.
@@ -33,7 +32,7 @@ A review that wanders into pre-existing code loses track of what the current cha
 **Guidelines:**
 
 - MUST default to **only the changed code** — the diff between the working tree (or a review branch) and the base branch. Do not review pre-existing code unless the request explicitly asks for a broader audit.
-- MUST establish that diff mechanically before reading any file: `git diff <base>..HEAD` for a branch, `git diff` for an uncommitted working tree, or the PR diff for a pull request. Do not reconstruct the change set from memory.
+- MUST establish the change mechanically before opening implementation files. Run `git status`. Inspect the PR diff, the named commit range, or `git diff <base>..HEAD` for a branch. For a working tree, include committed changes against the base as well as staged and unstaged edits.
 - MUST also inspect untracked files surfaced by `git status`; a newly added file is part of the change even though no diff hunk precedes it.
 
 Once the diff is established, consult the project's development baseline's responsibility-based topic-selection practices, where available, before substantive assessment under applicable rules. In a review, skill selection covers every area the whole diff changes, applying that practice. When that optional capability is absent, this skill's own scoping, matching-rule and boundary checks still govern the review; its absence is not permission to skip required guidance.

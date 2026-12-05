@@ -1,6 +1,6 @@
 # Complexity and Readability
 
-Apply this reference to keep changed code straightforward to read and within the project's enforced complexity budget — while writing it, and while reviewing it.
+Use the project's configured budgets to check complexity. For code that needs an explanation, inspect its names, types, and boundaries.
 
 ## Complexity Budget
 
@@ -35,23 +35,23 @@ Commented-out code cannot be tested or type-checked and only rots, and version c
 
 ## Self-Explanatory Implementation
 
-A comment is the last resort, not the plan, and the best version of a passage usually carries none. What a reader needs first is an implementation whose design already says what is happening — how the work is divided, where the boundaries fall, what each thing is called, what the types admit — so the only thing left for an explanatory comment or a doc-comment is what the code structurally cannot state: the reason, the constraint, the external fact, each written as a fact about the code now rather than a record of an alternative discarded. Where the code cannot say something it should have been able to say, that is a defect in the code before it is a missing comment. A doc-comment that exists because the exported name does not say what the unit is, or because the unit exports an incoherent set of things, is a defect in the boundary before it is a documentation task.
+A doc-comment that explains what an unclear export means points to a boundary problem. Before adding or keeping an explanatory comment or doc-comment, try these remedies in order:
 
-A comment earns its place only by adding **intuition** above the code's own level of abstraction. A fact below that level — a measurement unit, whether null is permitted, whether a bound is inclusive — belongs in the type or the name first: a branded or newtype value, a non-nullable type, a name such as `endExclusive`. A comment is admissible for one of these only once neither the type nor the name can carry it; one written at the code's own level of abstraction, restating what the code already says, was never earning its place to begin with.
+1. **Name and type.** If a comment says that the last index is excluded, try `endExclusive`. A type such as `DurationMs` can carry a unit, and a non-nullable type can rule out null.
+2. **Interface.** A boundary doc-comment that must describe implementation details points to a shallow interface. Narrow the interface until the caller can use it on its own terms.
+3. **Division of responsibilities.** If one doc-comment must explain unrelated exports, check the unit's [cohesion](./abstraction-boundaries.md#cohesion). Splitting it can make the explanation unnecessary.
 
-A boundary doc-comment that has to describe implementation details to make sense is evidence of a shallow interface, not of a well-documented one — the fix is narrowing the interface the comment is compensating for, not writing a longer comment.
-
-The remedies attempted before a comment is written are ordered, not a menu: the name and the type first, since either can carry a fact at the lowest cost; the interface next, when the fact does not belong to one symbol but to how the boundary is shaped; and only once both are exhausted, how the unit itself is divided — see [abstraction-boundaries.md](./abstraction-boundaries.md) for the cohesion judgment that decides whether the unit is miscut and what redrawing it takes. Only what survives that pass is a comment's to carry, including a fact whose remedy the change cannot use, such as a rename that would break a published interface, a refactor outside its scope, or a type the language cannot express. A comment written over a design that could still have been fixed does not record the defect, it preserves it — every later reader then reads the comment instead of the better code that was available.
+What remains should give the reader insight the code cannot express, such as a reason, a constraint, or an external fact. State the fact as it holds now. A published interface can prevent a rename, a refactor may exceed the change's scope, or the language may lack the necessary type.
 
 **Guidelines:**
 
-- MUST write the implementation so it carries its own explanation, treat reaching for an explanatory comment or a doc-comment as a signal to re-examine the design first — how the work is divided, where the boundary falls, and what each thing is called — and reserve the comment for what survives that pass; what such a comment then says, and in what voice, belongs to the project's development conventions, which the Comments and Doc-Comments section below routes to.
-- MUST encode a unit, a nullability, or a bound's inclusivity in the type or the name before reaching for a comment, and reserve the comment for what neither can carry; the fix for a fact left implicit is a stronger type or a clearer name, where the change can use one, not a comment supplying what they omit.
-- MUST re-examine how the unit is divided before accepting a comment that a stronger type and a clearer name could not remove; the fix for a fact that resists both is redrawing the boundary, where the change can redraw it, not writing a longer comment, and whether the unit is actually miscut is the cohesion judgment in [abstraction-boundaries.md](./abstraction-boundaries.md).
-- SHOULD name the intermediate steps of a procedure so the flow reads as an account of what happens rather than as a sequence to be decoded; the KISS rules in [scope-discipline.md](./scope-discipline.md) own the single unreadable line, while this rule owns the flow it sits in.
-- MUST let the types carry the shape of what a unit takes and returns, in a statically-typed language, rather than leaving a reader to infer it from the body or from a comment restating it.
-- MUST hold a module or domain boundary to one criterion — a caller can use the function, class, or constant from its interface plus whatever the project's code-quality conventions count as recoverable — and treat a boundary unit that fails it as the finding. The remedy is the interface, under the remedy order above; this criterion itself requires no doc-comment or throws tag on any symbol, a constant included; whether one is owed stays with those conventions, and where a project has none, nothing counts as recoverable beyond the interface.
-- SHOULD treat a comment that exists to compensate for a name or a flow the change could have improved as a finding against that name or flow, not as a comment worth keeping.
+- MUST make the implementation explain its own work. Before adding or keeping an explanatory comment or doc-comment, try the remedies in order and reserve the comment for what the implementation still cannot explain.
+- MUST express a unit, nullability, or a bound's inclusivity in the type or name wherever the change can do so.
+- MUST re-examine the unit's division when the name and type cannot eliminate the comment. Redraw a misplaced boundary where the change permits it.
+- SHOULD name intermediate steps so a reader can tell what each step does and follow the procedure as a whole. For a single unreadable expression, use the [KISS rules](./scope-discipline.md#kiss).
+- MUST use types to express a unit's input and output shapes in a statically typed language.
+- MUST check that callers can use a function, class, or constant at a module or domain boundary from its interface and whatever the project's code-quality conventions count as recoverable. Where those conventions are absent, only the interface counts. Flag an insufficient interface. The project's conventions own any [doc-comment or throws-tag obligation](#comments-and-doc-comments).
+- SHOULD flag a name or flow that the change could clarify when a comment compensates for it.
 
 ## Comments and Doc-Comments
 

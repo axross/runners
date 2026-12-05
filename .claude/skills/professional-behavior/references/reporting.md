@@ -12,14 +12,6 @@ Requirements on a report's presentation do not create an otherwise absent duty t
 
 `SKILL.md`'s Response Language section states the rule, so this reference elaborates it rather than repeating it: what a kept English term looks like next to a mistranslated one, the exempt tokens worked through, and the edge cases around the rule.
 
-**Good Example:**
-
-> A Japanese reply reads "変更を`main`に**コミット**しました" — コミット is the katakana rendering every Japanese-speaking engineer already uses for a git commit, so the term lands exactly as intended.
-
-**Bad Example:**
-
-> The same reply instead reads "変更を`main`に**委託**しました" — 委託 is a real Japanese word, but it means "entrusted" or "consigned" in ordinary use, and nothing connects it back to a git commit. Translating the word lost the term.
-
 The exemption is narrower than the term-handling clause: an identifier, a command, a path, or a product name is never transliterated, whether or not translating it would confuse anyone. An identifier such as `isLoading`, a command such as `git rebase`, a path such as `src/index.ts`, and a product name such as "GitHub" all stay exactly as written in a reply of any language, because rendering any of them into the target script would stop them being the string a reader could copy, run, open, or search for.
 
 The first three cases are the rule's edges; the rest show its event, artifact, correction, and resume bullets applied:
@@ -29,8 +21,16 @@ The first three cases are the rule's edges; the rest show its event, artifact, c
 - **Quoted material.** An error string, a log line, a file's contents, and a command are reproduced exactly as they occur, never translated, whatever language surrounds them.
 - **Injected events.** Hook feedback, a subagent's hand-back, a notification, a scheduled check-in, and tool output are produced by software or by another agent, usually in the project's working language, and none of them is the human speaking. A turn one of them starts has no human message of its own, so the reply stays in the reply language `SKILL.md` defines, however many events have arrived since. Relaying what a subagent found is still a human-facing reply: the finding is rendered in the human's language, and anything quoted from the report stays exact.
 - **Same-turn artifact.** A pull request body, an issue comment, or a commit message written a moment ago keeps the project's working language, and having just written it is what pulls the next sentence into that language. The completion report about it — what it says, where it lives, what remains — belongs to the human-facing surface and goes in the human's language. A title or line quoted from the artifact is quoted material and stays as written.
-- **Correction.** A human who points out that a reply came in the wrong language has named a failure, not a one-off preference, and the language the correction asks for, names, or implies — "日本語で" and "reply in Japanese" alike — becomes the reply language from that turn on, on the same footing as an explicit request or a language the project's entry-point files fix. It holds until the human asks for a different language: a later message that happens to be written in another does not displace it, and neither does an event, an artifact, or a long stretch of work without a human message.
+- **Correction.** If the human says “日本語で” or “Why is this in English? We were speaking Japanese,” reply in Japanese that turn. Keep it until they request another language, even across events, artifacts, a pause or a later message written in another language.
 - **Resume and compaction.** After either, the skill's body may no longer be in context, and a summary is written by the agent, often in the working language, so its own wording says nothing reliable about the human's. The language is re-derived from messages the human wrote that are still visible, or from a summary's record that the human asked for or corrected to a language — never from the summary's own wording or from tool output describing the session. Where neither survives, there is nothing yet to hold: until a human message that carries a language signal arrives, the reply keeps the language of the most recent human-facing turn still visible, or the project's working language when none is, and that message then sets it.
+
+**Good Example:**
+
+> A Japanese reply reads "変更を`main`に**コミット**しました" — コミット is the katakana rendering every Japanese-speaking engineer already uses for a git commit, so the term lands exactly as intended.
+
+**Bad Example:**
+
+> The same reply instead reads "変更を`main`に**委託**しました" — 委託 is a real Japanese word, but it means "entrusted" or "consigned" in ordinary use, and nothing connects it back to a git commit. Translating the word lost the term.
 
 **Good Example:**
 

@@ -1,14 +1,12 @@
 ---
 name: software-development
-description: Every task that touches a project — implementing, planning and sizing a change against the pull request size target, refactoring, diagnosing failed checks, running a project command, or writing a pull request body. The baseline discipline underneath the specialised skills — keep the change scoped, run the format and lint loop, map what the change puts at risk, and find out how the project is actually run. Applies even when the request never mentions formatting, linting, comments, dependencies, docs, or descriptions, and when you need one of the project's operations — tests, dev server, build, lint, deploy — and must find it documented or ask. Change-loop practices own progression after results; the conduct baseline applies when a session touches nothing.
+description: Baseline for every project task, including checking an API claim against the installed version or changing an existing caller while preserving behavior its consumers rely on. Domain practices govern the affected code, conduct practices govern external evidence and work outside a project, and change-loop practices govern progression after results. Covers planning and sizing a change, implementation, refactoring, comments, dependencies, the format and lint loop, failed checks, verification of affected outputs, and pull request descriptions. For project operations such as tests, a dev server, build, lint or deploy, find the documented command or ask.
 user-invocable: false
 ---
 
 # Software Development
 
-This skill equips you to make a change the way a project expects: formatted and linted, kept to the smallest scope that satisfies the task, verified against the surfaces it puts at risk, operated through the commands the project documents, grounded in current vendor docs where a dependency moves fast, and landed as a well-described pull request. Reach for it on every task that touches the project — it is the baseline the other, more specific skills build on.
-
-Choose the applicable references below for the current task and read each in full before the judgment it governs.
+Use this project baseline to check an API claim against the installed version, change an existing caller, or verify the output its consumers receive. Apply the practices that govern the affected responsibility. Choose the references that apply to the task and read each in full before the judgment it governs.
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119.html).
 
@@ -44,8 +42,8 @@ See [code-quality.md](./references/code-quality.md) for:
 
 See [change-management.md](./references/change-management.md) for:
 
-- implementing a defect correction, addressing a review finding, or refactoring behavior
-- staying within the scope of the task
+- keeping a change within scope, including preserving behavior consumers rely on when editing an existing caller
+- correcting a defect, addressing a review finding or refactoring behavior
 - tracing a correction to its evidenced cause and owner instead of patching symptoms
 - selecting a coherent remedy, including shared causes and temporary mitigation
 - making incremental, independently verifiable changes
@@ -83,7 +81,7 @@ See [verification.md](./references/verification.md) for:
 
 - choosing verification for a defect correction or review-driven change
 - diagnosing failed checks through regression, baseline-source, generated/local-state and unavailable-route evidence, including identical base/current failures
-- mapping changed files to the output surfaces they put at risk before choosing a verification path
+- mapping changed files to affected outputs before choosing checks for the requested result and behavior consumers still need
 - planning fragile obligations with independent expected results and discriminating checks before execution
 - the manual verification steps that confirm a change before it is called done, and why a passing gate is not one of them
 - routing a device check — when an agent's simulator or emulator exercise satisfies it, and when it goes to a human on a physical device
@@ -96,8 +94,8 @@ See [verification.md](./references/verification.md) for:
 
 See [current-docs.md](./references/current-docs.md) for:
 
-- when to consult current official docs for a fast-moving framework, service, or tool the project depends on
-- treating official docs as the primary source and reporting what was consulted
+- checking a claim about vendor behavior, including a read-only API question, against the installed version and matching official sources
+- consulting current official docs before changing behavior governed by a fast-moving dependency or editing configuration or discovery files whose mismatch could break tooling or agent discovery
 
 ## Commit Messages
 
@@ -121,6 +119,7 @@ See [pull-request-descriptions.md](./references/pull-request-descriptions.md) fo
 - what a pull request body contains, and why the "why" leads
 - reproducing the repository's pull request template in an API-authored body
 - issue linking, the body's diff-verifiable and designated out-of-tree criteria with evidence links, risk disclosure, and reviewer guidance
+- reporting a required local result when CI excludes the changed paths, including after a new push
 - keeping the description current across review rounds
 
 ## Topic-Specific Skills

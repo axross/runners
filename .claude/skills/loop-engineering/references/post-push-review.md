@@ -52,9 +52,7 @@ For example, a reviewer whose checkout holds only the base revision reports the 
 
 ## Addressing Findings
 
-Address every blocking finding and unmet acceptance criterion, preserving finding identity and evidence between rounds. A finding that changes the approved plan returns the run to plan revision and fresh approval.
-
-The driver's interpretation and remedy selection follow [finding-response.md](./finding-response.md). That shared author-side practice does not import pre-push dismissal authority or replace post-push review's input and evidence policy.
+Address every blocking finding and unmet acceptance criterion. Use [Choosing a Response to Findings](./finding-response.md) to assess the finding and select a remedy. Record the decision under the posted-review policy below.
 
 **Guidelines:**
 
@@ -97,8 +95,9 @@ Waiting follows one rule: use an event the host delivers rather than a timer the
 
 **Guidelines:**
 
-- MUST, before waiting on a check, review, mergeability or delegated-run result, check whether a webhook or event-subscription route exists for what is awaited, such as a pull-request activity subscription or a delegated worker's completion notification, and MUST use it when one exists. Scheduled check-ins are then prohibited.
-- MUST NOT schedule a check-in unless no subscription route exists and the human has explicitly permitted it; never infer that permission from the existence of this bound, from a round cap or retry budget, from a grant, or from the host offering a scheduling tool.
+- MUST, before waiting on a check, review, mergeability or delegated-run result, check whether a webhook or event-subscription route exists for what is awaited, such as a pull-request activity subscription or a delegated worker's completion notification, and MUST use it when available and permitted. If the human declines or withdraws a watch, keep it off and do not schedule a substitute.
+- MUST NOT schedule a check-in unless no subscription route exists for the awaited result and a verified conversational or standing grant explicitly permits that check-in for this target within the waiting bound. Honor any further host opt-in. A publication or review request, a round cap, or an available timer supplies no such permission.
+- MUST distinguish reading an already published result from arranging a future wake. On intake or resume, inspect current results through an available read route without seeking scheduling permission. Reconcile an existing subscription or check-in before creating another.
 - MUST NOT poll inside a turn as a substitute for a subscription or a permitted check-in.
 - MUST re-read check, review and mergeability state on every wake rather than trust the event that caused it; a success transition, such as checks turning green, may not be delivered at all.
 - MUST end the turn and report the awaited result as "pending" when nothing else is pending and no independent action remains, rather than waiting inside the turn.
