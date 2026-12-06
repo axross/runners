@@ -196,9 +196,9 @@ words in brackets.
 | State                                                      | Phrase                                                                                 |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Running                                                    | `N of M runners up`                                                                    |
+| Draining for an update, while the agent's state is running | `updating to <version>: waiting for N runner(s) to finish`, or `updating to <version>` |
 | Running, with a restart of the runtime core due            | `restarting after a failure`                                                           |
 | Running, with every pool waiting for the container engine  | `waiting for Docker` (`waiting for Tart`)                                              |
-| Draining for an update, while the agent's state is running | `updating to <version>: waiting for N runners to finish`, or `updating to <version>`   |
 | Starting the runners, after Start All or a resume          | `starting, N of M runners up`, or `starting` when no runner is wanted                  |
 | Stopping, or quitting                                      | `stopping` or `quitting`, with `, N of M runners up` when a runner is wanted           |
 | Building the image, or stopping the build                  | `building the runner image` (`building the golden VM`), or `stopping the build`        |
@@ -233,6 +233,6 @@ limitations, and none of them is tested.
   about 440 × 340. At sizes such as 200% and 225%, the main window's list has little
   or no room, and the confirmation window, which has a fixed size, can cut off its
   buttons. Both follow from the code's sizes and have not been rendered.
-- **Mac.** No documented route lets a third-party app follow the system's text size, so
+- **Mac.** No documented route was found that lets a third-party app follow the system's text size, so
   the window does not. The display scaling ("Larger Text") and the Zoom feature enlarge
   the whole screen, so they are expected to enlarge Marshal with it.

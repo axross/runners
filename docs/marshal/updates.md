@@ -40,10 +40,10 @@ release, not as a failed check, and logs that the feed has no release it takes.
 action of the window waits for an answer. While the agent resumes, builds or stops,
 or another client's drain is under way, it waits; a refused drain is asked again a
 minute later. While the agent drains, the window's summary line, the menu's first line
-and the live region read `Updating to <version>: waiting for <N> runners to finish`,
+and the live region read `Updating to <version>: waiting for <N> runner(s) to finish`,
 or `Updating to <version>` when it waits for none; the icon's tooltip reads the same
 after the prefix `Marshal:` and in lower case, as `Marshal: updating to <version>:
-waiting for <N> runners to finish`. Start All and Build stay unavailable. Stop all
+waiting for <N> runner(s) to finish`. Start All and Build stay unavailable. Stop all
 stops every runner and the agent ends for the update with the runners stopped by you;
 Quit installs nothing.
 
