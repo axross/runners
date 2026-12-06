@@ -13,8 +13,8 @@ with the code that names it. [CLI](../marshal-cli/index.md) owns how the runtime
 rules the host is reviewed against are in [Security](../security/index.md). The
 Windows equivalent is [Windows Runner Host](./index.md#windows-with-docker-desktop).
 
-**The Mac app is the way axmc runs its runners.** Since W1's installer pull request no
-`marshal` command line is built from main. The app's signed, notarized disk image
+**Since 0.3.0, the Mac app is the way axmc runs its runners.** No `marshal` command line has been built from main since W1's installer
+pull request. The app's signed, notarized disk image
 shipped with 0.3.0, the first release after M2's pull request 3, and
 [Marshal on macOS](../marshal/mac-app.md#the-mac-app) describes it. Running it on a
 real Mac has not been verified yet; see

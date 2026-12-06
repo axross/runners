@@ -175,10 +175,10 @@ Do these once, before the first dispatch:
 6. Check the release with the optional check block in
    [Checking and installing the Windows app MSI](../marshal-cli/install-on-windows.md#installing-updating-and-rolling-back) before opening its
    installer on a host. This is the maintainer's release verification, not a step
-   an operator must take. 0.3.0, the first release of the app, was the first release that two of the block's
-   checks applied to: `gh attestation verify` against the MSI, and the comparison of
-   the extracted `marshal-app.exe` with its `SHA256SUMS` line. The record does not
-   show either check being run against 0.3.0's MSI. A failure there is a release
+   an operator must take. 0.3.0, the first release of the app, was the first release the check block ran against: the maintainer ran it on
+   0.3.0's MSI on a Windows host before opening it, and it passed
+   ([#236 comment](https://github.com/axross/runners/issues/236#issuecomment-7402303754)).
+   The record does not say that host was axpc. A failure of the block is a release
    defect, and it leaves the check unusable for that release. The WiX pin is
    recorded under [Pinning Convention](../security/dependency-pins.md#pinning-convention).
    The MSI and the app are not signed, as

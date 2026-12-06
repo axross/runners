@@ -185,7 +185,7 @@ record a change to either workflow, to the build call in
 - **M2's Mac app signing jobs are in the release run.** M2's pull request 3 moved
   `sign-macos` and `verify-macos`, rewritten for the app and the disk image, into
   `release.yaml` between `sign-update` and `assemble-signed`, which needs them (M4's
-  pull request 2 adds the update archive, and `sign-update` then needs `sign-macos`). The
+  pull request 2 added the update archive, and `sign-update` then needs `sign-macos`). The
   shape check and `actionlint` read them, and the rules for them are in the
   What the Release Tests Cover section of
   [CLI](../marshal-cli/release-artifacts.md#what-the-release-tests-cover). Its
@@ -407,7 +407,7 @@ Residual risks, accepted:
   at the first release after W4's feed pull request, with the real key, and
   `sign-macos` and `verify-macos` at the first release after M2's pull request 3, which
   was also the first run of `assemble-signed`'s script with the disk image. That
-  release is 0.3.0. The first real run of `sign-macos`, run 47220548831, stopped at
+  release is 0.3.0. The first real run of the app's `sign-macos`, run 47220548831, stopped at
   its identities step before any signing; release run 47263443910, on the `v0.3.0`
   commit, then passed all the signing jobs. The first
   release after M4's pull request 2 runs for the first time, with Apple's tools

@@ -145,7 +145,7 @@ restoration point and rewritten for the app and the disk image, outside
 `.github/workflows/`. Pull request 3 moved the jobs into `release.yaml` between
 `sign-update` and `assemble-signed`, made `assemble-signed` need them again and
 deleted that file. Each job is the job as pull request 2 wrote it, apart from the
-comments that the move made false. `sign-macos` first ran with a real signing
+comments that the move made false. The app's `sign-macos` first ran with a real signing
 identity in release run 47220548831 for 0.3.0. It stopped at its identities step,
 which counted one identity twice, and a later change counts each hash once. Release
 run 47263443910, on the `v0.3.0` commit, was the first full run of either job as they
@@ -297,7 +297,9 @@ requirement matched and the requirement itself, and outputs the requirement as
 `designated_requirement`. That is the first time the signed disk image is checked,
 and it happens in the release run: a dry run cannot sign. The
 maintainer's comparison of that requirement with the one recorded for `marshal`, which
-was planned for M2's first release, 0.3.0, is not recorded here yet.
+was planned for M2's first release, 0.3.0, took place after that release: the maintainer
+confirmed that the two match
+([#84 comment](https://github.com/axross/runners/issues/84#issuecomment-7402127322)).
 
 The dry run builds the unsigned app, its archive and an unsigned disk image
 with the same `hdiutil create` arguments, and measures the tools.

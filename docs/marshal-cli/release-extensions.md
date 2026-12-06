@@ -267,8 +267,10 @@ W4's feed pull request added `update-tool` on `ubuntu-latest`, with
 checks, and uploads the built `tauri-cli` and feed checker with their SHA-256
 outputs. Its timeout is 15 minutes: twice the whole time of the merge checks'
 `update-feed` job, which runs the same steps and whose longest run measured took
-6 min 59 s (run 46947392252), rounded up to a whole five minutes. A release run's own time replaces the
-figure when one has been measured.
+6 min 59 s (run 46947392252), rounded up to a whole five minutes. 0.3.0's release run measured the job at
+5 min 27 s (run 47263443910, recorded in
+[#78 comment](https://github.com/axross/runners/issues/78#issuecomment-7402097520)),
+Twice that, rounded up to a whole five minutes, is the same 15 minutes.
 
 It added `sign-update`, which runs on `ubuntu-latest`, with `environment: release`,
 `contents: read`, no checkout and only the download and upload artifact actions.
