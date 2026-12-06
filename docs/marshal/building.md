@@ -15,8 +15,8 @@ lists the gates that run without it under [The App Workspace](../marshal-cli/too
 
 The release executable is built with `cargo tauri build --no-bundle` in
 `app/crates/app`: Tauri's bundler is not used, because it writes a per-machine
-installer and fetches tools this project does not pin, and the installer will be built
-by the release workflows. The manifest already carries the feature lists the tool would
+installer and fetches tools this project does not pin, and the release workflows build the
+installer. The manifest already carries the feature lists the tool would
 write, and the generated permission files are checked in, so a build changes no tracked
 file; the Windows job fails if it does, or if it leaves a file that is neither tracked
 nor ignored. Tauri links the Visual C++ runtime statically and uses the Universal C
@@ -57,7 +57,7 @@ never reaches `cargo install`. The Windows `app` job of
 `merge-checks.yaml`, and the Windows leg and the `app-macos` job of `release-build.yaml`, install `tauri-cli` with
 `cargo install tauri-cli --version "=<pin>" --locked` under `$RUNNER_TEMP`, with no
 cache, so the tool compiles on every run. The release build that W1's installer pull
-request (pull request 3) adds reads the same file the same way, and so does W4's
+request (pull request 3) added reads the same file the same way, and so does W4's
 `update-tool` job in `release.yaml`, which builds the update signer from the crate archive whose SHA-256
 [`app/tauri-cli.crate.sha256`](../../app/tauri-cli.crate.sha256) commits. Do not
 write the version anywhere else. To move it:

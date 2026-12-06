@@ -69,11 +69,31 @@ explains how contributors choose new terms.
 
 **Diagnostic Container** — A container whose collector is enabled, with the `runners.diagnostic-lifecycle=1` label and without `--rm`. It retains its original settings after a job until the supervisor exports evidence to the pool’s private sink and removes it. [Diagnostic finalization](./marshal-cli/diagnostics.md#diagnostics).
 
+### Words in the Marshal window and pages
+
+**Runner N** — How the Marshal window names a runner: by its **Slot**, so `Runner 2` is slot 2 of its pool, whether or not a runner is registered in it at that moment. A slot holds at most one runner, so the window’s count of runners up is also a count of slots. The window keeps the word _runner_ because the operator compares it with GitHub’s runner list; the configuration’s `runners` setting is the pool’s slot count. [Window rows](./marshal/window.md#the-windows-page).
+
+**Skipped** — A pool the agent did not start, for a reason it states, such as a missing token, a token it knows is stored but could not read, or a token store that failed. The window shows the pool as Skipped with that reason, including a pool that the agent lists as stopped but still gives a skip reason. Other pools keep running, and a pool skipped for a token starts once a token is saved. [Skipped pools](./marshal-cli/resident-agent.md#agent-state).
+
+**Backing off** — A runner state in which its slot failed a step, such as a preparation, a probe or a registration, and waits before trying again; the runner’s reason says what failed. An on-demand pool’s listener has a state of the same name for its own retries. [Slot loop](./marshal-cli/pool-runtime.md#names-and-the-slot-loop) holds the schedule.
+
+**Held** — A runner state on the Tart backend in which a host prerequisite refuses the slot’s boot, with a reason. It differs from **Backing off** in that a prerequisite of the host refuses the boot, where Backing off follows a step that failed; it waits on the same schedule, and is not a failure of the **Runtime Core**. [The job host step](./marshal-cli/docker-backend.md#backend).
+
+**Diagnostics** — A pool’s diagnostic bundles: the evidence a **Diagnostic Container** leaves, exported to the pool’s private sink. The window’s Diagnostics section lists them. They are not the **Logs**. [Diagnostic finalization](./marshal-cli/diagnostics.md#diagnostics).
+
+**Logs** — The files the app and the agent write in the host’s own log folder, `%LOCALAPPDATA%\marshal\logs\` on Windows and `~/Library/Logs/marshal/` on the Mac. A bug report’s material is the logs. [Windows folder](./marshal/session.md#logs), [Mac folder](./marshal/mac-app.md#the-macs-words-and-states).
+
+**Availability** — In the Marshal pages, one of two things. _Marshal’s availability_ is which parts of Marshal exist and what has been tested on a host. [Marshal availability](./marshal/availability.md). _A control’s availability_ is whether a button of the window or an item of the icon’s menu can be chosen now; one that cannot stays in place, and the window says why. [The icon’s menu](./marshal/window.md#the-icons-click-menu-and-tooltip), [the window’s controls](./marshal/window.md#the-windows-page) and [the Settings tab’s checkboxes](./marshal/settings.md#the-settings-tab).
+
+**Session** — In the Marshal pages, one of two things. _The app’s session_ is its connection to its own agent: starting it, reconnecting to it and ending it with the app. [The app’s session](./marshal/session.md#the-agent-and-the-apps-session). _A message session_ is the connection a **Runner Scale Set** opens with GitHub to receive job demand for an **On-Demand Pool**. [Listening and admission](./marshal-cli/on-demand-pools.md#listening-and-admission).
+
 ### Virtual machines on axmc
 
 **Golden VM** — The Tart Ubuntu template built by `build --profile axmc` for Linux job VMs. It contains Docker Engine, the launcher and the runner image. Its name identifies the golden VM version, image contract, runner version and build time without booting it; only `build` deletes it. [Linux VM contract](./runner-hosts/linux-vm.md#the-golden-vm-contract).
 
 **Golden macOS VM** — The template built for a configured macOS pool from the digest-pinned Cirrus Labs base. It contains the runner and launcher directly and names them with `marshal-golden-macos-g<golden VM version>-r<runner version>-<time>`. [Golden macOS build](./marshal-cli/macos-pools.md#the-golden-macos-vm-build).
+
+**Image on axmc** — What the Marshal window’s Build Image makes and calls the golden VM: the **Golden VM** when the configuration has a Linux pool and the **Golden macOS VM** when it has a macOS pool. Build Image on the Mac therefore builds one or two golden VMs. [Build](./marshal-cli/build-images.md).
 
 **Job VM** — A per-job clone named `marshal-job-<pool>-<slot>-<time>`. A slot boots it to wait for work. It uses Softnet, has no shared folder, clipboard, audio, USB accessories or Rosetta and is deleted after its job. Linux and macOS pools select different golden VMs. [Per-job isolation](./security/vm-isolation.md).
 
@@ -89,7 +109,7 @@ explains how contributors choose new terms.
 
 ### Release names
 
-**Marshal Release** — A `v<version>` tag on main and its GitHub release. The maintainer dispatches `release.yaml`; semantic-release chooses the version from the commits since the previous `v*` tag, as [Version Rules](./releases/versions.md#version-rules) describes. A release carries the Windows app executable, the unsigned per-user MSI that holds it, the signed and notarized Mac disk image, the Mac update archive `marshal-<version>-macos-arm64.app.tar.gz` that the Mac app updates from, the update feed `latest.json` and `SHA256SUMS`, except `v0.1.0` and the CLI recovery release, the last command-line release, which carry the CLI binaries and, for the recovery release, its MSI and macOS pkg. [Release record](./security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
+**Marshal Release** — A `v<version>` tag on main and its GitHub release. The maintainer dispatches `release.yaml`; semantic-release chooses the version from the commits since the previous `v*` tag, as [Version Rules](./releases/versions.md#version-rules) describes. A release carries the Windows app executable, the unsigned per-user MSI that holds it, the signed and notarized Mac disk image, the update feed `latest.json` and `SHA256SUMS`, except `v0.1.0` and the CLI recovery release, the last command-line release, which carry the CLI binaries and, for the recovery release, its MSI and macOS pkg. The Mac update archive `marshal-<version>-macos-arm64.app.tar.gz`, which the Mac app updates from, comes from the second pull request of milestone M4 ([#235](https://github.com/axross/runners/pull/235)) on, so 0.3.0 has none and a feed with a Windows entry only ([availability record](./marshal/availability.md)). [Release record](./security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
 
 **Marshal Installer** — In the app installation procedure, the unsigned, per-user Windows MSI containing `marshal-app.exe`, its licence notices and a Start menu entry. Its version is the release’s `X.Y.Z` or `0.0.0` for a dry run. [App installer](./marshal-cli/install-on-windows.md#installing).
 
