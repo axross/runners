@@ -83,6 +83,12 @@ Comment prose is lowercase, and emphasis comes from what a sentence says rather 
 
 A comment earns its place only by carrying something the code beside it does not already say, and the code gets the first chance to say it: a name, a type, or the way the work is divided carries a fact at lower cost than a comment. The project's maintainability practices order those remedies, and this section requires that they be tried first, in the order name and types, then structure where no such practice sets one. A remedy the change cannot use leaves its fact to a comment, which then carries only what the remedy would have carried.
 
+What remains faces the recoverability test, which asks what a reader recovers. Read the code — including following it to the definition, type, callee, call site, or test in the project's own code that it names — and a comment that only reports what that reading already produced has added a second copy of the same fact, not a second fact. The reading is the same for every declaration: a public one's implementation, and the project definitions it names, count as recoverable exactly as a private one's do. That failure is not fixed by phrasing it more carefully: a restated fact stays a restated fact no matter how it is worded, so the fix is deleting the comment, never rewriting it.
+
+Some facts cannot be recovered that way, because no reading the project's own code offers states them, and a comment for one stays admissible. The clearest case is a fact that varies behind an interface, an override, an injected dependency, or a callback: no one body states it to a reader who reaches the code through that interface, and following a call into `fs` or a network client recovers nothing about a fact that originates beyond the project's own code.
+
+Two comment forms fail this test regardless of what they say, because neither carries a fact in the first place: an author line or a change-history block in a file header, which version control already owns and keeps more accurately than a comment anyone could forget to update; and a banner or section-divider comment, which marks a boundary the code's own structure — a file, a function, a blank line — already marks.
+
 The bad example below leans on a comment to supply the unit its name omits; the good example names the unit, so there is nothing left for a comment to carry.
 
 **Bad Example:**
@@ -97,12 +103,6 @@ const timeout = 500;
 ```ts
 const timeoutMs = 500;
 ```
-
-What remains faces the recoverability test, which asks what a reader recovers. Read the code — including following it to the definition, type, callee, call site, or test in the project's own code that it names — and a comment that only reports what that reading already produced has added a second copy of the same fact, not a second fact. The reading is the same for every declaration: a public one's implementation, and the project definitions it names, count as recoverable exactly as a private one's do. That failure is not fixed by phrasing it more carefully: a restated fact stays a restated fact no matter how it is worded, so the fix is deleting the comment, never rewriting it.
-
-Some facts cannot be recovered that way, because no reading the project's own code offers states them, and a comment for one stays admissible. The clearest case is a fact that varies behind an interface, an override, an injected dependency, or a callback: no one body states it to a reader who reaches the code through that interface, and following a call into `fs` or a network client recovers nothing about a fact that originates beyond the project's own code.
-
-Two comment forms fail this test regardless of what they say, because neither carries a fact in the first place: an author line or a change-history block in a file header, which version control already owns and keeps more accurately than a comment anyone could forget to update; and a banner or section-divider comment, which marks a boundary the code's own structure — a file, a function, a blank line — already marks.
 
 **Guidelines:**
 

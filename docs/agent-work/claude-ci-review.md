@@ -14,7 +14,7 @@ description: Request one Claude CI review round and verify its workflow, reviewe
 
 ## Claude CI review from Claude Code
 
-Check [the selected provider](./independent-review.md#the-post-push-review), [the standing grant](./delivery-grant.md#authorizing-delivery-operations) and the session's [delivery confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) before posting a review trigger.
+Check [the selected provider](./independent-review.md#the-post-push-review), [the standing grant](./delivery-grant.md#authorizing-delivery-operations) and the run's recorded [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) before posting a review trigger. Only a declined pull request or a declined route narrows the request; [`CLAUDE.md`](../../CLAUDE.md#confirming-delivery-at-the-plan-gate) states the blank-route case.
 
 The Claude CI review is the in-repository reviewer in
 [`claude-review.yaml`](../../.github/workflows/claude-review.yaml), which runs on

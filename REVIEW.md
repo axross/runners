@@ -63,9 +63,10 @@ state what accepting a native scope establishes and how it bears on readiness.
 Claude and Amp review use Code Review's two posted labels, **Important** and
 **Nit**, as its
 [Two-Label Severity](./.claude/skills/code-review/references/posted-review-policy.md#two-label-severity)
-section defines them, not the internal triage or verdict that its
-[Posted vs Internal](./.claude/skills/code-review/references/posted-review-policy.md#posted-vs-internal)
-section keeps out of a posted review. Codex managed review uses native priority labels; its
+section defines them, not the internal verdict, which the default posted report
+omits under its
+[Project-Adopted Review Arrangements](./.claude/skills/code-review/references/posted-review-policy.md#project-adopted-review-arrangements)
+section. Codex managed review uses native priority labels; its
 presentation and reporting scope follow the adopted arrangements above. In this repository, a hard project rule includes every MUST rule of a
 skill whose `description` matches the changed files and every applicable MUST
 rule in project conventions, such as [Security](./docs/security/index.md),

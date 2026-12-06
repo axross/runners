@@ -40,25 +40,11 @@ description: Find the installation procedure or the adopted decision that govern
 
 [Gap - github-operation names no rewrite by the hosted write path](../agent-work/skill-exceptions.md#gap---github-operation-names-no-rewrite-by-the-hosted-write-path)
 
-### Deviation - combined plan-gate confirmation
+<a id="deviation---reviewer-instances-that-cannot-be-closed-or-checked"></a>
 
-[Deviation - combined plan-gate confirmation](../agent-work/skill-exceptions.md#deviation---combined-plan-gate-confirmation)
+### Deviation - reviewer instances are recorded without the agent id
 
-### Deviation - the explicit request is asked again, not carried forward
-
-[Deviation - the explicit request is asked again, not carried forward](../agent-work/skill-exceptions.md#deviation---the-explicit-request-is-asked-again-not-carried-forward)
-
-### Deviation - watching conditioned on the human's confirmation
-
-[Deviation - watching conditioned on the human's confirmation](../agent-work/skill-exceptions.md#deviation---watching-conditioned-on-the-humans-confirmation)
-
-### Deviation - reviewer instances that cannot be closed or checked
-
-[Deviation - reviewer instances that cannot be closed or checked](../agent-work/skill-exceptions.md#deviation---reviewer-instances-that-cannot-be-closed-or-checked)
-
-### Deviation - the Claude Code review subagent's limits and closure
-
-[Retired deviation and current Claude Code review route](../agent-work/skill-exceptions.md#deviation---the-claude-code-review-subagents-limits-and-closure)
+[Deviation - reviewer instances are recorded without the agent id](../agent-work/skill-exceptions.md#deviation---reviewer-instances-are-recorded-without-the-agent-id)
 
 ### Deviation - a breaking change releases a minor version, not a major
 

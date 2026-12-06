@@ -1,6 +1,6 @@
 # Scope Discipline
 
-Apply this reference to keep a change to exactly what its stated task required — nothing more, nothing less — while writing it, and while reviewing it.
+Use the stated goal and concrete callers to judge the scope of a change.
 
 ## In-Scope vs Out-of-Scope
 
@@ -25,13 +25,15 @@ An abstraction introduced before a second caller exists guesses at a shape the f
 
 ## DRY (Done Right)
 
-Genuine duplicates of a single concern drift apart the moment one copy is updated and the others are forgotten.
+Suppose a quote and its invoice both cap a discount at the same contractual limit. A change to that limit applies to both calculations. Extracting their repeated calculation gives the policy one home. A retry limit and a search result limit might both use `Math.min(count, 5)`, but each limit can change independently. Sharing a helper would couple separate policies.
 
 **Guidelines:**
 
-- SHOULD extract a helper when two or more blocks are byte-for-byte (or near-identical) duplicates **of the same concern**; the duplication is the finding.
-- MUST NOT couple blocks that are only coincidentally similar but represent different concerns (e.g., a logger child and an analytics tracker that both take a `module` parameter) — coupling unrelated callers is worse than the duplication.
-- SHOULD apply the "rule of three": duplication is a smell after the third occurrence, not the second.
+- SHOULD extract a helper for two or more identical or near-identical blocks that implement the same concern.
+- MUST NOT couple blocks whose similarity is coincidental and whose concerns differ.
+- SHOULD apply the rule of three when judging repetition by count alone. The third occurrence signals a duplication smell. A second occurrence alone does not.
+
+When the blocks implement the same concern, use the [cohesion test](./abstraction-boundaries.md#cohesion) to state what the proposed abstraction's cases have in common. If the extraction adds or moves a shared module, check its [directory tier](./naming-and-organization.md#directory-tier) and [cross-tier imports](./abstraction-boundaries.md#cross-tier-imports).
 
 ## KISS
 

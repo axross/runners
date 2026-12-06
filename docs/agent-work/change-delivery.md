@@ -66,9 +66,11 @@ fixes does not itself require an implementation plan.
 
 Once its plan is approved and implemented, a run MUST carry the change through
 its pull request and review without another prompt. On a host that conditions
-pull request creation on a per-session request, the run MUST obtain that
-request at the plan gate, or when a new session resumes the run, and MUST NOT
-stop after push to ask for it. Use the host's plan-gate procedure for [Claude Code delivery](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
+pull request creation or a subagent spawn on the user's explicit request, the
+run MUST obtain that request at the plan gate. [`CLAUDE.md`'s Confirming Delivery
+at the Plan Gate](../../CLAUDE.md#confirming-delivery-at-the-plan-gate) owns when
+a run asks again; a session past the push does not replay the four questions.
+Use the host's plan-gate procedure for [Claude Code delivery](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
 When the plan-gate answer declines the push or the pull request, the run stops
 where the answer says, reports the post-push review gate as unmet and the loop as
 not complete, and takes the steps below only as far as the answer allows.
@@ -83,7 +85,8 @@ The run MUST, in order:
    [the split-change rules](#a-change-delivered-in-several-pull-requests);
 3. start watching the pull request's activity, where the host offers it and
    the run holds authorization for it under [Waiting and Watching](./independent-review.md#waiting-and-watching);
-   in Claude Code, that authorization is the plan-gate confirmation;
+   in Claude Code, that authorization is a yes to the plan-gate confirmation's
+   watch question;
 4. request review from [the provider assigned to the authoring host](./independent-review.md#the-post-push-review), address its findings, and request a fresh review after each fix batch,
    up to the four-round cap;
 5. move the pull request to ready only after review convergence. Merging stays
@@ -95,8 +98,9 @@ of [AGENTS.md](../../AGENTS.md).
 The run MUST stop watching at each stop that [Waiting and Watching](./independent-review.md#waiting-and-watching) names, with no exception.
 
 After approval, the run MUST NOT ask again for confirmation to deliver the
-pull request or request review, except for the session-resumption recovery
-above. It waits on a human only for:
+pull request or request review, except where
+[`CLAUDE.md`'s Confirming Delivery at the Plan Gate](../../CLAUDE.md#confirming-delivery-at-the-plan-gate)
+allows asking again. It waits on a human only for:
 
 - approval of a plan revision;
 - a product, architecture, or finding-disposition decision that Loop
@@ -204,9 +208,8 @@ default branch through another part's branch.
   [Waiting and Watching](./independent-review.md#waiting-and-watching), which
   has Claude Code act on a merge only from a human message or a fresh session.
   No run subscribes to, or schedules a check for, that merge.
-- The run delivering each part asks the
-  [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code)
-  if its own session lacks it.
+- The run delivering each part follows the
+  [plan-gate confirmation's rule on asking again](../../CLAUDE.md#confirming-delivery-at-the-plan-gate).
 - Each part's description carries only that part's acceptance criteria and
   accounts for the plan's other criteria as carried by another part, as
   acceptance evidence's accounting for criteria not projected into the body
