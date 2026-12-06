@@ -50,7 +50,8 @@ the plan gate and is recorded in run state.
 The plan-gate confirmation is this project's adopted conditional prompt under
 `professional-behavior` › Asking the Human › Decisions in One Prompt, adopted by
 the maintainer's merge of the pull request for #244. Every plan-approval
-exchange collects the explicit requests the rest of the run needs, in one
+exchange collects the explicit requests the rest of the run needs and lacks a
+standing answer for, in one
 `AskUserQuestion` call of at most four questions. The wording of questions 2 to
 4 says which answer each depends on:
 
@@ -79,11 +80,11 @@ pending, except where a standing grant already covers the effect, as the
 route-blank case below shows. A route answer alone authorizes neither a
 subscription nor a check-in.
 
-Apart from asking approval of a revised plan, the run asks again, in the same
-session or a later one, in two cases only:
+After the plan gate, apart from asking approval of a revised plan, the run asks
+again, in the same session or a later one, in two cases only:
 
-- a pull request creation or subagent spawn that the host conditions on the
-  user's request is pending, and the request is absent from the current
+- a pull request creation or post-gate subagent spawn that the host conditions
+  on the user's request is pending, and the request is absent from the current
   conversation: the run asks the delivery question (question 2) before that
   operation;
 - a plan-gate question the human left unanswered, when a later step needs its
@@ -138,14 +139,16 @@ non-confirming answer means:
   a human wait and resumes on the human's next message. A subagent's completion
   notification still resumes the run.
 - **Watching unanswered.** The subscription and any substitute check-in stay off
-  until the run is about to subscribe, after the pull request opens. It asks the
-  watch question then, and follows the answer; if it is left unanswered again,
+  until the run is about to subscribe, after the pull request opens. The run
+  requests the Claude CI review and continues other authorized work meanwhile,
+  asks the watch question then, and follows the answer; if it is left unanswered again,
   watching stays off and the run waits as for a declined watch.
 
 **Guidelines:**
 
 - MUST ask for approval of every revised plan, with the delivery, route and
-  watch questions where the revision changes what they cover.
+  watch questions that lack a standing answer or whose coverage the revision
+  changes.
 - MUST, on resume, verify the plan, its grants and the actual delivery state. A
   pull request creation or subagent spawn that the host conditions on the user's
   request, and that is pending with the request absent from the current
@@ -153,6 +156,9 @@ non-confirming answer means:
   question (question 2); other authorized work continues meanwhile. A new
   session alone does not replay the four questions. This holds for each part of
   a split change too.
+- MUST NOT stop after push to ask about the pull request. A fresh session that
+  finds a pushed branch with no pull request asks question 2 before opening it,
+  which is recovery, not such a stop.
 - MUST record the confirmation and each answer's disposition in run state, with
   an unanswered question recorded as unanswered, never as declined.
 
