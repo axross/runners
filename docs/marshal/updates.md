@@ -39,11 +39,13 @@ release, not as a failed check, and logs that the feed has no release it takes.
 `drain_for_update` once the agent is running or stopped, no drain is under way and no
 action of the window waits for an answer. While the agent resumes, builds or stops,
 or another client's drain is under way, it waits; a refused drain is asked again a
-minute later. While the agent drains, the host summary, the menu's first line and the
-icon's tooltip read `Updating to <version>: waiting for <N> runners to finish`, or
-`Updating to <version>` when it waits for none, and the live region says so; Start
-All and Build stay unavailable. Stop all stops every runner and the agent ends for the
-update with the runners stopped by you; Quit installs nothing.
+minute later. While the agent drains, the window's summary line, the menu's first line
+and the live region read `Updating to <version>: waiting for <N> runners to finish`,
+or `Updating to <version>` when it waits for none; the icon's tooltip reads the same
+after the prefix `Marshal:` and in lower case, as `Marshal: updating to <version>:
+waiting for <N> runners to finish`. Start All and Build stay unavailable. Stop all
+stops every runner and the agent ends for the update with the runners stopped by you;
+Quit installs nothing.
 
 **Installing.** After the agent's `ending` for this app's drain, the app waits up to
 60 s for the agent's process to exit, from the process ID the drain's answer or the
@@ -242,9 +244,10 @@ checks it with the feed check against the committed release-verification key, pa
 archive's hash from `sign-macos` through `--recorded`, and publishes it, attested, with
 `SHA256SUMS` listing it and the archive. A feed published before the release run signed
 an archive has no `darwin-aarch64` entry, so a Mac check on it finds none for its
-platform, which the app reads as no release, and changes nothing. The first release
-after W4's last pull request is the first to carry a feed, and the first after M4's pull
-request 2 is the first to carry the Mac entry. [The update feed's tools and
+platform, which the app reads as no release, and changes nothing. 0.3.0, the first release
+after W4's last pull request, was the first to carry a feed, and its feed has only the
+Windows entry. The first release after M4's pull request 2 will be the first to carry the
+Mac entry. [The update feed's tools and
 checks](../marshal-cli/release-artifacts.md#the-update-feeds-tools-and-checks)
 owns the jobs and the scripts.
 
@@ -270,7 +273,8 @@ The maintainer manages the key as follows:
   Only `sign-update`'s sign step reads them.
 - **The offline backup.** The maintainer keeps a copy of the key file and of the
   password offline, the two stored apart, and reports on the tracking issue that the
-  secrets and the backup exist before the first release after the feed lands.
+  secrets and the backup exist before a release is signed with them. 0.3.0, the first
+  release to carry the feed, has been published.
 - **Rotation.** Installed apps trust one key, so a new key is introduced through a
   release:
   1. Commit the new app public key, retaining the old public key in the separate

@@ -128,7 +128,8 @@ the newest look decided when it runs (`Watch::current`) and not the one that que
 it, so two looks decided on two threads and queued out of order leave the newer one
 on the icon.
 
-Two choices go beyond the design record and are the maintainer's to confirm. The
+Two choices go beyond the design record. The maintainer approved both with the icon
+sheet on 2026-11-11 (PT), as [#73](https://github.com/axross/runners/issues/73) records. The
 record draws stopped by an error as a red disc with an exclamation mark; the glyph
 is an exclamation mark inside the outline frame in the glyph's own colour, because
 the images have two colours only and one mask format. The app icon is the record's
@@ -142,6 +143,93 @@ The app icon's source is
 sheet: every state at 16 to 32 px in both colours on a light and a dark taskbar, two
 mismatched pairings, and the app icon. The files are written without compression so
 the output is the same every time, and `tests/app_icon.rs` fails if the checked-in
-icon files differ from what the source produces. The maintainer approves the sheet
-before the app's pull request is ready; the approval is recorded on the tracking
-issue, not here.
+icon files differ from what the source produces. The maintainer approved the sheet
+on 2026-11-11 (PT); the approval is recorded on the tracking issue, not here.
+
+## The Icon's Click, Menu and Tooltip
+
+A click on the icon depends on the host. On Windows, a left click shows the main
+window when the button is released, and the menu opens on a right click. On the Mac, a
+left click opens the menu, as a click on a menu bar item does, and the window opens
+from the menu's Open Marshal.
+
+The menu holds a first line, a separator and five items. The first line is the
+summary, a label that cannot be chosen. The items come in this order, in sentence case
+on Windows and title case on the Mac:
+
+| Item         | Windows           | Mac               |
+| ------------ | ----------------- | ----------------- |
+| Open Marshal | Open Marshal      | Open Marshal      |
+| Start All    | Start all runners | Start All Runners |
+| Stop All     | Stop all runners  | Stop All Runners  |
+| Build        | Build image       | Build Image       |
+| Quit         | Quit Marshal      | Quit Marshal      |
+
+An item that cannot be chosen now stays in its place, made unavailable when the menu is
+built, because Windows does not grey an item that is disabled in place. A menu cannot
+say why. The window's tooltips give each reason.
+
+The menu's first line, the icon's tooltip and the live region's summary use one set of
+phrases. The first line is the phrase with a capital (`Stopped by you`), the tooltip is
+the phrase in lower case after the prefix `Marshal:` (`Marshal: stopped by you`), and
+the live region says the first line with the count of running jobs that GitHub reports. The
+tooltip is also the icon's accessible name. The window's heading and summary line say
+the state in their own words: the heading counts runners, and the line says since when.
+Only the first line and the tooltip leave out the running jobs, which the summary
+line counts.
+
+One phrase differs between the first line and the tooltip. A stopped agent whose
+configuration is missing or not valid has no runners to count, so the first line reads
+`No runners up`, where the tooltip reads `Marshal: stopped, there is no configuration`
+or `Marshal: stopped, the configuration is not valid`.
+
+The count in a phrase is `N of M runners up`, or `all M runners up` when every runner
+of two or more is up, or `no runners up` when none is wanted. While the runners run or
+start, the count is the settled one: a rise counts at once, and a fall counts once it
+has lasted 30 s, so a runner that registers again between jobs does not flip the
+tooltip, the menu or the icon. The phrase for each state is below, with the Mac's
+words in brackets.
+
+| State                                                      | Phrase                                                                                 |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Running                                                    | `N of M runners up`                                                                    |
+| Running, with a restart of the runtime core due            | `restarting after a failure`                                                           |
+| Running, with every pool waiting for the container engine  | `waiting for Docker` (`waiting for Tart`)                                              |
+| Draining for an update, while the agent's state is running | `updating to <version>: waiting for N runners to finish`, or `updating to <version>`   |
+| Starting the runners, after Start All or a resume          | `starting, N of M runners up`, or `starting` when no runner is wanted                  |
+| Stopping, or quitting                                      | `stopping, N of M runners up`, or `quitting, N of M runners up`                        |
+| Building the image, or stopping the build                  | `building the runner image` (`building the golden VM`), or `stopping the build`        |
+| Stopped by you                                             | `stopped by you`                                                                       |
+| Stopped with no configuration, or one that is not valid    | `stopped, there is no configuration`, or `stopped, the configuration is not valid`     |
+| Stopped because the image cannot run jobs                  | `stopped, the runner image cannot run jobs` (`stopped, the golden VM cannot run jobs`) |
+| Stopped because no pool could start                        | `stopped, no pool could start`                                                         |
+| Stopped after the runtime core failed four times           | `stopped, the runtime core failed 4 times`                                             |
+| Stopped after a failed build of the image                  | `stopped, the image build failed` (`stopped, the golden VM build failed`)              |
+| Stopped by a sleep, a network change or another reason     | `runners stopped`                                                                      |
+| The app is starting Marshal's agent                        | `starting`                                                                             |
+| No agent, or one that does not answer                      | `agent not reachable`, or `the agent is not answering`                                 |
+| Another Marshal process holds the runner lock              | `another Marshal is running`                                                           |
+| The Mac app is running from outside Applications           | `not in Applications`                                                                  |
+| The app has lost contact with the agent                    | `lost contact with the agent`                                                          |
+| An agent state this version does not know                  | `the agent is in a state this version does not know`                                   |
+
+A stop or a quit asked for during an update's drain shows as stopping or quitting
+instead of the drain.
+
+## Text Size
+
+The window follows no text-size setting of its own, and the app offers no zoom. The
+maintainer decided this on 2026-12-05 (PST), as
+[#239](https://github.com/axross/runners/issues/239) records. These are known
+limitations, and none of them is tested.
+
+- **Windows.** The window is laid out for 100% text size. WebView2 probably
+  enlarges the page at a larger size, since it folds the text size into its
+  rasterization scale, while the window's own size follows only the monitor's scale. If
+  so, the page has fewer CSS pixels than at 100%: at 200% the default 880 × 680 window is
+  about 440 × 340. At sizes such as 200% and 225%, the main window's list has little
+  or no room, and the confirmation window, which has a fixed size, can cut off its
+  buttons. Both follow from the code's sizes and have not been rendered.
+- **Mac.** No documented route lets a third-party app follow the system's text size, so
+  the window does not. The display scaling ("Larger Text") and the Zoom feature enlarge
+  the whole screen, so they are expected to enlarge Marshal with it.

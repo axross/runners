@@ -25,6 +25,8 @@ explains how contributors choose new terms.
 
 **Execution Pool** — A configured group of **Slots** sharing a registration target, routing labels and a resource namespace. Each **Slot** is one concurrent runner position. In an always-on pool, when a job ends the slot starts a fresh runner; in an **On-Demand Pool**, a slot starts a runner only for demand a **Runner Scale Set** reports, up to the pool's `runners`. [Pool resources and slot lifecycle](./marshal-cli/pool-runtime.md#names-and-the-slot-loop).
 
+**Runner N** — How the Marshal window names a runner: by its **Slot**, so `Runner 2` is slot 2 of its pool, whether or not a runner is registered in it at that moment. A slot holds at most one runner, so the window's count of runners up is also a count of slots. The window keeps the word _runner_ because the operator compares it with GitHub’s runner list; the configuration’s `runners` setting is the pool’s slot count. [Window rows](./marshal/window.md#the-windows-page).
+
 **Runner Scale Set** — A repository-level GitHub Actions routing identity with a name and a message session that supplies job demand to an **On-Demand Pool**. [Listening and admission](./marshal-cli/on-demand-pools.md#listening-and-admission).
 
 **On-Demand Pool** — An **Execution Pool** with the optional TOML `scale_set` setting, whose **Resident Agent** starts **Ephemeral Runners** in response to demand from a **Runner Scale Set**. An **Organisation Pool** is never on-demand. [On-demand pool contract](./marshal-cli/on-demand-pools.md).
@@ -69,11 +71,29 @@ explains how contributors choose new terms.
 
 **Diagnostic Container** — A container whose collector is enabled, with the `runners.diagnostic-lifecycle=1` label and without `--rm`. It retains its original settings after a job until the supervisor exports evidence to the pool’s private sink and removes it. [Diagnostic finalization](./marshal-cli/diagnostics.md#diagnostics).
 
+### States and words in the Marshal window
+
+**Skipped** — A pool the agent did not start, for a reason it states, such as a missing token, a token it knows is stored but could not read, or a token store that failed. The window shows the pool as Skipped with that reason, including a pool that the agent lists as stopped but still gives a skip reason. Other pools keep running, and a pool skipped for a token starts once a token is saved. [Skipped pools](./marshal-cli/resident-agent.md#agent-state).
+
+**Backing off** — A runner state in which its slot failed an attempt, such as a failed preparation, probe or registration or a non-zero exit, and waits before trying again: 5 s, then 10 s, doubling to 300 s, and reset by an exit of 0. The runner’s reason says what failed. The window shows a pool as Backing off when every one of its runners does. An on-demand pool’s listener has a state of the same name for its own retries. [Slot loop](./marshal-cli/pool-runtime.md#names-and-the-slot-loop).
+
+**Held** — A runner state on the Tart backend in which a host prerequisite refuses the slot’s boot, with a reason. A held slot boots nothing, tries again on the same schedule as **Backing off**, and is not a failure of the **Runtime Core**. It differs from Backing off in that a prerequisite of the host refuses the boot, where Backing off follows a step that failed. [The job host step](./marshal-cli/docker-backend.md#backend).
+
+**Diagnostics** — A pool’s diagnostic bundles: the evidence a **Diagnostic Container** leaves, exported to the pool’s private sink. The window’s Diagnostics section lists them. They are not the **Logs**. [Diagnostic finalization](./marshal-cli/diagnostics.md#diagnostics).
+
+**Logs** — The files the app and the agent write in the host’s own log folder, `%LOCALAPPDATA%\marshal\logs\` on Windows and `~/Library/Logs/marshal/` on the Mac. A bug report’s material is the logs. [Logs](./marshal/session.md#logs).
+
+**Availability** — In the Marshal pages, one of two things. _Marshal’s availability_ is which parts of Marshal exist and what has been tested on a host. [Marshal availability](./marshal/availability.md). _A control’s availability_ is whether a button of the window or an item of the icon’s menu can be chosen now; one that cannot stays in place, and the window says why. [The icon’s menu](./marshal/window.md#the-icons-click-menu-and-tooltip).
+
+**Session** — In the Marshal pages, one of two things. _The app’s session_ is its connection to its own agent: starting it, reconnecting to it and ending it with the app. [The app’s session](./marshal/session.md#the-agent-and-the-apps-session). _A message session_ is the connection a **Runner Scale Set** opens with GitHub to receive job demand for an **On-Demand Pool**. [Listening and admission](./marshal-cli/on-demand-pools.md#listening-and-admission).
+
 ### Virtual machines on axmc
 
 **Golden VM** — The Tart Ubuntu template built by `build --profile axmc` for Linux job VMs. It contains Docker Engine, the launcher and the runner image. Its name identifies the golden VM version, image contract, runner version and build time without booting it; only `build` deletes it. [Linux VM contract](./runner-hosts/linux-vm.md#the-golden-vm-contract).
 
 **Golden macOS VM** — The template built for a configured macOS pool from the digest-pinned Cirrus Labs base. It contains the runner and launcher directly and names them with `marshal-golden-macos-g<golden VM version>-r<runner version>-<time>`. [Golden macOS build](./marshal-cli/macos-pools.md#the-golden-macos-vm-build).
+
+**Image on axmc** — What the Marshal window’s Build Image makes and calls the golden VM: the **Golden VM** for Linux pools and, when the configuration has a macOS pool, the **Golden macOS VM**. Build Image on the Mac therefore builds one or two golden VMs. [Build](./marshal-cli/build-images.md).
 
 **Job VM** — A per-job clone named `marshal-job-<pool>-<slot>-<time>`. A slot boots it to wait for work. It uses Softnet, has no shared folder, clipboard, audio, USB accessories or Rosetta and is deleted after its job. Linux and macOS pools select different golden VMs. [Per-job isolation](./security/vm-isolation.md).
 

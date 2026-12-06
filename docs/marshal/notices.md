@@ -8,7 +8,7 @@ description: "How are the platform notices produced and verified before packagin
 
 ## Licence Notices
 
-The Windows installer will install a notices file, so the notices are checked in.
+The Windows installer installs a notices file, so the notices are checked in.
 [`app/notices/`](../../app/notices) holds one file for each tree the app is built
 for, `THIRD-PARTY-NOTICES-windows.txt` for `x86_64-pc-windows-msvc` and
 `THIRD-PARTY-NOTICES-macos.txt` for `aarch64-apple-darwin`, and what writes them:
