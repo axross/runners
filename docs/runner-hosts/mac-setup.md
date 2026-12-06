@@ -22,7 +22,7 @@ real Mac has not been verified yet; see
 [Marshal availability and verification](../marshal/availability.md#what-exists).
 Since W1's installer pull request, the only release before 0.3.0 with a macOS file, the
 last command-line release, came from a temporary recovery route, not from a command line
-beside the app.
+maintained beside the app.
 A Mac that runs the last command-line release keeps it;
 [The Last Command-Line Release](../marshal-cli/release-artifacts.md#the-last-command-line-release)
 identifies that release. It is built from the program tree at W1's first parent, which

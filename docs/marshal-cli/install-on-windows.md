@@ -82,7 +82,7 @@ run the test sets the Windows Installer policy `DisableMSI` to 0, because a run
 without that change exited 1625 on the runner image. Microsoft states no default for
 Windows 10 or 11, so whether a Windows 11 PC with no Installer policy allows the
 install is not yet measured; the follow-up to 0.3.0, which measures it on axpc, has
-not run. What Windows shows when you open the file was not measured.
+no recorded run. What Windows shows when you open the file was not measured.
 
 If `msiexec` exits 1625, its verbose log says "This installation is forbidden by
 system policy. Contact your system administrator." A system policy on that PC, such

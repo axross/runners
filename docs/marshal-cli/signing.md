@@ -148,14 +148,15 @@ deleted that file. Each job is the job as pull request 2 wrote it, apart from th
 comments that the move made false. `sign-macos` first ran with a real signing
 identity in release run 47220548831 for 0.3.0. It stopped at its identities step,
 which counted one identity twice, and a later change counts each hash once. Release
-run 47263443910, on the `v0.3.0` commit, was the first full run of either job, because
-0.3.0 was the first release with a signed disk image: `sign-macos` signed and
+run 47263443910, on the `v0.3.0` commit, was the first full run of either job as they
+stood then, before they packed or checked the update archive: `sign-macos` signed and
 notarized the disk image, with a notary log that says `Accepted`, then stapled and
 checked it, and `verify-macos` succeeded.
 [`test-sign-macos.sh`](../../.github/scripts/tests/test-sign-macos.sh)
 and
 [`test-signed-dmg-refusals.sh`](../../.github/scripts/tests/test-signed-dmg-refusals.sh)
-test the jobs against stand-ins, and neither shows what Apple's tools answer; that release run does.
+test the jobs against stand-ins, and neither shows what Apple's tools answer. That
+release run does for the disk image and the app, and not yet for the update archive.
 
 | Job            | Needs                         | Runs on, timeout           | Permissions      | Environment | What it holds                                                                                                                                                                                                                                                                                                                                        |
 | -------------- | ----------------------------- | -------------------------- | ---------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -352,11 +353,12 @@ spctl --assess --type execute -vv /Applications/Marshal.app
 - `codesign -d -r-` on the installed app prints the designated requirement of the
   identifier contract, and `spctl --type execute` is expected to accept the app as
   notarized Developer ID.
-- The update archive is for the app's updater, not for a person to open. `tar -tzf
-marshal-<version>-macos-arm64.app.tar.gz` is expected to list only paths that start
-  with `Marshal.app/`, and `codesign --verify --strict` on the `Marshal.app` it
-  unpacks to is expected to pass with the app's identifier and the team of the disk
-  image's app.
+- The update archive is for the app's updater, not for a person to open. The first
+  release after M4's pull request 2 carries it; 0.3.0 does not. For a release that
+  carries it, `tar -tzf marshal-<version>-macos-arm64.app.tar.gz` is expected to list
+  only paths that start with `Marshal.app/`, and `codesign --verify --strict` on the
+  `Marshal.app` it unpacks to is expected to pass with the app's identifier and the
+  team of the disk image's app.
 
 The command line's signed macOS package is read with the commands in the
 Reading a Signature section of this document at the last command-line release's tag.
