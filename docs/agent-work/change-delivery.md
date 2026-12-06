@@ -69,9 +69,7 @@ its pull request and review without another prompt. On a host that conditions
 pull request creation or a subagent spawn on the user's explicit request, the
 run MUST obtain that request at the plan gate. [`CLAUDE.md`'s Confirming Delivery
 at the Plan Gate](../../CLAUDE.md#confirming-delivery-at-the-plan-gate) owns when
-a run asks again. A session past the push continues the authorized fix pushes and
-review requests without the plan-gate questions, and the run MUST NOT stop after
-push to ask for a request the pending work does not need.
+a run asks again; a session past the push does not replay the four questions.
 Use the host's plan-gate procedure for [Claude Code delivery](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
 When the plan-gate answer declines the push or the pull request, the run stops
 where the answer says, reports the post-push review gate as unmet and the loop as
@@ -210,9 +208,8 @@ default branch through another part's branch.
   [Waiting and Watching](./independent-review.md#waiting-and-watching), which
   has Claude Code act on a merge only from a human message or a fresh session.
   No run subscribes to, or schedules a check for, that merge.
-- The run delivering each part follows the same
-  [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code)
-  rule on asking again.
+- The run delivering each part follows the
+  [plan-gate confirmation's rule on asking again](../../CLAUDE.md#confirming-delivery-at-the-plan-gate).
 - Each part's description carries only that part's acceptance criteria and
   accounts for the plan's other criteria as carried by another part, as
   acceptance evidence's accounting for criteria not projected into the body

@@ -60,7 +60,8 @@ This section covers delivery only, not Codex provisioning or startup.
 [`CLAUDE.md`](../../CLAUDE.md#confirming-delivery-at-the-plan-gate) owns the
 Claude Code confirmation: the one `AskUserQuestion` call that collects plan
 approval, delivery of the draft pull request with subagent use, the post-push
-review route, and watching, what each answer means, and how a run records it.
+review route, and watching, what each answer means, when a run asks again, and
+how a run records it.
 Its [`Project Rules for runners`](../../CLAUDE.md#project-rules-for-runners)
 section holds this project's additions: the standing delivery grant carried
 forward, what an answer that narrows delivery changes, and what the

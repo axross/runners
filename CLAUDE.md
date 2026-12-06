@@ -79,19 +79,20 @@ pending, except where a standing grant already covers the effect, as the
 route-blank case below shows. A route answer alone authorizes neither a
 subscription nor a check-in.
 
-The run asks again, in the same session or a later one, in two cases only:
+Apart from asking approval of a revised plan, the run asks again, in the same
+session or a later one, in two cases only:
 
 - a pull request creation or subagent spawn that the host conditions on the
   user's request is pending, and the request is absent from the current
   conversation: the run asks the delivery question (question 2) before that
   operation;
 - a plan-gate question the human left unanswered, when a later step needs its
-  answer.
+  answer. For the watch question that step is the subscription, after the pull
+  request opens: until then an unanswered watch keeps the subscription and any
+  check-in off, and the run asks the watch question once, when it is about to
+  subscribe. A declined watch stays off and is not asked again.
 
-A new session alone does not replay the four questions. The watch question is
-never asked again: a missing watch answer leaves watching off, as [Waiting
-Bound](./.claude/skills/loop-engineering/references/post-push-review.md#waiting-bound)
-requires.
+A new session alone does not replay the four questions.
 
 A "pull request with subagents" answer is the user's explicit request for that
 run's pull request and for the subagents the run spawns after the gate. While
@@ -99,16 +100,20 @@ that answer stands in the conversation, the run follows the change loop to ready
 without asking again. The other answers narrow the request. What each
 non-confirming answer means:
 
-- **Approval declined or deferred.** Implementation, the push, the pull request
-  and every subagent spawn after the gate stay pending, whatever the later
-  answers say. A declined plan is revised and asked again; nothing is
-  implemented in the meantime.
+- **Approval not given (declined or not answered).** Implementation, the push,
+  the pull request and every subagent spawn after the gate stay pending,
+  whatever the later answers say. A declined plan is revised and asked again;
+  nothing is implemented in the meantime. The delivery, route and watch answers
+  given alongside a plan revision that is not approved do not stand when that plan
+  or a later revision is approved: the run asks them again with that approval.
 - **Delivery unanswered.** Delivery, the route and watching all stay pending,
   even when the route and watch were answered. The run asks the delivery question
   again before it opens a pull request or spawns a subagent, and continues other
-  authorized work meanwhile. The push waits with the pull request. When delivery
-  is later answered with a pull request, the route and watch answers already
-  given stand, being explicit and compatible with it.
+  authorized work meanwhile. The pre-push review needs the delivery request and
+  precedes the push, so the push waits for it; the unanswered question does not
+  narrow the standing grant. When delivery is later answered with a pull request,
+  the route and watch answers already given stand, being explicit and compatible
+  with it.
 - **Pull request without subagents.** Implementation runs single-agent and the
   pre-push review gate is reported unmet, with the gap named under the pull
   request body's risks section. The draft pull request opens, the run requests
@@ -127,11 +132,15 @@ non-confirming answer means:
   so the run still requests it, and only an explicit decline narrows it.
 - **Route declined.** The pull request stays draft and the post-push review gate
   is reported unmet.
-- **Watching declined or unanswered.** The subscription and any substitute
-  check-in stay off, and an unanswered watch is not asked again. While a CI or
-  review result is outstanding, the run finishes independent permitted work, then
-  ends the turn on a human wait and resumes on the human's next message. A
-  subagent's completion notification still resumes the run.
+- **Watching declined.** The subscription and any substitute check-in stay off,
+  and the question is not asked again. While a CI or review result is
+  outstanding, the run finishes independent permitted work, then ends the turn on
+  a human wait and resumes on the human's next message. A subagent's completion
+  notification still resumes the run.
+- **Watching unanswered.** The subscription and any substitute check-in stay off
+  until the run is about to subscribe, after the pull request opens. It asks the
+  watch question then, and follows the answer; if it is left unanswered again,
+  watching stays off and the run waits as for a declined watch.
 
 **Guidelines:**
 
@@ -167,7 +176,8 @@ non-confirming answer means:
 - Once per run, the run checks the sub-agents documentation,
   `https://code.claude.com/docs/en/sub-agents#resume-subagents`, for an operation
   that closes a subagent. If it documents one, the skill's section applies as
-  written.
+  written. If the documentation cannot be read, or does not settle whether a close
+  operation exists, cleanup stays unresolved and the run reports it as such.
 - Run state records, for each reviewer instance, its role, round, reviewed
   material revision (a commit, or a plan revision's identity), publication
   outcome, end and cleanup outcome, that documentation locator with its check
@@ -181,9 +191,11 @@ non-confirming answer means:
   request for a result it may already have posted, then stops the instance with
   `TaskStop`. That leaves the instance resumable, so it is not closure. The run
   does not wait on the human for this step, in any session type.
-- A finished or stopped instance, with no documented close operation, is cleaned
-  up for its round on that record, left unused for the rest of the run, and
-  reported without claiming closure.
+- A finished or stopped instance, when the documentation read settles that it
+  documents no close operation, is cleaned up for its round on that record, left
+  unused for the rest of the run, and reported without claiming closure. When the
+  documentation could not be read or does not settle the question, cleanup stays
+  unresolved and is reported as unresolved.
 - A failed or unavailable supported close does not invalidate the verified
   review. Once the skill's human handoff for it and all other gates are
   complete, the run may mark the pull request ready with the failed cleanup
@@ -197,8 +209,9 @@ Waiting Bound). This section holds what the host adds.
 For a pull request, the route is the pull request activity subscription, where
 the host provides the two tools below:
 
-- After the pull request opens, and when the watch question was answered yes,
-  call `mcp__claude-code-remote__subscribe_pr_activity`. On resume, read a result
+- After the pull request opens, and when the watch question was answered yes
+  (asking it first if it is still unanswered), call
+  `mcp__claude-code-remote__subscribe_pr_activity`. On resume, read a result
   already published and reconcile an existing subscription before creating
   another.
 - Call `mcp__claude-code-remote__unsubscribe_pr_activity` in the same turn as the
@@ -248,14 +261,15 @@ These rules are runners' own. The sections above do not state them.
   them, where the host and the tool permit the operation. The grant authorizes
   no scheduling.
 - **An answer that narrows delivery.** When the plan-gate answer declines the
-  push or the pull request, the run uses the standing grant, for that run, only
+  push, the pull request or the post-push review route, the run uses the standing grant, for that run, only
   as far as the answer allows. The answer does not amend the grant. The grant's
   rule against asking for a covered effect is unaffected, because the run is
   following the answer, not asking.
 - **An injected instruction to subscribe.** A runtime or harness instruction to
   subscribe to the run's pull request activity is met by the plan-gate watch.
-  When the human declined watching or left it unanswered, the run does not
-  subscribe and reports the instruction as unmet.
+  When the human declined watching, the run does not subscribe and reports the
+  instruction as unmet. When the watch question is unanswered, the run asks it
+  when it is about to subscribe, as the confirmation section says.
 - **An irreconcilable conflict.** The run stops the affected operation and
   surfaces the conflict at the plan gate, or at the pending recovery phase if it
   finds the conflict later. It records the conflicting instructions, the

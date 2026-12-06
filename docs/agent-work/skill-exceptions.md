@@ -30,7 +30,9 @@ meanwhile. The human's go-ahead MUST be obtained before opening an upstream
 issue or posting feedback on an existing one, since it is a public write beyond
 this repository's delivery grant, and
 the gap MUST be recorded locally in the meantime rather than leaving the finding
-to depend on that issue landing.
+to depend on that issue landing. This project deletes an entry that is resolved
+or retired from the register rather than keeping it with a Resolved status; its
+history stays in git.
 
 A conflicting choice is only valid after human adoption under
 [Agent Skill Management](../../.claude/skills/agent-skill-management/SKILL.md)'s
@@ -152,6 +154,8 @@ left as they are.
 [axross/skills#787](https://github.com/axross/skills/issues/787) on 2026-11-29
 (PST), after the maintainer approved its text; no existing issue covered it.
 
+<a id="deviation---reviewer-instances-that-cannot-be-closed-or-checked"></a>
+
 ### Deviation - reviewer instances are recorded without the agent id
 
 - **Status:** Active.
@@ -177,11 +181,13 @@ left as they are.
   available to the user. The maintainer chose on 2026-12-05 (PST) to keep the
   departure for this one limb.
 - **Scope:** the checkable-identity limb for reviewer subagents on Claude Code.
-  Every other limb of the section applies as written, including the once-per-run
-  check of the sub-agents documentation for a close operation, the verified
+  Every other limb of the section applies as written, including the verified
   publication, the cleanup outcome and the rule that a finished instance with no
   documented close operation is never messaged or resumed and is not claimed
-  closed.
+  closed. The once-per-run check of the sub-agents documentation for a close
+  operation is this project's addition in
+  [`CLAUDE.md`](../../CLAUDE.md#reviewer-instances), not a rule of the skill's
+  section.
 - **Adoption evidence:** the maintainer's decision of 2026-12-05 (PST), at the
   questions of the run for [#244](https://github.com/axross/runners/issues/244),
   recorded at
@@ -224,8 +230,8 @@ left as they are.
   [#182 comment 7230663882](https://github.com/axross/runners/issues/182#issuecomment-7230663882)
   and the revision-5 approval at
   [#182 comment 7230785663](https://github.com/axross/runners/issues/182#issuecomment-7230785663);
-  the merge of the change that carries this entry; and the maintainer's decision
-  of 2026-12-05 (PST), at the questions of the run for
+  the maintainer's merge of the pull request for #182, which adopted the original
+  entry; and, for this update, the maintainer's decision of 2026-12-05 (PST), at the questions of the run for
   [#244](https://github.com/axross/runners/issues/244), to keep this deviation and
   leave the workflow unchanged, recorded at
   [#244 comment 7447508589](https://github.com/axross/runners/issues/244#issuecomment-7447508589),
@@ -235,7 +241,7 @@ left as they are.
 - **Scope:** the Claude CI review job.
 - **Reassessment:** when the token, the allowlist, the review plugin's
   pre-approved tools, or the rule changes, or when the library's job-token trial
-  qualifies and [axross/skills#773](https://github.com/axross/skills/issues/773)
+  qualifies or [axross/skills#773](https://github.com/axross/skills/issues/773)
   resolves.
 - **Upstream status:** no skill defect is claimed. The library's own register
   records its move to the job token for that repository's review workflow as a
