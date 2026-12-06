@@ -45,7 +45,7 @@ fn assert_refused_before_any_vm(host: &MacHost, finished: &Finished) {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn the_resident_agent_runs_a_macos_and_a_linux_pool_and_a_quit_deletes_both_job_vms() {
+async fn the_resident_agent_names_each_pools_registered_runner_and_a_quit_deletes_both_job_vms() {
     let host = holding_host(&[macos("macone", 1), linux("linuxone", 1)]);
     let linux_golden = host.vm_names()[0].clone();
     host.tart_script(
@@ -60,27 +60,56 @@ async fn the_resident_agent_runs_a_macos_and_a_linux_pool_and_a_quit_deletes_bot
     let snapshot = conn
         .until("both runners", |snapshot| snapshot.runners_up == 2)
         .await;
-    let workload = |pool: &str| {
-        let runner = &snapshot
+    let runner = |pool: &str| {
+        snapshot
             .pools
             .iter()
             .find(|candidate| candidate.name == pool)
             .unwrap()
-            .runners[0];
-        (runner.workload_kind.clone(), runner.workload.clone())
+            .runners[0]
+            .clone()
     };
-    let (kind, vm) = workload("macone");
-    assert_eq!(kind.as_deref(), Some("vm"), "{snapshot:#?}");
+    let registered: Vec<String> = stub
+        .requests()
+        .iter()
+        .filter(|request| request.path.ends_with("/generate-jitconfig"))
+        .map(|request| {
+            let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+            body["name"].as_str().unwrap().to_string()
+        })
+        .collect();
+    let named = |prefix: &str| -> Vec<&String> {
+        registered
+            .iter()
+            .filter(|name| name.starts_with(prefix))
+            .collect()
+    };
+    let mac = runner("macone");
+    let vm = mac.workload.clone().unwrap();
+    assert_eq!(mac.workload_kind.as_deref(), Some("vm"), "{snapshot:#?}");
     assert!(
-        vm.unwrap().starts_with("marshal-job-macone-1-"),
+        vm.starts_with("marshal-job-macone-1-"),
         "a macOS slot names its job VM"
     );
-    let (kind, container) = workload("linuxone");
-    assert_ne!(kind.as_deref(), Some("vm"), "{snapshot:#?}");
+    assert_eq!(
+        named("macone-1-"),
+        [mac.registered_name.as_ref().expect("a registered name")],
+        "{mac:#?}"
+    );
+    assert_ne!(mac.registered_name.as_deref(), Some(vm.as_str()));
+    let linux = runner("linuxone");
+    let container = linux.workload.clone().unwrap();
+    assert_ne!(linux.workload_kind.as_deref(), Some("vm"), "{snapshot:#?}");
     assert!(
-        container.unwrap().starts_with("linuxone-1-"),
+        container.starts_with("linuxone-1-"),
         "a Linux slot names its job container"
     );
+    assert_eq!(
+        linux.registered_name.as_deref(),
+        Some(container.as_str()),
+        "a container carries its runner's name"
+    );
+    assert_eq!(named("linuxone-1-"), [&container]);
     host.wait_for_macos_run("marshal-job-macone-1-", RUNNING_WITHIN);
     assert_eq!(
         host.vm_names().len(),

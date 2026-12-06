@@ -135,18 +135,15 @@ fn job_text(workflow: &str, name: &str) -> String {
     )
 }
 
-fn entry<'a>(repository: &'a RepositoryStatus, workload: &str) -> Option<&'a RunnerStatus> {
-    repository
-        .runners
-        .iter()
-        .find(|runner| runner.name == workload)
+fn entry<'a>(repository: &'a RepositoryStatus, name: &str) -> Option<&'a RunnerStatus> {
+    repository.runners.iter().find(|runner| runner.name == name)
 }
 
 /// the runner's GitHub state, or `None` while the view shows no GitHub status or the
 /// runner has no registration.
 pub fn runner(context: &Context<'_>, pool: &PoolInfo, runner: &RunnerInfo) -> Option<RunnerGithub> {
     let (opened_ms, status) = status(context)?;
-    let workload = runner.workload.as_deref()?;
+    let name = runner.github_name()?;
     if !pool.has_token {
         return None;
     }
@@ -164,10 +161,7 @@ pub fn runner(context: &Context<'_>, pool: &PoolInfo, runner: &RunnerInfo) -> Op
         let Some(organization) = organization(value, pool) else {
             return Some(checking);
         };
-        let listed = organization
-            .runners
-            .iter()
-            .find(|each| each.name == workload);
+        let listed = organization.runners.iter().find(|each| each.name == name);
         (
             organization.checked_at,
             organization_cause(&organization.status).is_some(),
@@ -178,7 +172,7 @@ pub fn runner(context: &Context<'_>, pool: &PoolInfo, runner: &RunnerInfo) -> Op
         let Some(repository) = repository(value, pool) else {
             return Some(checking);
         };
-        let listed = entry(repository, workload);
+        let listed = entry(repository, name);
         (
             repository.checked_at,
             cause(&repository.status).is_some(),
@@ -235,7 +229,7 @@ pub fn runner(context: &Context<'_>, pool: &PoolInfo, runner: &RunnerInfo) -> Op
                 plain(&pool.name),
                 runner.slot
             ),
-            runner: plain(workload),
+            runner: plain(name),
         });
     Some(RunnerGithub {
         state,
@@ -540,7 +534,7 @@ pub fn job_page(
     }
     pool.runners
         .iter()
-        .find(|each| each.workload.as_deref() == Some(runner))?;
+        .find(|each| each.github_name() == Some(runner))?;
     let key = TokenKey::parse(&pool.repository).ok()?;
     let job = entry(repository(status, pool)?, runner)
         .filter(|listed| listed.github == "busy")?

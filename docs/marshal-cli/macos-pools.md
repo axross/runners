@@ -379,7 +379,9 @@ names each counted job VM of a pool that is no longer configured, with
 of configured pools; the log names each once when a count first finds it.
 
 In the agent's snapshot these are the runner states `waiting_for_vm_limit` and
-`waiting_for_vm_deletion`, the runner field `workload_kind: "vm"`, an `images` entry
+`waiting_for_vm_deletion`, the runner field `workload_kind: "vm"`, the runner field
+`registered_name` (a job VM is named apart from its runner, so this gives the
+runner's own name), an `images` entry
 named `golden macOS VM` with the lines `name`, `golden-vm-version`, `runner-version`
 and `base-published` and the warnings `runner_may_be_newer` from 7 to 20 days and
 `runner_old` from 21 days, each with `days` and `version`, `runner_age_unknown`, and

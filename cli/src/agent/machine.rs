@@ -1082,7 +1082,12 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
             .board
             .slot_rows()
             .into_iter()
-            .filter(|row| matches!(row.state, SlotState::Running(_) | SlotState::RunningVm(_)))
+            .filter(|row| {
+                matches!(
+                    row.state,
+                    SlotState::Running(_) | SlotState::RunningVm { .. }
+                )
+            })
             .count();
         u32::try_from(waited).unwrap_or(u32::MAX)
     }

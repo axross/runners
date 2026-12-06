@@ -353,6 +353,72 @@ async fn the_runner_list_is_conditional_per_page_and_matched_by_name() {
     );
 }
 
+/// the runner the snapshot's rows describe, registered under `registered` while a VM named
+/// otherwise runs its job, as on a native macOS pool.
+fn registered_as(snapshot: &Snapshot, registered: &str) -> Arc<Snapshot> {
+    let mut value = serde_json::to_value(snapshot).unwrap();
+    for pool in value["pools"].as_array_mut().unwrap() {
+        for runner in pool["runners"].as_array_mut().unwrap() {
+            runner["workload_kind"] = "vm".into();
+            runner["registered_name"] = registered.into();
+        }
+    }
+    Arc::new(serde_json::from_value(value).unwrap())
+}
+
+#[tokio::test(flavor = "current_thread", start_paused = true)]
+async fn a_repository_runner_is_looked_up_under_its_registered_name_not_its_job_vms() {
+    const VM: &str = "marshal-job-app-1-20261112000000000";
+    const REGISTERED: &str = "app-1-20261112000000000";
+    let world = World::new(|path, _, _| match path {
+        RUNNERS => Ok(json(&runners(&[(REGISTERED, "online", false)]), "\"p1\"")),
+        other => panic!("unexpected request {other:?}"),
+    });
+    let (_s, snapshot_rx, _a, active_rx, status_tx, status_rx) =
+        channels(registered_as(&snapshot(&[VM], true), REGISTERED), true);
+    drive(&world, snapshot_rx, active_rx, status_tx, async {
+        sleep(Duration::from_secs(1)).await;
+    })
+    .await;
+    let status = status_rx.borrow().clone();
+    let listed: Vec<(&str, &str)> = status
+        .repositories
+        .iter()
+        .flat_map(|repository| &repository.runners)
+        .map(|runner| (runner.name.as_str(), runner.github.as_str()))
+        .collect();
+    assert_eq!(listed, [(REGISTERED, "idle")]);
+}
+
+#[tokio::test(flavor = "current_thread", start_paused = true)]
+async fn an_organization_runner_is_looked_up_under_its_registered_name_not_its_job_vms() {
+    const VM: &str = "marshal-job-pool-0-1-20261112000000000";
+    const REGISTERED: &str = "pool-0-1-20261112000000000";
+    let world = organization_world(|path, _, _| match path {
+        ORGANIZATION_RUNNERS => Ok(json(&runners(&[(REGISTERED, "online", true)]), "\"p1\"")),
+        other => panic!("unexpected request {other:?}"),
+    });
+    let (_s, snapshot_rx, _a, active_rx, status_tx, status_rx) = channels(
+        registered_as(
+            &organization_snapshot(&[("owner", "alpha", VM)], true, false),
+            REGISTERED,
+        ),
+        true,
+    );
+    drive(&world, snapshot_rx, active_rx, status_tx, async {
+        sleep(Duration::from_secs(1)).await;
+    })
+    .await;
+    let status = status_rx.borrow().clone();
+    let listed: Vec<(&str, &str)> = status
+        .organizations
+        .iter()
+        .flat_map(|organization| &organization.runners)
+        .map(|runner| (runner.name.as_str(), runner.github.as_str()))
+        .collect();
+    assert_eq!(listed, [(REGISTERED, "busy")]);
+}
+
 #[tokio::test(flavor = "current_thread", start_paused = true)]
 async fn a_next_page_elsewhere_is_never_requested() {
     let world = World::new(|path, _, _| {
