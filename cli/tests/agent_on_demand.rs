@@ -663,7 +663,12 @@ async fn a_scale_set_on_a_mac_linux_pool_reload_starts_its_listener_and_replaces
             let runner = snapshot.pools[0]
                 .runners
                 .iter()
-                .find(|runner| runner.workload.is_some())
+                .find(|runner| {
+                    runner
+                        .workload
+                        .as_deref()
+                        .is_some_and(|name| name.starts_with("axmc-jobs-1-"))
+                })
                 .unwrap()
                 .clone();
             rig.mark_running();

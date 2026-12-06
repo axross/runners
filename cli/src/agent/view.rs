@@ -912,7 +912,7 @@ mod tests {
             "pool slot 1",
             SlotState::RunningVm {
                 vm: "marshal-job-pool-1-x".to_string(),
-                runner: "pool-1-x".to_string(),
+                registered: "pool-1-x".to_string(),
             },
         );
         let running = &runners(&board)[0];

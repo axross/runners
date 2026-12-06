@@ -45,11 +45,12 @@ pub enum SlotState {
     Held(String),
     /// preparing its host, which waits for this.
     Waiting(HostWait),
-    /// running the job container of this name.
+    /// running the job container of this name; the container is named as its runner is
+    /// registered, so this is also the name the runner registered under.
     Running(String),
     /// running a job in a macOS job VM, which has no container, for the runner
-    /// registered under another name.
-    RunningVm { vm: String, runner: String },
+    /// registered under the name `registered`, which is not the VM's.
+    RunningVm { vm: String, registered: String },
     /// registers nothing while the agent drains for an update.
     Drained,
     /// being stopped for good, for this reason, such as an edit of the configuration
@@ -59,10 +60,11 @@ pub enum SlotState {
 
 impl SlotState {
     /// the name the slot's runner is registered under, while the slot holds one.
+    #[must_use]
     pub fn registered_name(&self) -> Option<&str> {
         match self {
             Self::Running(name) => Some(name),
-            Self::RunningVm { runner, .. } => Some(runner),
+            Self::RunningVm { registered, .. } => Some(registered),
             Self::Registering
             | Self::BackingOff(_)
             | Self::Held(_)

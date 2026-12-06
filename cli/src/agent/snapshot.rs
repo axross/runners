@@ -206,7 +206,7 @@ pub struct RunnerInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workload_kind: Option<String>,
     /// the name GitHub lists the runner under, which for a macOS runner is not the
-    /// workload's: its job VM is named separately. Absent while the slot holds no
+    /// workload's: its job VM is named separately; absent while the slot holds no
     /// registered runner.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub registered_name: Option<String>,

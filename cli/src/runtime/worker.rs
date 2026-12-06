@@ -424,7 +424,7 @@ impl<B: Backend, K: Clock, R: Registrar> Context<'_, B, K, R> {
                 ));
                 SlotState::RunningVm {
                     vm,
-                    runner: name.clone(),
+                    registered: name.clone(),
                 }
             }
             None => {
