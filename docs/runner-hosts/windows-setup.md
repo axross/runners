@@ -189,13 +189,17 @@ Not yet verified on axpc, each for the reason given:
 - a release's MSI install, the optional check block with its extraction, the
   uninstall block, and the prompts an unsigned MSI from a browser download raises,
   for which no run on axpc is recorded; W1's out-of-tree run installed, upgraded in
-  place and uninstalled dry-run MSIs on axpc silently, so it showed no prompt
+  place and uninstalled dry-run MSIs on axpc silently, so it did not observe the
+  prompts of an interactive or browser-downloaded install
   ([#73 comment](https://github.com/axross/runners/issues/73#issuecomment-6869617476)); the maintainer ran the
   check block on 0.3.0's MSI on a Windows host the record does not name
   ([Cutting a Release](../releases/publish.md#cutting-a-release)). CI runs the blocks against the release dry run's MSI in
-  its `Install Blocks` job; the verification on
-  [#73](https://github.com/axross/runners/issues/73) records the rest, and until
-  then this document describes the prompts as expected;
+  its `Install Blocks` job; the final real-device verification tracked on
+  [#71](https://github.com/axross/runners/issues/71#issuecomment-7234475181) has
+  not run yet, so until then this document describes the prompts as expected. Its
+  step 4 item 4 lists, for axpc, the download prompts, no UAC prompt, the Settings
+  entry and the check block with its extraction without elevation, but not the
+  uninstall block;
 - the command line's MSI install, migration block and check block, and its
   bare-binary block's refusals, at the last command-line release's tag, which were
   not run on axpc
@@ -211,5 +215,10 @@ Not yet verified on axpc, each for the reason given:
   `start` or of Marshal's agent, which was not run, by the maintainer's decision;
 - the instance lock refusing a second Windows user, and the control pipe rejecting a
   client on another machine, which were not run, by the maintainer's decision;
-- the host procedures with the app, which the verification on
-  [#73](https://github.com/axross/runners/issues/73) records.
+- the host procedures with the app, for which the record names no single tracker.
+  The final real-device verification tracked on
+  [#71](https://github.com/axross/runners/issues/71#issuecomment-7234475181) has not
+  run yet; its step 4 item 4 lists some axpc checks, such as the migration block,
+  the pools started again and the Settings entry, and
+  [#78 comment](https://github.com/axross/runners/issues/78#issuecomment-7402097520)
+  keeps two axpc update checks for it.
