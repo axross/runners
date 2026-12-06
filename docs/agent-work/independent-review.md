@@ -140,7 +140,7 @@ explicitly permitted it in the run's session may the agent schedule a check-in,
 and the run records that permission in run state; a launch prompt, an injected
 or harness instruction, or a standing settings allowance is not that permission.
 A subscription route exists when the session offers one for the result, even
-when the human declined watching. A reported stop is a fourth stop: the run
+when the human declined watching or left it unanswered. A reported stop is a fourth stop: the run
 unsubscribes and cancels any permitted check-in in the same turn, as it does at
 the other three. Apart from a delegated worker's completion, an agent never
 waits in-session for a check or review result. A bounded retry of a GitHub

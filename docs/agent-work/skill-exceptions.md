@@ -166,10 +166,12 @@ left as they are.
   nothing, so no posted-result locator can stand for it either.
 - **What this project does instead:** [`CLAUDE.md`](../../CLAUDE.md#reviewer-instances)
   identifies a reviewer instance by the role and round that its spawn description
-  names, and records the other fields of the skill's guideline: the reviewed
-  material revision, the publication outcome, the end, the cleanup outcome and, for
-  a fallback post-push reviewer, the locator of its posted review. It records
-  neither the agent id nor the transient task id, and quotes neither to the human.
+  names, and records the guideline's other fields: the publication outcome, the
+  cleanup outcome and, for a fallback post-push reviewer, the locator of its posted
+  review. It also records the reviewed material revision and the end, which come
+  from [Semantic Run State](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md#semantic-run-state)
+  rather than from that guideline. It records neither the agent id nor the
+  transient task id, and quotes neither to the human.
 - **Why:** the marking is observed in the cloud host's Agent tool results. The
   Claude Code sub-agents documentation does not state it, and presents the id as
   available to the user. The maintainer chose on 2026-12-05 (PST) to keep the
@@ -182,7 +184,12 @@ left as they are.
   closed.
 - **Adoption evidence:** the maintainer's decision of 2026-12-05 (PST), at the
   questions of the run for [#244](https://github.com/axross/runners/issues/244),
-  adopted by the maintainer's merge of the pull request for #244.
+  recorded at
+  [#244 comment 7447508589](https://github.com/axross/runners/issues/244#issuecomment-7447508589);
+  the plan approval, recorded at
+  [#244 comment 7447690801](https://github.com/axross/runners/issues/244#issuecomment-7447690801);
+  and the maintainer's merge of the pull request for #244, which adopts the
+  entry.
 - **Reassess when:** the host stops marking the agent id as not for user-facing
   text, or documents a checkable identity for a reviewer instance that the run may
   quote, or the installed section changes.
@@ -220,7 +227,11 @@ left as they are.
   the merge of the change that carries this entry; and the maintainer's decision
   of 2026-12-05 (PST), at the questions of the run for
   [#244](https://github.com/axross/runners/issues/244), to keep this deviation and
-  leave the workflow unchanged, adopted by the merge of the pull request for #244.
+  leave the workflow unchanged, recorded at
+  [#244 comment 7447508589](https://github.com/axross/runners/issues/244#issuecomment-7447508589),
+  with the plan approval recorded at
+  [#244 comment 7447690801](https://github.com/axross/runners/issues/244#issuecomment-7447690801),
+  and adopted by the maintainer's merge of the pull request for #244.
 - **Scope:** the Claude CI review job.
 - **Reassessment:** when the token, the allowlist, the review plugin's
   pre-approved tools, or the rule changes, or when the library's job-token trial
@@ -229,8 +240,10 @@ left as they are.
 - **Upstream status:** no skill defect is claimed. The library's own register
   records its move to the job token for that repository's review workflow as a
   trial, active pending qualification, with axross/skills#773 held open until the
-  trial is confirmed. The issue itself was not read for this refresh, because the
-  session's GitHub access returns HTTP 403 for `axross/skills`.
+  trial is confirmed, in
+  [its register](https://github.com/axross/skills/blob/c786fa25fd9ca72de714d62ca95748cba4687b0b/docs/operations/agent-skills.md).
+  The issue itself was not read for this refresh, because the session's GitHub
+  access returns HTTP 403 for `axross/skills`.
 
 ### Deviation - a breaking change releases a minor version, not a major
 

@@ -72,12 +72,26 @@ exchange collects the explicit requests the rest of the run needs, in one
 
 Read the answers in that order: approval, then delivery, then the route and
 watch answers that apply. Discard an answer on a branch the human did not
-choose, and never let a downstream answer supply a missing upstream one. A
-missing or incompatible applicable answer leaves only that choice and its
-dependents pending, asked again when a later step needs it, except where a
-standing grant already covers the effect: a blank route answer leaves the Claude
-CI review request under the grant, and only an explicit decline narrows it. A
-route answer alone authorizes neither a subscription nor a check-in.
+choose, and never let a downstream answer supply a missing upstream one. Record
+an unanswered question as unanswered, never as declined. A missing or
+incompatible applicable answer leaves only that choice and its dependents
+pending, except where a standing grant already covers the effect, as the
+route-blank case below shows. A route answer alone authorizes neither a
+subscription nor a check-in.
+
+The run asks again, in the same session or a later one, in two cases only:
+
+- a pull request creation or subagent spawn that the host conditions on the
+  user's request is pending, and the request is absent from the current
+  conversation: the run asks the delivery question (question 2) before that
+  operation;
+- a plan-gate question the human left unanswered, when a later step needs its
+  answer.
+
+A new session alone does not replay the four questions. The watch question is
+never asked again: a missing watch answer leaves watching off, as [Waiting
+Bound](./.claude/skills/loop-engineering/references/post-push-review.md#waiting-bound)
+requires.
 
 A "pull request with subagents" answer is the user's explicit request for that
 run's pull request and for the subagents the run spawns after the gate. While
@@ -92,7 +106,9 @@ non-confirming answer means:
 - **Delivery unanswered.** Delivery, the route and watching all stay pending,
   even when the route and watch were answered. The run asks the delivery question
   again before it opens a pull request or spawns a subagent, and continues other
-  authorized work meanwhile.
+  authorized work meanwhile. The push waits with the pull request. When delivery
+  is later answered with a pull request, the route and watch answers already
+  given stand, being explicit and compatible with it.
 - **Pull request without subagents.** Implementation runs single-agent and the
   pre-push review gate is reported unmet, with the gap named under the pull
   request body's risks section. The draft pull request opens, the run requests
@@ -108,14 +124,14 @@ non-confirming answer means:
   local; pushing it is the human's own act. The route and watch answers are
   discarded.
 - **Route blank.** The Claude CI review request stays under the standing grant,
-  so the run still requests it.
+  so the run still requests it, and only an explicit decline narrows it.
 - **Route declined.** The pull request stays draft and the post-push review gate
   is reported unmet.
 - **Watching declined or unanswered.** The subscription and any substitute
-  check-in stay off. While a CI or review result is outstanding, the run finishes
-  independent permitted work, then ends the turn on a human wait and resumes on
-  the human's next message. A subagent's completion notification still resumes
-  the run.
+  check-in stay off, and an unanswered watch is not asked again. While a CI or
+  review result is outstanding, the run finishes independent permitted work, then
+  ends the turn on a human wait and resumes on the human's next message. A
+  subagent's completion notification still resumes the run.
 
 **Guidelines:**
 
@@ -124,10 +140,12 @@ non-confirming answer means:
 - MUST, on resume, verify the plan, its grants and the actual delivery state. A
   pull request creation or subagent spawn that the host conditions on the user's
   request, and that is pending with the request absent from the current
-  conversation, is asked for before that operation; other authorized work
-  continues meanwhile. A new session alone does not replay the four questions.
-  This holds for each part of a split change too.
-- MUST record the confirmation and each answer's disposition in run state.
+  conversation, is asked for before that operation, through the delivery
+  question (question 2); other authorized work continues meanwhile. A new
+  session alone does not replay the four questions. This holds for each part of
+  a split change too.
+- MUST record the confirmation and each answer's disposition in run state, with
+  an unanswered question recorded as unanswered, never as declined.
 
 ## Host Mechanics
 
@@ -141,7 +159,7 @@ non-confirming answer means:
 
 ### Reviewer Instances
 
-`loop-engineering` requires each review child to be closed after its round
+`loop-engineering` requires each review child to be cleaned up after its round
 (Review Session and Thread Cleanup). On this host:
 
 - The run never messages or resumes a reviewer instance. This is the control the
@@ -166,8 +184,10 @@ non-confirming answer means:
 - A finished or stopped instance, with no documented close operation, is cleaned
   up for its round on that record, left unused for the rest of the run, and
   reported without claiming closure.
-- A failed or unavailable close does not invalidate the verified review; the run
-  may complete and mark the pull request ready.
+- A failed or unavailable supported close does not invalidate the verified
+  review. Once the skill's human handoff for it and all other gates are
+  complete, the run may mark the pull request ready with the failed cleanup
+  reported.
 
 ## Waiting on a Pull Request
 
