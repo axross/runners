@@ -273,8 +273,7 @@ The maintainer manages the key as follows:
   Only `sign-update`'s sign step reads them.
 - **The offline backup.** The maintainer keeps a copy of the key file and of the
   password offline, the two stored apart, and reports on the tracking issue that the
-  secrets and the backup exist before a release is signed with them. 0.3.0, the first
-  release to carry the feed, has been published.
+  secrets and the backup exist before a release is signed with them.
 - **Rotation.** Installed apps trust one key, so a new key is introduced through a
   release:
   1. Commit the new app public key, retaining the old public key in the separate

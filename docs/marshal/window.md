@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "Window and notification-area presentation"
-description: "What do the window, menu icons, fonts and colours show?"
+description: "What do the window, menu icons, fonts and colours show, what does a click on the icon do, and how does the window meet a larger text size?"
 ---
 
 # Window and notification-area presentation
@@ -17,7 +17,9 @@ menu show for a snapshot is computed in the `marshal-view` crate, which has no
 operating system dependency; the page only draws the view it is given and sets every
 string through `textContent`.
 
-A runner row writes its state out beside a mark: "Container running" with a check,
+A runner row is named by its slot, as in `Runner 2`; the name is built from the slot
+alone, so it reads the same whether or not a runner is registered in that slot. It writes
+its state out beside a mark: "Container running" with a check,
 "Saving diagnostics" with a check while the runner's diagnostic container is
 finalising, "Registering" with a ring, "Backing off" and "Held" with the history mark,
 and "Stopped" with a square. A backing-off or held runner shows the agent's reason under
@@ -129,7 +131,7 @@ it, so two looks decided on two threads and queued out of order leave the newer 
 on the icon.
 
 Two choices go beyond the design record. The maintainer approved both with the icon
-sheet on 2026-11-11 (PT), as [#73](https://github.com/axross/runners/issues/73) records. The
+sheet on 2026-11-11 (PT), as [issue #73's comment](https://github.com/axross/runners/issues/73#issuecomment-6870034247) records. The
 record draws stopped by an error as a red disc with an exclamation mark; the glyph
 is an exclamation mark inside the outline frame in the glyph's own colour, because
 the images have two colours only and one mask format. The app icon is the record's
@@ -143,8 +145,7 @@ The app icon's source is
 sheet: every state at 16 to 32 px in both colours on a light and a dark taskbar, two
 mismatched pairings, and the app icon. The files are written without compression so
 the output is the same every time, and `tests/app_icon.rs` fails if the checked-in
-icon files differ from what the source produces. The maintainer approved the sheet
-on 2026-11-11 (PT); the approval is recorded on the tracking issue, not here.
+icon files differ from what the source produces.
 
 ## The Icon's Click, Menu and Tooltip
 
@@ -172,11 +173,11 @@ say why. The window's tooltips give each reason.
 The menu's first line, the icon's tooltip and the live region's summary use one set of
 phrases. The first line is the phrase with a capital (`Stopped by you`), the tooltip is
 the phrase in lower case after the prefix `Marshal:` (`Marshal: stopped by you`), and
-the live region says the first line with the count of running jobs that GitHub reports. The
-tooltip is also the icon's accessible name. The window's heading and summary line say
-the state in their own words: the heading counts runners, and the line says since when.
-Only the first line and the tooltip leave out the running jobs, which the summary
-line counts.
+the live region says the first line, with the count of running jobs that GitHub reports
+added only while the agent runs. The tooltip is also the icon's accessible name. The
+window's heading and summary line say the state in their own words: the heading counts
+runners, and the line says since when. The summary line counts the running jobs; the
+first line, the tooltip and the heading do not.
 
 One phrase differs between the first line and the tooltip. A stopped agent whose
 configuration is missing or not valid has no runners to count, so the first line reads
@@ -184,7 +185,9 @@ configuration is missing or not valid has no runners to count, so the first line
 or `Marshal: stopped, the configuration is not valid`.
 
 The count in a phrase is `N of M runners up`, or `all M runners up` when every runner
-of two or more is up, or `no runners up` when none is wanted. While the runners run or
+of two or more is up, or `no runners up` when none is wanted, which a running agent
+says. The states that put a word before the count (starting, stopping, quitting) leave
+the count out when none is wanted. While the runners run or
 start, the count is the settled one: a rise counts at once, and a fall counts once it
 has lasted 30 s, so a runner that registers again between jobs does not flip the
 tooltip, the menu or the icon. The phrase for each state is below, with the Mac's
@@ -197,7 +200,7 @@ words in brackets.
 | Running, with every pool waiting for the container engine  | `waiting for Docker` (`waiting for Tart`)                                              |
 | Draining for an update, while the agent's state is running | `updating to <version>: waiting for N runners to finish`, or `updating to <version>`   |
 | Starting the runners, after Start All or a resume          | `starting, N of M runners up`, or `starting` when no runner is wanted                  |
-| Stopping, or quitting                                      | `stopping, N of M runners up`, or `quitting, N of M runners up`                        |
+| Stopping, or quitting                                      | `stopping` or `quitting`, with `, N of M runners up` when a runner is wanted           |
 | Building the image, or stopping the build                  | `building the runner image` (`building the golden VM`), or `stopping the build`        |
 | Stopped by you                                             | `stopped by you`                                                                       |
 | Stopped with no configuration, or one that is not valid    | `stopped, there is no configuration`, or `stopped, the configuration is not valid`     |

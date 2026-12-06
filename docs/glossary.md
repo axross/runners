@@ -25,8 +25,6 @@ explains how contributors choose new terms.
 
 **Execution Pool** — A configured group of **Slots** sharing a registration target, routing labels and a resource namespace. Each **Slot** is one concurrent runner position. In an always-on pool, when a job ends the slot starts a fresh runner; in an **On-Demand Pool**, a slot starts a runner only for demand a **Runner Scale Set** reports, up to the pool's `runners`. [Pool resources and slot lifecycle](./marshal-cli/pool-runtime.md#names-and-the-slot-loop).
 
-**Runner N** — How the Marshal window names a runner: by its **Slot**, so `Runner 2` is slot 2 of its pool, whether or not a runner is registered in it at that moment. A slot holds at most one runner, so the window's count of runners up is also a count of slots. The window keeps the word _runner_ because the operator compares it with GitHub’s runner list; the configuration’s `runners` setting is the pool’s slot count. [Window rows](./marshal/window.md#the-windows-page).
-
 **Runner Scale Set** — A repository-level GitHub Actions routing identity with a name and a message session that supplies job demand to an **On-Demand Pool**. [Listening and admission](./marshal-cli/on-demand-pools.md#listening-and-admission).
 
 **On-Demand Pool** — An **Execution Pool** with the optional TOML `scale_set` setting, whose **Resident Agent** starts **Ephemeral Runners** in response to demand from a **Runner Scale Set**. An **Organisation Pool** is never on-demand. [On-demand pool contract](./marshal-cli/on-demand-pools.md).
@@ -71,7 +69,9 @@ explains how contributors choose new terms.
 
 **Diagnostic Container** — A container whose collector is enabled, with the `runners.diagnostic-lifecycle=1` label and without `--rm`. It retains its original settings after a job until the supervisor exports evidence to the pool’s private sink and removes it. [Diagnostic finalization](./marshal-cli/diagnostics.md#diagnostics).
 
-### States and words in the Marshal window
+### Words in the Marshal window and pages
+
+**Runner N** — How the Marshal window names a runner: by its **Slot**, so `Runner 2` is slot 2 of its pool, whether or not a runner is registered in it at that moment. A slot holds at most one runner, so the window's count of runners up is also a count of slots. The window keeps the word _runner_ because the operator compares it with GitHub’s runner list; the configuration’s `runners` setting is the pool’s slot count. [Window rows](./marshal/window.md#the-windows-page).
 
 **Skipped** — A pool the agent did not start, for a reason it states, such as a missing token, a token it knows is stored but could not read, or a token store that failed. The window shows the pool as Skipped with that reason, including a pool that the agent lists as stopped but still gives a skip reason. Other pools keep running, and a pool skipped for a token starts once a token is saved. [Skipped pools](./marshal-cli/resident-agent.md#agent-state).
 
@@ -81,7 +81,7 @@ explains how contributors choose new terms.
 
 **Diagnostics** — A pool’s diagnostic bundles: the evidence a **Diagnostic Container** leaves, exported to the pool’s private sink. The window’s Diagnostics section lists them. They are not the **Logs**. [Diagnostic finalization](./marshal-cli/diagnostics.md#diagnostics).
 
-**Logs** — The files the app and the agent write in the host’s own log folder, `%LOCALAPPDATA%\marshal\logs\` on Windows and `~/Library/Logs/marshal/` on the Mac. A bug report’s material is the logs. [Logs](./marshal/session.md#logs).
+**Logs** — The files the app and the agent write in the host’s own log folder, `%LOCALAPPDATA%\marshal\logs\` on Windows and `~/Library/Logs/marshal/` on the Mac. A bug report’s material is the logs. [Windows folder](./marshal/session.md#logs), [Mac folder](./marshal/mac-app.md#the-macs-words-and-states).
 
 **Availability** — In the Marshal pages, one of two things. _Marshal’s availability_ is which parts of Marshal exist and what has been tested on a host. [Marshal availability](./marshal/availability.md). _A control’s availability_ is whether a button of the window or an item of the icon’s menu can be chosen now; one that cannot stays in place, and the window says why. [The icon’s menu](./marshal/window.md#the-icons-click-menu-and-tooltip).
 
