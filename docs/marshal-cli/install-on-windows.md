@@ -37,7 +37,9 @@ moves to the app according to [The Last Command-Line Release](./release-artifact
 
 CI runs these blocks against stand-ins and against the dry run's real MSI in the
 `Install Blocks` job ([What the Install Tests Cover](#what-the-install-tests-cover)).
-They have not run on axpc. Every prompt below is described as expected, from the
+No run of them on axpc is recorded. The maintainer ran the check block once, on
+0.3.0's MSI, on a Windows host the record does not name
+([Cutting a Release](../releases/publish.md#cutting-a-release)). Every prompt below is described as expected, from the
 platform's documentation, not as observed. The maintainer's first install of a
 release of the app has not been recorded yet; it will record what the prompts showed,
 and this document will then state it.

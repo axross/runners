@@ -125,9 +125,11 @@ nothing to `Path`, and lists `Marshal` with the publisher `axross` under
 Uninstall from **Settings, Apps** or with the uninstall block, which keeps the
 configuration, the stored tokens, any old token files, the logs under
 `%LOCALAPPDATA%\marshal\logs\` and the web view's data folder. Remove the tokens in
-the window and quit Marshal first, as that procedure says. The MSI, the check block
-and the uninstall block have not run on axpc; CI runs them against the release dry
-run's MSI in its `Install Blocks` job.
+the window and quit Marshal first, as that procedure says. No run of the MSI, the check
+block or the uninstall block on axpc is recorded; the maintainer ran the check block
+once, on 0.3.0's MSI, on a Windows host the record does not name
+([Cutting a Release](../releases/publish.md#cutting-a-release)). CI runs them against
+the release dry run's MSI in its `Install Blocks` job.
 
 The same procedure updates Marshal with a newer MSI and rolls it back by
 uninstalling and installing the older one, as [Rolling Back](./windows-recovery.md#rolling-back) describes; quit Marshal first. After an update, rebuild the image and start again,
@@ -182,7 +184,9 @@ Not yet verified on axpc, each for the reason given:
   WSL checks do not establish native-Windows behavior;
 - Marshal's MSI install, the optional check block with its extraction, the
   uninstall block, and the prompts an unsigned MSI from a browser download raises,
-  which have not run on axpc. CI runs the blocks against the release dry run's MSI in
+  for which no run on axpc is recorded; the maintainer ran the check block once, on
+  0.3.0's MSI, on a Windows host the record does not name
+  ([Cutting a Release](../releases/publish.md#cutting-a-release)). CI runs the blocks against the release dry run's MSI in
   its `Install Blocks` job; the verification on
   [#73](https://github.com/axross/runners/issues/73) records the rest, and until
   then this document describes the prompts as expected;

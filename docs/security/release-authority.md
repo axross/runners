@@ -410,7 +410,7 @@ Residual risks, accepted:
   release is 0.3.0. The first real run of the app's `sign-macos`, run 47220548831, stopped at
   its identities step before any signing; release run 47263443910, on the `v0.3.0`
   commit, then passed all the signing jobs. The first
-  release after M4's pull request 2 runs for the first time, with Apple's tools
+  release after M4's pull request 2 will be the first to run, with Apple's tools
   and the real key, `sign-macos`'s update-archive step, `verify-macos`'s archive check on a
   notarized app, `sign-update`'s signature of the archive and `assemble-signed`'s
   `--recorded` feed check. Nothing
@@ -444,7 +444,9 @@ Residual risks, accepted:
   operator who runs the check. It no longer runs the program, so it no longer reads
   a version from it; the build leg's product-version check ties the app to the
   version before it is attested. CI runs the check block's refusals against
-  stand-ins and the dry run's installer. The block has not run on axpc.
+  stand-ins and the dry run's installer. No run of the block on axpc is
+  recorded. The maintainer ran it once, on 0.3.0's MSI, on a Windows host the record
+  does not name ([Cutting a Release](../releases/publish.md#cutting-a-release)).
 - **A green run can release nothing.** If main moves after the dispatch, the
   release job logs that the local branch is behind the remote one and ends without
   a tag or a release, after the files are attested.

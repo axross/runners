@@ -25,11 +25,10 @@ records the controls around it.
 
 Since W1's installer pull request, a release carries the Windows app, Marshal, and
 its installer, and no command line. From M2's pull request 3 it also carries the
-signed, notarized Mac disk image and, from M4's pull request 2, the Mac update archive;
-the releases between W1's installer pull request and M2's pull request 3 carry only
-Windows files. The one release
-cut after W1's installer pull request that does carry the command line, with a macOS package,
-is the CLI recovery release, `v0.2.0`, which was built from a historical program
+signed, notarized Mac disk image and, from M4's pull request 2, the Mac update archive.
+No release carried only Windows files: the one release cut after W1's installer pull
+request and before 0.3.0 is the CLI recovery release, `v0.2.0`, which carries the
+command line with a macOS package and was built from a historical program
 tree; the releases before the pull request carry the command line too.
 [The Last Command-Line Release](#the-last-command-line-release) identifies where
 their procedures are.
@@ -334,8 +333,8 @@ The release run signs the build's MSI and the Mac update archive and publishes
   owns how the `tauri-cli` archive is pinned and checked.
   Its `timeout-minutes` is 15: twice the whole time of the merge checks'
   `update-feed` job, which runs the same checkout, toolchain, `cargo-deny` and
-  script; its longest run measured took 6 min 59 s (run 46947392252), and twice that
-  is rounded up to 5 minutes.
+  script; its longest run measured took 6 min 59 s (run 46947392252), and twice that,
+  rounded up to a whole five minutes, is 15.
 - **`sign-update`** signs the build's MSI and the Mac update archive under the
   `release` Environment with its scripts, each marked `# sign-update: <name>`.
   [The extension contracts](./release-extensions.md#w4s-feed-pull-request-and-m4s-archive)
@@ -361,7 +360,9 @@ The release run signs the build's MSI and the Mac update archive and publishes
 The Mac updater installs from `marshal-<version>-macos-arm64.app.tar.gz`, the same
 signed, notarized `Marshal.app` that the disk image holds. Notarizing the disk image
 notarizes the app in it, and the archive holds that app unchanged: the app is not
-stapled on its own, as in the disk image. The archive's path through the release run:
+stapled on its own, as in the disk image. No release has run these steps yet: 0.3.0
+came before M4's pull request 2 and carries no archive. The archive's path through
+the release run:
 
 1. `sign-macos` packs it after the disk image is stapled and hashed, with
    `COPYFILE_DISABLE=1 "$SYSTEM_BIN/tar" --no-mac-metadata --no-xattrs -czf <archive> -C <folder> Marshal.app`,
