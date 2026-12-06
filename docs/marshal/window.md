@@ -195,10 +195,10 @@ words in brackets.
 
 | State                                                      | Phrase                                                                                 |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Running                                                    | `N of M runners up`                                                                    |
 | Draining for an update, while the agent's state is running | `updating to <version>: waiting for N runner(s) to finish`, or `updating to <version>` |
 | Running, with a restart of the runtime core due            | `restarting after a failure`                                                           |
 | Running, with every pool waiting for the container engine  | `waiting for Docker` (`waiting for Tart`)                                              |
+| Running, when none of the above applies                    | `N of M runners up`                                                                    |
 | Starting the runners, after Start All or a resume          | `starting, N of M runners up`, or `starting` when no runner is wanted                  |
 | Stopping, or quitting                                      | `stopping` or `quitting`, with `, N of M runners up` when a runner is wanted           |
 | Building the image, or stopping the build                  | `building the runner image` (`building the golden VM`), or `stopping the build`        |
@@ -216,6 +216,10 @@ words in brackets.
 | The app has lost contact with the agent                    | `lost contact with the agent`                                                          |
 | An agent state this version does not know                  | `the agent is in a state this version does not know`                                   |
 
+Of the running rows, the first that applies is shown, in the order of the table: the
+drain, then a restart due, then every pool waiting for the container engine. The count
+applies when none of them does.
+
 A stop or a quit asked for during an update's drain shows as stopping or quitting
 instead of the drain.
 
@@ -228,7 +232,7 @@ limitations, and none of them is tested.
 
 - **Windows.** The window is laid out for 100% text size. WebView2 probably
   enlarges the page at a larger size, since it folds the text size into its
-  rasterization scale, while the window's own size follows only the monitor's scale. If
+  rasterization scale, while the window's own size may follow only the monitor's scale, which is untested without a real device. If
   so, the page has fewer CSS pixels than at 100%: at 200% the default 880 × 680 window is
   about 440 × 340. At sizes such as 200% and 225%, the main window's list has little
   or no room, and the confirmation window, which has a fixed size, can cut off its
