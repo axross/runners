@@ -445,7 +445,7 @@ Residual risks, accepted:
   a version from it; the build leg's product-version check ties the app to the
   version before it is attested. CI runs the check block's refusals against
   stand-ins and the dry run's installer. No run of the block on axpc is
-  recorded. The maintainer ran it once, on 0.3.0's MSI, on a Windows host the record
+  recorded. The maintainer ran it on 0.3.0's MSI on a Windows host the record
   does not name ([Cutting a Release](../releases/publish.md#cutting-a-release)).
 - **A green run can release nothing.** If main moves after the dispatch, the
   release job logs that the local branch is behind the remote one and ends without

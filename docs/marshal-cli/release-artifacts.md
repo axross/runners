@@ -360,7 +360,7 @@ The release run signs the build's MSI and the Mac update archive and publishes
 The Mac updater installs from `marshal-<version>-macos-arm64.app.tar.gz`, the same
 signed, notarized `Marshal.app` that the disk image holds. Notarizing the disk image
 notarizes the app in it, and the archive holds that app unchanged: the app is not
-stapled on its own, as in the disk image. No release has run these steps yet: 0.3.0
+stapled on its own, as in the disk image. No release has packed, signed or published the archive yet: 0.3.0
 came before M4's pull request 2 and carries no archive. The archive's path through
 the release run:
 
