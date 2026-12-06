@@ -87,12 +87,15 @@ meantime are ignored while `config.toml` exists. Delete `config.toml` to migrate
 ## The Configuration Editor
 
 K3 adds Edit to each pool card. A card's form replaces its runner rows, not the
-running pool: the draft changes nothing until Apply. Host Settings opens the
-host-wide fields in the footer. A file the editor has not read, or whose read a
-change on the Settings tab has made stale, is read first: Edit, Add Pool and Host
-Settings read `config.toml` again, with the read's busy state and announcement, and
-open the form only once the read has found the file editable; an uneditable file
-keeps this control unavailable with its reason. The profile selects the fields; the page offers
+running pool: the draft changes nothing until Apply. Edit Host Settings opens the
+host-wide fields in the footer, and reads Done while they are open. A file the editor
+has not read, or whose read a change on the Settings tab has made stale, is read
+first: Edit, Add Pool and Edit Host Settings read `config.toml` again, with the
+read's busy state and announcement, and open the form only once the read has found
+the file editable; an uneditable file keeps this control unavailable with its reason.
+While the editor holds no read of the file, or the file it read cannot be edited
+here, the Pools tab shows that reason with a Read Configuration button, which reads
+`config.toml`. The profile selects the fields; the page offers
 neither `schema_version` nor `[lifecycle]`. An unset value stays unset unless edited,
 so displaying a default never adds it to the file. The page sends only changed
 keys and array-entry operations, leaving comments and layout to the agent's write
@@ -134,7 +137,7 @@ The notice asks to read config.toml again before editing, and the draft stays.
 An edit refused by the agent keeps the draft and shows structured problems beside
 their fields, with the key and line as accessible descriptions. A problem with no
 matching field requires a text editor. A value omitted because its type is wrong
-has an explicit Remove Invalid Value action, so an optional key can be unset
+has an explicit Remove invalid value action, so an optional key can be unset
 without supplying its default. Locked fields keep their label and problem
 description and explain the lock on hover and keyboard focus. Read Again asks before dropping a draft.
 Reload reads the file now and uses the same check and confirmation flow. It does

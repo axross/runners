@@ -22,7 +22,8 @@ moved". The ending copy leaves an empty marker, `agent-ended-moved`, in
 `~/Library/Application Support/marshal`, and that next copy removes it.
 
 Marshal updates itself from the signed feed once a release carries the Mac's entry, which
-the first release after M4's pull request 2 does: it waits for the jobs already running to finish, replaces its own bundle in
+the first release after M4's pull request 2 will do; 0.3.0's feed has a Windows entry only, and its
+Mac app has no updater, so a Mac on 0.3.0 installs the next release by hand. The update waits for the jobs already running to finish, replaces its own bundle in
 place and opens the new one, as [Updates](../marshal/updates.md#updates) describes. That
 design is tested in CI on a macOS runner against a local feed and against a dry-run archive
 signed with a throwaway key. It has not been checked
