@@ -121,7 +121,7 @@ explains how contributors choose new terms.
 
 **Mac Update Archive** — The file `marshal-<version>-macos-arm64.app.tar.gz`, the signed, notarized `Marshal.app` of the disk image packed for the Mac updater, the file of the feed’s `darwin-aarch64` entry. `sign-macos` packs it, `sign-update` signs it and `assemble-signed` publishes it in the signed set only. [The Mac update archive](./marshal-cli/release-artifacts.md#the-mac-update-archive).
 
-**Signing Identifier** — The identifier `app.axross.marshal` used for the CLI’s macOS binary and package in the command-line releases and for the Mac app once it ships. The fixed identifier and team give the designated requirement continuity across releases, including the trust decision used for keychain items. [Signing contracts](./marshal-cli/signing.md#the-signing-contracts).
+**Signing Identifier** — The identifier `app.axross.marshal` used for the CLI’s macOS binary and package in the command-line releases and, since 0.3.0, for the Mac app. The fixed identifier and team give the designated requirement continuity across releases, including the trust decision used for keychain items. [Signing contracts](./marshal-cli/signing.md#the-signing-contracts).
 
 **Placeholder Version** — The `0.0.0-dev` in the CLI and app manifests and lockfiles on main. The release build writes the version into its runner checkout; the stamp is not committed. [Release versioning](./marshal-cli/release-artifacts.md#releases).
 

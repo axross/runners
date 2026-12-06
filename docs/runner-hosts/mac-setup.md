@@ -20,8 +20,9 @@ shipped with 0.3.0, the first release after M2's pull request 3, and
 real Mac has not been verified yet; see
 [Verification Status](./mac-verification.md#verification-status) and
 [Marshal availability and verification](../marshal/availability.md#what-exists).
-The only earlier release with a macOS file, the last command-line release, came from a
-temporary recovery route, not from a command line beside the app.
+Since W1's installer pull request, the only release before 0.3.0 with a macOS file, the
+last command-line release, came from a temporary recovery route, not from a command line
+beside the app.
 A Mac that runs the last command-line release keeps it;
 [The Last Command-Line Release](../marshal-cli/release-artifacts.md#the-last-command-line-release)
 identifies that release. It is built from the program tree at W1's first parent, which

@@ -18,7 +18,7 @@ release's tag documents them as commands.
 `start` runs the host's pools in the foreground through the instance layer and the
 runtime layer, and `stop`, `restart`, `status`, and `diagnostics` talk to it from another terminal
 over the control channel. `build` builds the runner image, and the same clients
-talk to it. On axmc `build` makes the golden VM, which M2's Mac app is to build.
+talk to it. On axmc `build` makes the golden VM, which the Mac app builds.
 
 | Module                                   | Holds                                                                                                                                                                                                                                                                                                                 |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -38,6 +38,6 @@ The [marshal-cli library](../../cli) supplies the agent in [Marshal](../marshal/
 - [Which crates and licences are permitted, and where is an addition reviewed?](./dependencies.md)
 - [How should a contributor change the fixtures when validation changes?](./configuration-fixtures.md)
 - [Which artifacts and jobs does the release workflow build, check and publish?](./release-artifacts.md)
-- [Which signatures and identities bind the CLI, package and planned app artifacts?](./signing.md)
+- [Which signatures and identities bind the CLI, package and app artifacts?](./signing.md)
 - [Which roadmap slice may extend the release graph, and what else must change with it?](./release-extensions.md)
 - [How does an operator verify, install, repair or remove an app release?](./install-on-windows.md)

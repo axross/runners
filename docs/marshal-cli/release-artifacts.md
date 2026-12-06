@@ -51,8 +51,7 @@ manifest and its lockfile disagree, and the app executable's product version is 
 version from the same field. `mise run test:set-release-version` tests the script.
 
 Each app release from the first one after M4's pull request 2 carries six files, and
-nothing else. 0.3.0, the first app release, carries five, without the `.app.tar.gz`, so
-its `SHA256SUMS` lists the other four:
+nothing else:
 
 | File                                       | Built on         | Compiler host target     |
 | ------------------------------------------ | ---------------- | ------------------------ |
@@ -70,6 +69,8 @@ packed by `sign-macos`, which the Mac updater installs from
 ([The Mac Update Archive](#the-mac-update-archive)). `SHA256SUMS` is in the
 `sha256sum` format, one line for each of the other five files. `latest.json` is the
 update feed ([The Update Feed's Tools and Checks](#the-update-feeds-tools-and-checks)).
+0.3.0, the first app release, carries five files, without the `.app.tar.gz`, so its
+`SHA256SUMS` lists four.
 Neither the executable nor the MSI is code-signed: Windows signing is deferred until a need arises, such as Smart App
 Control being On, so the MSI raises the prompts that [Installing](./install-on-windows.md#installing)
 describes. A file name keeps the pattern `marshal-<version>-<target><suffix>`, and the

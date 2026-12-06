@@ -61,8 +61,8 @@ Do these once, before the first dispatch:
      each file for its secret.
    - A team API key for notarization, from App Store Connect, with its key ID and
      the issuer ID. Which role the key needs rests on forum reports, not on Apple's
-     pages. The first signed release, 0.3.0, was notarized with a team key, but the
-     record does not show which role that key held.
+     pages. The signed releases so far, `v0.2.0` and 0.3.0, were notarized with a team API
+     key, and the record does not show which role the key held.
 
    The update-feed key is the private half of the `tauri-cli` signer key pair whose
    public half, `app/crates/feed/release-public-key.txt`, is committed.
@@ -175,9 +175,10 @@ Do these once, before the first dispatch:
 6. Check the release with the optional check block in
    [Checking and installing the Windows app MSI](../marshal-cli/install-on-windows.md#installing-updating-and-rolling-back) before opening its
    installer on a host. This is the maintainer's release verification, not a step
-   an operator must take. The first release of the app, 0.3.0, was also the first one
-   that `gh attestation verify` against its MSI and the check block's comparison of the
-   extracted `marshal-app.exe` with its `SHA256SUMS` line applied to. A failure there is a release
+   an operator must take. 0.3.0, the first release of the app, was the first release that two of the block's
+   checks applied to: `gh attestation verify` against the MSI, and the comparison of
+   the extracted `marshal-app.exe` with its `SHA256SUMS` line. The record does not
+   show that either has run. A failure there is a release
    defect, and it leaves the check unusable for that release. The WiX pin is
    recorded under [Pinning Convention](../security/dependency-pins.md#pinning-convention).
    The MSI and the app are not signed, as

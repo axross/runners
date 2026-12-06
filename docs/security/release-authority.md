@@ -118,8 +118,8 @@ record a change to either workflow, to the build call in
     Environment, and only after the reviewer approves it. No repository secret is
     added for signing. W4's `sign-update` adds two more Environment secrets,
     `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD`, which the
-    maintainer created before the first release with the feed, which is 0.3.0. They reach only its
-    signing step, through `env:` and never a command line. The rule is per job and by
+    maintainer created before 0.3.0, the first release with the feed. They reach only
+    `sign-update`'s signing step, through `env:` and never a command line. The rule is per job and by
     name: `sign-macos` reads the five Apple secrets and `sign-update` the two
     update-feed secrets. The shape check holds each job to its own names statically;
     it is not a runtime separation, since both jobs declare the Environment and so

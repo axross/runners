@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "Release signing identities"
-description: "Which signatures and identities bind the CLI, package and planned app artifacts?"
+description: "Which signatures and identities bind the CLI, package and app artifacts?"
 ---
 
 # Release signing identities
@@ -65,10 +65,11 @@ The contracts F0 owns are these:
 - **The identifier** is `app.axross.marshal`, and it never changes. One code object
   carries it: the `marshal` binary until W1's installer pull request and again in the
   CLI recovery release, `v0.2.0`, and from M2 on the Mac app bundle's signature,
-  through its main executable. F0 proposes that from M2 on `verify-macos` reads the designated requirement from the signed app, and M2's
-  Keychain trust matches it. F0 also asks M2's plan to compare, at M2's first release, the
+  through its main executable. F0 proposed that from M2 on `verify-macos` reads the designated requirement from the signed app, and M2's
+  Keychain trust matches it. F0 also asked M2's plan to compare, at M2's first release, the
   app's requirement with the one recorded for `marshal`, and to record any difference.
-  M2's plan accepts or answers both. The package's own identifier is the same
+  M2's plan accepted or answered both, and [Signing the Mac App](#signing-the-mac-app)
+  says where the comparison stands. The package's own identifier is the same
   string. On Windows nothing is signed, so the identifier binds only the Mac. Changing
   the identifier or the team breaks the Keychain trust that M2 relies on, so a
   change goes through a roadmap revision.
@@ -82,8 +83,10 @@ The contracts F0 owns are these:
     `certificate 1[field.1.2.840.113635.100.6.2.6]`,
     `certificate leaf[field.1.2.840.113635.100.6.1.13]` and
     `certificate leaf[subject.OU] = <team>`, in any order, compared as a set of
-    clauses. It is inferred, not yet observed, because TN3127 says plain `codesign`
-    applies a different default from Xcode's and does not print it.
+    clauses. It was inferred before it was observed, because TN3127 says plain `codesign`
+    applies a different default from Xcode's and does not print it. It matched in
+    `v0.2.0`'s release run 46821587776, for the bare binary, and in release run
+    47263443910, for the app.
   - **Form B** is the requirement Xcode writes for Developer ID code, from TN3127,
     compared as a whole string:
     `anchor apple generic and identifier "<id>" and (certificate leaf[field.1.2.840.113635.100.6.1.9] or certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = <team>)`.
@@ -92,9 +95,8 @@ The contracts F0 owns are these:
   requirement, so a signed release's run records which one it was. Keychain items
   that trust the requirement are expected to keep trusting later releases signed under
   the same identifier and team, including after a certificate renewal; that is
-  inferred, not observed. This document does not yet record the team ID, the form that
-  matched and the exact requirement that the first signed release, 0.3.0, printed for
-  the bare binary; a later change records them here, as the text that M2 consumes.
+  inferred, not observed. This document does not yet record the team ID or the exact
+  requirement that those two runs printed; a later change records them here.
 
 - **The team** is pinned by the Environment variable `APPLE_TEAM_ID`. `sign-macos`
   refuses a certificate of another team, and `verify-macos` refuses a designated
@@ -146,9 +148,10 @@ deleted that file. Each job is the job as pull request 2 wrote it, apart from th
 comments that the move made false. `sign-macos` first ran with a real signing
 identity in release run 47220548831 for 0.3.0. It stopped at its identities step,
 which counted one identity twice, and a later change counts each hash once. Release
-run 47263443910, on the `v0.3.0` commit, was the first full run of either job: `sign-macos`
-signed and notarized the disk image, with a notary log that says `Accepted`, then
-stapled and checked it, and `verify-macos` succeeded.
+run 47263443910, on the `v0.3.0` commit, was the first full run of either job, because
+0.3.0 was the first release with a signed disk image: `sign-macos` signed and
+notarized the disk image, with a notary log that says `Accepted`, then stapled and
+checked it, and `verify-macos` succeeded.
 [`test-sign-macos.sh`](../../.github/scripts/tests/test-sign-macos.sh)
 and
 [`test-signed-dmg-refusals.sh`](../../.github/scripts/tests/test-signed-dmg-refusals.sh)
@@ -295,8 +298,7 @@ and it happens in the release run: a dry run cannot sign. The
 maintainer's comparison of that requirement with the one recorded for `marshal`, which
 was planned for M2's first release, 0.3.0, is not recorded here yet.
 
-`sign-macos` and `verify-macos` ran in full in release run 47263443910, as described
-above. The dry run builds the unsigned app, its archive and an unsigned disk image
+The dry run builds the unsigned app, its archive and an unsigned disk image
 with the same `hdiutil create` arguments, and measures the tools.
 `test-sign-macos.sh` runs the signing scripts and `verify-macos`'s hash step against
 stand-ins, and checks that the wired jobs' `hdiutil create` arguments equal the app
@@ -306,16 +308,13 @@ feed round trip, that `test-signed-dmg.sh` and that pack job run
 normalizer and clause splitter equal `test-signed-dmg.sh`'s, so that `verify-macos`
 accepts exactly the forms `sign-macos` accepts, and that the app job measures every
 tool the scripts call.
-`test-signed-dmg-refusals.sh` runs the checking script against stand-ins. The first
-signed release, 0.3.0, was therefore the first full run of `sign-macos` and
-`verify-macos`, and both succeeded. A defect would have stopped that release before
-its tag.
+`test-signed-dmg-refusals.sh` runs the checking script against stand-ins.
 
 ## Reading a Signature
 
 Apart from the CLI recovery release, `v0.2.0`, no file of a release was signed until
-M2's disk-image pull request 3: the first release after it carries a signed disk
-image. The commands that read the command line's signed macOS
+M2's disk-image pull request 3: the first release after it, 0.3.0, carries a signed
+disk image. The commands that read the command line's signed macOS
 package are in this section of this document at the last command-line release's tag.
 [The Last Command-Line Release](./release-artifacts.md#the-last-command-line-release)
 names that release and its tag and says how to open the file there. The commands for the
@@ -328,7 +327,9 @@ wired into the release, in pull request 3; a release before the first one after 
 carries no disk image, and the command line's package is read at the last
 command-line release's tag. They
 are information, not steps of the install procedure, and the answers below are what
-the documentation leads to expect, not what a Mac has shown.
+the documentation leads to expect. Release run 47263443910 measured the `spctl` answers
+for the disk image and the app on a hosted macOS runner, and no run on a Mac that has
+installed the app is recorded.
 
 ```bash
 codesign --verify --strict -vv marshal-<version>-macos-arm64.dmg

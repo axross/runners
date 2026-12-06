@@ -39,8 +39,8 @@ CI runs these blocks against stand-ins and against the dry run's real MSI in the
 `Install Blocks` job ([What the Install Tests Cover](#what-the-install-tests-cover)).
 They have not run on axpc. Every prompt below is described as expected, from the
 platform's documentation, not as observed. The maintainer's first install of a
-release of the app is still pending; it will record what the prompts showed, and this
-document will then state it.
+release of the app has not been recorded yet; it will record what the prompts showed,
+and this document will then state it.
 
 [Windows Runner Host](../runner-hosts/index.md#windows-with-docker-desktop) is axpc's operator procedure, which
 adds the configuration and the image around this one.
@@ -81,8 +81,8 @@ and not elevated, and the `Install Blocks` job runs the same for this MSI. For t
 run the test sets the Windows Installer policy `DisableMSI` to 0, because a run
 without that change exited 1625 on the runner image. Microsoft states no default for
 Windows 10 or 11, so whether a Windows 11 PC with no Installer policy allows the
-install is not yet measured; the follow-up after the first release measures it on
-axpc. What Windows shows when you open the file was not measured.
+install is not yet measured; the follow-up to 0.3.0, which measures it on axpc, has
+not run. What Windows shows when you open the file was not measured.
 
 If `msiexec` exits 1625, its verbose log says "This installation is forbidden by
 system policy. Contact your system administrator." A system policy on that PC, such
