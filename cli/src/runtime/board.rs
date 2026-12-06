@@ -45,15 +45,34 @@ pub enum SlotState {
     Held(String),
     /// preparing its host, which waits for this.
     Waiting(HostWait),
-    /// running the job container of this name.
+    /// running the job container of this name; the container is named as its runner is
+    /// registered, so this is also the name the runner registered under.
     Running(String),
-    /// running a job in the macOS job VM of this name, which has no container.
-    RunningVm(String),
+    /// running a job in a macOS job VM, which has no container, for the runner
+    /// registered under the name `registered`, which is not the VM's.
+    RunningVm { vm: String, registered: String },
     /// registers nothing while the agent drains for an update.
     Drained,
     /// being stopped for good, for this reason, such as an edit of the configuration
     /// that removes the slot.
     Leaving(String),
+}
+
+impl SlotState {
+    /// the name the slot's runner is registered under, while the slot holds one.
+    #[must_use]
+    pub fn registered_name(&self) -> Option<&str> {
+        match self {
+            Self::Running(name) => Some(name),
+            Self::RunningVm { registered, .. } => Some(registered),
+            Self::Registering
+            | Self::BackingOff(_)
+            | Self::Held(_)
+            | Self::Waiting(_)
+            | Self::Drained
+            | Self::Leaving(_) => None,
+        }
+    }
 }
 
 /// how `status` and the snapshot's reason say a slot waits for the macOS VM limit.
@@ -70,7 +89,7 @@ impl fmt::Display for SlotState {
                 write!(f, "waiting for VM {vm} to be deleted")
             }
             Self::Running(name) => write!(f, "running container {name}"),
-            Self::RunningVm(vm) => write!(f, "running VM {vm}"),
+            Self::RunningVm { vm, .. } => write!(f, "running VM {vm}"),
             Self::Drained => f.write_str("drained for an update"),
             Self::Leaving(reason) => write!(f, "stopping: {reason}"),
         }

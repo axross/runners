@@ -211,7 +211,8 @@ Both the reads and the POST keep the outbound limits and secret handling above.
 ### Names and the Slot Loop
 
 An always-on runner is named `<pool>-<slot>-<yyyyMMddHHmmssfff>` in UTC, and its container has
-the same name. A name is recognised as a pool's own only when it is the
+the same name; a macOS job VM is named apart from its runner, under
+[VM Names](./macos-pools.md#vm-names). A name is recognised as a pool's own only when it is the
 pool's name, a hyphen, a slot number, a hyphen, and exactly 17 ASCII digits.
 
 An always-on slot loops until it is asked to stop. Each attempt checks the image, then prepares

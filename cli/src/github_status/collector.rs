@@ -249,7 +249,7 @@ pub fn wanted(snapshot: &Snapshot) -> BTreeMap<TokenKey, BTreeSet<String>> {
         let names: BTreeSet<String> = pool
             .runners
             .iter()
-            .filter_map(|runner| runner.workload.clone())
+            .filter_map(|runner| runner.github_name().map(str::to_string))
             .collect();
         if !names.is_empty() {
             wanted.entry(key).or_default().extend(names);
@@ -305,7 +305,7 @@ fn organization_groups(snapshot: &Snapshot) -> OrganizationGroups {
         let names: BTreeSet<String> = pool
             .runners
             .iter()
-            .filter_map(|runner| runner.workload.clone())
+            .filter_map(|runner| runner.github_name().map(str::to_string))
             .collect();
         if !names.is_empty() {
             groups

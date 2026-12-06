@@ -10,7 +10,7 @@ use marshal_view::{
 };
 use serde_json::Value;
 
-use crate::support::{at, clock_at, list, load, load_json, now};
+use crate::support::{at, clock_at, list, load, load_json, now, patched};
 
 /// when the window opened in these tests: before the recorded check at 03:51:40.
 const OPENED: (u64, u64, u64) = (3, 50, 0);
@@ -1204,4 +1204,96 @@ fn listener_changes_are_announced_once_and_assigned_count_changes_are_silent() {
         );
         assert!(count_only.announced.messages.is_empty());
     }
+}
+
+/// a native macOS pool's job VM, which GitHub does not list.
+const MAC_VM: &str = "marshal-job-native-1-20261104033000000";
+/// the name that pool's runner registers under, which GitHub lists.
+const MAC_REGISTERED: &str = "native-1-20261104033000000";
+
+fn native_pool_status(listed: &str, github: &str) -> GithubStatus {
+    github_of(|value| {
+        value["repositories"] = serde_json::json!([{
+            "repository": "owner/app",
+            "checked_at": at(3, 51, 40),
+            "status": "ok",
+            "job_names": "shown",
+            "runners": [{
+                "name": listed,
+                "github": github,
+                "job": if github == "busy" {
+                    serde_json::json!({"workflow": "CI", "name": "build", "run_id": 7, "job_id": 8})
+                } else {
+                    Value::Null
+                },
+            }],
+        }]);
+    })
+}
+
+fn native_runner_github(snapshot: &Snapshot, status: &GithubStatus) -> Option<String> {
+    let view =
+        build(&Input::new(Connection::Connected, Some(snapshot), now()).github(live(status)));
+    let pool = list(&view)
+        .pools
+        .iter()
+        .find(|card| card.name == "native")
+        .expect("the native pool");
+    pool.runners[0].github.clone()
+}
+
+#[test]
+fn a_native_macos_runner_is_matched_by_its_registered_name_not_its_job_vms() {
+    let snapshot = patched("on_demand_mac", |value| {
+        value["pools"][2]["runners"][0]["registered_name"] = MAC_REGISTERED.into();
+    });
+    let status = native_pool_status(MAC_REGISTERED, "idle");
+    assert_eq!(
+        native_runner_github(&snapshot, &status).as_deref(),
+        Some("GitHub: idle")
+    );
+    // the VM's name is not the runner's, so a list holding only that finds nothing
+    let by_vm = native_pool_status(MAC_VM, "idle");
+    assert_eq!(
+        native_runner_github(&snapshot, &by_vm).as_deref(),
+        Some("GitHub: not listed")
+    );
+}
+
+#[test]
+fn a_busy_native_macos_runner_offers_its_job_under_its_registered_name() {
+    let snapshot = patched("on_demand_mac", |value| {
+        value["pools"][2]["runners"][0]["registered_name"] = MAC_REGISTERED.into();
+    });
+    let status = native_pool_status(MAC_REGISTERED, "busy");
+    let view =
+        build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&status)));
+    let open = list(&view)
+        .pools
+        .iter()
+        .find(|card| card.name == "native")
+        .and_then(|card| card.runners[0].open_run.as_ref())
+        .expect("an Open run link");
+    assert_eq!(open.runner, MAC_REGISTERED);
+    let page = "https://github.com/owner/app/actions/runs/7/job/8";
+    assert_eq!(
+        job_page(&snapshot, &status, "native", MAC_REGISTERED).as_deref(),
+        Some(page)
+    );
+    assert_eq!(job_page(&snapshot, &status, "native", MAC_VM), None);
+}
+
+#[test]
+fn a_runner_row_without_a_registered_name_is_matched_by_its_workload_as_before() {
+    let snapshot = load("on_demand_mac");
+    let status = native_pool_status(MAC_VM, "idle");
+    assert_eq!(
+        native_runner_github(&snapshot, &status).as_deref(),
+        Some("GitHub: idle")
+    );
+    let by_registered = native_pool_status(MAC_REGISTERED, "idle");
+    assert_eq!(
+        native_runner_github(&snapshot, &by_registered).as_deref(),
+        Some("GitHub: not listed")
+    );
 }

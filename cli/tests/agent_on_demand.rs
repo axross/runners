@@ -624,7 +624,7 @@ async fn a_scale_set_on_a_mac_linux_pool_reload_starts_its_listener_and_replaces
     let service = Service::start_named(1, Some("axmc-jobs")).await;
     let rig = mac_rig(&service, &always_on);
     let (rig, service) = (&rig, &service);
-    let (_, ()) = rig
+    let (_, runner) = rig
         .drive(Launch::Running, |conn| async move {
             conn.until_runner_runs().await;
             rig.mark_running();
@@ -650,23 +650,42 @@ async fn a_scale_set_on_a_mac_linux_pool_reload_starts_its_listener_and_replaces
                 snapshot.pools[0].on_demand.as_ref().unwrap().name,
                 "axmc-jobs"
             );
-            conn.until("the on-demand runner", |snapshot| {
-                snapshot.pools[0].runners.iter().any(|runner| {
+            let snapshot = conn
+                .until("the on-demand runner", |snapshot| {
+                    snapshot.pools[0].runners.iter().any(|runner| {
+                        runner
+                            .workload
+                            .as_deref()
+                            .is_some_and(|name| name.starts_with("axmc-jobs-1-"))
+                    })
+                })
+                .await;
+            let runner = snapshot.pools[0]
+                .runners
+                .iter()
+                .find(|runner| {
                     runner
                         .workload
                         .as_deref()
                         .is_some_and(|name| name.starts_with("axmc-jobs-1-"))
                 })
-            })
-            .await;
+                .unwrap()
+                .clone();
             rig.mark_running();
             conn.ok("quit").await;
+            runner
         })
         .await;
     let state = service.state.lock().unwrap();
     assert_eq!(state.owners, ["axmc"]);
     assert_eq!(state.jit_names.len(), 1, "{:?}", state.jit_names);
     assert!(state.jit_names[0].starts_with("axmc-jobs-1-"));
+    assert_eq!(
+        runner.registered_name.as_deref(),
+        Some(state.jit_names[0].as_str()),
+        "{runner:#?}"
+    );
+    assert_eq!(runner.registered_name, runner.workload);
 }
 
 #[tokio::test(flavor = "current_thread")]

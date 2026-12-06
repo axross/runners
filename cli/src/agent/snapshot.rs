@@ -205,6 +205,11 @@ pub struct RunnerInfo {
     /// `vm` when the workload is a VM; absent for a container.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workload_kind: Option<String>,
+    /// the name GitHub lists the runner under, which for a macOS runner is not the
+    /// workload's: its job VM is named separately; absent while the slot holds no
+    /// registered runner.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registered_name: Option<String>,
     /// plain text that says more about the state, such as what an unknown state means.
     #[serde(default)]
     pub reason: Option<String>,
@@ -247,6 +252,14 @@ impl RunnerInfo {
     #[must_use]
     pub fn kind(&self) -> RunnerState {
         RunnerState::of(&self.state)
+    }
+
+    /// the name to look the runner up under at GitHub: its registered name, or, from an
+    /// agent that reports none, its workload, which every runner but a macOS one
+    /// registers under.
+    #[must_use]
+    pub fn github_name(&self) -> Option<&str> {
+        self.registered_name.as_deref().or(self.workload.as_deref())
     }
 
     /// what to show for a state the reader does not know: the runner's reason.
@@ -734,6 +747,28 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_runner_is_looked_up_under_its_registered_name_else_its_workload() {
+        let mut runner = RunnerInfo {
+            workload: Some("marshal-job-pool-1-x".to_string()),
+            ..RunnerInfo::default()
+        };
+        assert_eq!(runner.github_name(), Some("marshal-job-pool-1-x"));
+        runner.registered_name = Some("pool-1-x".to_string());
+        assert_eq!(runner.github_name(), Some("pool-1-x"));
+        assert_eq!(RunnerInfo::default().github_name(), None);
+    }
+
+    #[test]
+    fn an_absent_registered_name_is_left_out_and_an_older_agents_row_still_reads() {
+        let absent = serde_json::to_value(RunnerInfo::default()).unwrap();
+        assert!(absent.get("registered_name").is_none(), "{absent}");
+        let older: RunnerInfo =
+            serde_json::from_str(r#"{"slot":1,"state":"running","workload":"a-1-x"}"#).unwrap();
+        assert_eq!(older.registered_name, None);
+        assert_eq!(older.github_name(), Some("a-1-x"));
+    }
+
     fn pool(name: &str, runners: usize) -> PoolInfo {
         PoolInfo {
             name: name.to_string(),
@@ -744,6 +779,7 @@ mod tests {
                     state: "running".to_string(),
                     workload: Some(format!("{name}-{slot}-20260101000000000")),
                     workload_kind: None,
+                    registered_name: None,
                     reason: None,
                     since: 1,
                 })
