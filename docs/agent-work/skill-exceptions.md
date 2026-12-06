@@ -76,21 +76,20 @@ as pending.
 
 The project installation of `github-operation`, whose computed hash in
 `skills-lock.json` is
-`138a5a473adf9feafc7d4e6c20c1c7c372634bd0d2e0a46557f79aa43443a7e7`, has all six
-of its files byte-identical to `axross/skills` at commit
-`99e6407460d4e477a1a0690e40bee8f7079acbf2`, the upstream commit the lockfile
-records for the refresh in #180: `SKILL.md`,
-`references/body-integrity.md`, `references/channel-selection.md`,
-`references/identity-and-targets.md`, `references/publication-and-recovery.md`,
-and `scripts/decode-sanitized-read.mjs`. They were compared on 2026-11-27 (PST).
-The upstream hash was not recomputed.
+`52488ce63ff4276138139c35e12d4f1bf29e5603bb215cbe53bca698233f0d1b`, reports `OK`
+from `check-installed-copies.mjs` against `axross/skills` at commit
+`c786fa25fd9ca72de714d62ca95748cba4687b0b`, the upstream commit the lockfile
+records for the refresh in #244. The check ran on 2026-12-05 (PST). The
+installed skill holds six files: `SKILL.md`, `references/body-integrity.md`,
+`references/channel-selection.md`, `references/identity-and-targets.md`,
+`references/publication-and-recovery.md`, and `scripts/decode-sanitized-read.mjs`.
 
 The skill requires reading back each write, comparing the exact stored fields
 with the intended text, and reporting an unverified result when they cannot be
 shown to match. The only write-side changes it names are `--attach`'s intended
 ones, the rewrite of relative references and the appended attachments, which
-Body Integrity accepts after such a write; it names none made by the hosted
-write path. In Claude Code cloud sessions, the hosted write path was observed
+Body Integrity still accepts after such a write at `c786fa2`; it names none made
+by the hosted write path. In Claude Code cloud sessions, the hosted write path was observed
 wrapping long URLs in code spans, appending the comment footer, replacing a pull
 request's attribution with that footer, and removing U+200B, so a write can be
 stored differently from the text sent.
@@ -132,14 +131,14 @@ instructions. The installed files concerned are:
   re-request rounds without saying whether the request can narrow or direct one.
 
 `skills-lock.json` records both skills at `axross/skills` commit
-`99e6407460d4e477a1a0690e40bee8f7079acbf2`: `code-review` with computed hash
-`c1aaa35eea5a7655bc52735f61c2e2ea43067c72bb875e0bfaba1815a61fa495` and
+`c786fa25fd9ca72de714d62ca95748cba4687b0b`: `code-review` with computed hash
+`dbba60802dab11212eff369614788fa6d7c4c9de8bf9194aa6d23909b8294026` and
 `loop-engineering` with computed hash
-`f3defaa572daf89829d686fde2b31370e6b4083c108c4070e5afa608d7b61a42`.
+`af022cf10d980fce9cc21aef88230c5f83b06a7b466e11aa3486c86d383c916d`.
 
-On 2026-11-29 (PST) the three installed files were byte-identical to `skills/`
-in `axross/skills` at that commit and at its default branch head
-`b59906a79a23b0c284e7ece761c0d54fd6ae4e6d`, which had not changed them.
+On 2026-12-05 (PST) `check-installed-copies.mjs` reported `OK` for both skills
+against that commit, and the passages cited above were still in place and still
+said nothing about what a request comment can carry.
 
 This project handles the case in the Request rule of
 [Request and verify the Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code).
@@ -153,128 +152,41 @@ left as they are.
 [axross/skills#787](https://github.com/axross/skills/issues/787) on 2026-11-29
 (PST), after the maintainer approved its text; no existing issue covered it.
 
-<a id="deviation---delivery-review-and-watching-share-one-confirmation"></a>
-
-### Deviation - combined plan-gate confirmation
-
-- **Status:** Active.
-- **Installed rule:** `professional-behavior` › Asking the Human › Decisions in
-  One Prompt, checked at 99e6407.
-- **Counterexample:** the plan-gate confirmation puts plan approval, delivery of
-  the draft pull request, the post-push review route, and watching in one
-  prompt. The answer "neither" to the delivery question makes the route and
-  watching inapplicable, so one answer changes what the others mean.
-- **What this project does instead:** [`CLAUDE.md`](../../CLAUDE.md#confirming-delivery-at-the-plan-gate)'s
-  plan-gate confirmation asks all four in one `AskUserQuestion` call of at most
-  four questions.
-- **Why:** the host conditions pull request creation and subagent spawning on
-  the user's explicit request, and the plan-approval exchange is where the human
-  is already answering. The maintainer approved combining them rather than
-  asking again after approval. The entry is permanent because the confirmation
-  travels with the canonical `CLAUDE.md`.
-- **Scope:** the plan-gate confirmation only. Every other decision a run puts to
-  the human follows the installed rule, in dependency order.
-- **Adopted by:** the maintainer's merge of the pull request that carries this
-  entry, under the same adoption rule as the standing delivery grant.
-- **Reassess when:** the installed section changes, or `CLAUDE.md` changes the
-  confirmation's questions.
-
-### Deviation - the explicit request is asked again, not carried forward
-
-- **Status:** Active.
-- **Installed rule:** `loop-engineering` › Run State and Reporting › Scoped
-  Operation Grants, checked at 99e6407; it keeps host permission prompts and
-  tool usage conditions as boundaries, as does `loop-engineering` › Phase
-  Progression › Injected Instructions and Gates.
-- **Counterexample:** in each of three cases the installed rule carries the
-  matching grant forward and asks only for an absent or expanded effect. The
-  human confirmed delivery and the plan is then revised. A fresh session resumes
-  the run with the confirmation recorded in run state. The human granted a
-  subagent spawn needed before the plan gate, and the roles after the gate need
-  the same kind of spawn.
-- **What this project does instead:** where the host conditions pull request
-  creation or a subagent spawn on the user's explicit request, the run asks it
-  again in three cases: with every revised plan; once, before any further
-  change, in a fresh session whose own conversation lacks the confirmation; and,
-  for a subagent needed before the plan gate, once at that first need and again
-  at the plan gate for the roles after it.
-- **Why:** the host decides what counts as the user's explicit request, and it
-  judges that in the current conversation, so a recorded answer cannot stand in
-  for it. The installed section itself keeps that host boundary above any grant.
-  An unobtained request leaves the gate it serves reported unmet.
-- **Scope:** operations the host conditions on the user's explicit request, that
-  is, opening the pull request and spawning a subagent. Every other effect a
-  valid grant covers is carried forward as installed.
-- **Adopted by:** the maintainer's merge of the pull request that carries this
-  entry, under the same adoption rule as the standing delivery grant.
-- **Reassess when:** the installed section changes, or the host changes what it
-  accepts as the user's explicit request.
-
-### Deviation - watching conditioned on the human's confirmation
-
-- **Status:** Active.
-- **Installed rule:** `loop-engineering` › Post-Push Review and Readiness ›
-  Waiting Bound, checked at 99e6407, which requires using a subscription route
-  when one exists.
-- **Counterexample:** the human declines watching at the plan gate while the
-  host's pull request activity subscription exists. The installed rule requires
-  subscribing; this project does not.
-- **What this project does instead:** the run subscribes only when watching was
-  confirmed. When it was declined, each CI or review result becomes a human wait
-  and nothing is scheduled in its place; `CLAUDE.md` states the rule and its
-  narrow exception.
-- **Why:** the maintainer's policy makes watching a question put to the human at
-  the plan gate, as part of the explicit requests the run collects there.
-- **Scope:** the pull request activity subscription. Once watching is confirmed,
-  the installed waiting rule applies as installed, including its ban on a
-  scheduled check-in beside a subscription.
-- **Adopted by:** the maintainer's merge of the pull request that carries this
-  entry, under the same adoption rule as the standing delivery grant.
-- **Reassess when:** the installed section changes, or `CLAUDE.md` changes the
-  watching question.
-
-### Deviation - reviewer instances that cannot be closed or checked
+### Deviation - reviewer instances are recorded without the agent id
 
 - **Status:** Active.
 - **Installed rule:** `loop-engineering` › Selecting Review Workflows › Review
-  Session and Thread Cleanup, checked at 99e6407.
-- **Counterexample:** the installed rule has the run retain each review child's
-  checkable identity and close the child after its result is verified, with a
-  concrete host-specific handoff when it cannot. Three cases leave the run no way
-  to do either. A finished reviewer in a local session only has its row cleared
-  from the task list, and the documentation does not say that makes it
-  non-resumable. For a reviewer in a cloud session the documentation describes no
-  step that ends it: archiving only removes the session from the list, and a
-  reopened expired environment can resume the subagents it reports as
-  resumable. A plan-review or pre-push reviewer posts nothing, so its identity is
-  a label, and the host marks the agent id that could stand for it as not for
-  user-facing text.
-- **What this project does instead:** the run never messages or resumes a
-  reviewer instance, and records each one by role, round, reviewed commit, end and
-  closure status and, for a fallback post-push reviewer, the locator of its
-  posted review. It reports each instance it cannot close as unclosed, naming it
-  by that record, and still completes and may mark the pull request ready.
-- **Why:** the documentation describes no step that closes a finished reviewer,
-  so a handoff with a concrete step cannot be written. The agent id is marked as
-  not for user-facing text, so it cannot serve as the identity the run records
-  and reports; that marking is observed in the cloud host's Agent tool results,
-  and the Claude Code documentation does not state it.
-- **Scope:** reviewer subagents on Claude Code. The section's other limbs still
-  apply: the run verifies the posted result, records the round, the locator and
-  the closure status, and asks for cleanup permission where a permission boundary
-  prevents closure.
-- **Adopted by:** the maintainer's merge of the pull request that carries this
-  entry, under the same adoption rule as the standing delivery grant.
-- **Reassess when:** the host documents a step that closes a reviewer instance or
-  a checkable identity for one, or the installed section changes.
-
-### Deviation - the Claude Code review subagent's limits and closure
-
-The maintainer retired this deviation when [pull request #178](https://github.com/axross/runners/pull/178)
-made [Claude CI](./claude-ci-review.md#claude-ci-review-from-claude-code) the post-push review route for Claude Code. The
-[`reviewer` subagent](./delegate.md#use-claude-code-subagents) serves the pre-push review.
-The [previous register](https://github.com/axross/runners/blob/a070ff3488b3df526ef5083e77c908ecc383c49c/docs/operations/agent-skills.md#deviation---the-claude-code-review-subagents-limits-and-closure)
-records the former exception, its adoption, and its limits.
+  Session and Thread Cleanup, checked at `c786fa2`, the guideline that the run
+  records each created child's checkable identity and distinguishes a durable
+  identity from a transient worker handle.
+- **Counterexample:** a reviewer subagent's durable handle on Claude Code is its
+  agent id, and the host marks that id as not for user-facing text. Recording it in
+  run state and quoting it in a report to the human would use it as the identity
+  the host says is not for that use. A plan-review or pre-push reviewer posts
+  nothing, so no posted-result locator can stand for it either.
+- **What this project does instead:** [`CLAUDE.md`](../../CLAUDE.md#reviewer-instances)
+  identifies a reviewer instance by the role and round that its spawn description
+  names, and records the other fields of the skill's guideline: the reviewed
+  material revision, the publication outcome, the end, the cleanup outcome and, for
+  a fallback post-push reviewer, the locator of its posted review. It records
+  neither the agent id nor the transient task id, and quotes neither to the human.
+- **Why:** the marking is observed in the cloud host's Agent tool results. The
+  Claude Code sub-agents documentation does not state it, and presents the id as
+  available to the user. The maintainer chose on 2026-12-05 (PST) to keep the
+  departure for this one limb.
+- **Scope:** the checkable-identity limb for reviewer subagents on Claude Code.
+  Every other limb of the section applies as written, including the once-per-run
+  check of the sub-agents documentation for a close operation, the verified
+  publication, the cleanup outcome and the rule that a finished instance with no
+  documented close operation is never messaged or resumed and is not claimed
+  closed.
+- **Adoption evidence:** the maintainer's decision of 2026-12-05 (PST), at the
+  questions of the run for [#244](https://github.com/axross/runners/issues/244),
+  adopted by the maintainer's merge of the pull request for #244.
+- **Reassess when:** the host stops marking the agent id as not for user-facing
+  text, or documents a checkable identity for a reviewer instance that the run may
+  quote, or the installed section changes.
+- **Upstream status:** no skill defect is claimed.
 
 ### Deviation - the Claude CI review token is not bounded to read access
 
@@ -283,7 +195,8 @@ records the former exception, its adoption, and its limits.
   `references/posted-review-policy.md`, the guideline on scoping the reviewer's
   credentials to the least privilege it needs and never granting write access to
   repository contents. This is the installed copy at `axross/skills` commit
-  `99e6407460d4e477a1a0690e40bee8f7079acbf2`.
+  `c786fa25fd9ca72de714d62ca95748cba4687b0b`, where the guideline is unchanged
+  and `check-installed-copies.mjs` reported `OK` on 2026-12-05 (PST).
 - **Counterexample:** the review job does not bound the token its `gh` uses. The
   action takes the installed Claude GitHub App's grant through an OpenID Connect
   exchange, so the job's `permissions:` block does not limit it, and that grant
@@ -304,24 +217,30 @@ records the former exception, its adoption, and its limits.
   [#182 comment 7230663882](https://github.com/axross/runners/issues/182#issuecomment-7230663882)
   and the revision-5 approval at
   [#182 comment 7230785663](https://github.com/axross/runners/issues/182#issuecomment-7230785663);
-  and the merge of the change that carries this entry.
+  the merge of the change that carries this entry; and the maintainer's decision
+  of 2026-12-05 (PST), at the questions of the run for
+  [#244](https://github.com/axross/runners/issues/244), to keep this deviation and
+  leave the workflow unchanged, adopted by the merge of the pull request for #244.
 - **Scope:** the Claude CI review job.
 - **Reassessment:** when the token, the allowlist, the review plugin's
-  pre-approved tools, or the rule changes, or when
-  [axross/skills#773](https://github.com/axross/skills/issues/773) resolves.
-- **Upstream status:** no skill defect is claimed. axross/skills#773 evaluates
-  moving that repository's own review workflow to the job token. It was reported
-  open on 2026-11-27, and was not read from this run's session.
+  pre-approved tools, or the rule changes, or when the library's job-token trial
+  qualifies and [axross/skills#773](https://github.com/axross/skills/issues/773)
+  resolves.
+- **Upstream status:** no skill defect is claimed. The library's own register
+  records its move to the job token for that repository's review workflow as a
+  trial, active pending qualification, with axross/skills#773 held open until the
+  trial is confirmed. The issue itself was not read for this refresh, because the
+  session's GitHub access returns HTTP 403 for `axross/skills`.
 
 ### Deviation - a breaking change releases a minor version, not a major
 
 - **Status:** Active.
-- **Rule:** `conventional-commits`' Breaking Changes section, the guideline that
-  breaking changes MUST correlate to a SemVer **MAJOR** bump, and its SemVer
-  Correlation section, the guideline that any `!` marker or `BREAKING CHANGE:`
-  footer MUST be treated as MAJOR, with the table row that says the same. Checked
-  at the installed revision `99e6407` that `skills-lock.json` records for
-  `conventional-commits`; the upstream copy was not compared.
+- **Rule:** `conventional-commits`' Body and Footers reference
+  (`references/body-and-footers.md`), Breaking Changes section, the guideline
+  that either breaking marker, the header `!` or the `BREAKING CHANGE:` footer,
+  MUST be treated as MAJOR for every type. Checked at the installed revision
+  `c786fa2` that `skills-lock.json` records for `conventional-commits`, where
+  `check-installed-copies.mjs` reported `OK` on 2026-12-05 (PST).
 - **Counterexample:** `feat(image)!: add the GitHub CLI at a pinned release`
   (#213) carries the marker the skill treats as MAJOR. Under the project's release
   configuration it releases a minor. As of `1c380a7`, five commits since `v0.1.0`
@@ -342,11 +261,11 @@ records the former exception, its adoption, and its limits.
   [#215 comment 7318426942](https://github.com/axross/runners/issues/215#issuecomment-7318426942).
 - **Scope:** the bump that the release configuration gives a breaking-marked
   commit. The skill's header, marker and footer rules apply as installed. This
-  entry decides none of the table's other rows, and it does not record the
-  patches that the table's last row lists as no release bump: commit-analyzer's
-  default rules give `perf` and a Git-style revert a patch, and the
-  configuration's `build(deps)` rule gives one too.
+  entry decides no other commit's release effect, and it does not record the
+  patches that commit-analyzer's default rules give `perf` and a Git-style revert,
+  or that the configuration's `build(deps)` rule gives.
 - **Reassessment:** when the skill's rule changes, when the rule leaves the release
   configuration, or when the project leaves `0.x`.
-- **Upstream status:** no skill defect is claimed. The skill states the generic
-  SemVer correlation, and this project departs from it on purpose.
+- **Upstream status:** no skill defect is claimed. The skill treats a
+  breaking marker as MAJOR in general, and this project departs from it on
+  purpose.
