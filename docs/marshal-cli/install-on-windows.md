@@ -12,8 +12,10 @@ Marshal is installed from a release, never built on the host. You open the
 release's MSI, and it places the app, its licence notices and a Start menu entry,
 and handles updates and removal. It adds nothing to `PATH`: Marshal has no command
 line. The MSI is not code-signed ([Releases](./release-artifacts.md#releases)), so Windows warns about it,
-and the steps below say which prompts to expect and how to pass them. macOS has no
-release of the app before the first release after M2's pull request 3, which ships the disk image.
+and the steps below say which prompts to expect and how to pass them. The Mac's
+signed disk image shipped with 0.3.0, the first release after M2's pull request 3, and
+[Installing the Mac app](../marshal/mac-installation.md) describes it; macOS has no
+earlier release of the app.
 
 Checking the downloaded MSI before you open it is optional but recommended. The
 [check block](#checking-the-download) tests its checksum against `SHA256SUMS`, that
@@ -28,18 +30,17 @@ records that risk.
 The last command-line release is the CLI recovery release, and every release after
 it carries the app. The maintainer decided to keep releases on `0.x`, as
 [Version Rules](../releases/versions.md#version-rules) describes, so no major
-version marks the change. The check block below names `0.3.0` as an example. To
-check another release, change the block's `version` and `file` assignment lines. If
-the first release of the app gets another version, a later change corrects this
-paragraph and those lines. A host that runs the command line
+version marks the change. The first release of the app is 0.3.0, which the check
+block below names as an example. To check another release, change the block's
+`version` and `file` assignment lines. A host that runs the command line
 moves to the app according to [The Last Command-Line Release](./release-artifacts.md#the-last-command-line-release).
 
 CI runs these blocks against stand-ins and against the dry run's real MSI in the
 `Install Blocks` job ([What the Install Tests Cover](#what-the-install-tests-cover)).
 They have not run on axpc. Every prompt below is described as expected, from the
 platform's documentation, not as observed. The maintainer's first install of a
-release of the app records what the prompts showed, and this document then states
-it.
+release of the app is still pending; it will record what the prompts showed, and this
+document will then state it.
 
 [Windows Runner Host](../runner-hosts/index.md#windows-with-docker-desktop) is axpc's operator procedure, which
 adds the configuration and the image around this one.

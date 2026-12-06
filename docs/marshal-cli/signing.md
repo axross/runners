@@ -89,12 +89,12 @@ The contracts F0 owns are these:
     `anchor apple generic and identifier "<id>" and (certificate leaf[field.1.2.840.113635.100.6.1.9] or certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = <team>)`.
 
   The script prints a `MEASURED:` line naming the form that matched, then the
-  requirement, so the first signed release records which one it was. Keychain items
+  requirement, so a signed release's run records which one it was. Keychain items
   that trust the requirement are expected to keep trusting later releases signed under
   the same identifier and team, including after a certificate renewal; that is
-  inferred, not observed. After the first signed release, a later change records the
-  team ID, the form that matched, and the exact requirement printed for the bare
-  binary here, as the text that M2 consumes.
+  inferred, not observed. This document does not yet record the team ID, the form that
+  matched and the exact requirement that the first signed release, 0.3.0, printed for
+  the bare binary; a later change records them here, as the text that M2 consumes.
 
 - **The team** is pinned by the Environment variable `APPLE_TEAM_ID`. `sign-macos`
   refuses a certificate of another team, and `verify-macos` refuses a designated
@@ -143,15 +143,16 @@ restoration point and rewritten for the app and the disk image, outside
 `.github/workflows/`. Pull request 3 moved the jobs into `release.yaml` between
 `sign-update` and `assemble-signed`, made `assemble-signed` need them again and
 deleted that file. Each job is the job as pull request 2 wrote it, apart from the
-comments that the move made false. `sign-macos` has run once with a real signing
-identity, in release run 47220548831 for 0.3.0. It stopped at its identities step,
-which counted one identity twice, and a later change counts each hash once. No
-signing, notarization or verification step has run, so the first signed release is
-the first full run of either job.
+comments that the move made false. `sign-macos` first ran with a real signing
+identity in release run 47220548831 for 0.3.0. It stopped at its identities step,
+which counted one identity twice, and a later change counts each hash once. Release
+run 47263443910, on the `v0.3.0` commit, was the first full run of either job: `sign-macos`
+signed and notarized the disk image, with a notary log that says `Accepted`, then
+stapled and checked it, and `verify-macos` succeeded.
 [`test-sign-macos.sh`](../../.github/scripts/tests/test-sign-macos.sh)
 and
 [`test-signed-dmg-refusals.sh`](../../.github/scripts/tests/test-signed-dmg-refusals.sh)
-test the jobs against stand-ins, and neither shows what Apple's tools answer.
+test the jobs against stand-ins, and neither shows what Apple's tools answer; that release run does.
 
 | Job            | Needs                         | Runs on, timeout           | Permissions      | Environment | What it holds                                                                                                                                                                                                                                                                                                                                        |
 | -------------- | ----------------------------- | -------------------------- | ---------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -290,12 +291,12 @@ that holds no signing identity, with the team ID and the submission ID that
 It prints `MEASURED:` lines for both `spctl` answers, which form of the designated
 requirement matched and the requirement itself, and outputs the requirement as
 `designated_requirement`. That is the first time the signed disk image is checked,
-and it happens in the release run: a dry run cannot sign. At M2's first release the
-maintainer compares that requirement with the one recorded for `marshal`.
+and it happens in the release run: a dry run cannot sign. The
+maintainer's comparison of that requirement with the one recorded for `marshal`, which
+was planned for M2's first release, 0.3.0, is not recorded here yet.
 
-`sign-macos` has run only as far as its identities step, as described above; no
-signing, notarization or verification step has run. The
-dry run builds the unsigned app, its archive and an unsigned disk image
+`sign-macos` and `verify-macos` ran in full in release run 47263443910, as described
+above. The dry run builds the unsigned app, its archive and an unsigned disk image
 with the same `hdiutil create` arguments, and measures the tools.
 `test-sign-macos.sh` runs the signing scripts and `verify-macos`'s hash step against
 stand-ins, and checks that the wired jobs' `hdiutil create` arguments equal the app
@@ -306,8 +307,9 @@ normalizer and clause splitter equal `test-signed-dmg.sh`'s, so that `verify-mac
 accepts exactly the forms `sign-macos` accepts, and that the app job measures every
 tool the scripts call.
 `test-signed-dmg-refusals.sh` runs the checking script against stand-ins. The first
-signed release is therefore the first full run of `sign-macos` and `verify-macos`. A
-defect stops that release before its tag, and a later pull request fixes it.
+signed release, 0.3.0, was therefore the first full run of `sign-macos` and
+`verify-macos`, and both succeeded. A defect would have stopped that release before
+its tag.
 
 ## Reading a Signature
 
@@ -340,8 +342,8 @@ spctl --assess --type execute -vv /Applications/Marshal.app
 - `codesign --verify` on the disk image is expected to pass, and `codesign -dv` to
   show the identifier `app.axross.marshal.dmg` and a Developer ID Application
   certificate of the maintainer's team. An operator who wants the team checked
-  compares the team ID it shows with the one this document records once the first
-  signed release has fixed it. Gatekeeper assesses only a file that carries the
+  compares the team ID it shows with the one this document records once a later change
+  adds it. Gatekeeper assesses only a file that carries the
   download mark, which a disk image fetched with `gh` or `curl` lacks.
 - `spctl --assess --type open` is expected to print `accepted` with
   `source=Notarized Developer ID`, and `xcrun stapler validate` passes for a stapled

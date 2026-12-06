@@ -240,8 +240,10 @@ values reach `run:` through `env:` only, and the job keeps its 60-minute bound.
 `sleep` join the allowed commands. The shape check compares the disk-image
 creation arguments with the app job's.
 
-`verify-macos` MUST read the designated requirement from the signed app. At M2's
-first release, M2 compares it with the recorded `marshal` requirement. The disk
+`verify-macos` MUST read the designated requirement from the signed app. M2 was
+to compare it with the recorded `marshal` requirement at M2's first release, 0.3.0;
+[Signing the Mac App](./signing.md#signing-the-mac-app) says where that comparison
+stands. The disk
 image's identifier is not the app's Keychain identity; that trust uses only
 `app.axross.marshal` on the main executable.
 
@@ -287,9 +289,9 @@ signature and has a 15-minute timeout.
 `marshal-<version>-windows-x64.msi` under that release's tag. Before writing
 `SHA256SUMS`, it checks the feed checker against `update-tool`'s output and runs
 it. W4's pull request updated the signed set and its checks, as well as Security's
-secret statement and Before the First Release: the maintainer adds
+secret statement and Before the First Release: the maintainer was to add
 `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD` to `release`
-before the first release with the feed.
+before the first release with the feed, which is 0.3.0.
 
 W4's pull request extended the shape check to allow `release` on `sign-update` and
 closed the secret-detection gap: in `release.yaml` and `release-build.yaml`, any

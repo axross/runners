@@ -50,7 +50,9 @@ it keeps the CRLF line endings of a Windows checkout. `--locked` then fails if a
 manifest and its lockfile disagree, and the app executable's product version is the
 version from the same field. `mise run test:set-release-version` tests the script.
 
-Each app release carries six files, and nothing else:
+Each app release from the first one after M4's pull request 2 carries six files, and
+nothing else. 0.3.0, the first app release, carries five, without the `.app.tar.gz`, so
+its `SHA256SUMS` lists the other four:
 
 | File                                       | Built on         | Compiler host target     |
 | ------------------------------------------ | ---------------- | ------------------------ |

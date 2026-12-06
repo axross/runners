@@ -13,12 +13,15 @@ with the code that names it. [CLI](../marshal-cli/index.md) owns how the runtime
 rules the host is reviewed against are in [Security](../security/index.md). The
 Windows equivalent is [Windows Runner Host](./index.md#windows-with-docker-desktop).
 
-**No supported way to run axmc yet.** Since W1's installer pull request no `marshal`
-command line is built from main, and the only release since then with a macOS file, the
-last command-line release, came from a temporary recovery route, not a supported command
-line beside the app, so axmc has no supported way to run its runners before the disk
-image ships, from the first release after M2's pull request 3; the maintainer accepted
-that gap.
+**The Mac app is the way axmc runs its runners.** Since W1's installer pull request no
+`marshal` command line is built from main. The app's signed, notarized disk image
+shipped with 0.3.0, the first release after M2's pull request 3, and
+[Marshal on macOS](../marshal/mac-app.md#the-mac-app) describes it. Running it on a
+real Mac has not been verified yet; see
+[Verification Status](./mac-verification.md#verification-status) and
+[Marshal availability and verification](../marshal/availability.md#what-exists).
+The only earlier release with a macOS file, the last command-line release, came from a
+temporary recovery route, not from a command line beside the app.
 A Mac that runs the last command-line release keeps it;
 [The Last Command-Line Release](../marshal-cli/release-artifacts.md#the-last-command-line-release)
 identifies that release. It is built from the program tree at W1's first parent, which
@@ -27,7 +30,7 @@ predates M1 and refuses `--profile axmc`. That release's tag holds the procedure
 installing `marshal`, and the program tree it identifies holds the commands `build`,
 `start` and its clients `status`, `restart`, `stop` and `diagnostics`. Below, `start`
 and `build` name the library's entry points of those names, which that release ran as
-commands and which M2's Mac app is to run.
+commands and which the Mac app runs.
 
 `start` on the axmc profile runs the `os: "linux"` and `os: "macos"` pools of the
 configuration through the library; see
