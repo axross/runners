@@ -143,7 +143,8 @@ review label a violation Important; Codex review uses its native priority label.
   are the default runner labels `axpc` and `axmc`, the two committed host labels,
   kept by the maintainer's decision, and the macOS signing team ID and designated
   requirement that a later CLI record may hold, and the maintainer's update-feed
-  public key in `app/crates/app/tauri.conf.json`, the separate release-verification
+  public key in `app/crates/feed/application-feed.json` and the coexisting installer's
+  `app/crates/app/tauri.conf.json`, the separate release-verification
   public key in `app/crates/feed/release-public-key.txt`, and the tests that pin
   each, as Security records (see
   [Security](./docs/security/disclosure.md#nothing-identifying-or-secret-is-committed)).

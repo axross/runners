@@ -13,6 +13,7 @@ mod update_failures;
 #[cfg(windows)]
 mod windows;
 
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use marshal_session::{
@@ -67,9 +68,8 @@ pub fn feed<R: Runtime>(
 struct Feed<R: Runtime> {
     app: AppHandle<R>,
     log: Arc<dyn Log>,
-    /// the version whose refusal was last logged, so a refusal is logged once per version
-    /// and not at each hourly check.
-    told: Arc<Mutex<Option<String>>>,
+    /// Versions already reported as unreplaceable during this launch.
+    told: Arc<Mutex<BTreeSet<String>>>,
     client: Client,
     /// the file this app runs from.
     executable: std::path::PathBuf,
@@ -173,15 +173,14 @@ impl<R: Runtime> Feed<R> {
             .ok_or_else(|| "The verified update is no longer newer than this app.".to_string())
     }
 
-    /// logs `line` unless `version` is the one a line was last logged for.
+    /// Logs the first refusal for each version.
     #[cfg(target_os = "macos")]
     fn tell_once(&self, version: &str, line: &str) {
-        let mut last = self
+        let mut told = self
             .told
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if last.as_deref() != Some(version) {
-            *last = Some(version.to_string());
+        if told.insert(version.to_owned()) {
             self.log.warn(line);
         }
     }

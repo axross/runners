@@ -241,7 +241,6 @@ impl Client {
         marshal_cli::runtime::registration::install_tls_provider()
             .map_err(|error| Error::Other(error.to_string()))?;
         let client = reqwest::Client::builder()
-            .no_proxy()
             .user_agent(concat!("marshal-app/", env!("CARGO_PKG_VERSION")))
             .referer(false)
             .redirect(Policy::custom(move |attempt| {

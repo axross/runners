@@ -361,9 +361,11 @@ async fn a_bundle_in_a_folder_that_cannot_be_changed_is_neither_downloaded_nor_e
     let told = lines.all();
     assert_eq!(told.len(), 2, "{told:?}");
     assert!(told[1].contains("1.5.0"), "{told:?}");
-    // and the version before it is told again too, as it is no longer the last
+    // A previous release can become latest again after a release is withdrawn.
     assert!(matches!(feed.fetch().await, Checked::CannotReplace { .. }));
-    assert_eq!(lines.all().len(), 3, "{:?}", lines.all());
+    assert_eq!(lines.all().len(), 2, "{:?}", lines.all());
+    assert_eq!(local.asked_for(&archive), 0);
+    assert_eq!(next.asked_for(&archive), 0);
 }
 
 #[tokio::test]
