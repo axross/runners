@@ -98,6 +98,30 @@ fn assert_refused_by_minisign(refusal: &Error, wording: &str) {
 }
 
 #[test]
+fn both_paths_reject_malformed_static_metadata_even_for_a_current_release() {
+    let client = Client::production().unwrap();
+    let base = serde_json::json!({
+        "version": "1.4.0",
+        "platforms": { PLATFORM: { "url": marshal_feed::release_address("1.4.0", "artifact"), "signature": "fixture" } }
+    });
+    let mut wrong_date = base.clone();
+    wrong_date["pub_date"] = "yesterday".into();
+    let mut wrong_type = base.clone();
+    wrong_type["pub_date"] = 123.into();
+    let mut wrong_url = base;
+    wrong_url["platforms"]["other"] =
+        serde_json::json!({ "url": "/relative", "signature": "fixture" });
+    for feed in [wrong_date, wrong_type, wrong_url] {
+        let result = client.select(&serde_json::to_vec(&feed).unwrap(), "1.4.0", PLATFORM);
+        assert!(matches!(
+            result,
+            Err(marshal_app::update_client::Error::Contents(_))
+        ));
+        assert!(serde_json::from_value::<tauri_plugin_updater::RemoteRelease>(feed).is_err());
+    }
+}
+
+#[test]
 #[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
 fn both_verifiers_accept_the_old_and_new_keys_at_their_respective_rotation_steps() {
     for (feed, key) in [

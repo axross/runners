@@ -347,7 +347,8 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   Feed](./app-trust.md#updates-come-only-from-the-signed-feed)), the app checks and downloads through
   `reqwest` pinned to `=0.13.5`, with defaults off and `rustls-no-provider`. It uses
   the CLI’s ring provider and honors HTTP proxy environment variables. The Cargo
-  features exclude OS proxy discovery. Installation still uses `tauri-plugin-updater`, pinned to
+  features exclude OS proxy discovery. The same locked `time` and `url` crates as
+  the updater validate the static manifest’s publication date and platform URLs. Installation still uses `tauri-plugin-updater`, pinned to
   `=2.14.1`, on Windows and on macOS, with its defaults off and only `rustls-tls` on, so
   it links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on
   Windows, the crate the library already uses, to check without `unsafe` code whether the

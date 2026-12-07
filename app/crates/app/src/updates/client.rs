@@ -1,9 +1,11 @@
 //! Reads Marshal's release feed and authenticates the selected artifact before an
 //! installer or the session can take ownership of it.
 
-use std::{fmt, time::Duration};
+use std::{collections::BTreeMap, fmt, time::Duration};
 
-use reqwest::{Response, StatusCode, Url, redirect::Policy};
+use reqwest::{Response, StatusCode, redirect::Policy};
+use serde::Deserialize;
+use url::Url;
 
 const MAX_REDIRECTS: usize = 10;
 const CHECK_WITHIN: Duration = Duration::from_secs(30);
@@ -104,6 +106,29 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+// The installer reads the complete static manifest before comparing versions or
+// selecting a platform. Keep that boundary for malformed dates and sibling URLs.
+#[derive(Deserialize)]
+struct Manifest {
+    #[serde(alias = "name")]
+    version: String,
+    platforms: BTreeMap<String, PlatformEntry>,
+    #[serde(
+        rename = "pub_date",
+        default,
+        deserialize_with = "time::serde::rfc3339::option::deserialize"
+    )]
+    _published: Option<time::OffsetDateTime>,
+    #[serde(rename = "notes")]
+    _notes: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PlatformEntry {
+    url: Url,
+    signature: String,
+}
+
 /// The feed reader for an installed copy. The packaged app supplies the install
 /// location guard before it constructs this client.
 #[derive(Clone)]
@@ -171,7 +196,7 @@ impl Client {
     /// Selects from the static release manifest used by the publisher, before fetching
     /// any artifact. A stale feed is current even if it predates this platform.
     pub fn select(&self, feed: &[u8], installed: &str, platform: &str) -> Result<Selection, Error> {
-        let mut feed: marshal_feed::Feed = serde_json::from_slice(feed)
+        let mut feed: Manifest = serde_json::from_slice(feed)
             .map_err(|error| Error::Contents(format!("invalid update feed: {error}")))?;
         let version = feed.version.trim_start_matches('v');
         if !marshal_feed::newer(installed, version)
@@ -194,13 +219,13 @@ impl Client {
         let Some((platform, entry)) = selected else {
             return Ok(Selection::NoEntry);
         };
-        let url = Url::parse(&entry.url)
-            .map_err(|error| Error::Contents(format!("invalid download URL: {error}")))?;
-        self.source.download_allowed(&url).map_err(Error::Address)?;
+        self.source
+            .download_allowed(&entry.url)
+            .map_err(Error::Address)?;
         Ok(Selection::Available(Offer {
             version: version.to_string(),
             platform,
-            url,
+            url: entry.url,
             signature: entry.signature,
         }))
     }

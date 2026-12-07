@@ -54,6 +54,8 @@ marshal-tray = { path = "../tray" }
 marshal-view = { path = "../view" }
 # The signed feed client uses the same rustls/ring setup as marshal-cli.
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
+time = { version = "0.3.55", default-features = false, features = ["parsing", "serde"] }
+url = { version = "2.5.8", default-features = false, features = ["serde", "std"] }
 # Tauri's defaults are off and each feature is named, with its reason. `wry` is the web
 # view runtime. `tray-icon` is the notification-area icon and its menu, with no
 # `image-png` or `image-ico`, so the app links no image decoder: the icon's images are
