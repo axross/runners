@@ -1,27 +1,31 @@
 //! what each way a check or a download fails is told as, against a local feed: the reason a
 //! failed check carries, the failed update a signature that does not verify is, and the
-//! failures that carry no reason. These build wherever the updater does, on Windows and on the
-//! Mac. The servers answer on the loopback, and the keys and signatures are throwaway ones.
-#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+//! failures that carry no reason. the updater is built on Windows and the Mac only, and the
+//! servers answer on the loopback with throwaway keys and signatures.
+#![cfg(any(windows, target_os = "macos"))]
+#![allow(clippy::unwrap_used, clippy::panic)]
 
 use std::sync::Arc;
 
-use marshal_session::{CheckFailureReason, Checked, Log};
+use marshal_app::updates::{Allowed, Downloaded, Feed};
+use marshal_session::{CheckFailureReason, Checked, Log, Verified};
 use tauri::Url;
 use tauri::test::MockRuntime;
 use tokio::net::TcpListener;
 
-use super::support::{
+#[path = "../src/updates/support.rs"]
+mod support;
+
+use support::{
     ARCHIVE, ARCHIVE_NAME, Applications, KEY, NOT_FOUND, OTHER_KEYS, SIGNED, SIGNED_FOR_OLDER,
-    answering, anywhere, app, app_trusting, feed_text, machine, ok,
+    anywhere, app, app_trusting, feed_text, listen, machine, ok, respond,
 };
-use super::{Allowed, Downloaded, Feed};
 
 /// the feed crate's fixtures: a key, a file it signed, and a signature of that file that
 /// names no version.
-const UNVERSIONED_SIGNER: &str = include_str!("../../../feed/tests/fixtures/key.pub");
-const UNVERSIONED_FILE: &[u8] = include_bytes!("../../../feed/tests/fixtures/release-file.bin");
-const UNVERSIONED: &str = include_str!("../../../feed/tests/fixtures/unversioned.sig");
+const UNVERSIONED_SIGNER: &str = include_str!("../../feed/tests/fixtures/key.pub");
+const UNVERSIONED_FILE: &[u8] = include_bytes!("../../feed/tests/fixtures/release-file.bin");
+const UNVERSIONED: &str = include_str!("../../feed/tests/fixtures/unversioned.sig");
 
 struct Silent;
 
@@ -58,14 +62,21 @@ fn failed(checked: Checked<Downloaded>) -> (String, Option<CheckFailureReason>) 
     }
 }
 
-// ---- servers
-
 /// promises 100 bytes and sends five.
 const BROKEN_OFF: &[u8] =
     b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{\"vers";
 
 const REDIRECTS_TO_ITSELF: &[u8] =
     b"HTTP/1.1 302 Found\r\nLocation: /latest.json\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+/// a server that answers every request, whatever its path, with `response` as it is, and the
+/// address it listens on.
+async fn answering(response: impl Into<Vec<u8>>) -> String {
+    let response = response.into();
+    let (listener, base) = listen().await;
+    respond(listener, move |_| response.clone());
+    base
+}
 
 /// the address of a port nothing listens on.
 async fn closed() -> String {
@@ -87,14 +98,12 @@ async fn feed_serving(archive: impl Into<Vec<u8>>, signature: &str) -> String {
     feed_offering(&format!("{base}/{ARCHIVE_NAME}"), signature).await
 }
 
-// ---- the tests
-
 #[tokio::test]
 async fn a_signed_update_for_this_machine_is_taken() {
     let address = feed_serving(ok(ARCHIVE), SIGNED).await;
     let checked = check(&app(&address), "taken", anywhere).await;
     assert!(
-        matches!(&checked, Checked::Verified(downloaded) if downloaded.update.version == "1.4.0"),
+        matches!(&checked, Checked::Verified(downloaded) if downloaded.version() == "1.4.0"),
         "the fixtures serve an update that verifies"
     );
 }
@@ -163,51 +172,64 @@ async fn a_download_that_does_not_come_is_a_failed_download_of_that_version() {
     }
 }
 
+/// a download whose signature must not verify, and what the updater says of it.
+struct Unverified {
+    case: &'static str,
+    archive: Vec<u8>,
+    signature: &'static str,
+    key: &'static str,
+    says: &'static str,
+}
+
+fn unverified(
+    case: &'static str,
+    archive: &[u8],
+    signature: &'static str,
+    says: &'static str,
+) -> Unverified {
+    Unverified {
+        case,
+        archive: archive.to_vec(),
+        signature,
+        key: KEY,
+        says,
+    }
+}
+
 #[tokio::test]
 async fn a_signature_that_does_not_verify_is_a_failed_update_of_that_version() {
     let mut changed = ARCHIVE.to_vec();
     *changed.last_mut().unwrap() ^= 1;
-    // (the case, the archive, its signature, the key, and what the updater says)
-    let unverified: [(&str, Vec<u8>, &str, &str, &str); 6] = [
-        (
-            "a changed byte",
-            changed,
-            SIGNED,
-            KEY,
-            "verification failed",
-        ),
-        (
-            "another key",
-            ARCHIVE.to_vec(),
-            OTHER_KEYS,
-            KEY,
-            "different key",
-        ),
-        (
+    let cases = [
+        unverified("a changed byte", &changed, SIGNED, "verification failed"),
+        unverified("another key", ARCHIVE, OTHER_KEYS, "different key"),
+        unverified(
             "another version",
-            ARCHIVE.to_vec(),
+            ARCHIVE,
             SIGNED_FOR_OLDER,
-            KEY,
             "signed for version 1.3.0",
         ),
-        ("no base64", ARCHIVE.to_vec(), "not base64!", KEY, "Invalid"),
+        unverified("no base64", ARCHIVE, "not base64!", "Invalid"),
         // the base64 of two bytes that are no UTF-8
-        (
-            "no text",
-            ARCHIVE.to_vec(),
-            "//4=",
-            KEY,
-            "could not be decoded",
-        ),
-        (
-            "no version",
-            UNVERSIONED_FILE.to_vec(),
-            UNVERSIONED,
-            UNVERSIONED_SIGNER,
-            "does not specify the version",
-        ),
+        unverified("no text", ARCHIVE, "//4=", "could not be decoded"),
+        Unverified {
+            key: UNVERSIONED_SIGNER,
+            ..unverified(
+                "no version",
+                UNVERSIONED_FILE,
+                UNVERSIONED,
+                "does not specify the version",
+            )
+        },
     ];
-    for (case, archive, signature, key, says) in unverified {
+    for Unverified {
+        case,
+        archive,
+        signature,
+        key,
+        says,
+    } in cases
+    {
         let address = feed_serving(ok(&archive), signature).await;
         let checked = check(&app_trusting(&[&address], key), "signed", anywhere).await;
         let Checked::NotVerified { version, why } = checked else {
@@ -244,4 +266,12 @@ async fn an_updater_that_cannot_be_built_is_a_failed_check_with_no_reason() {
     let (why, reason) = failed(check(&app_trusting(&[], KEY), "empty", anywhere).await);
     assert_eq!(why, "Updater does not have any endpoints set.");
     assert_eq!(reason, None);
+}
+
+#[tokio::test]
+async fn a_feed_with_no_entry_for_this_machine_is_no_entry() {
+    let entry = feed_text("1.4.0", "plan9-x86_64", "https://example.invalid/x", SIGNED);
+    let address = format!("{}/latest.json", answering(ok(&entry)).await);
+    let checked = check(&app(&address), "no-entry", anywhere).await;
+    assert!(matches!(checked, Checked::NoEntry));
 }

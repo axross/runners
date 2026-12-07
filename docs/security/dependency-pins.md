@@ -349,11 +349,11 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   it links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on
   Windows, the crate the library already uses, to check without `unsafe` code whether the
   agent's process has exited; the wait itself is the session's own `Process` default,
-  which polls with the `tokio` the session already builds; and `serde_json`,
-  at the version the session builds, which the code `generate_context!` writes for the
-  updater's configuration names, which the update check names to tell a feed answer that is
-  no JSON from one that broke off, and which the rehearsal build rewrites the updater's
-  configuration with; it adds no crate. The
+  which polls with the `tokio` the session already builds; and `serde_json`, at the
+  version the session builds, which adds no crate. The code `generate_context!` writes for
+  the updater's configuration names it, the update check names it to tell a feed answer that
+  is no JSON from one that broke off, and the rehearsal build rewrites the updater's
+  configuration with it. The
   `marshal-feed` crate takes `minisign-verify`, `base64`, `semver`, `url` and `sha2`,
   each at the version the updater plugin or the library already links on Windows, so
   that its feed check verifies exactly as the plugin does, and `serde` and

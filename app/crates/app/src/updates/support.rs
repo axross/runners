@@ -1,7 +1,7 @@
 //! what the updater's tests share, which build on Windows and on the Mac: the throwaway-key
 //! fixtures, the mock app that reads a feed, a server on the loopback that plays the feed and
 //! the archive, and a folder that stands in for Applications.
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use std::fs;
 use std::path::PathBuf;
@@ -123,15 +123,6 @@ pub(super) fn respond(
             });
         }
     });
-}
-
-/// a server that answers every request, whatever its path, with `response` as it is, and the
-/// address it listens on.
-pub(super) async fn answering(response: impl Into<Vec<u8>>) -> String {
-    let response = response.into();
-    let (listener, base) = listen().await;
-    respond(listener, move |_| response.clone());
-    base
 }
 
 pub(super) fn anywhere(_: &tauri::Url) -> Result<(), String> {

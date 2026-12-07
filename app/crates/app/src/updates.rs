@@ -3,13 +3,11 @@
 //! the app bundle on the Mac; a watch on the agent's process tells when it has exited. The
 //! session drives them (see `marshal-session`).
 
-#[cfg(test)]
-mod failures;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(feature = "rehearsal")]
 pub mod rehearsal;
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod support;
 #[cfg(all(test, target_os = "macos"))]
 mod tests;
@@ -34,7 +32,7 @@ const DOWNLOAD_WITHIN: Duration = Duration::from_secs(10 * 60);
 
 /// whether a download address is one this build takes: the committed prefix, or the
 /// rehearsal's own.
-type Allowed = fn(&Url) -> Result<(), String>;
+pub type Allowed = fn(&Url) -> Result<(), String>;
 
 #[cfg(not(feature = "rehearsal"))]
 fn committed_public_key() -> Result<String, String> {
@@ -96,7 +94,7 @@ pub fn feed<R: Runtime>(
     )))
 }
 
-struct Feed<R: Runtime> {
+pub struct Feed<R: Runtime> {
     app: AppHandle<R>,
     log: Arc<dyn Log>,
     /// the version whose refusal was last logged, so a refusal is logged once per version
@@ -120,7 +118,7 @@ impl<R: Runtime> Clone for Feed<R> {
 }
 
 impl<R: Runtime> Feed<R> {
-    fn new(
+    pub fn new(
         app: AppHandle<R>,
         log: Arc<dyn Log>,
         executable: std::path::PathBuf,
@@ -137,7 +135,7 @@ impl<R: Runtime> Feed<R> {
 
     /// reads the feed and, for an update this app takes, downloads it, which verifies its
     /// signature and the version it names.
-    async fn fetch(&self) -> Checked<Downloaded> {
+    pub async fn fetch(&self) -> Checked<Downloaded> {
         let builder = self.app.updater_builder().timeout(CHECK_WITHIN);
         // on the Mac the bundle an update replaces is the one this executable is in
         #[cfg(target_os = "macos")]
@@ -216,7 +214,7 @@ impl<R: Runtime> Feed<R> {
     }
 }
 
-fn failed<V>(error: &Error, reason: Option<CheckFailureReason>) -> Checked<V> {
+fn failed(error: &Error, reason: Option<CheckFailureReason>) -> Checked<Downloaded> {
     Checked::Failed {
         why: error.to_string(),
         reason,
@@ -224,7 +222,7 @@ fn failed<V>(error: &Error, reason: Option<CheckFailureReason>) -> Checked<V> {
 }
 
 /// what a failed read of the feed says: the request did not reach it, or it answered with
-/// something that is no release. Every other failure says nothing, among them an answer
+/// something that is no release. every other failure says nothing, among them an answer
 /// that broke off, which reqwest reports as a decode error too, caused by the connection
 /// and not by the JSON.
 fn feed_failure(error: &Error) -> Option<CheckFailureReason> {
@@ -243,7 +241,7 @@ fn feed_failure(error: &Error) -> Option<CheckFailureReason> {
     }
 }
 
-fn after_download<V>(error: &Error, version: String) -> Checked<V> {
+fn after_download(error: &Error, version: String) -> Checked<Downloaded> {
     match error {
         Error::Minisign(_)
         | Error::Base64(_)
@@ -271,7 +269,7 @@ impl<R: Runtime> Updater for Feed<R> {
     }
 }
 
-struct Downloaded {
+pub struct Downloaded {
     update: Update,
     bytes: Vec<u8>,
     /// the bundle the update replaces.
