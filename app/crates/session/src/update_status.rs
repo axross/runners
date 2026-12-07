@@ -2,7 +2,7 @@
 //! found, and the failed update that stays until an update installs or a check finds
 //! this version current.
 
-use crate::seam::Checked;
+use crate::seam::{CheckFailureReason, Checked};
 
 /// what the latest check, or the latest install, found.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -22,19 +22,6 @@ pub enum UpdateOutcome {
     UpdateFailed,
     /// the feed has no entry for this platform.
     NoEntry,
-}
-
-/// why a check failed, where the failure says why; any other failed check has none.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CheckFailureReason {
-    /// the request did not reach the feed.
-    FeedUnreachable,
-    /// the feed was reached, but its answer is not a release.
-    FeedContentsInvalid,
-    /// the feed names a download address this app does not take.
-    DownloadAddressRefused,
-    /// the download of the update to `version` failed.
-    DownloadFailed { version: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

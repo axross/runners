@@ -28,16 +28,14 @@ pub use login_item::{LOGIN_ITEM_RECORD_FILE, LoginItem};
 pub use marker::MarkerFile;
 pub use record::{MOVED_FILE, RECORD_APPLIES_FOR, RECORD_FILE, RecordFile};
 pub use seam::{
-    AgentInfo, Checked, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Failure,
-    InstallError, Later, Launcher, Link, Log, LoginItemError, LoginItemRecord, LoginItemService,
-    LoginStatus, Method, NoUpdates, Present, Process, Processes, Pushed, Record, Shown, TimeSource,
-    Updater, Verified,
+    AgentInfo, CheckFailureReason, Checked, ConfigAnswer, ConfigRequest, Connected, Dial,
+    DialError, Failure, InstallError, Later, Launcher, Link, Log, LoginItemError, LoginItemRecord,
+    LoginItemService, LoginStatus, Method, NoUpdates, Present, Process, Processes, Pushed, Record,
+    Shown, TimeSource, Updater, Verified,
 };
 pub use session::{
     Act, CHECK_EVERY, EXIT_WITHIN, Ended, Forms, GITHUB_ASK_AGAIN, Handle, RENEW_EVERY, Seams,
     Session,
 };
-pub use update_status::{
-    CheckFailureReason, FailedUpdate, UpdateFailureReason, UpdateOutcome, UpdateStatus,
-};
+pub use update_status::{FailedUpdate, UpdateFailureReason, UpdateOutcome, UpdateStatus};
 pub use wall::WallClock;

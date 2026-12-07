@@ -17,8 +17,6 @@ use marshal_view::{Clock, View};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
-use crate::update_status::CheckFailureReason;
-
 /// what the session asks of a connected agent.
 #[derive(Debug)]
 pub enum Method {
@@ -265,6 +263,18 @@ pub trait Updater: Send + Sync + 'static {
     /// reads the feed and, for a release the app takes, downloads its installer and
     /// verifies it. a check never installs.
     fn check(&self) -> Later<Checked>;
+}
+
+/// why a check failed, where the failure says why; any other failed check has none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckFailureReason {
+    FeedUnreachable,
+    /// the feed was reached, but its answer is not a release.
+    FeedContentsInvalid,
+    DownloadAddressRefused,
+    DownloadFailed {
+        version: String,
+    },
 }
 
 /// what a check of the update feed found; `V` is the update it verified.

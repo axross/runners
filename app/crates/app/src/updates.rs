@@ -9,6 +9,8 @@ mod failures;
 mod macos;
 #[cfg(feature = "rehearsal")]
 pub mod rehearsal;
+#[cfg(test)]
+mod support;
 #[cfg(all(test, target_os = "macos"))]
 mod tests;
 #[cfg(windows)]
@@ -214,7 +216,6 @@ impl<R: Runtime> Feed<R> {
     }
 }
 
-/// a failed check, for the log and, where `reason` is given, for the window.
 fn failed<V>(error: &Error, reason: Option<CheckFailureReason>) -> Checked<V> {
     Checked::Failed {
         why: error.to_string(),
@@ -242,9 +243,6 @@ fn feed_failure(error: &Error) -> Option<CheckFailureReason> {
     }
 }
 
-/// what a failed download of the update to `version` is: a signature that does not
-/// verify is a failed update, a download that did not come is a failed check, and
-/// anything else is a failed check with no reason.
 fn after_download<V>(error: &Error, version: String) -> Checked<V> {
     match error {
         Error::Minisign(_)
