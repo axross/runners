@@ -39,15 +39,15 @@ owns what a run records and does for each review child. On this host:
 
 - A close operation ends a reviewer instance so that it cannot be resumed, and
   keeps its history. A task row leaving the list or being dismissed from it
-  ends no instance
+  changes only the list
   ([finished subagents](https://code.claude.com/docs/en/sub-agents#finished-subagents-in-the-panel-and-task-list),
   checked 2026-12-07). After a human's stop from `/tasks`, the host refuses the
   run's messages to the instance, and the human can resume it while its row is
-  listed
+  still in the subagent panel
   ([resume subagents](https://code.claude.com/docs/en/sub-agents#resume-subagents),
   checked 2026-12-07). Archiving a cloud session acts on the whole session and
   can be undone with Unarchive
-  ([Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web),
+  ([Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web#archive-sessions),
   checked 2026-12-07). None of these is a close operation. For `TaskStop`, see
   [Post-Push Review Route](./.claude/skills/loop-engineering/references/review-workflow.md#post-push-review-route).
 - Once per run, the run reads the sub-agents documentation,
