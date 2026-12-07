@@ -151,13 +151,16 @@ names it.
   pre-approved tools, or the rule changes, or when the library's job-token trial
   qualifies or [axross/skills#773](https://github.com/axross/skills/issues/773)
   resolves.
-- **Upstream status:** no skill defect is claimed. The library's own register
-  records its move to the job token for that repository's review workflow as a
-  trial, active pending qualification, with axross/skills#773 held open until the
-  trial is confirmed, in
+- **Upstream status:** no skill defect is claimed. The library's own register at
+  `661af6a` records its move to the job token for that repository's review
+  workflow as a trial, active pending qualification, with axross/skills#773 held
+  open until the trial is confirmed, in
   [its register](https://github.com/axross/skills/blob/661af6a305457302c44f40e363387d99d9c2b228/docs/operations/agent-skills.md).
-  The issue itself was not read for this refresh, because the session's GitHub
-  access returns HTTP 403 for `axross/skills`.
+  The issue itself was not read through the session's GitHub access, which
+  returns HTTP 403 for `axross/skills`. A model-summarized read of its public
+  page on 2026-12-07 (PST) reported it closed as completed, which is
+  unconfirmed. The maintainer chose to reassess this deviation in
+  [#261](https://github.com/axross/runners/issues/261).
 
 ### Deviation - a breaking change releases a minor version, not a major
 

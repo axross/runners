@@ -15,11 +15,11 @@ The Amp route follows
 with this project's choices. Each round runs in a new Amp thread that the run
 starts and owns.
 
-1. Start the child with the neutral assignment that
+1. Start the child with the neutral assignment that the
    [Routes That Create a Review Child](../../.claude/skills/loop-engineering/references/review-workflow.md#routes-that-create-a-review-child)
-   section of Loop Engineering's review workflow describes. Beyond what that workflow excludes, carry none of the author's
-   claimed verdicts. Tell
-   the child to read the actual change and surrounding code, not to edit, push,
+   section of Loop Engineering's review workflow describes. Beyond what that
+   workflow excludes, carry none of the author's claimed verdicts. Tell the
+   child to read the actual change and surrounding code, not to edit, push,
    or delegate, to post its review itself, and to report the review's URL, the
    reviewed commit, which of those limits its host enforced, and any
    limitations.
