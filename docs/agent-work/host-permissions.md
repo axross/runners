@@ -57,9 +57,10 @@ This section covers delivery only, not Codex provisioning or startup.
 
 ## Confirming Delivery at the Plan Gate in Claude Code
 
-Claude Code conditions opening a pull request and spawning a subagent on the
-user's explicit request in the current conversation, as
-[`CLAUDE.md`](../../CLAUDE.md#project-gates-within-claude-code) records. The
+Where Claude Code conditions opening a pull request or spawning a subagent on
+the user's explicit request, as
+[`CLAUDE.md`](../../CLAUDE.md#project-gates-within-claude-code) records, that
+request comes from the confirmation below. The
 standing request in [`AGENTS.md`](../../AGENTS.md) says what is wanted; the
 confirmation below obtains the explicit form the host asks for. How an injected
 instruction meets a gate is in
@@ -73,7 +74,8 @@ and [Waiting and Watching](./independent-review.md#waiting-and-watching).
 ### Subagents before the plan gate
 
 A run can need a subagent before the plan gate: an investigator for a wide read,
-or a reviewer for plan review. The run asks once, at the first such need,
+or a reviewer for plan review. Where the host conditions that spawn on the
+user's explicit request, the run asks once, at the first such need,
 through `AskUserQuestion`. The answer covers every subagent role the run needs
 before the plan gate, carries forward unless the human changes it, and is
 recorded in run state.
@@ -81,8 +83,8 @@ recorded in run state.
 **Guidelines:**
 
 - MUST, once a pre-gate answer exists, ask the delivery question below only
-  about the roles that come after the gate: the implementer, the pre-push review
-  and any post-push reviewer the maintainer instructs.
+  about the roles that come after the gate: the implementer and the pre-push
+  review.
 - MUST, when the human declines the request, run the investigation single-agent
   and report the plan review gate as unmet. The plan-approval question then
   offers "approve with plan review unmet", "revise" or "decline". Record the
@@ -153,11 +155,11 @@ without asking again. The other answers narrow the request:
   outstanding, the run finishes independent permitted work, then ends the turn on
   a human wait and resumes on the human's next message. A subagent's completion
   notification still resumes the run.
-- **Watching unanswered.** The run follows the watch rule under asking again.
+- **Watching unanswered.** The run follows the watch rule under [Asking again](#asking-again).
 
 ### Asking again
 
-Apart from these cases, the run asks nothing again after the plan gate, in the
+Apart from the cases below, the run asks nothing again after the plan gate, in the
 same session or a later one. A new session alone does not replay the questions,
 and this holds for each part of a split change too.
 
@@ -206,7 +208,8 @@ recording an unanswered question as unanswered and never as declined.
   When the human declined watching, the run does not subscribe and reports the
   instruction as unmet. When the watch question is unanswered, the run asks it
   when it is about to subscribe, as [Asking again](#asking-again) says.
-- **An irreconcilable conflict.** The run follows the conflict rule in
+- **An irreconcilable conflict.** The run stops the affected operation and
+  follows the conflict rule in
   [Amp delivery authorization](#amp-delivery-authorization). It also records the
   conflicting instructions, the completed work, the unmet gate and the next
   action. When it cannot establish an instruction's status, it reports that

@@ -15,8 +15,9 @@ How an injected instruction meets a gate is in
 and how an explicit request is recorded is in
 [Scoped Operation Grants](./.claude/skills/loop-engineering/references/run-state-and-reporting.md#scoped-operation-grants).
 
-Claude Code conditions opening a pull request and spawning a subagent on the
-user's explicit request in the current conversation.
+Where a Claude Code session conditions opening a pull request or spawning a
+subagent on the user's explicit request, that request must come from the current
+conversation.
 
 ## Host Mechanics
 
@@ -37,9 +38,13 @@ user's explicit request in the current conversation.
 owns what a run records and does for each review child. On this host:
 
 - A close operation ends a reviewer instance so that it cannot be resumed, and
-  keeps its history. A task row leaving the list or being dismissed from it and
-  a human's stop from `/tasks` leave the instance resumable
-  ([sub-agents documentation](https://code.claude.com/docs/en/sub-agents),
+  keeps its history. A task row leaving the list or being dismissed from it
+  ends no instance
+  ([finished subagents](https://code.claude.com/docs/en/sub-agents#finished-subagents-in-the-panel-and-task-list),
+  checked 2026-12-07). After a human's stop from `/tasks`, the host refuses the
+  run's messages to the instance, and the human can resume it while its row is
+  listed
+  ([resume subagents](https://code.claude.com/docs/en/sub-agents#resume-subagents),
   checked 2026-12-07). Archiving a cloud session acts on the whole session and
   can be undone with Unarchive
   ([Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web),
@@ -59,7 +64,7 @@ owns what a run records and does for each review child. On this host:
   [Semantic Run State](./.claude/skills/loop-engineering/references/run-state-and-reporting.md#semantic-run-state).
 - At a stop, for an instance that is still running, the run inspects the pull
   request for a result it may already have posted, then stops the instance with
-  `TaskStop`. `TaskStop` is not a close operation. The run does not wait on the
+  `TaskStop`. The run does not wait on the
   human for this step, in any session type.
 
 ## Waiting on a Pull Request

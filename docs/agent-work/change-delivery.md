@@ -209,7 +209,7 @@ default branch through another part's branch.
   has Claude Code act on a merge only from a human message or a fresh session.
   No run subscribes to, or schedules a check for, that merge.
 - The run delivering each part follows the
-  [plan-gate confirmation's rule on asking again](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code).
+  [plan-gate confirmation's rule on asking again](./host-permissions.md#asking-again).
 - Each part's description carries only that part's acceptance criteria and
   accounts for the plan's other criteria as carried by another part, as
   acceptance evidence's accounting for criteria not projected into the body

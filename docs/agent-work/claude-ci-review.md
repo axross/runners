@@ -14,7 +14,7 @@ description: Request one Claude CI review round and verify its workflow, reviewe
 
 ## Claude CI review from Claude Code
 
-Check [the selected provider](./independent-review.md#the-post-push-review), [the standing grant](./delivery-grant.md#authorizing-delivery-operations) and the run's recorded [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) before posting a review trigger. The grant covers requesting this review, and the confirmation does not ask about it, so the run posts the trigger without asking.
+Check [the selected provider](./independent-review.md#the-post-push-review), [the standing grant](./delivery-grant.md#authorizing-delivery-operations) and the run's recorded [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) before posting a review trigger, confirming that the confirmation did not decline the pull request. The grant covers requesting this review, and the confirmation does not ask about it, so the run posts the trigger without asking.
 
 A human declines the review by an explicit instruction. That instruction narrows the standing grant for that run, as [any narrower human instruction](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md#scoped-operation-grants) does. The run records it in run state as a scoped limit, keeps the pull request draft and reports the post-push review gate as unmet.
 
