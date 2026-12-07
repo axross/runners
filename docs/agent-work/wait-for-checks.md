@@ -61,7 +61,5 @@ verified procedure for invoking the Remote tools. The events observed above are
 this repository's only live evidence of their behavior. Use the definitions
 exposed by the host.
 
-[Claude Code's entry guidance](../../CLAUDE.md#waiting-on-a-pull-request) reports
-a host instruction to keep watching after ready as a conflict, and its
-[project rules](../../CLAUDE.md#project-rules-for-runners) say how the plan-gate
-watch meets an injected or harness instruction to subscribe.
+A host or harness instruction to keep watching until merge or close is handled as
+[Waiting and Watching](./independent-review.md#waiting-and-watching) says.

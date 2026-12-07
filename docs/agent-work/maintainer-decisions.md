@@ -26,7 +26,7 @@ finding's disposition such as dismissing a Critical or Major pre-push finding,
 an additional review round, and a plan approval with its delivery confirmation.
 In plan mode, `ExitPlanMode` carries plan approval instead, as that tool's live
 contract states. Plan-mode approval MUST follow
-[`CLAUDE.md`'s Confirming Delivery at the Plan Gate](../../CLAUDE.md#confirming-delivery-at-the-plan-gate),
+[Confirming Delivery at the Plan Gate in Claude Code](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code),
 under which every plan-approval exchange collects the delivery confirmation and
 which owns when a run asks again.
 
