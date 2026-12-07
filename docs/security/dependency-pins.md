@@ -278,6 +278,15 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   the licence notices do. The exceptions match what `cargo deny` reports, and it
   reports an exception that no crate uses. Any other crate under another licence
   returns to the maintainer.
+- **Experimental GPUI shell.** The selectable build uses `gpui-kit` exactly 0.12.0
+  with defaults disabled. Its `gpui-pre` feature supplies Base and engine 0.3.15.
+  The app owns a Tokio 1.54.1 runtime for the session while GPUI handles foreground
+  presentation. `deny:app` checks this graph separately for each native target.
+  Both accept only `arrayref` 0.3.9 (BSD-2-Clause, via tiny-skia) and
+  `slotmap` 1.1.1 (Zlib) as additional runtime licence exceptions.
+  macOS also accepts `cbindgen` 0.28.0 (MPL-2.0) for generating the Metal
+  bindings at build time. The check rejects it in the macOS runtime tree.
+  The Windows check grants no exception for DirectWrite's `dwrote` crate.
 - **Duplicates are reported, not denied.** `deny.toml` sets `multiple-versions` to
   `warn`, because Tauri's tree carries many duplicate versions and each would need a
   skip that the next Tauri release changes. This is the app only: the CLI's

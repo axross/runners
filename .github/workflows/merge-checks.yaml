@@ -1,8 +1,8 @@
 name: Merge Checks
 
 # the repository's own CI: the gates behind mise run check, the CLI tests on
-# Linux, Windows, and macOS, the app's build on Windows and its mode dispatch on
-# macOS, the image build and smoke test on amd64 and arm64, the release dry run,
+# Linux, Windows, and macOS, both app shells on Windows and macOS,
+# the image build and smoke test on amd64 and arm64, the release dry run,
 # and the documented install blocks against the dry run's MSI. GitHub-hosted
 # runners only, because this repository is public; see docs/security/workflow-permissions.md.
 
@@ -247,6 +247,43 @@ jobs:
       # the process tests need the fake docker client, which only this feature builds
       - name: Run Tests
         run: cargo test --locked --workspace --features marshal-app/fake-engine --no-fail-fast
+
+  gpui:
+    name: Test GPUI App On ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Pinned Rust Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Install Libraries For The Headless Window Test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-x11-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
+      - name: Exercise Window Close And Reopen Without A Display
+        if: runner.os == 'Linux'
+        run: cargo test --locked -p marshal-app --no-default-features --features gpui-shell --lib
+      - name: Build The GPUI Executable
+        if: runner.os != 'Linux'
+        run: cargo build --locked -p marshal-app --bin marshal-app --no-default-features --features gpui-shell
+      - name: Test The GPUI Bridge And Executable Modes
+        if: runner.os != 'Linux'
+        run: cargo test --locked -p marshal-app --no-default-features --features gpui-shell,fake-engine --lib --test process
 
   # the same reusable workflow release.yaml calls, at a dry-run version; it
   # publishes and attests nothing.
