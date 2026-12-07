@@ -34,38 +34,48 @@ conversation.
 
 ### Reviewer Instances
 
-[Review Session and Thread Cleanup](./.claude/skills/loop-engineering/references/review-workflow.md#review-session-and-thread-cleanup)
-owns what a run records and does for each review child. On this host:
+The run follows
+[Review Session and Thread Cleanup](./.claude/skills/loop-engineering/references/review-workflow.md#review-session-and-thread-cleanup).
+On this host, the section's limb for a child that has only completed or stopped
+applies, because the host documents no operation that ends, closes or archives
+an individual subagent. The rest of this section records how:
 
-- A close operation ends a reviewer instance so that it cannot be resumed, and
-  keeps its history. A task row leaving the list or being dismissed from it
-  changes only the list
-  ([finished subagents](https://code.claude.com/docs/en/sub-agents#finished-subagents-in-the-panel-and-task-list),
-  checked 2026-12-07). After a human's stop from `/tasks`, the host refuses the
-  run's messages to the instance, and the human can resume it while its row is
-  still in the subagent panel
-  ([resume subagents](https://code.claude.com/docs/en/sub-agents#resume-subagents),
-  checked 2026-12-07). Archiving a cloud session acts on the whole session and
-  can be undone with Unarchive
-  ([Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web#archive-sessions),
-  checked 2026-12-07). None of these is a close operation. For `TaskStop`, see
-  [Post-Push Review Route](./.claude/skills/loop-engineering/references/review-workflow.md#post-push-review-route).
-- Once per run, the run reads the sub-agents documentation,
-  `https://code.claude.com/docs/en/sub-agents#resume-subagents`, for an operation
-  that closes a subagent, and records that locator with the check date. The
-  cleanup section says what follows from the result, including when the
-  documentation cannot be read or does not settle the question.
-- The spawn description names the role and round, so an instance is identified by
-  those. The agent id is a host handle that this host marks as not for
-  user-facing text, and a task id is transient, so the run records neither and
-  quotes neither to the human. The register records this departure as
-  [the narrowed deviation](./docs/agent-work/skill-exceptions.md#deviation---reviewer-instances-are-recorded-without-the-agent-id).
-  The fields to record are in the cleanup section and in
-  [Semantic Run State](./.claude/skills/loop-engineering/references/run-state-and-reporting.md#semantic-run-state).
-- At a stop, for an instance that is still running, the run inspects the pull
+- **The dated premise.** As of 2026-12-07,
+  [the subagent documentation](https://code.claude.com/docs/en/sub-agents#resume-subagents)
+  describes no operation that ends, closes or archives an individual subagent
+  spawned through the Agent tool. The page mentions `shutdown_request` only as a
+  team-protocol message that requires agent teams, and a reviewer is not a
+  teammate.
+  - A finished subagent remains resumable. One stopped with `TaskStop` is
+    resumable once its stopped run has exited.
+  - `x` in `/tasks` stops a running subagent. That is a user stop, and Claude's
+    messages to it are refused. On a subagent that is not running, `x` only
+    dismisses its row. The documentation describes neither as ending the
+    instance.
+  - Archiving a cloud session acts on the whole session and can be undone with
+    Unarchive
+    ([Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web#archive-sessions),
+    checked 2026-12-07).
+  - Stopping or dismissing an instance is therefore not closing it.
+- **When the limb is applied.** The run re-reads that locator. If the page now
+  documents a close operation, the run follows the installed close and handoff
+  limbs. If the page is unreadable, the capability is uncertain: the run
+  identifies the missing lifecycle evidence and keeps cleanup unresolved.
+- **Recording.** The spawn description names the role and round. Run state
+  records each review attempt by role, round and reviewed commit, as a label
+  only, which does not identify the instance, alongside what that section
+  requires recording.
+- **No identifier recorded.** Run state is posted where anyone who can read the
+  repository can read it, so no handle goes in it. In cloud sessions the host's
+  Agent tool results also mark the agent id as not for user-facing text. In every
+  session type the run records neither the agent id nor a task id and quotes
+  neither to the human.
+- **At a stop.** For an instance that is still running, the run inspects the pull
   request for a result it may already have posted, then stops the instance with
-  `TaskStop`. The run does not wait on the
-  human for this step, in any session type.
+  the non-waiting `TaskStop`, without waiting on the human, in any session type.
+  `TaskStop` applies only to a handle that this session's spawn returned.
+
+The rest of that section applies as installed.
 
 ## Waiting on a Pull Request
 
