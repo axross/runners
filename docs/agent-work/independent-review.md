@@ -27,7 +27,7 @@ reviewer, an Amp review child thread, may post under the same GitHub operator
 account and runs on the same infrastructure as its author. The maintainer
 accepts context independence for that route, a fresh Amp thread that carries
 none of the author's conversation, as
-[Loop Engineering's review-workflow default](../../.claude/skills/loop-engineering/references/review-workflow.md#post-push-review-route)
+[Loop Engineering's Routes That Create a Review Child](../../.claude/skills/loop-engineering/references/review-workflow.md#routes-that-create-a-review-child)
 allows. The mapped provider's review, a Claude CI review, a Codex review, or on
 Amp a fresh review child thread, is the post-push review for its route when
 the run requests or starts it after the draft pull request exists and it posts
