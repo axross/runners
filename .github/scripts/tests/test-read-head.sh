@@ -3,7 +3,9 @@
 # three parts. the guard part needs nothing but Node and always runs: it reads the
 # workflow through workflow-reader.mjs, and expects an altered copy that adds an
 # allowlist entry, drops the git deny rule, lets the copy path, allowlist and prompt
-# disagree, or drops the prompt's coverage or failure-report sentence to fail. the
+# disagree, drops the prompt's coverage, per-path read or failure-report sentence,
+# drops, changes, repeats or respells the effort flag, or sets the effort variable that
+# would outrank it at the workflow, job or step level to fail. the
 # extractor part, which also always runs, checks that the helper that reads the copy
 # step out of the workflow fails clearly when it cannot find what it is asked for.
 #
@@ -116,6 +118,35 @@ alter "a prompt without the coverage obligation fails the guard" \
   "review every file the pull request changes" "review the files you choose" "the prompt must keep the sentence: review every file"
 alter "a prompt without the failure-report statement fails the guard" \
   "that is a failure of this review, not a limit of it" "that is a limit of this review" "the prompt must keep the sentence: that is a failure"
+
+alter "a prompt without the per-path read procedure fails the guard" \
+  "run the head reader once, with the head commit SHA and that path as one quoted argument, before you write any finding about the change" "read the files you choose" "the prompt must keep the sentence: run the head reader once"
+
+alter "a dropped effort flag fails the guard" \
+  "
+            --effort high" "" "--effort must appear exactly once in claude_args, found 0"
+alter "a different effort level fails the guard" \
+  "--effort high" "--effort max" "--effort must have the value high, found max"
+alter "a repeated effort flag fails the guard" \
+  "--effort high" "--effort high --effort high" "--effort must appear exactly once in claude_args, found 2"
+alter "an equals-form effort flag fails the guard" \
+  "--effort high" "--effort=high" "claude_args must write the effort flag as --effort high"
+alter "an effort variable at the workflow level fails the guard" \
+  "jobs:
+  review:" "env:
+  CLAUDE_CODE_EFFORT_LEVEL: high
+
+jobs:
+  review:" "the workflow env must not set CLAUDE_CODE_EFFORT_LEVEL"
+alter "an effort variable at the job level fails the guard" \
+  "      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: \"1\"" "      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: \"1\"
+      CLAUDE_CODE_EFFORT_LEVEL: high" "the review job env must not set CLAUDE_CODE_EFFORT_LEVEL"
+alter "an effort variable at the step level fails the guard" \
+  "      - name: Claude Review
+" "      - name: Claude Review
+        env:
+          CLAUDE_CODE_EFFORT_LEVEL: high
+" "the Claude Review step env must not set CLAUDE_CODE_EFFORT_LEVEL"
 
 alter "a different tool search path fails the guard" \
   "READ_HEAD_TOOL_PATH: /usr/bin:/bin" "READ_HEAD_TOOL_PATH: /usr/local/bin:/usr/bin:/bin" "must declare READ_HEAD_TOOL_PATH as /usr/bin:/bin"
