@@ -22,23 +22,20 @@ use std::time::{Duration, Instant};
 
 use marshal_session::{Checked, Children, InstallError, Log, Process, Processes};
 use serde_json::json;
-use tauri::test::{MockRuntime, mock_builder, mock_context, noop_assets};
+use tauri::test::MockRuntime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
+use super::failures::{
+    ARCHIVE, ARCHIVE_NAME, INSTALLED, OTHER_KEYS, SIGNED, SIGNED_FOR_OLDER, app, app_trusting,
+    machine,
+};
 use super::macos::{
     Watch, Watched, answer, exited, install_failure, open_after_exit, own_bundle, owned_by,
     replaceable,
 };
 use super::{Allowed, Downloaded, Feed, builds_download_allowed, feed};
 
-const ARCHIVE_NAME: &str = "marshal-1.4.0-macos-arm64.app.tar.gz";
-const ARCHIVE: &[u8] =
-    include_bytes!("../../tests/fixtures/mac-update/marshal-1.4.0-macos-arm64.app.tar.gz");
-const KEY: &str = include_str!("../../tests/fixtures/mac-update/key.pub");
-const SIGNED: &str = include_str!("../../tests/fixtures/mac-update/signed-1.4.0.sig");
-const SIGNED_FOR_OLDER: &str = include_str!("../../tests/fixtures/mac-update/signed-1.3.0.sig");
-const OTHER_KEYS: &str = include_str!("../../tests/fixtures/mac-update/unrelated-1.4.0.sig");
 /// a payload that is no archive, signed for 1.4.0 by a key of its own, so that the
 /// signature verifies and the install is what fails.
 const NOT_AN_ARCHIVE: &[u8] = include_bytes!("../../tests/fixtures/mac-update/not-an-archive.bin");
@@ -46,22 +43,9 @@ const NOT_AN_ARCHIVE_KEY: &str = include_str!("../../tests/fixtures/mac-update/n
 const NOT_AN_ARCHIVE_SIGNED: &str =
     include_str!("../../tests/fixtures/mac-update/not-an-archive.sig");
 
-/// the version the mock app says it is.
-const INSTALLED: &str = "1.0.0";
-
 /// what the archive's executable says, which the installed one does not.
 const UPDATED: &str = "#!/bin/sh\necho the updated Marshal\n";
 const INSTALLED_EXECUTABLE: &str = "#!/bin/sh\necho the installed Marshal\n";
-
-/// what the updater calls this machine in a feed.
-fn machine() -> String {
-    let arch = if cfg!(target_arch = "aarch64") {
-        "aarch64"
-    } else {
-        "x86_64"
-    };
-    format!("darwin-{arch}")
-}
 
 // ---- a local feed
 
@@ -164,31 +148,6 @@ async fn offering(version: &str, signature: &str, served: &[u8]) -> Local {
 
 // ---- the app, its folder and its log
 
-/// the mock app, with the updater plugin set as the app's own configuration is but for the
-/// feed's address, the key and plain HTTP, which only a test allows.
-fn app(feed: &str) -> tauri::App<MockRuntime> {
-    app_trusting(feed, KEY)
-}
-
-/// the same, trusting the public key `key`.
-fn app_trusting(feed: &str, key: &str) -> tauri::App<MockRuntime> {
-    let mut context = mock_context(noop_assets());
-    context.package_info_mut().version = INSTALLED.parse().unwrap();
-    context.config_mut().plugins.0.insert(
-        "updater".to_string(),
-        json!({
-            "endpoints": [feed],
-            "pubkey": key.trim(),
-            "requireSignedVersion": true,
-            "dangerousInsecureTransportProtocol": true,
-        }),
-    );
-    mock_builder()
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .build(context)
-        .unwrap()
-}
-
 #[derive(Default)]
 struct Lines(Mutex<Vec<String>>);
 
@@ -286,10 +245,11 @@ fn verified(checked: Checked<Downloaded>) -> Downloaded {
     }
 }
 
-/// what a failed check logs; the check found nothing else.
+/// what a failed check or a download that did not verify logs; the check found nothing
+/// else.
 fn refusal(checked: Checked<Downloaded>) -> String {
     match checked {
-        Checked::Failed(why) => why,
+        Checked::Failed { why, .. } | Checked::NotVerified { why, .. } => why,
         _ => panic!("the update is refused"),
     }
 }

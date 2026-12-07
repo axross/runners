@@ -12,10 +12,10 @@ use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::agent::wire::UpdateEnding;
 use marshal_cli::github_status::GithubStatus;
 use marshal_session::{
-    AgentInfo, Checked, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Ended, Failure,
-    Handle, InstallError, Later, Launcher, Link, Log, LoginItem, LoginItemError, LoginItemRecord,
-    LoginItemService, LoginStatus, Method, Present, Process, Processes, Pushed, Record, Seams,
-    Session, Shown, TimeSource, Updater, Verified,
+    AgentInfo, CheckFailureReason, Checked, ConfigAnswer, ConfigRequest, Connected, Dial,
+    DialError, Ended, Failure, Handle, InstallError, Later, Launcher, Link, Log, LoginItem,
+    LoginItemError, LoginItemRecord, LoginItemService, LoginStatus, Method, Present, Process,
+    Processes, Pushed, Record, Seams, Session, Shown, TimeSource, Updater, Verified,
 };
 use marshal_view::{Clock, MACOS, View, WINDOWS};
 use tokio::sync::mpsc;
@@ -581,7 +581,26 @@ impl Updates {
     }
 
     pub fn fail_check(&self, why: &str) -> &Self {
-        self.then(Checked::Failed(why.to_string()))
+        self.then(Checked::Failed {
+            why: why.to_string(),
+            reason: None,
+        })
+    }
+
+    /// the next check fails for a reason the window can tell.
+    pub fn fail_check_because(&self, why: &str, reason: CheckFailureReason) -> &Self {
+        self.then(Checked::Failed {
+            why: why.to_string(),
+            reason: Some(reason),
+        })
+    }
+
+    /// the next check downloads the update to `version`, whose signature does not verify.
+    pub fn not_verified(&self, version: &str, why: &str) -> &Self {
+        self.then(Checked::NotVerified {
+            version: version.to_string(),
+            why: why.to_string(),
+        })
     }
 
     pub fn up_to_date(&self) -> &Self {

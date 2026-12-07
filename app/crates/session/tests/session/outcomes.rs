@@ -4,8 +4,8 @@
 
 use marshal_cli::agent::Launch;
 use marshal_session::{
-    AgentInfo, CHECK_EVERY, EXIT_WITHIN, Ended, FailedUpdate, UpdateFailureReason, UpdateOutcome,
-    UpdateStatus,
+    AgentInfo, CHECK_EVERY, CheckFailureReason, EXIT_WITHIN, Ended, FailedUpdate,
+    UpdateFailureReason, UpdateOutcome, UpdateStatus,
 };
 
 use crate::support::{
@@ -74,7 +74,87 @@ async fn a_check_that_failed_is_a_failed_check_and_no_failed_update() {
     assert_eq!(
         status(&session).await,
         UpdateStatus {
-            latest: UpdateOutcome::CheckFailed,
+            latest: UpdateOutcome::CheckFailed { reason: None },
+            failed: None
+        }
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_reason_of_a_failed_check_reaches_the_status_as_that_reason() {
+    let reasons = [
+        CheckFailureReason::FeedUnreachable,
+        CheckFailureReason::FeedContentsInvalid,
+        CheckFailureReason::DownloadAddressRefused,
+        CheckFailureReason::DownloadFailed {
+            version: "1.4.0".into(),
+        },
+    ];
+    for reason in reasons {
+        let updates = Updates::default();
+        updates.fail_check_because("timed out", reason.clone());
+        let (_agent, session) = checked_first(updates).await;
+        assert_eq!(
+            status(&session).await,
+            UpdateStatus {
+                latest: UpdateOutcome::CheckFailed {
+                    reason: Some(reason)
+                },
+                failed: None
+            }
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_signature_that_does_not_verify_is_a_failed_update_and_no_failed_check() {
+    let updates = Updates::default();
+    updates.not_verified("1.4.0", "verification failed");
+    let (_agent, session) = checked_first(updates).await;
+    assert_eq!(
+        status(&session).await,
+        UpdateStatus {
+            latest: UpdateOutcome::UpdateFailed,
+            failed: Some(failed(UpdateFailureReason::SignatureNotVerified))
+        }
+    );
+    assert!(
+        session
+            .log
+            .lines()
+            .iter()
+            .all(|line| !line.contains("drain")),
+        "nothing verified is held, so no drain is asked for: {:?}",
+        session.log.lines()
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_update_for_its_signature_stays_through_a_failed_check_until_one_finds_this_version_current()
+ {
+    let updates = Updates::default();
+    updates
+        .not_verified("1.4.0", "verification failed")
+        .fail_check_because("unreachable", CheckFailureReason::FeedUnreachable);
+    let (_agent, session) = checked_first(updates).await;
+    session.wait(CHECK_EVERY + secs(1)).await;
+    let status_now = status(&session).await;
+    assert_eq!(
+        status_now.latest,
+        UpdateOutcome::CheckFailed {
+            reason: Some(CheckFailureReason::FeedUnreachable)
+        }
+    );
+    assert_eq!(
+        status_now.failed,
+        Some(failed(UpdateFailureReason::SignatureNotVerified))
+    );
+    // the next check finds the feed's default: nothing newer
+    session.wait(CHECK_EVERY + secs(1)).await;
+    assert_eq!(
+        status(&session).await,
+        UpdateStatus {
+            latest: UpdateOutcome::UpToDate,
             failed: None
         }
     );
@@ -213,7 +293,7 @@ async fn a_failed_update_survives_a_failed_check() {
     let (_agent, session) = checked_first(updates).await;
     session.wait(CHECK_EVERY + secs(1)).await;
     let status = status(&session).await;
-    assert_eq!(status.latest, UpdateOutcome::CheckFailed);
+    assert_eq!(status.latest, UpdateOutcome::CheckFailed { reason: None });
     assert_eq!(
         status.failed,
         Some(failed(UpdateFailureReason::CannotReplace(
@@ -392,6 +472,29 @@ async fn logged_after(failure: Mishap) -> Vec<String> {
             session.settle().await;
             session.log.lines()
         }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reason_or_a_signature_changes_nothing_the_failed_check_logs() {
+    let line = "WARNING: The update check failed: timed out. The next check is in an hour.";
+    for fail in [
+        |updates: &Updates| {
+            updates.fail_check_because("timed out", CheckFailureReason::FeedUnreachable);
+        },
+        |updates: &Updates| {
+            updates.not_verified("1.4.0", "timed out");
+        },
+    ] {
+        let updates = Updates::default();
+        fail(&updates);
+        let (_agent, session) = checked_first(updates).await;
+        let lines = session.log.lines();
+        assert_eq!(
+            lines.iter().filter(|logged| *logged == line).count(),
+            1,
+            "{lines:?}"
+        );
     }
 }
 

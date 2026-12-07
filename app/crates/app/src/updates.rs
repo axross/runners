@@ -3,6 +3,8 @@
 //! the app bundle on the Mac; a watch on the agent's process tells when it has exited. The
 //! session drives them (see `marshal-session`).
 
+#[cfg(test)]
+mod failures;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(feature = "rehearsal")]
@@ -12,10 +14,13 @@ mod tests;
 #[cfg(windows)]
 mod windows;
 
+use std::error::Error as _;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use marshal_session::{Checked, Children, InstallError, Later, Log, Processes, Updater, Verified};
+use marshal_session::{
+    CheckFailureReason, Checked, Children, InstallError, Later, Log, Processes, Updater, Verified,
+};
 use tauri::{AppHandle, Runtime, Url};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
@@ -131,29 +136,32 @@ impl<R: Runtime> Feed<R> {
     /// reads the feed and, for an update this app takes, downloads it, which verifies its
     /// signature and the version it names.
     async fn fetch(&self) -> Checked<Downloaded> {
-        self.try_fetch().await.unwrap_or_else(Checked::Failed)
-    }
-
-    /// every failure is the `Err`, never a `Checked::Failed`.
-    async fn try_fetch(&self) -> Result<Checked<Downloaded>, String> {
         let builder = self.app.updater_builder().timeout(CHECK_WITHIN);
         // on the Mac the bundle an update replaces is the one this executable is in
         #[cfg(target_os = "macos")]
         let builder = builder.executable_path(&self.executable);
-        let updater = builder.build().map_err(|error| error.to_string())?;
+        let updater = match builder.build() {
+            Ok(updater) => updater,
+            Err(error) => return failed(&error, None),
+        };
         let found = match updater.check().await {
             Ok(found) => found,
             // a feed with no entry for this platform is not a failure to log at each hourly
             // check
             Err(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => {
-                return Ok(Checked::NoEntry);
+                return Checked::NoEntry;
             }
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return failed(&error, feed_failure(&error)),
         };
         let Some(mut update) = found else {
-            return Ok(Checked::UpToDate);
+            return Checked::UpToDate;
         };
-        (self.allowed)(&update.download_url)?;
+        if let Err(why) = (self.allowed)(&update.download_url) {
+            return Checked::Failed {
+                why,
+                reason: Some(CheckFailureReason::DownloadAddressRefused),
+            };
+        }
         // on the Mac the bundle is exchanged in place, so one that cannot be is neither
         // downloaded nor drained for, and the updater's own install, which asks for an
         // administrator's password when the exchange is refused, is never reached
@@ -171,25 +179,25 @@ impl<R: Runtime> Feed<R> {
                         update.version
                     ),
                 );
-                return Ok(Checked::CannotReplace {
+                return Checked::CannotReplace {
                     version: update.version,
                     reason: why,
-                });
+                };
             }
         };
         // the check's timeout does not carry over to the download
         update.timeout = Some(DOWNLOAD_WITHIN);
         // `download` verifies the signature, and the version it names, before it returns
-        let bytes = update
-            .download(|_, _| {}, || {})
-            .await
-            .map_err(|error| error.to_string())?;
-        Ok(Checked::Verified(Downloaded {
+        let bytes = match update.download(|_, _| {}, || {}).await {
+            Ok(bytes) => bytes,
+            Err(error) => return after_download(&error, update.version),
+        };
+        Checked::Verified(Downloaded {
             update,
             bytes,
             #[cfg(target_os = "macos")]
             bundle,
-        }))
+        })
     }
 
     /// logs `line` unless `version` is the one a line was last logged for.
@@ -203,6 +211,54 @@ impl<R: Runtime> Feed<R> {
             *last = Some(version.to_string());
             self.log.warn(line);
         }
+    }
+}
+
+/// a failed check, for the log and, where `reason` is given, for the window.
+fn failed<V>(error: &Error, reason: Option<CheckFailureReason>) -> Checked<V> {
+    Checked::Failed {
+        why: error.to_string(),
+        reason,
+    }
+}
+
+/// what a failed read of the feed says: the request did not reach it, or it answered with
+/// something that is no release. Every other failure says nothing, among them an answer
+/// that broke off, which reqwest reports as a decode error too, caused by the connection
+/// and not by the JSON.
+fn feed_failure(error: &Error) -> Option<CheckFailureReason> {
+    match error {
+        Error::Reqwest(error) if error.is_request() => Some(CheckFailureReason::FeedUnreachable),
+        Error::Reqwest(error)
+            if error.is_decode()
+                && error
+                    .source()
+                    .is_some_and(|cause| cause.is::<serde_json::Error>()) =>
+        {
+            Some(CheckFailureReason::FeedContentsInvalid)
+        }
+        Error::Serialization(_) => Some(CheckFailureReason::FeedContentsInvalid),
+        _ => None,
+    }
+}
+
+/// what a failed download of the update to `version` is: a signature that does not
+/// verify is a failed update, a download that did not come is a failed check, and
+/// anything else is a failed check with no reason.
+fn after_download<V>(error: &Error, version: String) -> Checked<V> {
+    match error {
+        Error::Minisign(_)
+        | Error::Base64(_)
+        | Error::SignatureUtf8(_)
+        | Error::SignedVersionMismatch { .. }
+        | Error::MissingSignedVersion => Checked::NotVerified {
+            version,
+            why: error.to_string(),
+        },
+        Error::Reqwest(_) | Error::Network(_) => {
+            failed(error, Some(CheckFailureReason::DownloadFailed { version }))
+        }
+        _ => failed(error, None),
     }
 }
 
