@@ -67,10 +67,10 @@ fixes does not itself require an implementation plan.
 Once its plan is approved and implemented, a run MUST carry the change through
 its pull request and review without another prompt. On a host that conditions
 pull request creation or a subagent spawn on the user's explicit request, the
-run MUST obtain that request at the plan gate. [`CLAUDE.md`'s Confirming Delivery
-at the Plan Gate](../../CLAUDE.md#confirming-delivery-at-the-plan-gate) owns when
-a run asks again; a session past the push does not replay the four questions.
-Use the host's plan-gate procedure for [Claude Code delivery](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
+run MUST obtain that request at the plan gate. [Confirming Delivery at the Plan
+Gate in Claude Code](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code)
+owns when a run asks again; a session past the push does not replay the
+questions. Use the host's plan-gate procedure for Claude Code delivery or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
 When the plan-gate answer declines the push or the pull request, the run stops
 where the answer says, reports the post-push review gate as unmet and the loop as
 not complete, and takes the steps below only as far as the answer allows.
@@ -99,7 +99,7 @@ The run MUST stop watching at each stop that [Waiting and Watching](./independen
 
 After approval, the run MUST NOT ask again for confirmation to deliver the
 pull request or request review, except where
-[`CLAUDE.md`'s Confirming Delivery at the Plan Gate](../../CLAUDE.md#confirming-delivery-at-the-plan-gate)
+[Confirming Delivery at the Plan Gate in Claude Code](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code)
 allows asking again. It waits on a human only for:
 
 - approval of a plan revision;
@@ -209,7 +209,7 @@ default branch through another part's branch.
   has Claude Code act on a merge only from a human message or a fresh session.
   No run subscribes to, or schedules a check for, that merge.
 - The run delivering each part follows the
-  [plan-gate confirmation's rule on asking again](../../CLAUDE.md#confirming-delivery-at-the-plan-gate).
+  [plan-gate confirmation's rule on asking again](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code).
 - Each part's description carries only that part's acceptance criteria and
   accounts for the plan's other criteria as carried by another part, as
   acceptance evidence's accounting for criteria not projected into the body
