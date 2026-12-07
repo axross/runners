@@ -1,7 +1,7 @@
 ---
 type: Procedure
 title: Install and refresh project skills
-description: Reinstall the locked skill set, handle a rename and verify source agreement and host selection.
+description: Reinstall the locked skill set, deliver a refresh that brings document changes in two parts, handle a rename and verify source agreement and host selection.
 ---
 
 # Install and refresh project skills
@@ -93,6 +93,31 @@ A matching installed directory or discovery entry alone proves neither active
 loading nor compliance. Report unavailable source, reload, or body evidence as
 unavailable rather than substituting a shell inventory for active loading.
 
+### Delivering a Skill Refresh
+
+A refresh that brings document changes is delivered as a
+[split change](./change-delivery.md#a-change-delivered-in-several-pull-requests)
+under one tracking issue, so that the post-push review covers the documents. A
+pull request that holds the generated copies, often about a hundred files, and
+the document edits together gives the round that many files to read. The split
+keeps the documents from competing with the copies for it.
+
+- **The first part** carries the installed copies under `.claude/skills/`,
+  `skills-lock.json`, and only the edits that keep the merge checks passing, such
+  as a link or a `mise.toml` task path to a renamed skill file. Its description
+  names the following part.
+- **The following part** carries the other document changes, such as prose and
+  retiring or re-pinning an adopted
+  [exception](./skill-exceptions.md#the-register).
+- **A refresh with no other document change** is a single pull request.
+- **The window between the parts** is accepted. Until the following part merges,
+  the register's pins may be stale, and an exception that the refresh settles
+  stays in force.
+
+[Which Surface Invalidates Which Document](../conventions/documentation.md#which-surface-invalidates-which-document)
+says "the same change" for a skill refresh; for one that is split, that is the
+split change.
+
 ### When Upstream Renames a Skill
 
 The refresh command above breaks on a rename rather than absorbing it: the
@@ -108,9 +133,13 @@ npx skills add axross/skills --agent claude-code --yes --copy \
 
 Remove the stale skill with `npx skills remove <old-name>` rather than deleting
 its directory by hand; the CLI is what rewrites `skills-lock.json`. The rename is
-not finished at the lockfile: every repository-side reference to the old name,
-such as a task in `mise.toml` that runs a skill's own scripts by path, and any
-prose that names it, is carried in the same change.
+not finished at the lockfile: every repository-side reference to the old name is
+carried in the same change, which is the split change when the refresh is
+[delivered in parts](#delivering-a-skill-refresh). A reference that a merge check
+resolves, such as a link to a skill file or a task in `mise.toml` that runs a
+skill's own scripts by path, goes in the first part, which would otherwise fail
+`check:links` or the task. The prose that names the old skill goes in the
+following part.
 
 ## Discovery Metadata
 
