@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use marshal_session::{Checked, Children, InstallError, Log, Process, Processes, Verified};
+use marshal_session::{Checked, Children, InstallError, Log, Process, Processes};
 use serde_json::json;
 use tauri::test::{MockRuntime, mock_builder, mock_context, noop_assets};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -486,7 +486,9 @@ async fn an_install_that_fails_carries_the_updaters_reason_as_the_bundles() {
     let applications = Applications::new("install-reason");
     let downloaded = verified(taken("1.4.0", SIGNED, ARCHIVE, &applications).await);
     applications.lock();
-    let error = Box::new(downloaded).install().unwrap_err();
+    let error = downloaded
+        .install_then(|_| Err("not reached".into()))
+        .unwrap_err();
     assert!(
         matches!(&error, InstallError::Bundle(why) if why.contains("cannot be changed")),
         "{error:?}"

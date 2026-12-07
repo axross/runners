@@ -47,7 +47,7 @@ pub enum UpdateFailureReason {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpdateStatus {
     pub latest: UpdateOutcome,
-    /// the update that did not install, kept until a check finds this version current. An
+    /// the update that did not install, kept until a check finds this version current. an
     /// update that installs ends the app, so nothing here records that end.
     pub failed: Option<FailedUpdate>,
 }

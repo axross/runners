@@ -871,6 +871,22 @@ impl LoginItemRecord for FakeLoginItem {
     }
 }
 
+/// the process id of the agent the fakes answer with.
+pub const PID: u32 = 4242;
+
+/// an app at 1.3.0 connected to its agent, also at 1.3.0, which is running, with the
+/// update feed `updates`.
+pub async fn offered_with(updates: Updates) -> (Agent, Running) {
+    let (agent, connected) = Agent::new();
+    agent.answer_pid(PID);
+    let world = World::default();
+    world.then(Answer::Agent(connected));
+    let session = start_as(world, updates, "1.3.0", Launch::Running);
+    agent.push(fixture("running"));
+    session.settle().await;
+    (agent, session)
+}
+
 // ---- a running session
 
 pub struct Running {

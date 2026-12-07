@@ -261,7 +261,7 @@ pub type Later<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 /// the update feed: what a check found, after its download verified.
 pub trait Updater: Send + Sync + 'static {
     /// reads the feed and, for a release the app takes, downloads its installer and
-    /// verifies it. A check never installs.
+    /// verifies it. a check never installs.
     fn check(&self) -> Later<Checked>;
 }
 

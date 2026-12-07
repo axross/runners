@@ -8,10 +8,10 @@ use marshal_session::{
     UpdateStatus,
 };
 
-use crate::support::{Agent, Answer, Running, Updates, World, fixture, secs, start_as};
-use crate::update::offered_with;
+use crate::support::{
+    Agent, Answer, PID, Running, Updates, World, fixture, offered_with, secs, start_as,
+};
 
-const PID: u32 = 4242;
 const CANNOT_REPLACE: &str = "/Applications cannot be changed: Permission denied (os error 13)";
 
 async fn status(session: &Running) -> UpdateStatus {
@@ -316,7 +316,7 @@ async fn an_older_agent_that_does_not_exit_in_time_is_no_failed_update() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_update_that_installs_ends_the_session_with_no_failed_update_left() {
+async fn an_update_that_installs_ends_the_session_that_holds_the_failed_update() {
     let session = offered_and_ended(Updates::default()).await;
     let (second, connected) = Agent::new();
     second.answer_pid(PID);
@@ -349,25 +349,32 @@ async fn an_update_that_installs_ends_the_session_with_no_failed_update_left() {
     assert_eq!(session.ended().await, Ended::Installing("1.4.0".into()));
     assert!(
         handle.update_status().await.is_err(),
-        "the failed update lives and ends with the session"
+        "the status cannot be read once the session has ended"
     );
 }
 
+enum Mishap {
+    Check,
+    SlowAgent,
+    UnwatchedAgent,
+    Installer(fn(&Updates, &str)),
+}
+
 /// the lines the session logs after one way an update goes wrong.
-async fn logged_after(failure: Failure) -> Vec<String> {
+async fn logged_after(failure: Mishap) -> Vec<String> {
     match failure {
-        Failure::Check => {
+        Mishap::Check => {
             let updates = Updates::default();
             updates.fail_check("timed out");
             let (_agent, session) = checked_first(updates).await;
             session.log.lines()
         }
-        Failure::SlowAgent => {
+        Mishap::SlowAgent => {
             let session = offered_and_ended(Updates::default()).await;
             session.wait(EXIT_WITHIN + secs(1)).await;
             session.log.lines()
         }
-        Failure::UnwatchedAgent => {
+        Mishap::UnwatchedAgent => {
             let updates = Updates::default();
             updates.unwatchable(PID);
             updates.offer("1.4.0");
@@ -377,7 +384,7 @@ async fn logged_after(failure: Failure) -> Vec<String> {
             session.settle().await;
             session.log.lines()
         }
-        Failure::Installer(refuse) => {
+        Mishap::Installer(refuse) => {
             let updates = Updates::default();
             refuse(&updates, "access denied");
             let session = offered_and_ended(updates).await;
@@ -388,52 +395,43 @@ async fn logged_after(failure: Failure) -> Vec<String> {
     }
 }
 
-enum Failure {
-    Check,
-    SlowAgent,
-    UnwatchedAgent,
-    Installer(fn(&Updates, &str)),
-}
-
 #[tokio::test(start_paused = true)]
 async fn each_failure_is_logged_as_a_warning_in_its_own_words() {
     let cases = [
         (
             "a failed check, with the next check in an hour",
-            Failure::Check,
+            Mishap::Check,
             "WARNING: The update check failed: timed out. The next check is in an hour.",
         ),
         (
             "an agent that does not exit in time, with the 60 s",
-            Failure::SlowAgent,
+            Mishap::SlowAgent,
             "WARNING: The agent's process did not exit within 60 s, so nothing installs.",
         ),
         (
             "an agent whose end cannot be watched",
-            Failure::UnwatchedAgent,
+            Mishap::UnwatchedAgent,
             "WARNING: The agent's process was not watched, so the app cannot tell it exited and nothing installs.",
         ),
         (
             "an installer that does not start",
-            Failure::Installer(Updates::refuse_install),
+            Mishap::Installer(Updates::refuse_install),
             "WARNING: The update's installer did not start: access denied",
         ),
         (
             "a bundle that is not exchanged",
-            Failure::Installer(Updates::refuse_exchange),
+            Mishap::Installer(Updates::refuse_exchange),
             "WARNING: The update's installer did not start: access denied",
         ),
         (
             "a new app that is not started",
-            Failure::Installer(Updates::refuse_relaunch),
+            Mishap::Installer(Updates::refuse_relaunch),
             "WARNING: The update's installer did not start: access denied",
         ),
     ];
     for (case, failure, line) in cases {
         let lines = logged_after(failure).await;
-        assert!(
-            lines.iter().any(|logged| logged == line),
-            "{case}: {lines:?}"
-        );
+        let count = lines.iter().filter(|logged| *logged == line).count();
+        assert_eq!(count, 1, "{case}: {lines:?}");
     }
 }

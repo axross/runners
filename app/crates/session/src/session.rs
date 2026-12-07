@@ -233,7 +233,6 @@ impl Handle {
         answer.await.map_err(|_| GONE.to_string())
     }
 
-    /// what the session knows of the app's own update.
     pub async fn update_status(&self) -> Result<UpdateStatus, String> {
         let (reply, answer) = oneshot::channel();
         self.commands
@@ -538,7 +537,6 @@ pub struct Session<D: Dial> {
     checking: bool,
     /// the update downloaded and verified, until it installs or is dropped.
     verified: Option<Box<dyn Verified>>,
-    /// what the session knows of the app's own update.
     update_status: UpdateStatus,
     /// the drain this app asked for.
     drain: Option<Drain>,
