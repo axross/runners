@@ -587,7 +587,6 @@ impl Updates {
         })
     }
 
-    /// the next check fails for a reason the window can tell.
     pub fn fail_check_because(&self, why: &str, reason: CheckFailureReason) -> &Self {
         self.then(Checked::Failed {
             why: why.to_string(),

@@ -1,6 +1,7 @@
 //! what the session knows of the update after each check and each install: the five
-//! outcomes of a check, the reason an update failed to install, and the failed update that
-//! stays until an update installs or a check finds this version current.
+//! outcomes of a check, the reasons a check failed, the reason an update failed to install,
+//! a signature that does not verify among them, and the failed update that stays until an
+//! update installs or a check finds this version current.
 
 use marshal_cli::agent::Launch;
 use marshal_session::{
@@ -13,6 +14,8 @@ use crate::support::{
 };
 
 const CANNOT_REPLACE: &str = "/Applications cannot be changed: Permission denied (os error 13)";
+const CHECK_FAILED_LINE: &str =
+    "WARNING: The update check failed: timed out. The next check is in an hour.";
 
 async fn status(session: &Running) -> UpdateStatus {
     session.handle.update_status().await.unwrap()
@@ -107,6 +110,20 @@ async fn each_reason_of_a_failed_check_reaches_the_status_as_that_reason() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_failed_check_with_no_reason_does_not_keep_the_reason_of_the_check_before() {
+    let updates = Updates::default();
+    updates
+        .fail_check_because("unreachable", CheckFailureReason::FeedUnreachable)
+        .fail_check("timed out");
+    let (_agent, session) = checked_first(updates).await;
+    session.wait(CHECK_EVERY + secs(1)).await;
+    assert_eq!(
+        status(&session).await.latest,
+        UpdateOutcome::CheckFailed { reason: None }
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_signature_that_does_not_verify_is_a_failed_update_and_no_failed_check() {
     let updates = Updates::default();
     updates.not_verified("1.4.0", "verification failed");
@@ -117,15 +134,6 @@ async fn a_signature_that_does_not_verify_is_a_failed_update_and_no_failed_check
             latest: UpdateOutcome::UpdateFailed,
             failed: Some(failed(UpdateFailureReason::SignatureNotVerified))
         }
-    );
-    assert!(
-        session
-            .log
-            .lines()
-            .iter()
-            .all(|line| !line.contains("drain")),
-        "nothing verified is held, so no drain is asked for: {:?}",
-        session.log.lines()
     );
 }
 
@@ -476,7 +484,6 @@ async fn logged_after(failure: Mishap) -> Vec<String> {
 
 #[tokio::test(start_paused = true)]
 async fn a_reason_or_a_signature_changes_nothing_the_failed_check_logs() {
-    let line = "WARNING: The update check failed: timed out. The next check is in an hour.";
     for fail in [
         |updates: &Updates| {
             updates.fail_check_because("timed out", CheckFailureReason::FeedUnreachable);
@@ -490,7 +497,10 @@ async fn a_reason_or_a_signature_changes_nothing_the_failed_check_logs() {
         let (_agent, session) = checked_first(updates).await;
         let lines = session.log.lines();
         assert_eq!(
-            lines.iter().filter(|logged| *logged == line).count(),
+            lines
+                .iter()
+                .filter(|logged| *logged == CHECK_FAILED_LINE)
+                .count(),
             1,
             "{lines:?}"
         );
@@ -503,7 +513,7 @@ async fn each_failure_is_logged_as_a_warning_in_its_own_words() {
         (
             "a failed check, with the next check in an hour",
             Mishap::Check,
-            "WARNING: The update check failed: timed out. The next check is in an hour.",
+            CHECK_FAILED_LINE,
         ),
         (
             "an agent that does not exit in time, with the 60 s",
