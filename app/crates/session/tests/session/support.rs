@@ -912,8 +912,9 @@ pub fn start_linking(
 pub const PID: u32 = 4242;
 
 /// starts an app at 1.3.0 connected to its agent, also at 1.3.0, which is running, with
-/// the update feed `updates`, in which the caller has registered the agent's process with
-/// `updates.process(PID)`.
+/// the update feed `updates`, which the caller has set up for the agent's process:
+/// `updates.process(PID)` for one that runs, or `updates.unwatchable(PID)` for one that
+/// cannot be watched.
 pub async fn connected_with(updates: Updates) -> (Agent, Running) {
     let (agent, connected) = Agent::new();
     agent.answer_pid(PID);
