@@ -133,7 +133,7 @@ without asking again. The other answers narrow the request:
   alongside a plan revision that is not approved do not stand when that plan or a
   later revision is approved: the run asks them again with that approval.
 - **Delivery unanswered.** Delivery and watching stay pending, even when the
-  watch question was answered. The run asks as asking again says. The pre-push
+  watch question was answered. The run asks as [Asking again](#asking-again) says. The pre-push
   review needs the delivery request and precedes the push, so the push waits for
   it; the unanswered question does not narrow the standing grant. When delivery
   is later answered with a pull request, the watch answer already given stands,
@@ -205,7 +205,7 @@ recording an unanswered question as unanswered and never as declined.
   subscribe to the run's pull request activity is met by the plan-gate watch.
   When the human declined watching, the run does not subscribe and reports the
   instruction as unmet. When the watch question is unanswered, the run asks it
-  when it is about to subscribe, as asking again says.
+  when it is about to subscribe, as [Asking again](#asking-again) says.
 - **An irreconcilable conflict.** The run follows the conflict rule in
   [Amp delivery authorization](#amp-delivery-authorization). It also records the
   conflicting instructions, the completed work, the unmet gate and the next
