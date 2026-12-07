@@ -194,9 +194,8 @@ Not yet verified on axpc, each for the reason given:
   ([#73 comment](https://github.com/axross/runners/issues/73#issuecomment-6869617476)); the maintainer ran the
   check block on 0.3.0's MSI on a Windows host the record does not name
   ([Cutting a Release](../releases/publish.md#cutting-a-release)). CI runs the blocks against the release dry run's MSI in
-  its `Install Blocks` job. No interactive install of a release's MSI is recorded,
-  and the record names no tracker for one, so until then this document describes
-  the prompts as expected;
+  its `Install Blocks` job. No interactive install of an app release's MSI is
+  recorded, so until one is, this document describes the prompts as expected;
 - the command line's MSI install, migration block and check block, and its
   bare-binary block's refusals, at the last command-line release's tag, which were
   not run on axpc
@@ -212,8 +211,9 @@ Not yet verified on axpc, each for the reason given:
   `start` or of Marshal's agent, which was not run, by the maintainer's decision;
 - the instance lock refusing a second Windows user, and the control pipe rejecting a
   client on another machine, which were not run, by the maintainer's decision;
-- the host procedures with the app, for which the record names no tracker apart
-  from two axpc checks that a
+- the host procedures with the app, which no single issue tracks:
+  [#201](https://github.com/axross/runners/issues/201) and
+  [#196](https://github.com/axross/runners/issues/196) hold two axpc checks, and a
   [#78 comment](https://github.com/axross/runners/issues/78#issuecomment-7402097520)
-  keeps open: the installer replacing a running Marshal, and an update arriving
-  while a job runs.
+  keeps two more open: the installer replacing a running Marshal, and an update
+  arriving while a job runs.
