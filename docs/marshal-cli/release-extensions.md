@@ -76,10 +76,11 @@ The required job dependencies are:
   the Windows set and publishes it as `marshal-release-signed`.
 - **With M2:** `sign-macos` and `verify-macos` returned between `build` and
   `assemble-signed`, which waits for them.
-- **With W4:** `update-tool` needs `plan`; `sign-update` needs `plan`, `build`,
-  `update-tool` and `sign-macos`, which packs the Mac update archive it signs;
-  `assemble-signed` also needs `update-tool` and `sign-update`. M2's dependencies
-  join these, and the two sets coexist when both extensions are present.
+- **With W4:** `update-tool` needs `plan`; `sign-update` needs `plan`, `build` and
+  `update-tool`; `assemble-signed` also needs `update-tool` and `sign-update`. M2's
+  dependencies join these, and the two sets coexist when both extensions are present.
+- **With M4's pull request 2:** `sign-update` also needs `sign-macos`, which packs
+  the Mac update archive it signs.
 - **Always:** every job except `plan` MUST need `plan` directly and carry
   `if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''`.
   `attest` and `release` MUST download only `marshal-release-signed`. Neither
@@ -240,8 +241,10 @@ values reach `run:` through `env:` only, and the job keeps its 60-minute bound.
 `sleep` join the allowed commands. The shape check compares the disk-image
 creation arguments with the app job's.
 
-`verify-macos` MUST read the designated requirement from the signed app. At M2's
-first release, M2 compares it with the recorded `marshal` requirement. The disk
+`verify-macos` MUST read the designated requirement from the signed app. M2
+planned to compare it with the recorded `marshal` requirement at M2's first release,
+0.3.0; the maintainer compared the two after that release and confirmed that they
+match ([Signing the Mac App](./signing.md#signing-the-mac-app)). The disk
 image's identifier is not the app's Keychain identity; that trust uses only
 `app.axross.marshal` on the main executable.
 
@@ -265,8 +268,10 @@ W4's feed pull request added `update-tool` on `ubuntu-latest`, with
 checks, and uploads the built `tauri-cli` and feed checker with their SHA-256
 outputs. Its timeout is 15 minutes: twice the whole time of the merge checks'
 `update-feed` job, which runs the same steps and whose longest run measured took
-6 min 59 s (run 46947392252), rounded up to a whole five minutes. A release run's own time replaces the
-figure when one has been measured.
+6 min 59 s (run 46947392252), rounded up to a whole five minutes. 0.3.0's release run measured its `update-tool` job at
+5 min 27 s (run 47263443910, recorded in
+[#78 comment](https://github.com/axross/runners/issues/78#issuecomment-7402097520)).
+Twice that, rounded up the same way, is the same 15 minutes.
 
 It added `sign-update`, which runs on `ubuntu-latest`, with `environment: release`,
 `contents: read`, no checkout and only the download and upload artifact actions.
@@ -287,9 +292,10 @@ signature and has a 15-minute timeout.
 `marshal-<version>-windows-x64.msi` under that release's tag. Before writing
 `SHA256SUMS`, it checks the feed checker against `update-tool`'s output and runs
 it. W4's pull request updated the signed set and its checks, as well as Security's
-secret statement and Before the First Release: the maintainer adds
+secret statement and Before the First Release, which asked the maintainer to add
 `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD` to `release`
-before the first release with the feed.
+before the first release with the feed. The maintainer added them before that
+release, 0.3.0.
 
 W4's pull request extended the shape check to allow `release` on `sign-update` and
 closed the secret-detection gap: in `release.yaml` and `release-build.yaml`, any

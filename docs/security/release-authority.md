@@ -118,8 +118,8 @@ record a change to either workflow, to the build call in
     Environment, and only after the reviewer approves it. No repository secret is
     added for signing. W4's `sign-update` adds two more Environment secrets,
     `UPDATE_FEED_SIGNING_KEY` and `UPDATE_FEED_SIGNING_KEY_PASSWORD`, which the
-    maintainer creates before the first release with the feed. They reach only its
-    signing step, through `env:` and never a command line. The rule is per job and by
+    maintainer created before 0.3.0, the first release with the feed. They reach only
+    `sign-update`'s signing step, through `env:` and never a command line. The rule is per job and by
     name: `sign-macos` reads the five Apple secrets and `sign-update` the two
     update-feed secrets. The shape check holds each job to its own names statically;
     it is not a runtime separation, since both jobs declare the Environment and so
@@ -185,7 +185,7 @@ record a change to either workflow, to the build call in
 - **M2's Mac app signing jobs are in the release run.** M2's pull request 3 moved
   `sign-macos` and `verify-macos`, rewritten for the app and the disk image, into
   `release.yaml` between `sign-update` and `assemble-signed`, which needs them (M4's
-  pull request 2 adds the update archive, and `sign-update` then needs `sign-macos`). The
+  pull request 2 added the update archive, and `sign-update` then needs `sign-macos`). The
   shape check and `actionlint` read them, and the rules for them are in the
   What the Release Tests Cover section of
   [CLI](../marshal-cli/release-artifacts.md#what-the-release-tests-cover). Its
@@ -403,16 +403,17 @@ Residual risks, accepted:
   Environment first. Until the maintainer reports its settings, nothing in the
   repository shows that its branch rule and reviewer are in place.
 - **The first release with a signing job is its first run (in the release run for `sign-update` and `sign-macos`).**
-  The last command-line release ran F0's signing; `sign-update` first runs for real
+  The last command-line release ran F0's signing; `sign-update` first ran for real
   at the first release after W4's feed pull request, with the real key, and
   `sign-macos` and `verify-macos` at the first release after M2's pull request 3, which
-  is also the first run of `assemble-signed`'s script with the disk image. The first
-  release after M4's pull request 2 also runs for the first time, with Apple's tools
+  was also the first run of `assemble-signed`'s script with the disk image. That
+  release is 0.3.0. The first real run of the app's `sign-macos`, run 47220548831, stopped at
+  its identities step before any signing; release run 47263443910, on the `v0.3.0`
+  commit, then passed all the signing jobs. The first
+  release after M4's pull request 2 will be the first to run, with Apple's tools
   and the real key, `sign-macos`'s update-archive step, `verify-macos`'s archive check on a
   notarized app, `sign-update`'s signature of the archive and `assemble-signed`'s
-  `--recorded` feed check. The first
-  real run of `sign-macos`, 0.3.0's run 47220548831, stopped at its identities step
-  before any signing, so the first full run is still to come. Nothing
+  `--recorded` feed check. Nothing
   before merge can exercise them. The stand-in suites, the merge checks' round trip
   and the shape check cover the flow, not Apple's answers or the real key. A failure
   stops that release before its tag.
@@ -443,7 +444,9 @@ Residual risks, accepted:
   operator who runs the check. It no longer runs the program, so it no longer reads
   a version from it; the build leg's product-version check ties the app to the
   version before it is attested. CI runs the check block's refusals against
-  stand-ins and the dry run's installer. The block has not run on axpc.
+  stand-ins and the dry run's installer. No run of the block on axpc is
+  recorded. The maintainer ran it on 0.3.0's MSI on a Windows host the record
+  does not name ([Cutting a Release](../releases/publish.md#cutting-a-release)).
 - **A green run can release nothing.** If main moves after the dispatch, the
   release job logs that the local branch is behind the remote one and ends without
   a tag or a release, after the files are attested.

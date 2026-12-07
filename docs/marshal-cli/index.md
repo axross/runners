@@ -1,6 +1,6 @@
 # marshal-cli
 
-The [marshal-cli library](../../cli) supplies the agent in [Marshal](../marshal/index.md). The current workspace has no command-line target. Its foreground commands run through a test helper. The last command-line release, the CLI recovery release, keeps its installers and operating procedures at its own tag; [The Last Command-Line Release](./release-artifacts.md#the-last-command-line-release) identifies it. axmc awaits the [macOS app release](../runner-hosts/index.md#macos-with-tart).
+The [marshal-cli library](../../cli) supplies the agent in [Marshal](../marshal/index.md). The current workspace has no command-line target. Its foreground commands run through a test helper. The last command-line release, the CLI recovery release, keeps its installers and operating procedures at its own tag; [The Last Command-Line Release](./release-artifacts.md#the-last-command-line-release) identifies it. Since 0.3.0, the Mac app runs axmc's runners; running it on a real Mac has not been verified yet. See [macOS with Tart](../runner-hosts/index.md#macos-with-tart).
 
 ## Entry points and configuration
 
@@ -38,6 +38,6 @@ The [marshal-cli library](../../cli) supplies the agent in [Marshal](../marshal/
 - [Which crates and licences are permitted, and where is an addition reviewed?](./dependencies.md)
 - [How should a contributor change the fixtures when validation changes?](./configuration-fixtures.md)
 - [Which artifacts and jobs does the release workflow build, check and publish?](./release-artifacts.md)
-- [Which signatures and identities bind the CLI, package and planned app artifacts?](./signing.md)
+- [Which signatures and identities bind the CLI, package and app artifacts?](./signing.md)
 - [Which roadmap slice may extend the release graph, and what else must change with it?](./release-extensions.md)
 - [How does an operator verify, install, repair or remove an app release?](./install-on-windows.md)

@@ -25,11 +25,10 @@ records the controls around it.
 
 Since W1's installer pull request, a release carries the Windows app, Marshal, and
 its installer, and no command line. From M2's pull request 3 it also carries the
-signed, notarized Mac disk image and, from M4's pull request 2, the Mac update archive;
-the releases between W1's installer pull request and M2's pull request 3 carry only
-Windows files. The one release
-cut after W1's installer pull request that does carry the command line, with a macOS package,
-is the CLI recovery release, `v0.2.0`, which was built from a historical program
+signed, notarized Mac disk image and, from M4's pull request 2, the Mac update archive.
+No release carried only Windows files: the one release cut after W1's installer pull
+request and before 0.3.0 is the CLI recovery release, `v0.2.0`, which carries the
+command line with a macOS package and was built from a historical program
 tree; the releases before the pull request carry the command line too.
 [The Last Command-Line Release](#the-last-command-line-release) identifies where
 their procedures are.
@@ -50,7 +49,8 @@ it keeps the CRLF line endings of a Windows checkout. `--locked` then fails if a
 manifest and its lockfile disagree, and the app executable's product version is the
 version from the same field. `mise run test:set-release-version` tests the script.
 
-Each app release carries six files, and nothing else:
+Each app release from the first one after M4's pull request 2 carries six files, and
+nothing else:
 
 | File                                       | Built on         | Compiler host target     |
 | ------------------------------------------ | ---------------- | ------------------------ |
@@ -68,6 +68,8 @@ packed by `sign-macos`, which the Mac updater installs from
 ([The Mac Update Archive](#the-mac-update-archive)). `SHA256SUMS` is in the
 `sha256sum` format, one line for each of the other five files. `latest.json` is the
 update feed ([The Update Feed's Tools and Checks](#the-update-feeds-tools-and-checks)).
+0.3.0, the first app release, carries five files, without the `.app.tar.gz`, so its
+`SHA256SUMS` lists four.
 Neither the executable nor the MSI is code-signed: Windows signing is deferred until a need arises, such as Smart App
 Control being On, so the MSI raises the prompts that [Installing](./install-on-windows.md#installing)
 describes. A file name keeps the pattern `marshal-<version>-<target><suffix>`, and the
@@ -331,8 +333,8 @@ The release run signs the build's MSI and the Mac update archive and publishes
   owns how the `tauri-cli` archive is pinned and checked.
   Its `timeout-minutes` is 15: twice the whole time of the merge checks'
   `update-feed` job, which runs the same checkout, toolchain, `cargo-deny` and
-  script; its longest run measured took 6 min 59 s (run 46947392252), and twice that
-  is rounded up to 5 minutes.
+  script; its longest run measured took 6 min 59 s (run 46947392252), and twice that,
+  rounded up to a whole five minutes, is 15.
 - **`sign-update`** signs the build's MSI and the Mac update archive under the
   `release` Environment with its scripts, each marked `# sign-update: <name>`.
   [The extension contracts](./release-extensions.md#w4s-feed-pull-request-and-m4s-archive)
@@ -358,7 +360,9 @@ The release run signs the build's MSI and the Mac update archive and publishes
 The Mac updater installs from `marshal-<version>-macos-arm64.app.tar.gz`, the same
 signed, notarized `Marshal.app` that the disk image holds. Notarizing the disk image
 notarizes the app in it, and the archive holds that app unchanged: the app is not
-stapled on its own, as in the disk image. The archive's path through the release run:
+stapled on its own, as in the disk image. No release has packed, signed or published the archive yet: 0.3.0
+came before M4's pull request 2 and carries no archive. The archive's path through
+the release run:
 
 1. `sign-macos` packs it after the disk image is stapled and hashed, with
    `COPYFILE_DISABLE=1 "$SYSTEM_BIN/tar" --no-mac-metadata --no-xattrs -czf <archive> -C <folder> Marshal.app`,
