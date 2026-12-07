@@ -112,12 +112,19 @@ function effortEnvProblems(workflow, steps) {
       step.env,
     ]),
   ];
-  return scopes
-    .filter(([, env]) => env && EFFORT_ENV_NAME in env)
-    .map(
-      ([scope]) =>
-        `${scope} must not set ${EFFORT_ENV_NAME}, which would outrank --effort`,
-    );
+  return scopes.flatMap(([scope, env]) => {
+    if (env === undefined || env === null) return [];
+    // an expression string such as ${{ fromJSON(vars.X) }} cannot be searched for the name
+    if (typeof env !== "object" || Array.isArray(env))
+      return [
+        `${scope} must be a mapping the guard can read, so it cannot show ${EFFORT_ENV_NAME} is absent`,
+      ];
+    return EFFORT_ENV_NAME in env
+      ? [
+          `${scope} must not set ${EFFORT_ENV_NAME}, which would outrank --effort`,
+        ]
+      : [];
+  });
 }
 
 function copyStep(workflow) {

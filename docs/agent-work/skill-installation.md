@@ -105,7 +105,8 @@ keeps the documents from competing with the copies for it.
 - **The first part** carries the installed copies under `.claude/skills/`,
   `skills-lock.json`, and only the edits that keep the merge checks passing, such
   as a link or a `mise.toml` task path to a renamed skill file. Its description
-  names the following part.
+  names the following part and its scope, because that part is opened after this
+  one merges and does not exist yet.
 - **The following part** carries the other document changes, such as prose and
   retiring or re-pinning an adopted
   [exception](./skill-exceptions.md#the-register).

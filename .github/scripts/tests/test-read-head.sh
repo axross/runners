@@ -4,10 +4,11 @@
 # workflow through workflow-reader.mjs, and expects an altered copy that adds an
 # allowlist entry, drops the git deny rule, lets the copy path, allowlist and prompt
 # disagree, drops the prompt's coverage, per-path read or failure-report sentence,
-# drops, changes, repeats or respells the effort flag, or sets the effort variable that
-# would outrank it at the workflow, job or step level to fail. the
-# extractor part, which also always runs, checks that the helper that reads the copy
-# step out of the workflow fails clearly when it cannot find what it is asked for.
+# drops, changes, repeats or respells the effort flag, sets the effort variable that
+# would outrank it at the workflow, job or step level, or gives an env as an expression
+# the guard cannot read to fail. the extractor part, which also always runs, checks
+# that the helper that reads the copy step out of the workflow fails clearly when it
+# cannot find what it is asked for.
 #
 # the copy part runs the workflow's own copy step, read from the workflow, as root with
 # the destination moved under a fresh root-owned directory directly under / and a stand-in
@@ -147,6 +148,11 @@ alter "an effort variable at the step level fails the guard" \
         env:
           CLAUDE_CODE_EFFORT_LEVEL: high
 " "the Claude Review step env must not set CLAUDE_CODE_EFFORT_LEVEL"
+alter "an env given as an expression string fails the guard" \
+  "      - name: Claude Review
+" "      - name: Claude Review
+        env: \${{ fromJSON(vars.REVIEW_ENV) }}
+" "the Claude Review step env must be a mapping the guard can read, so it cannot show CLAUDE_CODE_EFFORT_LEVEL is absent"
 
 alter "a different tool search path fails the guard" \
   "READ_HEAD_TOOL_PATH: /usr/bin:/bin" "READ_HEAD_TOOL_PATH: /usr/local/bin:/usr/bin:/bin" "must declare READ_HEAD_TOOL_PATH as /usr/bin:/bin"

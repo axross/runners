@@ -256,7 +256,8 @@ executed.
   review. It also fails unless `claude_args` holds `--effort` once, in its
   space-separated form, with the value `high`, the effort level the round runs
   at, and fails when the workflow, the job or a step sets
-  `CLAUDE_CODE_EFFORT_LEVEL`, which would outrank the flag. Like the other guards here, it catches a
+  `CLAUDE_CODE_EFFORT_LEVEL`, which would outrank the flag, or gives an `env`
+  as an expression it cannot read. Like the other guards here, it catches a
   mistake and is no control against a hostile edit.
   [Check Commands](../conventions/testing.md#check-commands) says where the tests
   that run the copy step run, skip, and fail.
