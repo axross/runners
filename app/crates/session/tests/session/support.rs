@@ -12,10 +12,10 @@ use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::agent::wire::UpdateEnding;
 use marshal_cli::github_status::GithubStatus;
 use marshal_session::{
-    AgentInfo, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Ended, Failure, Handle,
-    Later, Launcher, Link, Log, LoginItem, LoginItemError, LoginItemRecord, LoginItemService,
-    LoginStatus, Method, Present, Process, Processes, Pushed, Record, Seams, Session, Shown,
-    TimeSource, Updater, Verified,
+    AgentInfo, Checked, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Ended, Failure,
+    Handle, InstallError, Later, Launcher, Link, Log, LoginItem, LoginItemError, LoginItemRecord,
+    LoginItemService, LoginStatus, Method, Present, Process, Processes, Pushed, Record, Seams,
+    Session, Shown, TimeSource, Updater, Verified,
 };
 use marshal_view::{Clock, MACOS, View, WINDOWS};
 use tokio::sync::mpsc;
@@ -545,11 +545,10 @@ impl Log for MemoryLog {
 
 #[derive(Default)]
 struct UpdatesState {
-    /// what each check finds, in order; once none are left, no update.
-    checks: VecDeque<Result<Option<String>, String>>,
+    checks: VecDeque<Checked<String>>,
     checked: Vec<Instant>,
     installed: Vec<String>,
-    install_error: Option<String>,
+    install_error: Option<InstallError>,
     /// processes by ID: whether each has exited, and when it does
     processes: Vec<(u32, Arc<FakeProcessState>)>,
     /// IDs of processes that cannot be opened for watching
@@ -578,19 +577,43 @@ pub struct Updates(Arc<Mutex<UpdatesState>>);
 impl Updates {
     /// the next check finds the update to `version`, downloaded and verified.
     pub fn offer(&self, version: &str) -> &Self {
-        locked(&self.0)
-            .checks
-            .push_back(Ok(Some(version.to_string())));
-        self
+        self.then(Checked::Verified(version.to_string()))
     }
 
     pub fn fail_check(&self, why: &str) -> &Self {
-        locked(&self.0).checks.push_back(Err(why.to_string()));
+        self.then(Checked::Failed(why.to_string()))
+    }
+
+    pub fn up_to_date(&self) -> &Self {
+        self.then(Checked::UpToDate)
+    }
+
+    pub fn no_entry(&self) -> &Self {
+        self.then(Checked::NoEntry)
+    }
+
+    pub fn cannot_replace(&self, version: &str, reason: &str) -> &Self {
+        self.then(Checked::CannotReplace {
+            version: version.to_string(),
+            reason: reason.to_string(),
+        })
+    }
+
+    fn then(&self, checked: Checked<String>) -> &Self {
+        locked(&self.0).checks.push_back(checked);
         self
     }
 
     pub fn refuse_install(&self, why: &str) {
-        locked(&self.0).install_error = Some(why.to_string());
+        locked(&self.0).install_error = Some(InstallError::Installer(why.to_string()));
+    }
+
+    pub fn refuse_exchange(&self, why: &str) {
+        locked(&self.0).install_error = Some(InstallError::Bundle(why.to_string()));
+    }
+
+    pub fn refuse_relaunch(&self, why: &str) {
+        locked(&self.0).install_error = Some(InstallError::Relaunch(why.to_string()));
     }
 
     /// a running process with this ID.
@@ -646,10 +669,10 @@ impl Verified for FakeVerified {
         &self.version
     }
 
-    fn install(self: Box<Self>) -> Result<(), String> {
+    fn install(self: Box<Self>) -> Result<(), InstallError> {
         let mut state = locked(&self.updates.0);
-        if let Some(why) = state.install_error.clone() {
-            return Err(why);
+        if let Some(error) = state.install_error.clone() {
+            return Err(error);
         }
         state.installed.push(self.version.clone());
         Ok(())
@@ -657,18 +680,15 @@ impl Verified for FakeVerified {
 }
 
 impl Updater for Updates {
-    fn check(&self) -> Later<Result<Option<Box<dyn Verified>>, String>> {
+    fn check(&self) -> Later<Checked> {
         let found = {
             let mut state = locked(&self.0);
             state.checked.push(Instant::now());
-            state.checks.pop_front().unwrap_or(Ok(None))
+            state.checks.pop_front().unwrap_or(Checked::UpToDate)
         };
         let updates = self.clone();
         Box::pin(async move {
-            found.map(|found| {
-                found
-                    .map(|version| Box::new(FakeVerified { version, updates }) as Box<dyn Verified>)
-            })
+            found.map(|version| Box::new(FakeVerified { version, updates }) as Box<dyn Verified>)
         })
     }
 }
@@ -886,6 +906,24 @@ pub fn start_linking(
             ..Start::default()
         },
     )
+}
+
+/// the process id of the agent the fakes answer with.
+pub const PID: u32 = 4242;
+
+/// starts an app at 1.3.0 connected to its agent, also at 1.3.0, which is running, with
+/// the update feed `updates`, which the caller has set up for the agent's process:
+/// `updates.process(PID)` for one that runs, or `updates.unwatchable(PID)` for one that
+/// cannot be watched.
+pub async fn connected_with(updates: Updates) -> (Agent, Running) {
+    let (agent, connected) = Agent::new();
+    agent.answer_pid(PID);
+    let world = World::default();
+    world.then(Answer::Agent(connected));
+    let session = start_as(world, updates, "1.3.0", Launch::Running);
+    agent.push(fixture("running"));
+    session.settle().await;
+    (agent, session)
 }
 
 /// starts a session, as [`start`] does, that keeps `login_item` in step.

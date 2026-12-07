@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use marshal_session::{Children, Log, Process, Processes};
+use marshal_session::{Checked, Children, InstallError, Log, Process, Processes};
 use serde_json::json;
 use tauri::test::{MockRuntime, mock_builder, mock_context, noop_assets};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -278,13 +278,29 @@ fn anywhere(_: &tauri::Url) -> Result<(), String> {
     Ok(())
 }
 
-/// the update the feed offers and the app takes.
+/// the update a check verified; the check found nothing else.
+fn verified(checked: Checked<Downloaded>) -> Downloaded {
+    match checked {
+        Checked::Verified(downloaded) => downloaded,
+        _ => panic!("the update is taken"),
+    }
+}
+
+/// what a failed check logs; the check found nothing else.
+fn refusal(checked: Checked<Downloaded>) -> String {
+    match checked {
+        Checked::Failed(why) => why,
+        _ => panic!("the update is refused"),
+    }
+}
+
+/// what the check finds of the update the feed offers.
 async fn taken(
     version: &str,
     signature: &str,
     served: &[u8],
     applications: &Applications,
-) -> Result<Option<Downloaded>, String> {
+) -> Checked<Downloaded> {
     let local = offering(version, signature, served).await;
     let app = app(&local.feed_address());
     let lines = Arc::new(Lines::default());
@@ -296,10 +312,7 @@ async fn taken(
 #[tokio::test]
 async fn a_newer_signed_entry_for_this_machine_is_downloaded_and_exchanged_into_the_bundle() {
     let applications = Applications::new("takes");
-    let downloaded = taken("1.4.0", SIGNED, ARCHIVE, &applications)
-        .await
-        .unwrap()
-        .expect("the update is taken");
+    let downloaded = verified(taken("1.4.0", SIGNED, ARCHIVE, &applications).await);
     assert_eq!(downloaded.update.version, "1.4.0");
     assert_eq!(downloaded.bundle, applications.bundle);
     assert_eq!(
@@ -328,34 +341,25 @@ async fn an_archive_with_a_changed_byte_is_refused_and_the_bundle_stays() {
     let applications = Applications::new("changed");
     let mut changed = ARCHIVE.to_vec();
     *changed.last_mut().unwrap() ^= 1;
-    let refusal = taken("1.4.0", SIGNED, &changed, &applications)
-        .await
-        .err()
-        .expect("the update is refused");
-    assert!(refusal.contains("verification failed"), "{refusal}");
+    let refused = refusal(taken("1.4.0", SIGNED, &changed, &applications).await);
+    assert!(refused.contains("verification failed"), "{refused}");
     assert_eq!(applications.running(), INSTALLED_EXECUTABLE);
 }
 
 #[tokio::test]
 async fn a_signature_by_another_key_is_refused() {
     let applications = Applications::new("other-key");
-    let refusal = taken("1.4.0", OTHER_KEYS, ARCHIVE, &applications)
-        .await
-        .err()
-        .expect("the update is refused");
-    assert!(refusal.contains("different key"), "{refusal}");
+    let refused = refusal(taken("1.4.0", OTHER_KEYS, ARCHIVE, &applications).await);
+    assert!(refused.contains("different key"), "{refused}");
 }
 
 #[tokio::test]
 async fn a_signature_made_for_another_version_than_the_feeds_is_refused() {
     let applications = Applications::new("version");
-    let refusal = taken("1.4.0", SIGNED_FOR_OLDER, ARCHIVE, &applications)
-        .await
-        .err()
-        .expect("the update is refused");
+    let refused = refusal(taken("1.4.0", SIGNED_FOR_OLDER, ARCHIVE, &applications).await);
     assert!(
-        refusal.contains("signed for version 1.3.0") && refusal.contains("announced version 1.4.0"),
-        "{refusal}"
+        refused.contains("signed for version 1.3.0") && refused.contains("announced version 1.4.0"),
+        "{refused}"
     );
 }
 
@@ -367,13 +371,13 @@ async fn an_equal_or_older_version_is_not_taken_and_nothing_is_downloaded() {
         let app = app(&local.feed_address());
         let lines = Arc::new(Lines::default());
         let taken = feed_of(&app, &applications, &lines, anywhere).fetch().await;
-        assert!(matches!(taken, Ok(None)), "{offered}");
+        assert!(matches!(taken, Checked::UpToDate), "{offered}");
         assert_eq!(local.asked_for(&format!("/{ARCHIVE_NAME}")), 0, "{offered}");
     }
 }
 
 #[tokio::test]
-async fn a_feed_without_an_entry_for_this_machine_gives_nothing() {
+async fn a_feed_without_an_entry_for_this_machine_is_no_entry_and_no_failure() {
     let applications = Applications::new("no-entry");
     let local = serve(|base| {
         vec![(
@@ -391,7 +395,7 @@ async fn a_feed_without_an_entry_for_this_machine_gives_nothing() {
     let lines = Arc::new(Lines::default());
     let taken = feed_of(&app, &applications, &lines, anywhere).fetch().await;
     assert!(
-        matches!(taken, Ok(None)),
+        matches!(taken, Checked::NoEntry),
         "a feed without this machine's entry is no failure and no update"
     );
     assert!(
@@ -409,12 +413,12 @@ async fn an_address_outside_the_repositorys_releases_is_refused_before_anything_
     let app = app(&local.feed_address());
     let lines = Arc::new(Lines::default());
     // the build's own rule, not the test's: the loopback is not under the releases
-    let refusal = feed_of(&app, &applications, &lines, builds_download_allowed)
-        .fetch()
-        .await
-        .err()
-        .expect("the address is refused");
-    assert!(refusal.contains("127.0.0.1"), "{refusal}");
+    let refused = refusal(
+        feed_of(&app, &applications, &lines, builds_download_allowed)
+            .fetch()
+            .await,
+    );
+    assert!(refused.contains("127.0.0.1"), "{refused}");
     assert_eq!(local.asked_for(&format!("/{ARCHIVE_NAME}")), 0);
 }
 
@@ -431,8 +435,13 @@ async fn a_bundle_in_a_folder_that_cannot_be_changed_is_neither_downloaded_nor_e
     let lines = Arc::new(Lines::default());
     let feed = feed_of(&app, &applications, &lines, anywhere);
 
-    for _ in 0..3 {
-        assert!(matches!(feed.fetch().await, Ok(None)));
+    let Checked::CannotReplace { version, reason } = feed.fetch().await else {
+        panic!("the copy cannot replace itself");
+    };
+    assert_eq!(version, "1.4.0");
+    assert!(reason.contains("cannot be changed"), "{reason}");
+    for _ in 0..2 {
+        assert!(matches!(feed.fetch().await, Checked::CannotReplace { .. }));
     }
     assert_eq!(local.asked_for(&archive), 0, "an archive was downloaded");
     assert_eq!(applications.running(), INSTALLED_EXECUTABLE);
@@ -451,13 +460,13 @@ async fn a_bundle_in_a_folder_that_cannot_be_changed_is_neither_downloaded_nor_e
     let mut again = feed_of(&app, &applications, &lines, anywhere);
     again.told = Arc::clone(&feed.told);
     for _ in 0..2 {
-        assert!(matches!(again.fetch().await, Ok(None)));
+        assert!(matches!(again.fetch().await, Checked::CannotReplace { .. }));
     }
     let told = lines.all();
     assert_eq!(told.len(), 2, "{told:?}");
     assert!(told[1].contains("1.5.0"), "{told:?}");
     // and the version before it is told again too, as it is no longer the last
-    assert!(matches!(feed.fetch().await, Ok(None)));
+    assert!(matches!(feed.fetch().await, Checked::CannotReplace { .. }));
     assert_eq!(lines.all().len(), 3, "{:?}", lines.all());
 }
 
@@ -465,14 +474,39 @@ async fn a_bundle_in_a_folder_that_cannot_be_changed_is_neither_downloaded_nor_e
 async fn a_bundle_made_unreplaceable_during_the_drain_is_not_exchanged_and_the_updater_is_not_called()
  {
     let applications = Applications::new("locked-late");
-    let downloaded = taken("1.4.0", SIGNED, ARCHIVE, &applications)
-        .await
-        .unwrap()
-        .expect("the update is taken");
+    let downloaded = verified(taken("1.4.0", SIGNED, ARCHIVE, &applications).await);
     applications.lock();
     let refusal = downloaded.exchange().unwrap_err();
     assert!(refusal.contains("cannot be changed"), "{refusal}");
     assert_eq!(applications.running(), INSTALLED_EXECUTABLE);
+}
+
+#[tokio::test]
+async fn an_install_that_fails_carries_the_updaters_reason_as_the_bundles() {
+    let applications = Applications::new("install-reason");
+    let downloaded = verified(taken("1.4.0", SIGNED, ARCHIVE, &applications).await);
+    applications.lock();
+    let error = downloaded
+        .install_then(|_| Err("not reached".into()))
+        .unwrap_err();
+    assert!(
+        matches!(&error, InstallError::Bundle(why) if why.contains("cannot be changed")),
+        "{error:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_relaunch_that_fails_after_the_exchange_is_the_relaunchs_and_not_the_bundles() {
+    let applications = Applications::new("relaunch-fails");
+    let downloaded = verified(taken("1.4.0", SIGNED, ARCHIVE, &applications).await);
+    let error = downloaded
+        .install_then(|_| Err("the new app could not be started: no shell".into()))
+        .unwrap_err();
+    assert!(
+        matches!(&error, InstallError::Relaunch(why) if why == "the new app could not be started: no shell"),
+        "{error:?}"
+    );
+    assert_eq!(applications.running(), UPDATED, "the bundle was exchanged");
 }
 
 #[test]
@@ -557,11 +591,7 @@ async fn an_install_that_fails_after_the_signature_verified_leaves_the_bundle_in
     let local = offering("1.4.0", NOT_AN_ARCHIVE_SIGNED, NOT_AN_ARCHIVE).await;
     let app = app_trusting(&local.feed_address(), NOT_AN_ARCHIVE_KEY);
     let lines = Arc::new(Lines::default());
-    let downloaded = feed_of(&app, &applications, &lines, anywhere)
-        .fetch()
-        .await
-        .unwrap()
-        .expect("the signature verifies, so the update is taken");
+    let downloaded = verified(feed_of(&app, &applications, &lines, anywhere).fetch().await);
 
     let why = downloaded.exchange().unwrap_err();
 

@@ -6,30 +6,16 @@ use marshal_cli::agent::Launch;
 use marshal_session::{Act, AgentInfo, CHECK_EVERY, EXIT_WITHIN, Ended, Failure};
 
 use crate::support::{
-    Agent, Answer, Called, RecordEvent, Running, Updates, World, fixture, patched, secs, start_as,
-    start_linking, what,
+    Agent, Answer, Called, PID, RecordEvent, Running, Updates, World, connected_with, fixture,
+    patched, secs, start_as, start_linking, what,
 };
-
-const PID: u32 = 4242;
 
 /// an app at 1.3.0 connected to its agent, also at 1.3.0, which is running; the feed's
 /// first check finds 1.4.0.
 async fn offered() -> (Agent, Running) {
     let updates = Updates::default();
     updates.offer("1.4.0").process(PID);
-    offered_with(updates).await
-}
-
-/// as `offered`, with the processes `updates` already holds.
-async fn offered_with(updates: Updates) -> (Agent, Running) {
-    let (agent, connected) = Agent::new();
-    agent.answer_pid(PID);
-    let world = World::default();
-    world.then(Answer::Agent(connected));
-    let session = start_as(world, updates, "1.3.0", Launch::Running);
-    agent.push(fixture("running"));
-    session.settle().await;
-    (agent, session)
+    connected_with(updates).await
 }
 
 fn drains(agent: &Agent) -> Vec<String> {
@@ -104,7 +90,7 @@ async fn a_process_that_does_not_exit_in_60_s_installs_nothing_and_the_agent_sta
 async fn an_agent_process_that_cannot_be_watched_installs_nothing_and_says_it_was_not_watched() {
     let updates = Updates::default();
     updates.offer("1.4.0").unwatchable(PID);
-    let (agent, session) = offered_with(updates).await;
+    let (agent, session) = connected_with(updates).await;
     agent.end_for_update("1.4.0", false);
     agent.close();
     session.settle().await;

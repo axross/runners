@@ -15,6 +15,7 @@ mod launcher;
 mod lifecycle;
 mod log;
 mod login_item;
+mod outcomes;
 mod revision;
 mod settings;
 mod support;

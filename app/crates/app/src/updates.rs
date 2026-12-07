@@ -15,7 +15,7 @@ mod windows;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use marshal_session::{Children, Later, Log, Processes, Updater, Verified};
+use marshal_session::{Checked, Children, InstallError, Later, Log, Processes, Updater, Verified};
 use tauri::{AppHandle, Runtime, Url};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
@@ -129,8 +129,13 @@ impl<R: Runtime> Feed<R> {
     }
 
     /// reads the feed and, for an update this app takes, downloads it, which verifies its
-    /// signature and the version it names; `None` when there is no such update.
-    async fn fetch(&self) -> Result<Option<Downloaded>, String> {
+    /// signature and the version it names.
+    async fn fetch(&self) -> Checked<Downloaded> {
+        self.try_fetch().await.unwrap_or_else(Checked::Failed)
+    }
+
+    /// every failure is the `Err`, never a `Checked::Failed`.
+    async fn try_fetch(&self) -> Result<Checked<Downloaded>, String> {
         let builder = self.app.updater_builder().timeout(CHECK_WITHIN);
         // on the Mac the bundle an update replaces is the one this executable is in
         #[cfg(target_os = "macos")]
@@ -138,13 +143,15 @@ impl<R: Runtime> Feed<R> {
         let updater = builder.build().map_err(|error| error.to_string())?;
         let found = match updater.check().await {
             Ok(found) => found,
-            // a feed with no entry for this platform offers it nothing, as a feed without a
-            // newer version does, so it is not a failure to log at each hourly check
-            Err(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => return Ok(None),
+            // a feed with no entry for this platform is not a failure to log at each hourly
+            // check
+            Err(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => {
+                return Ok(Checked::NoEntry);
+            }
             Err(error) => return Err(error.to_string()),
         };
         let Some(mut update) = found else {
-            return Ok(None);
+            return Ok(Checked::UpToDate);
         };
         (self.allowed)(&update.download_url)?;
         // on the Mac the bundle is exchanged in place, so one that cannot be is neither
@@ -164,7 +171,10 @@ impl<R: Runtime> Feed<R> {
                         update.version
                     ),
                 );
-                return Ok(None);
+                return Ok(Checked::CannotReplace {
+                    version: update.version,
+                    reason: why,
+                });
             }
         };
         // the check's timeout does not carry over to the download
@@ -174,7 +184,7 @@ impl<R: Runtime> Feed<R> {
             .download(|_, _| {}, || {})
             .await
             .map_err(|error| error.to_string())?;
-        Ok(Some(Downloaded {
+        Ok(Checked::Verified(Downloaded {
             update,
             bytes,
             #[cfg(target_os = "macos")]
@@ -197,11 +207,12 @@ impl<R: Runtime> Feed<R> {
 }
 
 impl<R: Runtime> Updater for Feed<R> {
-    fn check(&self) -> Later<Result<Option<Box<dyn Verified>>, String>> {
+    fn check(&self) -> Later<Checked> {
         let feed = self.clone();
         Box::pin(async move {
-            let downloaded = feed.fetch().await?;
-            Ok(downloaded.map(|downloaded| Box::new(downloaded) as Box<dyn Verified>))
+            feed.fetch()
+                .await
+                .map(|downloaded| Box::new(downloaded) as Box<dyn Verified>)
         })
     }
 }
@@ -222,24 +233,32 @@ impl Verified for Downloaded {
     /// verifies the bytes again and starts `msiexec`; the plugin ends this process when
     /// the installer has started.
     #[cfg(windows)]
-    fn install(self: Box<Self>) -> Result<(), String> {
+    fn install(self: Box<Self>) -> Result<(), InstallError> {
         self.update
             .install(&self.bytes)
-            .map_err(|error| error.to_string())
+            .map_err(|error| InstallError::Installer(error.to_string()))
     }
 
     /// checks again that the bundle can be replaced, since the drain may have lasted for
     /// hours, verifies the bytes again and exchanges the bundle with the update's, then
     /// starts a shell that opens the new bundle once this process has exited.
     #[cfg(target_os = "macos")]
-    fn install(self: Box<Self>) -> Result<(), String> {
-        self.exchange()?;
-        macos::relaunch(&self.bundle)
+    fn install(self: Box<Self>) -> Result<(), InstallError> {
+        self.install_then(macos::relaunch)
     }
 }
 
 #[cfg(target_os = "macos")]
 impl Downloaded {
+    /// the exchange, then `relaunch` of the new bundle; each one's failure is its own error.
+    fn install_then(
+        &self,
+        relaunch: impl FnOnce(&std::path::Path) -> Result<(), String>,
+    ) -> Result<(), InstallError> {
+        self.exchange().map_err(InstallError::Bundle)?;
+        relaunch(&self.bundle).map_err(InstallError::Relaunch)
+    }
+
     /// replaces the bundle with the update's, once this user is known to be able to: the
     /// updater's own exchange is the one route that asks for a password.
     fn exchange(&self) -> Result<(), String> {

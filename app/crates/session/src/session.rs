@@ -42,9 +42,10 @@ use tokio::time::{Instant, sleep_until};
 use crate::connect::{Attempt, Found, RETRY_EVERY, attempt};
 use crate::login_item::LoginItem;
 use crate::seam::{
-    AgentInfo, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Failure, Launcher, Link,
-    Log, Method, Present, Processes, Pushed, Record, Shown, TimeSource, Updater, Verified,
+    AgentInfo, Checked, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Failure, Launcher,
+    Link, Log, Method, Present, Processes, Pushed, Record, Shown, TimeSource, Updater, Verified,
 };
+use crate::update_status::UpdateStatus;
 use update::Drain;
 
 /// how often the view is computed again with no news, so a build's elapsed time and the
@@ -167,6 +168,9 @@ enum Command {
         forms: Option<Forms>,
         reply: oneshot::Sender<Shown>,
     },
+    UpdateStatus {
+        reply: oneshot::Sender<UpdateStatus>,
+    },
     Act {
         act: Act,
         reply: Reply<()>,
@@ -225,6 +229,14 @@ impl Handle {
         let (reply, answer) = oneshot::channel();
         self.commands
             .send(Command::Read { forms, reply })
+            .map_err(|_| GONE.to_string())?;
+        answer.await.map_err(|_| GONE.to_string())
+    }
+
+    pub async fn update_status(&self) -> Result<UpdateStatus, String> {
+        let (reply, answer) = oneshot::channel();
+        self.commands
+            .send(Command::UpdateStatus { reply })
             .map_err(|_| GONE.to_string())?;
         answer.await.map_err(|_| GONE.to_string())
     }
@@ -355,7 +367,7 @@ enum Internal<L> {
     ConfigWritten,
     QuitAnswered(Result<(), Failure>),
     /// what a check of the update feed found.
-    Checked(Result<Option<Box<dyn Verified>>, String>),
+    Checked(Checked),
     /// the agent's answer to the drain this connection asked for: its process ID.
     DrainAnswered(Result<Option<u32>, Failure>),
     /// whether the agent's process exited after it ended for the update.
@@ -525,6 +537,7 @@ pub struct Session<D: Dial> {
     checking: bool,
     /// the update downloaded and verified, until it installs or is dropped.
     verified: Option<Box<dyn Verified>>,
+    update_status: UpdateStatus,
     /// the drain this app asked for.
     drain: Option<Drain>,
     /// when a drain the agent did not take is asked for again.
@@ -607,6 +620,7 @@ impl<D: Dial> Session<D> {
             next_check: None,
             checking: false,
             verified: None,
+            update_status: UpdateStatus::default(),
             drain: None,
             drain_again_at: None,
             told_no_drain: false,
@@ -1030,6 +1044,9 @@ impl<D: Dial> Session<D> {
                 if let Some(shown) = shown {
                     let _ = reply.send(shown);
                 }
+            }
+            Command::UpdateStatus { reply } => {
+                let _ = reply.send(self.update_status.clone());
             }
             Command::Act { act, reply } => self.act(act, reply),
             Command::TryAgain { reply } => self.try_again(reply),

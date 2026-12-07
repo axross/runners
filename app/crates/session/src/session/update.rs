@@ -14,7 +14,8 @@ use marshal_view::{Cause, Connection};
 use tokio::time::Instant;
 
 use super::{CALL_WITHIN, Ended, Internal, Session, Stage, keeps_stopped, launch_for};
-use crate::seam::{AgentInfo, Dial, Failure, Link, Process};
+use crate::seam::{AgentInfo, Checked, Dial, Failure, InstallError, Link, Process};
+use crate::update_status::UpdateFailureReason;
 
 /// how often the feed is read while the app runs.
 pub const CHECK_EVERY: Duration = Duration::from_secs(60 * 60);
@@ -31,6 +32,31 @@ enum Purpose {
     Install,
     /// for an older agent, which this app's own agent replaces.
     ReplaceOlder,
+}
+
+/// why the agent's process was not seen to exit.
+enum ExitUnseen {
+    NotWatched,
+    TimedOut,
+}
+
+impl ExitUnseen {
+    fn words(&self) -> String {
+        match self {
+            Self::NotWatched => "The agent's process was not watched, so the app cannot tell it exited and nothing installs.".to_string(),
+            Self::TimedOut => format!(
+                "The agent's process did not exit within {} s, so nothing installs.",
+                EXIT_WITHIN.as_secs()
+            ),
+        }
+    }
+
+    fn reason(&self) -> UpdateFailureReason {
+        match self {
+            Self::NotWatched => UpdateFailureReason::AgentNotWatched,
+            Self::TimedOut => UpdateFailureReason::AgentNotEnded,
+        }
+    }
 }
 
 /// a drain this app asked its agent for.
@@ -94,10 +120,11 @@ impl<D: Dial> Session<D> {
         });
     }
 
-    pub(super) fn checked(&mut self, outcome: Result<Option<Box<dyn super::Verified>>, String>) {
+    pub(super) fn checked(&mut self, checked: Checked) {
         self.checking = false;
-        match outcome {
-            Ok(Some(verified)) => {
+        self.update_status.checked(&checked);
+        match checked {
+            Checked::Verified(verified) => {
                 self.log.info(&format!(
                     "The update to {} is downloaded and its signature verified; it installs once the agent's running jobs have finished.",
                     verified.version()
@@ -105,10 +132,10 @@ impl<D: Dial> Session<D> {
                 self.verified = Some(verified);
                 self.maybe_drain();
             }
-            Ok(None) => self
+            Checked::UpToDate | Checked::NoEntry | Checked::CannotReplace { .. } => self
                 .log
                 .info("The update feed has no release this app takes."),
-            Err(why) => self.log.warn(&format!(
+            Checked::Failed(why) => self.log.warn(&format!(
                 "The update check failed: {why}. The next check is in an hour."
             )),
         }
@@ -334,10 +361,7 @@ impl<D: Dial> Session<D> {
             return;
         }
         let Some(process) = drain.process.clone() else {
-            self.leave_drain(Err(
-                "The agent's process was not watched, so the app cannot tell it exited and nothing installs."
-                    .to_string(),
-            ));
+            self.leave_drain(Err(ExitUnseen::NotWatched));
             return;
         };
         let report = self.report.clone();
@@ -353,17 +377,14 @@ impl<D: Dial> Session<D> {
         self.leave_drain(if gone {
             Ok(())
         } else {
-            Err(format!(
-                "The agent's process did not exit within {} s, so nothing installs.",
-                EXIT_WITHIN.as_secs()
-            ))
+            Err(ExitUnseen::TimedOut)
         });
     }
 
     /// ends this app's drain: on `Ok` the agent's process has exited and the drain's
-    /// purpose goes on; on `Err` the app could not see it exit, `why` is logged, and
+    /// purpose goes on; on `Err` the app could not see it exit, that is logged, and
     /// nothing installs.
-    fn leave_drain(&mut self, exit: Result<(), String>) {
+    fn leave_drain(&mut self, exit: Result<(), ExitUnseen>) {
         let Some(drain) = self.drain.take() else {
             return;
         };
@@ -372,10 +393,10 @@ impl<D: Dial> Session<D> {
         // last snapshot, which shows the agent quitting or stopping
         self.next_launch = Some(launch_for(stopped));
         self.stage = Stage::Attempting;
-        if let Err(why) = exit {
-            self.log.warn(&why);
+        if let Err(unseen) = exit {
+            self.log.warn(&unseen.words());
             if drain.purpose == Purpose::Install {
-                self.drop_update();
+                self.update_failed(&drain.version, unseen.reason());
             }
             self.restart_after_drop();
             return;
@@ -412,13 +433,28 @@ impl<D: Dial> Session<D> {
         ));
         match verified.install() {
             Ok(()) => self.ended = Some(Ended::Installing(version.to_string())),
-            Err(why) => {
+            Err(error) => {
+                let (why, reason) = match error {
+                    InstallError::Installer(why) => (why, UpdateFailureReason::InstallerNotStarted),
+                    InstallError::Bundle(why) => {
+                        (why.clone(), UpdateFailureReason::BundleNotExchanged(why))
+                    }
+                    InstallError::Relaunch(why) => {
+                        (why.clone(), UpdateFailureReason::NewAppNotStarted(why))
+                    }
+                };
                 self.log
                     .warn(&format!("The update's installer did not start: {why}"));
-                self.drop_update();
+                self.update_failed(version, reason);
                 self.restart_after_drop();
             }
         }
+    }
+
+    /// records that the update to `version` did not install, and drops it.
+    fn update_failed(&mut self, version: &str, reason: UpdateFailureReason) {
+        self.update_status.update_failed(version, reason);
+        self.drop_update();
     }
 
     /// drops the update and its record; the feed is read again in an hour.
