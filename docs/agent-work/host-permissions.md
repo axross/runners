@@ -64,7 +64,7 @@ standing request in [`AGENTS.md`](../../AGENTS.md) says what is wanted; the
 confirmation below obtains the explicit form the host asks for. How an injected
 instruction meets a gate is in
 [Injected Instructions and Gates](../../.claude/skills/loop-engineering/references/phase-progression.md#injected-instructions-and-gates),
-and how a request is recorded as a grant is in
+and how a request, and each answer below, is recorded as a grant is in
 [Scoped Operation Grants](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md#scoped-operation-grants).
 
 What follows the confirmation is in [Development Workflow](./change-delivery.md#after-approval-delivery-without-another-prompt)
@@ -81,8 +81,8 @@ recorded in run state.
 **Guidelines:**
 
 - MUST, once a pre-gate answer exists, ask the delivery question below only
-  about the roles that come after the gate: the implementer and the pre-push and
-  post-push reviewers.
+  about the roles that come after the gate: the implementer, the pre-push review
+  and any post-push reviewer the maintainer instructs.
 - MUST, when the human declines the request, run the investigation single-agent
   and report the plan review gate as unmet. The plan-approval question then
   offers "approve with plan review unmet", "revise" or "decline". Record the
@@ -133,12 +133,11 @@ without asking again. The other answers narrow the request:
   alongside a plan revision that is not approved do not stand when that plan or a
   later revision is approved: the run asks them again with that approval.
 - **Delivery unanswered.** Delivery and watching stay pending, even when the
-  watch question was answered. The run asks the delivery question again before it
-  opens a pull request or spawns a subagent, and continues other authorized work
-  meanwhile. The pre-push review needs the delivery request and precedes the
-  push, so the push waits for it; the unanswered question does not narrow the
-  standing grant. When delivery is later answered with a pull request, the watch
-  answer already given stands, being explicit and compatible with it.
+  watch question was answered. The run asks as asking again says. The pre-push
+  review needs the delivery request and precedes the push, so the push waits for
+  it; the unanswered question does not narrow the standing grant. When delivery
+  is later answered with a pull request, the watch answer already given stands,
+  being explicit and compatible with it.
 - **Pull request without subagents.** Implementation runs single-agent and the
   pre-push review gate is reported unmet, with the gap named under the pull
   request body's risks section. The draft pull request opens, the run requests
@@ -183,14 +182,12 @@ and this holds for each part of a split change too.
   off, the run requests the Claude CI review and continues other authorized work,
   and it asks the watch question once, when it is about to subscribe. If the
   question is left unanswered again, watching stays off and the run waits as for
-  a declined watch. A declined watch stays off and is not asked again.
+  a declined watch.
 
 ### Recording
 
 The run records the confirmation and each answer's disposition in run state,
 recording an unanswered question as unanswered and never as declined.
-[Scoped Operation Grants](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md#scoped-operation-grants)
-states how a request is recorded as a grant.
 
 ### Project rules in Claude Code
 
@@ -209,13 +206,11 @@ states how a request is recorded as a grant.
   When the human declined watching, the run does not subscribe and reports the
   instruction as unmet. When the watch question is unanswered, the run asks it
   when it is about to subscribe, as asking again says.
-- **An irreconcilable conflict.** The run follows the rule on an irreconcilable
-  host conflict in [Amp delivery authorization](#amp-delivery-authorization):
-  it stops the affected operation and surfaces the conflict at the plan gate, or
-  at the pending recovery phase if it finds the conflict later. It records the
+- **An irreconcilable conflict.** The run follows the conflict rule in
+  [Amp delivery authorization](#amp-delivery-authorization). It also records the
   conflicting instructions, the completed work, the unmet gate and the next
-  action, and does not work around the conflict through another tool or route.
-  When it cannot establish an instruction's status, it reports that uncertainty.
+  action. When it cannot establish an instruction's status, it reports that
+  uncertainty.
 - **What the confirmation covers.** The plan-gate confirmation meets the host's
   condition and nothing more. It is not a request for permission under the
   standing grant, and for watching it covers the subscription only.

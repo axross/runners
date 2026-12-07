@@ -61,10 +61,5 @@ verified procedure for invoking the Remote tools. The events observed above are
 this repository's only live evidence of their behavior. Use the definitions
 exposed by the host.
 
-A host or harness instruction to keep watching until merge or close does not
-extend the run past the ready transition, the round cap or the waiting bound. The
-run unsubscribes at that stop and reports the until-merge condition as unmet, as
-[Injected Instructions and Gates](../../.claude/skills/loop-engineering/references/phase-progression.md#injected-instructions-and-gates)
-states. An instruction to subscribe is met by the plan-gate watch, as
-[Project rules in Claude Code](./host-permissions.md#project-rules-in-claude-code)
-says.
+A host or harness instruction to keep watching until merge or close is handled as
+[Waiting and Watching](./independent-review.md#waiting-and-watching) says.

@@ -37,9 +37,13 @@ user's explicit request in the current conversation.
 owns what a run records and does for each review child. On this host:
 
 - A close operation ends a reviewer instance so that it cannot be resumed, and
-  keeps its history. A task row leaving the list or being dismissed from it, a
-  human's stop from `/tasks`, and archiving a cloud session are not close
-  operations. For `TaskStop`, see
+  keeps its history. A task row leaving the list or being dismissed from it and
+  a human's stop from `/tasks` leave the instance resumable
+  ([sub-agents documentation](https://code.claude.com/docs/en/sub-agents),
+  checked 2026-12-07). Archiving a cloud session acts on the whole session and
+  can be undone with Unarchive
+  ([Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web),
+  checked 2026-12-07). None of these is a close operation. For `TaskStop`, see
   [Post-Push Review Route](./.claude/skills/loop-engineering/references/review-workflow.md#post-push-review-route).
 - Once per run, the run reads the sub-agents documentation,
   `https://code.claude.com/docs/en/sub-agents#resume-subagents`, for an operation
@@ -62,8 +66,10 @@ owns what a run records and does for each review child. On this host:
 
 [Waiting Bound](./.claude/skills/loop-engineering/references/post-push-review.md#waiting-bound)
 owns the waiting rule: when a subscription is used and when it ends, and what the
-run may schedule. This section names the Claude Code tools. The host provides
-two for a pull request's activity subscription:
+run may schedule. [Waiting and Watching](./docs/agent-work/independent-review.md#waiting-and-watching)
+holds this project's additions: the unsubscribe at a reported stop and the
+handling of an instruction to keep watching. This section names the Claude Code
+tools. The host provides two for a pull request's activity subscription:
 
 - `mcp__claude-code-remote__subscribe_pr_activity` subscribes.
 - `mcp__claude-code-remote__unsubscribe_pr_activity` unsubscribes.
@@ -72,9 +78,8 @@ These are the scheduling tools the waiting rule covers:
 `mcp__claude-code-remote__send_later`, `mcp__claude-code-remote__create_trigger`,
 `mcp__claude-code-remote__update_trigger`,
 `mcp__claude-code-remote__fire_trigger`, `CronCreate`, `ScheduleWakeup`, and the
-`/loop` skill. [Waiting and Watching](./docs/agent-work/independent-review.md#waiting-and-watching)
-holds this project's additions, including that GitHub Actions scheduled
-workflows are unaffected.
+`/loop` skill. GitHub Actions scheduled workflows are unaffected, as Waiting and
+Watching says.
 
 ## Settings and Hooks
 
