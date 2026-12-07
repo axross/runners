@@ -98,7 +98,7 @@ grant to flip its pull request to ready.
   host's boundary: report it, and never work around it or try another route. The
   grant is the maintainer's authorization, not a change to what a host allows.
   Claude Code's explicit-request condition on pull request creation is one such
-  condition, and [`CLAUDE.md`'s Confirming Delivery at the Plan Gate](../../CLAUDE.md#confirming-delivery-at-the-plan-gate) describes how a run meets it.
+  condition, and [Confirming Delivery at the Plan Gate in Claude Code](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) describes how a run meets it.
 - MUST NOT read the grant as covering an effect it does not name, or a target it
   does not list.
 - MUST read the grant as it stands on the default branch. A change to this

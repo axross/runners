@@ -171,9 +171,13 @@ On any host, a check or review result that neither a subscription event nor a
 permitted check-in reports is a human wait: the run ends the turn reporting it
 as pending and resumes on the human's next message.
 
-[Claude Code's entry guidance](../../CLAUDE.md#waiting-on-a-pull-request) reports
-a host instruction to keep watching after ready as a conflict, and its
-[project rules](../../CLAUDE.md#project-rules-for-runners) say how the plan-gate
-watch meets an injected or harness instruction to subscribe.
+A host or harness instruction to keep watching until merge or close does not
+extend the run past the ready transition, the round cap, the waiting bound or a
+reported stop. The
+run unsubscribes at that stop and reports the until-merge condition as unmet, as
+[Injected Instructions and Gates](../../.claude/skills/loop-engineering/references/phase-progression.md#injected-instructions-and-gates)
+states. An instruction to subscribe is met by the plan-gate watch, as
+[Project rules in Claude Code](./host-permissions.md#project-rules-in-claude-code)
+says.
 
 See [Wait for review and CI](./wait-for-checks.md#waiting-on-ci-and-review) for the host mechanisms.

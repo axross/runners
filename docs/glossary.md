@@ -137,7 +137,7 @@ explains how contributors choose new terms.
 
 **Tracking Issue** — The GitHub issue whose body holds the change plan. The plan gate is the maintainer’s approval of that plan. [Change loop](./agent-work/change-delivery.md#the-change-loop).
 
-**Plan-Gate Delivery Confirmation** — The `AskUserQuestion` call of at most four questions that a Claude Code session makes at each plan-approval exchange, collecting plan approval, delivery of the draft pull request with subagent use, the post-push review route, and watching the pull request’s activity. [Claude Code confirmation](../CLAUDE.md#confirming-delivery-at-the-plan-gate).
+**Plan-Gate Delivery Confirmation** — The `AskUserQuestion` call of at most three questions that a Claude Code session makes at each plan-approval exchange, collecting plan approval, delivery of the draft pull request with subagent use, and watching the pull request’s activity. [Claude Code confirmation](./agent-work/host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code).
 
 **Amp Review Child Thread** — A fresh Amp thread for one post-push review round. It posts directly on the pull request. Archiving depends on the plan-gate archive confirmation. [Amp review](./agent-work/amp-review.md#amp-review-child-thread-from-amp).
 

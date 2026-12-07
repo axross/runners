@@ -170,12 +170,12 @@ left as they are.
   nothing, so no posted-result locator can stand for it either.
 - **What this project does instead:** [`CLAUDE.md`](../../CLAUDE.md#reviewer-instances)
   identifies a reviewer instance by the role and round that its spawn description
-  names, and records the guideline's other fields: the publication outcome, the
-  cleanup outcome and, for a fallback post-push reviewer, the locator of its posted
-  review. It also records the reviewed material revision and the end, which come
-  from [Semantic Run State](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md#semantic-run-state)
-  rather than from that guideline. It records neither the agent id nor the
-  transient task id, and quotes neither to the human.
+  names. It records neither the agent id nor the transient task id, and quotes
+  neither to the human. The guideline's other fields, the publication outcome and
+  the cleanup outcome, stay as the skill states them, and the reviewed material
+  revision and the end come from
+  [Semantic Run State](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md#semantic-run-state)
+  rather than from that guideline.
 - **Why:** the marking is observed in the cloud host's Agent tool results. The
   Claude Code sub-agents documentation does not state it, and presents the id as
   available to the user. The maintainer chose on 2026-12-05 (PST) to keep the
@@ -194,8 +194,12 @@ left as they are.
   [#244 comment 7447508589](https://github.com/axross/runners/issues/244#issuecomment-7447508589);
   the plan approval, recorded at
   [#244 comment 7447690801](https://github.com/axross/runners/issues/244#issuecomment-7447690801);
-  and the maintainer's merge of the pull request for #244, which adopts the
-  entry.
+  the maintainer's merge of the pull request for #244, which adopts the entry;
+  the approval of the plan of [#249](https://github.com/axross/runners/issues/249),
+  recorded at
+  [#249 comment 7476138061](https://github.com/axross/runners/issues/249#issuecomment-7476138061);
+  and the maintainer's merge of the pull request for #249, which adopts the
+  amended entry.
 - **Reassess when:** the host stops marking the agent id as not for user-facing
   text, or documents a checkable identity for a reviewer instance that the run may
   quote, or the installed section changes.
