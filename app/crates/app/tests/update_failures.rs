@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use marshal_app::updates::{Allowed, Downloaded, Feed};
+use marshal_app::{Allowed, Downloaded, Feed};
 use marshal_session::{CheckFailureReason, Checked, Log, Verified};
 use tauri::Url;
 use tauri::test::MockRuntime;
@@ -35,12 +35,16 @@ impl Log for Silent {
 }
 
 /// what a check of the feed `app` reads finds, taking the download addresses `allowed` takes.
-async fn check(app: &tauri::App<MockRuntime>, name: &str, allowed: Allowed) -> Checked<Downloaded> {
-    let folder = Applications::new(name);
+async fn check(
+    app: &tauri::App<MockRuntime>,
+    folder: &str,
+    allowed: Allowed,
+) -> Checked<Downloaded> {
+    let applications = Applications::new(folder);
     let feed = Feed::new(
         app.handle().clone(),
         Arc::new(Silent),
-        folder.executable(),
+        applications.executable(),
         allowed,
     );
     feed.fetch().await
@@ -78,7 +82,6 @@ async fn answering(response: impl Into<Vec<u8>>) -> String {
     base
 }
 
-/// the address of a port nothing listens on.
 async fn closed() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     format!("http://{}", listener.local_addr().unwrap())

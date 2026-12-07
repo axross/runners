@@ -130,8 +130,7 @@ async fn a_signature_that_does_not_verify_is_a_failed_update_and_no_failed_check
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_failed_update_for_its_signature_stays_through_a_failed_check_until_one_finds_this_version_current()
- {
+async fn a_failed_update_for_its_signature_stays_until_a_check_finds_this_version_current() {
     let updates = Updates::default();
     updates
         .not_verified("1.4.0", "verification failed")

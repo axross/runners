@@ -104,6 +104,10 @@ are built for Windows and macOS, where the updater is, and not for Linux. The `a
 other tests, and `cargo test --locked -p marshal-app --features fake-engine --test
 update_failures` in `app/` on Windows or a Mac does; `mise run test:app` does not.
 
+The installed copies under `.claude/skills/` are generated and are excluded from
+formatting and linting. [Agent Skills](../agent-work/skill-installation.md) owns
+refreshing them and the upstream comparison that `check:skills` does not do.
+
 ## Tests That Rely on a Refused Write
 
 [Apply the convention for testing a denied write](../contributing/permission-tests.md#tests-that-rely-on-a-refused-write).

@@ -221,9 +221,7 @@ fn failed(error: &Error, reason: Option<CheckFailureReason>) -> Checked<Download
     }
 }
 
-/// what a failed read of the feed says: the request did not reach it, or it answered with
-/// something that is no release. every other failure says nothing, among them an answer
-/// that broke off, which reqwest reports as a decode error too, caused by the connection
+/// reqwest reports an answer that broke off as a decode error too, caused by the connection
 /// and not by the JSON.
 fn feed_failure(error: &Error) -> Option<CheckFailureReason> {
     match error {
