@@ -185,6 +185,7 @@ scope_case() {
     failures=$((failures + 1))
   fi
 }
+scope_case pull_request app/crates/feed/application-feed.json true
 scope_case pull_request app/crates/feed/release-public-key.txt true
 scope_case pull_request .github/workflows/release.yaml true
 scope_case pull_request .github/scripts/write-update-feed.sh true

@@ -148,11 +148,11 @@ runs; these are the rules it is reviewed against.
   capability grants the web view an updater command, which a test of the capability
   files shows.
 - **One feed, one key.** The feed is
-  `https://github.com/axross/runners/releases/latest/download/latest.json`, the only
-  endpoint `tauri.conf.json` names. The app verifies every downloaded update file, the MSI
-  or the Mac's app archive, against the
-  one public key committed there, with `requireSignedVersion`, so the signature's
-  trusted comment must name the feed's version. A build with no committed key, or a
+  `https://github.com/axross/runners/releases/latest/download/latest.json`, the production
+  endpoint in `marshal-feed`. The update client verifies the MSI or Mac app archive
+  against the public key in `app/crates/feed/application-feed.json`. Its signature's
+  trusted comment must name the selected version. During coexistence a configuration
+  test checks that the Tauri installer carries the same application key and endpoint. A build with no committed key, or a
   development build at `0.0.0-dev`, never checks.
 - **Separate release trust.** The publication check MUST use the hash-checked feed
   check with the public key embedded from `app/crates/feed/release-public-key.txt`,
@@ -174,8 +174,9 @@ runs; these are the rules it is reviewed against.
 - **Only newer, only from this repository.** The app takes a release only when its
   version is newer than its own, and only when the download address is `https`, on
   `github.com` with no port or credentials, under
-  `/axross/runners/releases/download/`; redirects from it are followed, since the
-  signature is what makes the bytes trusted. No `dangerous` option is set and
+  `/axross/runners/releases/download/`; the client follows HTTPS redirects within the repository's
+  release paths and to GitHub’s release asset host. The release file must still pass
+  signature and signed-version verification. No `dangerous` option is set and
   downgrades are off, which a test of the configuration shows.
 - **Bounded requests.** A check gives up after 30 s and a download after 10 minutes.
   Neither uses the GitHub REST API or a token.

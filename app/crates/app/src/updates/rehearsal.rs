@@ -6,6 +6,8 @@
 use serde_json::{Value, json};
 use tauri::{Context, Runtime, Url};
 
+use crate::update_client::Client;
+
 const FEED: &str = env!("MARSHAL_REHEARSAL_FEED");
 const PUBLIC_KEY: &str = env!("MARSHAL_REHEARSAL_PUBLIC_KEY");
 const DOWNLOAD_PREFIX: &str = env!("MARSHAL_REHEARSAL_DOWNLOAD_PREFIX");
@@ -21,7 +23,7 @@ pub fn configured<R: Runtime>(mut context: Context<R>) -> Context<R> {
         .and_then(Value::as_object_mut)
     {
         updater.insert("endpoints".to_string(), json!([FEED]));
-        updater.insert("pubkey".to_string(), json!(PUBLIC_KEY));
+        updater.insert("pubkey".to_string(), json!(PUBLIC_KEY.trim()));
         updater.insert(
             "dangerousInsecureTransportProtocol".to_string(),
             json!(true),
@@ -30,15 +32,14 @@ pub fn configured<R: Runtime>(mut context: Context<R>) -> Context<R> {
     context
 }
 
-/// the test feed's key, in place of the committed one.
-#[allow(clippy::unnecessary_wraps)]
-pub(super) fn public_key() -> Result<String, String> {
-    Ok(PUBLIC_KEY.to_string())
+pub(super) fn client() -> Result<Client, String> {
+    let endpoint = Url::parse(FEED).map_err(|error| error.to_string())?;
+    Client::local(endpoint, PUBLIC_KEY.to_string(), download_allowed)
 }
 
 /// refuses a download address outside the test feed's prefix; a prefix that does not end in
 /// `/` accepts nothing, so it cannot let another host or port through.
-pub(super) fn download_allowed(address: &Url) -> Result<(), String> {
+fn download_allowed(address: &Url) -> Result<(), String> {
     if DOWNLOAD_PREFIX.ends_with('/') && address.as_str().starts_with(DOWNLOAD_PREFIX) {
         Ok(())
     } else {

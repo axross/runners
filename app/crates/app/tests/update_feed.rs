@@ -1,10 +1,6 @@
-//! the last step of the feed round trip in merge-checks.yaml's update-feed-app jobs: the
-//! feed and the dry-run update file (the MSI on Windows, the app archive on the Mac) that
-//! the release run's own signing scripts signed with a throwaway key are accepted by the
-//! updater plugin's own verification, under the app's updater configuration with that key,
-//! and a changed file, another key's signature and a signature for another version are
-//! refused. the job hands the files over in the directory `MARSHAL_UPDATE_FEED_DIR` names,
-//! so these tests are ignored by default and fail when run without it.
+//! compares Marshal's signed-update client with the pinned Tauri verifier on the release
+//! dry run's signed MSI and Mac archive. The native merge checks supply the artifacts in
+//! `MARSHAL_UPDATE_FEED_DIR`.
 #![cfg(any(windows, target_os = "macos"))]
 #![allow(
     clippy::unwrap_used,
@@ -15,11 +11,14 @@
 
 use std::path::PathBuf;
 
+use marshal_app::update_client::{Client, Selection};
+use marshal_feed::Refusal;
 use serde_json::Value;
 use tauri::test::{mock_builder, mock_context, noop_assets};
-use tauri_plugin_updater::{Error, Update, UpdaterExt};
+use tauri_plugin_updater::{Error, UpdaterExt};
 
-/// the platform entry the app reads on this system.
+const INSTALLED: &str = "0.0.0-0";
+
 #[cfg(windows)]
 const PLATFORM: &str = "windows-x86_64";
 #[cfg(target_os = "macos")]
@@ -43,17 +42,19 @@ fn read(name: &str) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
-/// the update the plugin restores from `feed`, a feed file of the round trip, and the
-/// bytes of the file its entry names. the app's own updater configuration is used, with
-/// the throwaway public key in place of the committed one; any version counts as newer,
-/// since the dry run's version is below a mock app's.
-fn update(feed: &str, installed_key: &str) -> (Update, Vec<u8>) {
+fn verify(
+    feed_name: &str,
+    installed_key: &str,
+    tamper: bool,
+) -> (Result<(), Error>, Result<(), Refusal>) {
     let public_key = String::from_utf8(read(installed_key)).unwrap();
+    let public_key = public_key.trim();
     let mut configuration: Value =
         serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
     let mut updater = configuration["plugins"]["updater"].take();
-    updater["pubkey"] = Value::from(public_key.trim());
+    updater["pubkey"] = Value::from(public_key);
     let mut context = mock_context(noop_assets());
+    context.package_info_mut().version = INSTALLED.parse().unwrap();
     context
         .config_mut()
         .plugins
@@ -63,21 +64,30 @@ fn update(feed: &str, installed_key: &str) -> (Update, Vec<u8>) {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .build(context)
         .unwrap();
-    let feed: Value = serde_json::from_slice(&read(feed)).unwrap();
-    let file = feed["platforms"][PLATFORM]["url"]
-        .as_str()
-        .and_then(|url| url.rsplit('/').next())
-        .unwrap_or_else(|| panic!("{feed} has no {PLATFORM} address"))
-        .to_string();
-    let update = app
+    let feed = read(feed_name);
+    let old = app
         .updater_builder()
-        .version_comparator(|_, _| true)
         .build()
         .unwrap()
-        .restore_update(feed)
+        .restore_update(serde_json::from_slice(&feed).unwrap())
         .unwrap()
         .expect("the feed offers an update");
-    (update, read(&file))
+    let client = Client::production().unwrap();
+    let Selection::Available(offer) = client.select(&feed, INSTALLED, PLATFORM).unwrap() else {
+        panic!("the client must select the release for {PLATFORM}");
+    };
+    let filename = old
+        .download_url
+        .path_segments()
+        .unwrap()
+        .next_back()
+        .unwrap();
+    let mut bytes = read(filename);
+    if tamper {
+        *bytes.last_mut().expect("the update file is not empty") ^= 1;
+    }
+    assert_eq!(offer.version(), old.version);
+    (old.verify(&bytes), offer.verify(&bytes, public_key))
 }
 
 /// the plugin's signature check refused, in minisign's wording for why, which tells a
@@ -89,47 +99,49 @@ fn assert_refused_by_minisign(refusal: &Error, wording: &str) {
 
 #[test]
 #[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
-fn the_installed_old_key_accepts_the_transition_signature() {
-    let (update, file) = update("latest.json", "update.pub");
-    update.verify(&file).unwrap();
+fn both_verifiers_accept_the_old_and_new_keys_at_their_respective_rotation_steps() {
+    for (feed, key) in [
+        ("latest.json", "update.pub"),
+        ("latest-another-key.json", "other.pub"),
+    ] {
+        let (old, new) = verify(feed, key, false);
+        old.unwrap();
+        new.unwrap();
+    }
 }
 
 #[test]
 #[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
-fn a_changed_update_file_is_refused() {
-    let (update, mut file) = update("latest.json", "update.pub");
-    let last = file.last_mut().expect("the update file is not empty");
-    *last ^= 1;
-    assert_refused_by_minisign(&update.verify(&file).unwrap_err(), VERIFICATION_FAILED);
+fn both_verifiers_refuse_a_changed_file_and_the_other_rotations_key() {
+    for (feed, key, tamper, reason) in [
+        ("latest.json", "update.pub", true, VERIFICATION_FAILED),
+        ("latest.json", "other.pub", false, DIFFERENT_KEY),
+        (
+            "latest-another-key.json",
+            "update.pub",
+            false,
+            DIFFERENT_KEY,
+        ),
+    ] {
+        let (old, new) = verify(feed, key, tamper);
+        assert_refused_by_minisign(&old.unwrap_err(), reason);
+        assert_eq!(new, Err(Refusal::Signature(reason.to_owned())));
+    }
 }
 
 #[test]
 #[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
-fn the_installed_old_key_refuses_the_new_keys_signature() {
-    let (update, file) = update("latest-another-key.json", "update.pub");
-    assert_refused_by_minisign(&update.verify(&file).unwrap_err(), DIFFERENT_KEY);
-}
-
-#[test]
-#[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
-fn the_installed_new_key_accepts_the_subsequent_signature() {
-    let (update, file) = update("latest-another-key.json", "other.pub");
-    update.verify(&file).unwrap();
-}
-
-#[test]
-#[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
-fn the_installed_new_key_refuses_the_old_keys_signature() {
-    let (update, file) = update("latest.json", "other.pub");
-    assert_refused_by_minisign(&update.verify(&file).unwrap_err(), DIFFERENT_KEY);
-}
-
-#[test]
-#[ignore = "needs the feed round trip's files in MARSHAL_UPDATE_FEED_DIR"]
-fn a_signature_for_another_version_is_refused() {
-    let (update, file) = update("latest-another-version.json", "update.pub");
+fn both_verifiers_require_the_signature_to_name_the_announced_version() {
+    let (old, new) = verify("latest-no-version.json", "update.pub", false);
+    assert!(matches!(old, Err(Error::MissingSignedVersion)));
     assert!(matches!(
-        update.verify(&file),
-        Err(Error::SignedVersionMismatch { .. })
+        new,
+        Err(Refusal::SignedVersion { signed: None, .. })
     ));
+
+    let (old, new) = verify("latest-another-version.json", "update.pub", false);
+    assert!(matches!(old, Err(Error::SignedVersionMismatch { .. })));
+    assert!(
+        matches!(new, Err(Refusal::SignedVersion { signed: Some(version), .. }) if version == "9.9.9")
+    );
 }

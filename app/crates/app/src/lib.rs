@@ -12,10 +12,9 @@ mod login_item;
 mod screen;
 pub mod state;
 mod tray;
+#[path = "updates/client.rs"]
+pub mod update_client;
 #[cfg(any(windows, target_os = "macos"))]
 mod updates;
 
 pub use app::{HIDDEN_EVENT, MAIN_WINDOW, hide_main_window, on_window_event, opener, run};
-#[cfg(any(windows, target_os = "macos"))]
-#[doc(hidden)]
-pub use updates::{Allowed, Downloaded, Feed};

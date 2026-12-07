@@ -456,11 +456,10 @@ searched for the key and its password. The
 `update-tool` and `assemble-signed` text is not extracted: the round trip runs
 the scripts those steps call. The two app jobs run `tests/update_feed.rs`, which gives
 the feed and the system's update file, the MSI on Windows and the archive on macOS, to
-the updater plugin's own `Update::verify` under the app's updater configuration with the
-throwaway key: it accepts them, refuses a changed file and another key as signature
-check failures, and refuses another version as a signed version mismatch. The other
-two feeds, `latest-another-key.json` and `latest-another-version.json`, carry both
-entries, so each system's test reads its own.
+the shared update client and the Tauri updater plugin with the same throwaway keys.
+Both verifiers must accept the intact file with the matching key and signed version.
+The tests also cover tampering, key rotation, a different signed version and a valid
+signature whose trusted comment omits the version.
 
 ### The Last Command-Line Release
 

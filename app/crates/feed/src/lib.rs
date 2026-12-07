@@ -1,10 +1,5 @@
-//! the update feed: the rules that decide whether the app takes a release, and the
-//! check the release run makes of `latest.json` before it publishes it. the app
-//! downloads and verifies through Tauri's updater plugin; this crate holds what the
-//! plugin does not, the download address rule and the committed public key, and the same
-//! signature rules the plugin applies. the feed check supplies its own embedded
-//! release-verification key, independent of the app's, so a transition release can
-//! rotate the app's key.
+//! update feed policy shared by the app and the release verifier. The verifier embeds
+//! independent release trust so a transition release can rotate the application key.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -31,9 +26,6 @@ pub const DOWNLOAD_PATH: &str = "/axross/runners/releases/download/";
 /// the version a build carries before a release stamps its own; such a build never
 /// checks for an update.
 pub const DEVELOPMENT_VERSION: &str = "0.0.0-dev";
-
-/// the app's configuration, which holds the committed public key the app verifies with.
-const CONFIGURATION: &str = include_str!("../../app/tauri.conf.json");
 
 /// why a release, or a feed, is not taken.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,30 +160,26 @@ fn decoded(text: &str, what: &str) -> Result<String, Refusal> {
 }
 
 #[derive(Deserialize)]
-struct Configuration {
-    plugins: Plugins,
-}
-
-#[derive(Deserialize)]
-struct Plugins {
-    updater: UpdaterConfiguration,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct UpdaterConfiguration {
+struct ApplicationFeed {
+    #[serde(default)]
     pubkey: String,
 }
 
-/// the update-feed public key committed in the app's `tauri.conf.json`, which the
-/// updater verifies every update with.
-///
+fn application_public_key(configuration: &str) -> Result<String, Refusal> {
+    let feed: ApplicationFeed = serde_json::from_str(configuration)
+        .map_err(|error| Refusal::Feed(format!("the application feed configuration: {error}")))?;
+    if feed.pubkey.trim().is_empty() {
+        return Err(Refusal::Feed(
+            "the application feed has no public key".into(),
+        ));
+    }
+    Ok(feed.pubkey)
+}
+
 /// # Errors
-/// The configuration holds no updater key.
+/// The application's feed configuration cannot be read or its key is absent or blank.
 pub fn committed_public_key() -> Result<String, Refusal> {
-    let configuration: Configuration = serde_json::from_str(CONFIGURATION)
-        .map_err(|error| Refusal::Feed(format!("the app's configuration: {error}")))?;
-    Ok(configuration.plugins.updater.pubkey)
+    application_public_key(include_str!("../application-feed.json"))
 }
 
 /// `latest.json` as the release run writes it.
@@ -317,4 +305,16 @@ pub fn recorded_sha256<'a>(sums: &'a str, name: &str) -> Option<&'a str> {
         let file = file.strip_prefix([' ', '*']).unwrap_or(file);
         (file == name).then_some(hash)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::application_public_key;
+
+    #[test]
+    fn an_absent_or_blank_application_key_disables_checks() {
+        for configuration in [r#"{}"#, r#"{"pubkey":""}"#, r#"{"pubkey":" \t\n"}"#] {
+            assert!(application_public_key(configuration).is_err());
+        }
+    }
 }

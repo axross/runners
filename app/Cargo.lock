@@ -2160,6 +2160,7 @@ dependencies = [
  "marshal-tray",
  "marshal-view",
  "objc2-foundation",
+ "reqwest",
  "serde",
  "serde_json",
  "smappservice-rs",
