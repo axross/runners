@@ -261,8 +261,47 @@ pub type Later<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 /// the update feed: what a check found, after its download verified.
 pub trait Updater: Send + Sync + 'static {
     /// reads the feed and, for a release the app takes, downloads its installer and
-    /// verifies it; `None` when there is no release the app takes. A check never installs.
-    fn check(&self) -> Later<Result<Option<Box<dyn Verified>>, String>>;
+    /// verifies it. A check never installs.
+    fn check(&self) -> Later<Checked>;
+}
+
+/// what a check of the update feed found; `V` is the update it verified.
+pub enum Checked<V = Box<dyn Verified>> {
+    /// the feed offers nothing newer than this app.
+    UpToDate,
+    Verified(V),
+    /// the feed could not be read, or the download not made or not verified; the text is
+    /// for the log.
+    Failed(String),
+    /// the Mac copy cannot replace itself, so the update to `version` is not downloaded.
+    CannotReplace {
+        version: String,
+        reason: String,
+    },
+    /// the feed has no entry for this platform.
+    NoEntry,
+}
+
+impl<V> Checked<V> {
+    pub fn map<W>(self, verified: impl FnOnce(V) -> W) -> Checked<W> {
+        match self {
+            Self::UpToDate => Checked::UpToDate,
+            Self::Verified(update) => Checked::Verified(verified(update)),
+            Self::Failed(why) => Checked::Failed(why),
+            Self::CannotReplace { version, reason } => Checked::CannotReplace { version, reason },
+            Self::NoEntry => Checked::NoEntry,
+        }
+    }
+}
+
+/// why an update did not install; the text is for the log.
+#[derive(Debug, Clone)]
+pub enum InstallError {
+    /// the installer did not start.
+    Installer(String),
+    /// the Mac's bundle was not exchanged, or the new one not opened; the text is the
+    /// updater's own reason, which the window gives as it stands.
+    Bundle(String),
 }
 
 /// a downloaded update whose signature verified, held until it is installed or dropped.
@@ -276,7 +315,7 @@ pub trait Verified: Send + 'static {
     /// returns only to a test. On the Mac it replaces the bundle in place and starts a
     /// shell that opens the new one once this process has exited, and `Ok` returns so the
     /// session can end the app.
-    fn install(self: Box<Self>) -> Result<(), String>;
+    fn install(self: Box<Self>) -> Result<(), InstallError>;
 }
 
 /// the agent's process, which the app waits on before it installs.

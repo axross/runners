@@ -15,6 +15,7 @@ mod marker;
 mod record;
 mod seam;
 mod session;
+mod update_status;
 mod wall;
 
 pub use choose::{Chosen, Confirmable, Then, choose};
@@ -27,12 +28,14 @@ pub use login_item::{LOGIN_ITEM_RECORD_FILE, LoginItem};
 pub use marker::MarkerFile;
 pub use record::{MOVED_FILE, RECORD_APPLIES_FOR, RECORD_FILE, RecordFile};
 pub use seam::{
-    AgentInfo, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Failure, Later, Launcher,
-    Link, Log, LoginItemError, LoginItemRecord, LoginItemService, LoginStatus, Method, NoUpdates,
-    Present, Process, Processes, Pushed, Record, Shown, TimeSource, Updater, Verified,
+    AgentInfo, Checked, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Failure,
+    InstallError, Later, Launcher, Link, Log, LoginItemError, LoginItemRecord, LoginItemService,
+    LoginStatus, Method, NoUpdates, Present, Process, Processes, Pushed, Record, Shown, TimeSource,
+    Updater, Verified,
 };
 pub use session::{
     Act, CHECK_EVERY, EXIT_WITHIN, Ended, Forms, GITHUB_ASK_AGAIN, Handle, RENEW_EVERY, Seams,
     Session,
 };
+pub use update_status::{FailedUpdate, Outcome, Reason, UpdateStatus};
 pub use wall::WallClock;

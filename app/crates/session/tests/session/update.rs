@@ -21,7 +21,7 @@ async fn offered() -> (Agent, Running) {
 }
 
 /// as `offered`, with the processes `updates` already holds.
-async fn offered_with(updates: Updates) -> (Agent, Running) {
+pub async fn offered_with(updates: Updates) -> (Agent, Running) {
     let (agent, connected) = Agent::new();
     agent.answer_pid(PID);
     let world = World::default();
