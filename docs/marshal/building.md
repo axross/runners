@@ -22,6 +22,29 @@ file; the Windows job fails if it does, or if it leaves a file that is neither t
 nor ignored. Tauri links the Visual C++ runtime statically and uses the Universal C
 Runtime that Windows 11 includes.
 
+### Select the experimental GPUI build
+
+From `app/` on Windows x64 or Apple silicon, build the same executable with:
+
+```sh
+cargo build --locked -p marshal-app --bin marshal-app --no-default-features --features gpui-shell
+```
+
+The default feature is `tauri-shell`, which the release workflows use. The
+experimental build selects GPUI Kit 0.12.0 with Base and the Pre 0.3.15 engine.
+Both shells dispatch the agent, diagnostic exporter and Unix shims before
+starting a graphical runtime. They share the session, the installation-location
+check and the launcher for child processes.
+
+The GPUI shell owns a Tokio runtime for the session. The foreground event loop
+owns the presentation state. Closing the last window leaves the session running.
+On Windows the experimental shell has no tray or reopen command yet. Use **Quit
+Marshal** while the window is open to end the app and its agent together.
+Native tray activation and packaging are later parts of the
+[migration](https://github.com/axross/runners/issues/252).
+The GPUI merge checks build and exercise the executable on both native hosts.
+Release installers and updates continue to use the Tauri build.
+
 ### The Build Script and the Test Manifest
 
 [`build.rs`](../../app/crates/app/build.rs) declares the commands and has

@@ -130,7 +130,28 @@ run = "node app/crates/app/tests/render/editor.mjs"
 description = "Check the crates the app's executable links for banned versions, unreviewed licences, and other sources, for the Windows and macOS builds; the advisory check runs in its own workflow"
 depends = ["rust:require", "fetch:app"]
 dir = "app"
-run = "cargo deny --locked check bans licenses sources"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+cargo deny --locked check bans licenses sources
+
+# cargo-deny accepts exceptions by crate, but cannot scope them by target or edge.
+# start with the shipping policy and add only the exceptions for this GPUI build.
+policy_dir="$(mktemp -d)"
+trap 'rm -rf -- "$policy_dir"' EXIT
+policy="$policy_dir/deny.toml"
+cat deny.toml deny.gpui.toml > "$policy"
+gpui=(--locked --no-default-features --features marshal-app/gpui-shell)
+cargo deny "${gpui[@]}" --target x86_64-pc-windows-msvc --config "$policy" check bans licenses sources
+cat deny.gpui-macos.toml >> "$policy"
+cargo deny "${gpui[@]}" --target aarch64-apple-darwin --config "$policy" check bans licenses sources
+
+cargo tree "${gpui[@]}" -p marshal-app --target aarch64-apple-darwin -e normal --prefix none > "$policy_dir/mac-runtime.txt"
+if grep '^cbindgen v' "$policy_dir/mac-runtime.txt"; then
+  echo 'error: cbindgen is approved only as a macOS build dependency' >&2
+  exit 1
+fi
+'''
 
 [tasks."check:notices"]
 description = "Fail when the checked-in licence notices for the app's Windows and macOS trees no longer match app/Cargo.lock, which cargo-about reads"

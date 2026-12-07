@@ -136,3 +136,44 @@ async fn an_agent_at_its_connection_limit_is_asked_again_until_it_answers() {
         .await;
     assert!(started.elapsed() >= RETRY - Duration::from_millis(500));
 }
+
+#[cfg(feature = "gpui-shell")]
+#[tokio::test(flavor = "current_thread")]
+async fn gpui_at_sign_in_receives_agent_events_without_a_window_and_exits_when_the_agent_ends() {
+    let scratch = Scratch::new();
+    let roots = scratch.roots();
+    let lock = InstanceLock::acquire(&roots).unwrap();
+    let (calls, _requests) = mpsc::unbounded_channel();
+    let (published, snapshots) = watch::channel(Arc::new(Snapshot::default()));
+    let channel = AgentChannel::open(&lock, &roots, calls, snapshots, Limits::default()).unwrap();
+    let receivers_before_launch = published.receiver_count();
+
+    let mut app = tokio::process::Command::new(crate::support::APP)
+        .arg(marshal_modes::SIGN_IN_ARGUMENT)
+        .envs(scratch.agent_environment())
+        .env(marshal_session::ANY_LOCATION_VARIABLE, "1")
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+
+    // the server takes a snapshot receiver when the session subscribes to state.
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while published.receiver_count() == receivers_before_launch {
+            assert_eq!(
+                app.try_wait().unwrap(),
+                None,
+                "the app exited before subscribing"
+            );
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .expect("the windowless app subscribed to the agent");
+    channel.close("quit", None, Duration::from_secs(5)).await;
+
+    let status = tokio::time::timeout(Duration::from_secs(10), app.wait())
+        .await
+        .expect("the session and foreground loop shut down")
+        .unwrap();
+    assert!(status.success(), "the app exited with {status}");
+}
