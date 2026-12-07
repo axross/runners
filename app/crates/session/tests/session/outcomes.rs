@@ -9,7 +9,7 @@ use marshal_session::{
 };
 
 use crate::support::{
-    AGENT_PID, Agent, Answer, Running, Updates, World, connected_with, fixture, secs, start_as,
+    Agent, Answer, PID, Running, Updates, World, connected_with, fixture, secs, start_as,
 };
 
 const CANNOT_REPLACE: &str = "/Applications cannot be changed: Permission denied (os error 13)";
@@ -28,7 +28,7 @@ fn failed(reason: UpdateFailureReason) -> FailedUpdate {
 /// an app at 1.3.0 whose first check is what `updates` says, with a running agent that
 /// drains.
 async fn checked_first(updates: Updates) -> (Agent, Running) {
-    updates.process(AGENT_PID);
+    updates.process(PID);
     connected_with(updates).await
 }
 
@@ -137,7 +137,7 @@ async fn an_installer_that_does_not_start_is_the_reason() {
     let updates = Updates::default();
     updates.refuse_install("access denied");
     let session = offered_and_ended(updates).await;
-    session.updates.exit(AGENT_PID);
+    session.updates.exit(PID);
     session.settle().await;
     let reason = failed(UpdateFailureReason::InstallerNotStarted);
     assert_eq!(
@@ -162,7 +162,7 @@ async fn an_agent_that_does_not_end_within_60_s_is_the_reason() {
 #[tokio::test(start_paused = true)]
 async fn an_agent_whose_end_cannot_be_watched_is_the_reason() {
     let updates = Updates::default();
-    updates.unwatchable(AGENT_PID);
+    updates.unwatchable(PID);
     updates.offer("1.4.0");
     let (agent, session) = connected_with(updates).await;
     agent.end_for_update("1.4.0", false);
@@ -179,7 +179,7 @@ async fn a_bundle_that_was_not_exchanged_carries_the_updaters_reason() {
     let updates = Updates::default();
     updates.refuse_exchange("the update could not be installed");
     let session = offered_and_ended(updates).await;
-    session.updates.exit(AGENT_PID);
+    session.updates.exit(PID);
     session.settle().await;
     assert_eq!(
         status(&session).await.failed,
@@ -194,7 +194,7 @@ async fn a_new_app_that_was_not_started_is_not_a_bundle_that_was_not_exchanged()
     let updates = Updates::default();
     updates.refuse_relaunch("the new app could not be started: no shell");
     let session = offered_and_ended(updates).await;
-    session.updates.exit(AGENT_PID);
+    session.updates.exit(PID);
     session.settle().await;
     assert_eq!(
         status(&session).await.failed,
@@ -238,7 +238,7 @@ async fn a_failed_update_survives_the_update_verified_again() {
     let updates = Updates::default();
     updates.refuse_install("access denied");
     let session = offered_and_ended(updates).await;
-    session.updates.exit(AGENT_PID);
+    session.updates.exit(PID);
     session.settle().await;
     session.updates.offer("1.4.0");
     session.wait(CHECK_EVERY + secs(1)).await;
@@ -260,7 +260,7 @@ async fn a_failed_update_ends_when_a_check_finds_this_version_current() {
     let updates = Updates::default();
     updates.refuse_install("access denied");
     let session = offered_and_ended(updates).await;
-    session.updates.exit(AGENT_PID);
+    session.updates.exit(PID);
     session.settle().await;
     assert!(status(&session).await.failed.is_some());
     // the next check finds the feed's default: nothing newer
@@ -296,11 +296,11 @@ async fn an_older_agent_that_does_not_exit_in_time_is_no_failed_update() {
         drains: true,
         edits: true,
     });
-    agent.answer_pid(AGENT_PID);
+    agent.answer_pid(PID);
     let world = World::default();
     world.then(Answer::Agent(connected));
     let updates = Updates::default();
-    updates.process(AGENT_PID);
+    updates.process(PID);
     let session = start_as(world, updates, "1.3.0", Launch::Running);
     agent.push(fixture("running"));
     session.settle().await;
@@ -319,7 +319,7 @@ async fn an_older_agent_that_does_not_exit_in_time_is_no_failed_update() {
 async fn an_update_that_installs_ends_the_session_that_holds_the_failed_update() {
     let session = offered_and_ended(Updates::default()).await;
     let (second, connected) = Agent::new();
-    second.answer_pid(AGENT_PID);
+    second.answer_pid(PID);
     session.world.up_after_start(Answer::Agent(connected));
     // the agent's process stays, so the update fails; the app starts the agent again
     session.wait(EXIT_WITHIN + secs(1)).await;
@@ -342,7 +342,7 @@ async fn an_update_that_installs_ends_the_session_that_holds_the_failed_update()
     // this time the agent's process exits and the installer starts, which ends the app
     second.end_for_update("1.4.0", false);
     second.close();
-    session.updates.exit(AGENT_PID);
+    session.updates.exit(PID);
     session.settle().await;
     assert_eq!(session.updates.installed(), ["1.4.0"]);
     let handle = session.handle.clone();
@@ -376,7 +376,7 @@ async fn logged_after(failure: Mishap) -> Vec<String> {
         }
         Mishap::UnwatchedAgent => {
             let updates = Updates::default();
-            updates.unwatchable(AGENT_PID);
+            updates.unwatchable(PID);
             updates.offer("1.4.0");
             let (agent, session) = connected_with(updates).await;
             agent.end_for_update("1.4.0", false);
@@ -388,7 +388,7 @@ async fn logged_after(failure: Mishap) -> Vec<String> {
             let updates = Updates::default();
             refuse(&updates, "access denied");
             let session = offered_and_ended(updates).await;
-            session.updates.exit(AGENT_PID);
+            session.updates.exit(PID);
             session.settle().await;
             session.log.lines()
         }

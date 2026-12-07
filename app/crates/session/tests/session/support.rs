@@ -908,14 +908,15 @@ pub fn start_linking(
     )
 }
 
-pub const AGENT_PID: u32 = 4242;
+/// the process id of the agent the fakes answer with.
+pub const PID: u32 = 4242;
 
 /// starts an app at 1.3.0 connected to its agent, also at 1.3.0, which is running, with
 /// the update feed `updates`, in which the caller has registered the agent's process with
-/// `updates.process(AGENT_PID)`.
+/// `updates.process(PID)`.
 pub async fn connected_with(updates: Updates) -> (Agent, Running) {
     let (agent, connected) = Agent::new();
-    agent.answer_pid(AGENT_PID);
+    agent.answer_pid(PID);
     let world = World::default();
     world.then(Answer::Agent(connected));
     let session = start_as(world, updates, "1.3.0", Launch::Running);
