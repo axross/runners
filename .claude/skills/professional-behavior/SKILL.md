@@ -26,7 +26,7 @@ The reply language follows the human's most recent natural-language message, sub
 - MUST apply the human's language correction starting with the current reply and retain it until the human asks for another language.
 - SHOULD re-establish the reply language from the human's messages or a record of them after resumption or compaction.
 
-See [reporting.md](./references/reporting.md) for:
+See [reporting.md](./references/reporting.md#response-language) for:
 
 - handling quoted terms, injected events, same-turn artifacts or the reply language after resumption
 
@@ -54,12 +54,10 @@ See [clarifying-interview.md](./references/clarifying-interview.md) for:
 
 See [asking-the-human.md](./references/asking-the-human.md) for:
 
-- submitting an unresolved decision to the human during an interview or a single mid-task question
-- using a dedicated question mechanism when its purpose and usage conditions qualify, and the permitted fallback when no dedicated mechanism is eligible
-- reading a launch prompt's instruction to communicate through the launcher, which does not replace asking the human through an eligible mechanism
-- handling an unanswered decision after an async submission receipt, or matching a later answer to the open question
-- recovering closed, errored, or reported-missing questions while retaining matched answers, and reading a bare answer token as answering the still-open question
-- framing a decision as concrete options, each with its consequence and the default marked with its reason and evidence
+- framing an interview or mid-task decision as concrete options, each with its consequence and the default marked with its reason and evidence
+- [choosing the route](./references/asking-the-human.md#choosing-the-route) for a new question, including launcher instructions, mechanism eligibility and the permitted fallback
+- [awaiting a reply](./references/asking-the-human.md#awaiting-a-reply) after a submission receipt, including handoff while the answer is pending
+- [recovering an unanswered question](./references/asking-the-human.md#recovering-an-unanswered-question) after a missing or closed prompt, including a late reply after a resend
 - handing a question and partial results back to a caller when the assigned worker cannot reach the decision owner
 - which decisions can share a prompt, which wait for a prerequisite, and how to interpret a project's adopted conditional prompt
 

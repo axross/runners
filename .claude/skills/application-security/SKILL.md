@@ -19,14 +19,15 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 
 Two 2025 relocations matter for routing: **SSRF** is no longer its own category — it folded into **A01 Broken Access Control** — and vulnerable/outdated components expanded into the new **A03 Software Supply Chain Failures**.
 
-| Risk topic                     | Primary OWASP Top 10:2025 category                        | Reference                       |
-| ------------------------------ | --------------------------------------------------------- | ------------------------------- |
-| Secrets & environment vars     | A04 Cryptographic Failures, A02 Security Misconfiguration | `secret-handling`               |
-| Input validation               | A05 Injection                                             | `input-validation`              |
-| Injection & output encoding    | A05 Injection                                             | `injection-and-output-encoding` |
-| SSRF & outbound fetch          | A01 Broken Access Control                                 | `ssrf-and-embeds`               |
-| Access control & data exposure | A01 Broken Access Control, A02 Security Misconfiguration  | `privacy-and-exposure`          |
-| Supply chain                   | A03 Software Supply Chain Failures                        | `supply-chain`                  |
+| Risk topic                     | Primary OWASP Top 10:2025 category                        | Reference                                                                   |
+| ------------------------------ | --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Secrets & environment vars     | A04 Cryptographic Failures, A02 Security Misconfiguration | `secret-handling`                                                           |
+| Input validation               | A05 Injection                                             | `input-validation`                                                          |
+| Injection & output encoding    | A05 Injection                                             | `injection-and-output-encoding`                                             |
+| SSRF & outbound fetch          | A01 Broken Access Control                                 | `ssrf-and-embeds`                                                           |
+| CSRF on mutation endpoints     | A01 Broken Access Control                                 | [CSRF guidance](./references/ssrf-and-embeds.md#csrf-on-mutation-endpoints) |
+| Access control & data exposure | A01 Broken Access Control, A02 Security Misconfiguration  | `privacy-and-exposure`                                                      |
+| Supply chain                   | A03 Software Supply Chain Failures                        | `supply-chain`                                                              |
 
 ## Secret and Environment-Variable Handling
 
@@ -59,7 +60,13 @@ See [ssrf-and-embeds.md](./references/ssrf-and-embeds.md) for:
 
 - fetching a user- or CMS-controlled URL safely: allowlist over denylist, resolve-and-validate against reserved ranges, redirect and DNS-rebinding handling, tight timeouts
 - the outbound-fetch triage diagram and the reserved-range / cloud-metadata reference table
-- reviewing a new fetch caller, image host entry, metadata route, or mutation endpoint for an SSRF or CSRF gap
+- reviewing a new fetch caller, image host entry, or metadata route for an SSRF gap
+
+## CSRF on Mutation Endpoints
+
+See [ssrf-and-embeds.md](./references/ssrf-and-embeds.md#csrf-on-mutation-endpoints) for:
+
+- reviewing a state-changing endpoint for CSRF defenses, including when the handler makes no outbound request
 
 ## Access Control and Data Exposure
 

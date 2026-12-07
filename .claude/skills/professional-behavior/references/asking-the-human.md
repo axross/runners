@@ -22,39 +22,47 @@ The same content can reach a human directly or travel through a parent. A parent
 - MUST frame the decision as 2–4 concrete options, state the **default you would otherwise take** and mark it recommended, and leave room for an answer outside those options without relying on a built-in choice.
 - MUST give each option the consequence of choosing it, so the human is choosing between outcomes rather than between labels.
 - MUST state, for the recommended option, why it is the one you would take, and cite the evidence it rests on when there is any — what investigation found, the source consulted — so the human can weigh the recommendation instead of taking it on trust.
+- MUST make a question in the turn output answerable on its own. When the host permits choices, include the same alternatives in their original order, with their labels and consequences. When the host permits only a plain question, ask a self-contained question and accept a free-text answer.
 - MUST NOT bury a decision in prose, in a document section, or in a question appended to the end of a summary — a decision the human has to find is one you took for them.
 - MUST NOT supply the human's answer yourself, whether silently or as a disclosed assumption, per [uncertainty-triage.md](./uncertainty-triage.md).
 
 ## Choosing the Route
 
-A runtime's **dedicated question mechanism** presents a decision for the human to answer, through choices or free-form input. It may return the human's answer during the call, or acknowledge a submission and deliver a reply in a later turn. A receipt confirms that the mechanism accepted the question. A card the human saw during the turn can disappear at handoff. Even when the human reports submitting a choice, the decision remains open until an answer can be matched to it.
-
-The route is chosen by what the session exposes and permits for this question, never by what a host is assumed to provide. Invocation conditions and turn sequencing belong to the actual host contract; this reference requires no particular tool, project-specific adapter, or universal end-of-turn rule. Independent work follows the host's instructions while a required answer is pending. A missing or failed route changes how a question is returned, never who owns the decision. The launcher is whoever started the run: a parent agent, or the human or automation that wrote its launch prompt. A launch-prompt instruction to communicate through the launcher does not replace asking the human through an eligible mechanism, because eligibility stays with the tool contract; an explicit prohibition on asking the human directly is a conflict that the host's actual instruction hierarchy resolves.
-
-**Launcher Example:**
-
-> "Send questions to me" still means asking the human through an eligible mechanism; "never ask the human yourself" is a conflict for the host's actual instruction hierarchy to resolve.
-
-**Recovery Example:**
-
-> Two independent questions ask whether a surface is public or authenticated and how long exports are kept. Both submissions are accepted. The human answers “authenticated.” At handoff, only retention is open. If the card's continued availability is unknown and choices are permitted, the original question and choices appear in chat.
->
-> “How long should we keep exports? **7 days (Recommended)** matches the current policy. **30 days** gives users longer to download.”
->
-> Whether the human says “I never saw that question” or “the card disappeared,” retention still needs an answer. Re-present the retention question through an eligible route if it still applies. If the human replies in chat with “30 days,” even after a resend, use that answer and keep the earlier access decision.
+A dedicated question mechanism lets the human answer a decision through choices or free text. Check its purpose and usage conditions in the current session. If the parent, human or automation that launched the run says “send questions to me,” an eligible question mechanism still applies. An explicit prohibition on asking the human directly requires resolving the conflict under the host's instruction hierarchy.
 
 **Guidelines:**
 
-- MUST use the runtime's dedicated question mechanism when the session exposes one whose permitted purpose and usage conditions qualify for this question; judge eligibility from the actual tool contract rather than the host's name or the tool's presence alone.
-- MUST distinguish submission acceptance, the human's report of seeing or missing a question, and an actual answer matched to that question when reporting delivery outcomes. Apply [Accuracy Discipline](./accuracy-discipline.md#labeling-what-you-know) to those observations; none alone establishes general delivery reliability or a rendering root cause.
-- MUST present the decision in the host-permitted turn output and stop dependent work when no dedicated mechanism is eligible, including when one is present but its usage conditions are unmet. Never bypass those conditions or decide for the human.
-- SHOULD use a permitted, more interruptive channel over the turn output when no dedicated mechanism is eligible; where none qualifies, the turn output is the floor and the whole route.
-- MUST keep an accepted async submission pending while awaiting its human reply; acceptance without an answer is not itself a retry trigger. Re-present a prompt that was closed, cancelled, errored, reported missing, or ended without an answer rather than routing around the human.
-- MUST put the outstanding question in the turn output when handing control back with a required async decision still open unless it is confirmed that the human can answer it after handoff. This gives the human a way to reply in chat without submitting another tool request.
-- MUST make a question in the turn output answerable on its own. When the host permits choices, include the same alternatives in their original order, with their labels and consequences. When the host permits only a plain question, ask a self-contained question and accept a free-text answer.
-- MUST reconcile received answers and recompute applicable questions under [Walking the Decision Tree](./clarifying-interview.md#walking-the-decision-tree) before recovery. Re-present only unresolved decisions whose prerequisites are settled, in plain text first and then through an eligible mechanism. Preserve options and their order unless established answers changed the question's applicability or meaning.
-- MUST use the existing turn-output fallback when permitted delivery continues to fail, reporting the limitation and keeping dependent work blocked. Do not retry a mechanism whose purpose or usage conditions prohibit it. A transient stream closure and a genuinely headless run return the same error, so the error alone does not tell them apart.
-- MUST read a bare answer token on a later turn — an option number, a label, or free-form text — as answering the still-open question, reconciled against the options you presented, rather than as a new instruction or a reason to restart.
+- MUST ask through the dedicated mechanism when its contract permits this question. If it returns the human's matching answer, apply it and continue.
+- MUST use host-permitted turn output as the fallback when no dedicated mechanism qualifies, and hold dependent work until the human answers.
+- SHOULD prefer a more interruptive channel over turn output if the session permits one for that fallback.
+
+## Awaiting a Reply
+
+A submission receipt confirms acceptance. A question card the human saw during the turn can disappear at handoff. Even a report that the human submitted a choice leaves the decision open. A later reply in chat that matches the open question settles it.
+
+**Guidelines:**
+
+- MUST leave an accepted question pending without resending it solely because the reply has yet to arrive. Continue independent work as the host permits and hold work that needs the answer.
+- MUST put the outstanding question in the turn output at handoff unless the human's ability to answer it afterward is confirmed. Follow [Presenting a Decision](#presenting-a-decision) so the human can answer there.
+- MUST distinguish the receipt, the human's report of seeing or missing the question, and a matched answer when reporting delivery. Apply [Accuracy Discipline](./accuracy-discipline.md#labeling-what-you-know) before drawing conclusions about delivery reliability or the cause of a failure.
+
+## Recovering an Unanswered Question
+
+Recover when a question was reported missing, closed, cancelled, errored or ended without an answer.
+
+**Recovery Example:**
+
+> Two independent questions ask whether a surface is public or authenticated and how long exports are kept. The human answers “authenticated” and reports that the retention question disappeared. Only retention needs asking again.
+>
+> “How long should we keep exports? **7 days (Recommended)** matches the current policy. **30 days** gives users longer to download.”
+>
+> After the resend, “30 days” in chat settles retention. The surface stays authenticated. A later delivery of the same choice leaves both decisions settled.
+
+**Guidelines:**
+
+- MUST reconcile received answers and recompute applicable questions under [Walking the Decision Tree](./clarifying-interview.md#walking-the-decision-tree) before resending. Re-present only open questions whose prerequisites are settled, in plain text first and then through an eligible mechanism. Preserve options and their order unless established answers changed the question's applicability or meaning.
+- MUST use the turn-output fallback if permitted delivery continues to fail, report the limitation and keep dependent work blocked. A stream closure alone cannot establish whether the run is headless.
+- MUST match a later bare reply (an option number, label or free text) to the open decision and its presented choices, even after a resend. Resolve the decision once and retain earlier answers.
 
 ## Returning a Question You Cannot Ask
 

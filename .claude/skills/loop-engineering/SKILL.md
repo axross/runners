@@ -43,7 +43,7 @@ See [phase-progression.md](./references/phase-progression.md) for:
 - running verification for a changed surface and opening or addressing a delivery target, under project policy and post-push review
 - choosing available actions when verification fails or review/CI is pending, identifying concrete dependencies, and waiting by the subscription-first rule
 - reevaluating remaining gates after a current machine result, including readiness without a source edit
-- releasing a merged or closed change's recorded branch, working copy, processes, port forwards and installs, entered when a human message or a fresh session shows the merge or close, with nothing armed to observe it
+- [releasing the run's recorded local branch, working copy, processes, port forwards and installs](./references/phase-progression.md#release-a-finished-change) when a human message or a fresh session shows the change merged or closed, without watching for either outcome
 
 See [plan-review.md](./references/plan-review.md) for:
 
@@ -77,8 +77,7 @@ See [review-workflow.md](./references/review-workflow.md) for:
 
 - the definitions of plan review, pre-push review and post-push review, and the note retiring the earlier terms
 - selecting each checkpoint's route from applicable instructions or skills, including ordinary trigger directives
-- the post-push route, override first and then the fallback, with per-host override examples and the fallback assignment's per-item statement of what the reviewer did not check and could reach, while preserving pre-push review and the project's delivery mechanism
-- review-child cleanup and recovery, including verified closure, permission requests and failed-close handoffs, or recording completion or stop when the host documents no close operation
+- [selecting the project's post-push override or the fallback](./references/review-workflow.md#post-push-review-route) and verifying the reviewer's posted result against the request and reviewed material
 
 See [finding-response.md](./references/finding-response.md) for:
 
