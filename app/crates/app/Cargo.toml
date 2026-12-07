@@ -62,7 +62,9 @@ tauri-plugin-single-instance = "2.5"
 tauri-plugin-opener = "2.7.2"
 serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
 # the code `generate_context!` writes for the configuration's `plugins` section names
-# `serde_json`; the version the session already builds, so this adds no crate.
+# `serde_json`, the update check reads the kind of the feed's JSON errors through it, and the
+# rehearsal build rewrites the updater's configuration with it; the version the session
+# already builds, so this adds no crate.
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
 
 [dev-dependencies]

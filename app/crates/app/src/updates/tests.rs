@@ -21,24 +21,18 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use marshal_session::{Checked, Children, InstallError, Log, Process, Processes};
-use serde_json::json;
-use tauri::test::{MockRuntime, mock_builder, mock_context, noop_assets};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
+use tauri::test::MockRuntime;
 
 use super::macos::{
     Watch, Watched, answer, exited, install_failure, open_after_exit, own_bundle, owned_by,
     replaceable,
 };
+use super::support::{
+    ARCHIVE, ARCHIVE_NAME, Applications, INSTALLED, INSTALLED_EXECUTABLE, NOT_FOUND, OTHER_KEYS,
+    SIGNED, SIGNED_FOR_OLDER, anywhere, app, app_trusting, feed_text, listen, machine, ok, respond,
+};
 use super::{Allowed, Downloaded, Feed, builds_download_allowed, feed};
 
-const ARCHIVE_NAME: &str = "marshal-1.4.0-macos-arm64.app.tar.gz";
-const ARCHIVE: &[u8] =
-    include_bytes!("../../tests/fixtures/mac-update/marshal-1.4.0-macos-arm64.app.tar.gz");
-const KEY: &str = include_str!("../../tests/fixtures/mac-update/key.pub");
-const SIGNED: &str = include_str!("../../tests/fixtures/mac-update/signed-1.4.0.sig");
-const SIGNED_FOR_OLDER: &str = include_str!("../../tests/fixtures/mac-update/signed-1.3.0.sig");
-const OTHER_KEYS: &str = include_str!("../../tests/fixtures/mac-update/unrelated-1.4.0.sig");
 /// a payload that is no archive, signed for 1.4.0 by a key of its own, so that the
 /// signature verifies and the install is what fails.
 const NOT_AN_ARCHIVE: &[u8] = include_bytes!("../../tests/fixtures/mac-update/not-an-archive.bin");
@@ -46,22 +40,8 @@ const NOT_AN_ARCHIVE_KEY: &str = include_str!("../../tests/fixtures/mac-update/n
 const NOT_AN_ARCHIVE_SIGNED: &str =
     include_str!("../../tests/fixtures/mac-update/not-an-archive.sig");
 
-/// the version the mock app says it is.
-const INSTALLED: &str = "1.0.0";
-
 /// what the archive's executable says, which the installed one does not.
 const UPDATED: &str = "#!/bin/sh\necho the updated Marshal\n";
-const INSTALLED_EXECUTABLE: &str = "#!/bin/sh\necho the installed Marshal\n";
-
-/// what the updater calls this machine in a feed.
-fn machine() -> String {
-    let arch = if cfg!(target_arch = "aarch64") {
-        "aarch64"
-    } else {
-        "x86_64"
-    };
-    format!("darwin-{arch}")
-}
 
 // ---- a local feed
 
@@ -89,59 +69,18 @@ impl Local {
 /// serves what `routes` gives, a path and the bytes it answers with, once it is told its
 /// own address, until the test ends.
 async fn serve(routes: impl FnOnce(&str) -> Vec<(String, Vec<u8>)>) -> Local {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
+    let (listener, base) = listen().await;
     let routes = routes(&base);
     let asked = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&asked);
-    tokio::spawn(async move {
-        loop {
-            let Ok((mut stream, _)) = listener.accept().await else {
-                return;
-            };
-            let (routes, seen) = (routes.clone(), Arc::clone(&seen));
-            tokio::spawn(async move {
-                let mut request = Vec::new();
-                let mut chunk = [0_u8; 1024];
-                while !request.windows(4).any(|window| window == b"\r\n\r\n") {
-                    match stream.read(&mut chunk).await {
-                        Ok(0) | Err(_) => return,
-                        Ok(read) => request.extend_from_slice(&chunk[..read]),
-                    }
-                }
-                let text = String::from_utf8_lossy(&request).into_owned();
-                let path = text
-                    .lines()
-                    .next()
-                    .and_then(|line| line.split(' ').nth(1))
-                    .unwrap_or_default()
-                    .to_string();
-                seen.lock().unwrap().push(path.clone());
-                let (status, body) = match routes.iter().find(|(known, _)| *known == path) {
-                    Some((_, body)) => ("200 OK", body.clone()),
-                    None => ("404 Not Found", Vec::new()),
-                };
-                let head = format!(
-                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                    body.len()
-                );
-                let _ = stream.write_all(head.as_bytes()).await;
-                let _ = stream.write_all(&body).await;
-                let _ = stream.shutdown().await;
-            });
+    respond(listener, move |path| {
+        seen.lock().unwrap().push(path.to_string());
+        match routes.iter().find(|(known, _)| known == path) {
+            Some((_, body)) => ok(body),
+            None => NOT_FOUND.to_vec(),
         }
     });
     Local { base, asked }
-}
-
-/// the feed for `version`, with one entry, under `platform`, for the archive at `address`.
-fn feed_text(version: &str, platform: &str, address: &str, signature: &str) -> Vec<u8> {
-    json!({
-        "version": version,
-        "platforms": { platform: { "url": address, "signature": signature.trim() } }
-    })
-    .to_string()
-    .into_bytes()
 }
 
 /// a feed that offers `version` for this machine, signed as `signature` says, whose
@@ -164,31 +103,6 @@ async fn offering(version: &str, signature: &str, served: &[u8]) -> Local {
 
 // ---- the app, its folder and its log
 
-/// the mock app, with the updater plugin set as the app's own configuration is but for the
-/// feed's address, the key and plain HTTP, which only a test allows.
-fn app(feed: &str) -> tauri::App<MockRuntime> {
-    app_trusting(feed, KEY)
-}
-
-/// the same, trusting the public key `key`.
-fn app_trusting(feed: &str, key: &str) -> tauri::App<MockRuntime> {
-    let mut context = mock_context(noop_assets());
-    context.package_info_mut().version = INSTALLED.parse().unwrap();
-    context.config_mut().plugins.0.insert(
-        "updater".to_string(),
-        json!({
-            "endpoints": [feed],
-            "pubkey": key.trim(),
-            "requireSignedVersion": true,
-            "dangerousInsecureTransportProtocol": true,
-        }),
-    );
-    mock_builder()
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .build(context)
-        .unwrap()
-}
-
 #[derive(Default)]
 struct Lines(Mutex<Vec<String>>);
 
@@ -208,31 +122,7 @@ impl Log for Lines {
     }
 }
 
-/// a temporary folder that stands in for Applications, holding `Marshal.app`.
-struct Applications {
-    folder: PathBuf,
-    bundle: PathBuf,
-}
-
 impl Applications {
-    fn new(name: &str) -> Self {
-        let folder =
-            std::env::temp_dir().join(format!("marshal-updates-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&folder);
-        let bundle = folder.join("Marshal.app");
-        fs::create_dir_all(bundle.join("Contents/MacOS")).unwrap();
-        fs::write(
-            bundle.join("Contents/MacOS/marshal-app"),
-            INSTALLED_EXECUTABLE,
-        )
-        .unwrap();
-        Self { folder, bundle }
-    }
-
-    fn executable(&self) -> PathBuf {
-        self.bundle.join("Contents/MacOS/marshal-app")
-    }
-
     fn entries(&self) -> Vec<String> {
         let mut names: Vec<String> = fs::read_dir(&self.folder)
             .unwrap()
@@ -248,13 +138,6 @@ impl Applications {
 
     fn running(&self) -> String {
         fs::read_to_string(self.executable()).unwrap()
-    }
-}
-
-impl Drop for Applications {
-    fn drop(&mut self) {
-        let _ = fs::set_permissions(&self.folder, fs::Permissions::from_mode(0o755));
-        let _ = fs::remove_dir_all(&self.folder);
     }
 }
 
@@ -274,10 +157,6 @@ fn feed_of(
     )
 }
 
-fn anywhere(_: &tauri::Url) -> Result<(), String> {
-    Ok(())
-}
-
 /// the update a check verified; the check found nothing else.
 fn verified(checked: Checked<Downloaded>) -> Downloaded {
     match checked {
@@ -286,10 +165,11 @@ fn verified(checked: Checked<Downloaded>) -> Downloaded {
     }
 }
 
-/// what a failed check logs; the check found nothing else.
+/// what a failed check or a download that did not verify logs; the check found nothing
+/// else.
 fn refusal(checked: Checked<Downloaded>) -> String {
     match checked {
-        Checked::Failed(why) => why,
+        Checked::Failed { why, .. } | Checked::NotVerified { why, .. } => why,
         _ => panic!("the update is refused"),
     }
 }
@@ -589,7 +469,7 @@ fn the_apps_bundle_is_the_app_directory_three_levels_above_the_executable() {
 async fn an_install_that_fails_after_the_signature_verified_leaves_the_bundle_in_place() {
     let applications = Applications::new("install-fails");
     let local = offering("1.4.0", NOT_AN_ARCHIVE_SIGNED, NOT_AN_ARCHIVE).await;
-    let app = app_trusting(&local.feed_address(), NOT_AN_ARCHIVE_KEY);
+    let app = app_trusting(&[&local.feed_address()], NOT_AN_ARCHIVE_KEY);
     let lines = Arc::new(Lines::default());
     let downloaded = verified(feed_of(&app, &applications, &lines, anywhere).fetch().await);
 

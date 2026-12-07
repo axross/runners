@@ -98,6 +98,12 @@ only, so `mise run test:app` and a Linux run do not run them; the `app-macos` jo
 `cargo test --locked -p marshal-app --features fake-engine` in `app/` on a Mac.
 [Updates](../marshal/updates.md#updates) says what they cover.
 
+The update failure tests, in the integration test `app/crates/app/tests/update_failures.rs`,
+are built for Windows and macOS, where the updater is, and not for Linux. The `app` job
+(Windows) and the `app-macos` job of `merge-checks.yaml` run them with the app workspace's
+other tests, and `cargo test --locked -p marshal-app --features fake-engine --test
+update_failures` in `app/` on Windows or a Mac does; `mise run test:app` does not.
+
 The installed copies under `.claude/skills/` are generated and are excluded from
 formatting and linting. [Agent Skills](../agent-work/skill-installation.md) owns
 refreshing them and the upstream comparison that `check:skills` does not do.

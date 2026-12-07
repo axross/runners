@@ -1,7 +1,12 @@
 # Mac Update Fixtures
 
 Throwaway minisign keys and signatures, in the form Tauri's `signer sign` writes, over
-one small app archive, for the Mac updater tests in `src/updates/tests.rs`.
+one small app archive. `src/updates/support.rs` includes the archive, `key.pub` and the
+three `signed-` and `unrelated-` signatures, for the Mac updater tests in
+`src/updates/tests.rs` and for the failure tests in `tests/update_failures.rs`, which run on
+Windows too and also read the feed crate's `key.pub`, `release-file.bin` and
+`unversioned.sig` (a signature that names no version). `tests.rs` alone reads the
+`not-an-archive` files.
 
 - `marshal-1.4.0-macos-arm64.app.tar.gz` holds a `Marshal.app` whose executable is a
   shell script that prints a line, in the layout the release run's archive has: the

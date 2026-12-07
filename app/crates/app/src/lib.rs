@@ -16,3 +16,6 @@ mod tray;
 mod updates;
 
 pub use app::{HIDDEN_EVENT, MAIN_WINDOW, hide_main_window, on_window_event, opener, run};
+#[cfg(any(windows, target_os = "macos"))]
+#[doc(hidden)]
+pub use updates::{Allowed, Downloaded, Feed};
