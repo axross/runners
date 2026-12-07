@@ -286,13 +286,14 @@ async fn the_feed_and_artifact_deadlines_continue_after_the_first_body_chunk() {
             () = std::future::ready(()) => {}
         }
         advance(Duration::from_secs(1)).await;
-        tokio::select! {
-            biased;
-            result = response.chunk() => assert_eq!(
-                resource.failure(result.unwrap_err()).to_string(), "the update request timed out"
-            ),
-            () = std::future::ready(()) => panic!("body was still waiting after its deadline"),
-        }
+        // The timer wheel may round the deadline up to its next millisecond.
+        let result = tokio::time::timeout(Duration::from_millis(10), response.chunk())
+            .await
+            .unwrap();
+        assert_eq!(
+            resource.failure(result.unwrap_err()).to_string(),
+            "the update request timed out"
+        );
         tokio::time::resume();
         server.abort();
     }
