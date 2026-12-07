@@ -299,9 +299,12 @@ impl<V> Checked<V> {
 pub enum InstallError {
     /// the installer did not start.
     Installer(String),
-    /// the Mac's bundle was not exchanged, or the new one not opened; the text is the
-    /// updater's own reason, kept as written.
+    /// the Mac's bundle was not exchanged; the text is the updater's own reason, kept as
+    /// written.
     Bundle(String),
+    /// the Mac's bundle was exchanged, but the shell that opens the new one did not
+    /// start; the text is the reason, kept as written.
+    Relaunch(String),
 }
 
 /// a downloaded update whose signature verified, held until it is installed or dropped.

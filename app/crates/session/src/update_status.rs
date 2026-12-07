@@ -39,6 +39,9 @@ pub enum UpdateFailureReason {
     CannotReplace(String),
     /// the Mac's bundle was not exchanged after the drain: the updater's own reason.
     BundleNotExchanged(String),
+    /// the Mac's bundle was exchanged after the drain, but the new app could not be
+    /// started: the reason, kept as written.
+    NewAppNotStarted(String),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

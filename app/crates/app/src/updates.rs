@@ -243,9 +243,8 @@ impl Verified for Downloaded {
     /// starts a shell that opens the new bundle once this process has exited.
     #[cfg(target_os = "macos")]
     fn install(self: Box<Self>) -> Result<(), InstallError> {
-        self.exchange()
-            .and_then(|()| macos::relaunch(&self.bundle))
-            .map_err(InstallError::Bundle)
+        self.exchange().map_err(InstallError::Bundle)?;
+        macos::relaunch(&self.bundle).map_err(InstallError::Relaunch)
     }
 }
 

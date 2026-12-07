@@ -197,6 +197,21 @@ async fn a_bundle_that_was_not_exchanged_carries_the_updaters_reason() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_new_app_that_was_not_started_is_not_a_bundle_that_was_not_exchanged() {
+    let updates = Updates::default();
+    updates.refuse_relaunch("the new app could not be started: no shell");
+    let session = offered_and_ended(updates).await;
+    session.updates.exit(PID);
+    session.settle().await;
+    assert_eq!(
+        status(&session).await.failed,
+        Some(failed(UpdateFailureReason::NewAppNotStarted(
+            "the new app could not be started: no shell".into()
+        )))
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_failed_update_survives_a_failed_check() {
     let updates = Updates::default();
     updates
@@ -388,7 +403,11 @@ async fn an_agent_whose_end_cannot_be_watched_is_logged_as_not_watched() {
 
 #[tokio::test(start_paused = true)]
 async fn an_installer_that_does_not_start_is_logged_with_its_reason() {
-    for refused in [Updates::refuse_install, Updates::refuse_exchange] {
+    for refused in [
+        Updates::refuse_install,
+        Updates::refuse_exchange,
+        Updates::refuse_relaunch,
+    ] {
         let updates = Updates::default();
         refused(&updates, "access denied");
         let session = offered_and_ended(updates).await;

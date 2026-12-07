@@ -441,6 +441,9 @@ impl<D: Dial> Session<D> {
                     InstallError::Bundle(why) => {
                         (why.clone(), UpdateFailureReason::BundleNotExchanged(why))
                     }
+                    InstallError::Relaunch(why) => {
+                        (why.clone(), UpdateFailureReason::NewAppNotStarted(why))
+                    }
                 };
                 self.log
                     .warn(&format!("The update's installer did not start: {why}"));

@@ -619,6 +619,11 @@ impl Updates {
         locked(&self.0).install_error = Some(InstallError::Bundle(why.to_string()));
     }
 
+    /// the Mac's bundle is exchanged by every update, but the new app is not started.
+    pub fn refuse_relaunch(&self, why: &str) {
+        locked(&self.0).install_error = Some(InstallError::Relaunch(why.to_string()));
+    }
+
     /// a running process with this ID.
     pub fn process(&self, pid: u32) -> &Self {
         locked(&self.0)
