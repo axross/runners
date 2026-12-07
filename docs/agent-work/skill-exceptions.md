@@ -72,7 +72,8 @@ A session that meets a question none of these answers takes it to the maintainer
 rather than inventing a convention. **Upstream status:** not filed. The
 maintainer has not yet given the go-ahead for an issue on `axross/skills`; the
 completion report of any change that touches one of these surfaces names the gap
-as pending.
+as pending. The library at `661af6a` lists no skill for any of them (checked
+2026-12-07 PST).
 
 ### Gap - github-operation names no rewrite by the hosted write path
 
@@ -155,7 +156,8 @@ names it.
   trial, active pending qualification, with axross/skills#773 held open until the
   trial is confirmed, in
   [its register](https://github.com/axross/skills/blob/661af6a305457302c44f40e363387d99d9c2b228/docs/operations/agent-skills.md).
-  The issue itself was not read for this refresh.
+  The issue itself was not read for this refresh, because the session's GitHub
+  access returns HTTP 403 for `axross/skills`.
 
 ### Deviation - a breaking change releases a minor version, not a major
 

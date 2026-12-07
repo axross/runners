@@ -36,7 +36,7 @@ conversation.
 
 The run follows
 [Review Session and Thread Cleanup](./.claude/skills/loop-engineering/references/review-workflow.md#review-session-and-thread-cleanup).
-On this host, the section's limb for a child that has only completed or stopped
+On this host, the section's rule for a child that has only completed or stopped
 applies, because the host documents no operation that ends, closes or archives
 an individual subagent. The rest of this section records how:
 
@@ -57,14 +57,13 @@ an individual subagent. The rest of this section records how:
     ([Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web#archive-sessions),
     checked 2026-12-07).
   - Stopping or dismissing an instance is therefore not closing it.
-- **When the limb is applied.** The run re-reads that locator. If the page now
+- **When the rule is applied.** The run re-reads that locator. If the page now
   documents a close operation, the run follows the installed close and handoff
-  limbs. If the page is unreadable, the capability is uncertain: the run
-  identifies the missing lifecycle evidence and keeps cleanup unresolved.
+  rules. If the page is unreadable, the section's rule for uncertain capability
+  applies.
 - **Recording.** The spawn description names the role and round. Run state
   records each review attempt by role, round and reviewed commit, as a label
-  only, which does not identify the instance, alongside what that section
-  requires recording.
+  only, alongside what that section requires recording.
 - **No identifier recorded.** Run state is posted where anyone who can read the
   repository can read it, so no handle goes in it. In cloud sessions the host's
   Agent tool results also mark the agent id as not for user-facing text. In every
