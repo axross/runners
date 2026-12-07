@@ -545,8 +545,6 @@ impl Log for MemoryLog {
 
 #[derive(Default)]
 struct UpdatesState {
-    /// what each check finds, in order, with the version of a verified update; once none
-    /// are left, it finds this app up to date.
     checks: VecDeque<Checked<String>>,
     checked: Vec<Instant>,
     installed: Vec<String>,
@@ -586,17 +584,14 @@ impl Updates {
         self.then(Checked::Failed(why.to_string()))
     }
 
-    /// the next check finds nothing newer.
     pub fn up_to_date(&self) -> &Self {
         self.then(Checked::UpToDate)
     }
 
-    /// the next check finds no entry for this platform in the feed.
     pub fn no_entry(&self) -> &Self {
         self.then(Checked::NoEntry)
     }
 
-    /// the next check finds the Mac copy cannot replace itself.
     pub fn cannot_replace(&self, version: &str, reason: &str) -> &Self {
         self.then(Checked::CannotReplace {
             version: version.to_string(),
@@ -609,17 +604,14 @@ impl Updates {
         self
     }
 
-    /// the installer of every update does not start.
     pub fn refuse_install(&self, why: &str) {
         locked(&self.0).install_error = Some(InstallError::Installer(why.to_string()));
     }
 
-    /// the Mac's bundle is not exchanged by any update.
     pub fn refuse_exchange(&self, why: &str) {
         locked(&self.0).install_error = Some(InstallError::Bundle(why.to_string()));
     }
 
-    /// the Mac's bundle is exchanged by every update, but the new app is not started.
     pub fn refuse_relaunch(&self, why: &str) {
         locked(&self.0).install_error = Some(InstallError::Relaunch(why.to_string()));
     }
@@ -871,22 +863,6 @@ impl LoginItemRecord for FakeLoginItem {
     }
 }
 
-/// the process id of the agent the fakes answer with.
-pub const PID: u32 = 4242;
-
-/// an app at 1.3.0 connected to its agent, also at 1.3.0, which is running, with the
-/// update feed `updates`.
-pub async fn offered_with(updates: Updates) -> (Agent, Running) {
-    let (agent, connected) = Agent::new();
-    agent.answer_pid(PID);
-    let world = World::default();
-    world.then(Answer::Agent(connected));
-    let session = start_as(world, updates, "1.3.0", Launch::Running);
-    agent.push(fixture("running"));
-    session.settle().await;
-    (agent, session)
-}
-
 // ---- a running session
 
 pub struct Running {
@@ -930,6 +906,22 @@ pub fn start_linking(
             ..Start::default()
         },
     )
+}
+
+pub const AGENT_PID: u32 = 4242;
+
+/// starts an app at 1.3.0 connected to its agent, also at 1.3.0, which is running, with
+/// the update feed `updates`, in which the caller has registered the agent's process with
+/// `updates.process(AGENT_PID)`.
+pub async fn connected_with(updates: Updates) -> (Agent, Running) {
+    let (agent, connected) = Agent::new();
+    agent.answer_pid(AGENT_PID);
+    let world = World::default();
+    world.then(Answer::Agent(connected));
+    let session = start_as(world, updates, "1.3.0", Launch::Running);
+    agent.push(fixture("running"));
+    session.settle().await;
+    (agent, session)
 }
 
 /// starts a session, as [`start`] does, that keeps `login_item` in step.

@@ -6,16 +6,16 @@ use marshal_cli::agent::Launch;
 use marshal_session::{Act, AgentInfo, CHECK_EVERY, EXIT_WITHIN, Ended, Failure};
 
 use crate::support::{
-    Agent, Answer, Called, PID, RecordEvent, Running, Updates, World, fixture, offered_with,
-    patched, secs, start_as, start_linking, what,
+    AGENT_PID, Agent, Answer, Called, RecordEvent, Running, Updates, World, connected_with,
+    fixture, patched, secs, start_as, start_linking, what,
 };
 
 /// an app at 1.3.0 connected to its agent, also at 1.3.0, which is running; the feed's
 /// first check finds 1.4.0.
 async fn offered() -> (Agent, Running) {
     let updates = Updates::default();
-    updates.offer("1.4.0").process(PID);
-    offered_with(updates).await
+    updates.offer("1.4.0").process(AGENT_PID);
+    connected_with(updates).await
 }
 
 fn drains(agent: &Agent) -> Vec<String> {
@@ -40,7 +40,7 @@ async fn a_verified_update_drains_the_agent_then_installs_once_its_process_exits
         session.updates.installed().is_empty(),
         "the agent still runs"
     );
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.settle().await;
     assert_eq!(session.updates.installed(), ["1.4.0"]);
     assert_eq!(
@@ -57,7 +57,7 @@ async fn stopped_by_you_is_recorded_for_the_update_before_it_installs() {
     let (agent, session) = offered().await;
     agent.end_for_update("1.4.0", true);
     agent.close();
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.settle().await;
     assert_eq!(
         session.updates.record(),
@@ -89,8 +89,8 @@ async fn a_process_that_does_not_exit_in_60_s_installs_nothing_and_the_agent_sta
 #[tokio::test(start_paused = true)]
 async fn an_agent_process_that_cannot_be_watched_installs_nothing_and_says_it_was_not_watched() {
     let updates = Updates::default();
-    updates.offer("1.4.0").unwatchable(PID);
-    let (agent, session) = offered_with(updates).await;
+    updates.offer("1.4.0").unwatchable(AGENT_PID);
+    let (agent, session) = connected_with(updates).await;
     agent.end_for_update("1.4.0", false);
     agent.close();
     session.settle().await;
@@ -122,7 +122,7 @@ async fn an_installer_that_does_not_start_drops_the_update() {
     session.updates.refuse_install("access denied");
     agent.end_for_update("1.4.0", false);
     agent.close();
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.wait(secs(1)).await;
     assert!(session.updates.installed().is_empty());
     assert!(session.updates.record().contains(&RecordEvent::Removed));
@@ -147,11 +147,11 @@ async fn a_process_that_does_not_exit_starts_the_agent_again_stopped_as_ending_s
 #[tokio::test(start_paused = true)]
 async fn the_snapshot_that_settles_an_action_lets_the_held_update_drain() {
     let (agent, connected) = Agent::new();
-    agent.answer_pid(PID);
+    agent.answer_pid(AGENT_PID);
     let world = World::default();
     world.then(Answer::Agent(connected));
     let updates = Updates::default();
-    updates.offer("1.4.0").process(PID);
+    updates.offer("1.4.0").process(AGENT_PID);
     let session = start_as(world, updates, "1.3.0", Launch::Running);
     session.settle().await;
     session.handle.act(Act::StopAll).await.unwrap();
@@ -164,15 +164,15 @@ async fn the_snapshot_that_settles_an_action_lets_the_held_update_drain() {
 #[tokio::test(start_paused = true)]
 async fn another_clients_drain_is_waited_for_and_its_end_installs_nothing() {
     let (agent, connected) = Agent::new();
-    agent.answer_pid(PID);
+    agent.answer_pid(AGENT_PID);
     let world = World::default();
     world.then(Answer::Agent(connected));
     let updates = Updates::default();
-    updates.offer("1.4.0").process(PID);
+    updates.offer("1.4.0").process(AGENT_PID);
     let session = start_as(world, updates, "1.3.0", Launch::Running);
     agent.push(patched("running", |value| {
         value["agent"]["update"] =
-            serde_json::json!({ "version": "1.5.0", "waiting": 1, "deadline": 0, "pid": PID });
+            serde_json::json!({ "version": "1.5.0", "waiting": 1, "deadline": 0, "pid": AGENT_PID });
     }));
     session.settle().await;
     assert!(
@@ -181,7 +181,7 @@ async fn another_clients_drain_is_waited_for_and_its_end_installs_nothing() {
     );
     agent.end_for_update("1.5.0", false);
     agent.close();
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.wait(secs(1)).await;
     assert!(session.updates.installed().is_empty());
     assert_eq!(
@@ -225,7 +225,7 @@ async fn an_unknown_end_during_the_drain_installs_nothing() {
     let (agent, session) = offered().await;
     agent.end("signal_sleep");
     agent.close();
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.wait(secs(1)).await;
     assert!(session.updates.installed().is_empty());
     assert_eq!(session.world.started(), [Launch::Running]);
@@ -330,7 +330,7 @@ async fn a_lost_connection_with_no_agent_answering_waits_for_its_process_then_in
         "lost contact (dropped)",
         "nothing was started, and Try Again is not taken while the app waits"
     );
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.settle().await;
     assert!(
         session.world.started().is_empty(),
@@ -350,7 +350,7 @@ async fn a_drain_past_its_last_steps_when_the_connection_drops_still_installs() 
     // cancel it
     again.push(patched("running", |value| {
         value["agent"]["update"] =
-            serde_json::json!({ "version": "1.4.0", "waiting": 0, "deadline": 0, "pid": PID });
+            serde_json::json!({ "version": "1.4.0", "waiting": 0, "deadline": 0, "pid": AGENT_PID });
     }));
     session.settle().await;
     assert!(
@@ -359,7 +359,7 @@ async fn a_drain_past_its_last_steps_when_the_connection_drops_still_installs() 
     );
     again.end_for_update("1.4.0", false);
     again.close();
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.settle().await;
     assert!(session.world.started().is_empty(), "no agent is started");
     assert_eq!(session.updates.installed(), ["1.4.0"]);
@@ -374,12 +374,12 @@ async fn a_drain_another_process_shows_after_the_drop_is_not_this_apps() {
     session.settle().await;
     again.push(patched("running", |value| {
         value["agent"]["update"] =
-            serde_json::json!({ "version": "1.4.0", "waiting": 0, "deadline": 0, "pid": PID + 1 });
+            serde_json::json!({ "version": "1.4.0", "waiting": 0, "deadline": 0, "pid": AGENT_PID + 1 });
     }));
     session.settle().await;
     again.end_for_update("1.4.0", false);
     again.close();
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.wait(secs(1)).await;
     assert!(session.updates.installed().is_empty());
 }
@@ -389,7 +389,7 @@ async fn a_lost_connection_with_the_agent_exited_installs_keeping_stopped_by_you
     let (agent, session) = offered().await;
     agent.push(patched("stopped_by_you", |_| {}));
     session.settle().await;
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     agent.close();
     session.settle().await;
     assert!(
@@ -410,7 +410,7 @@ async fn quit_during_a_drain_installs_nothing() {
     session.settle().await;
     agent.end("quit");
     agent.close();
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     assert_eq!(session.ended().await, Ended::AgentEnded("quit".into()));
 }
 
@@ -423,7 +423,7 @@ async fn quit_while_reconnecting_after_a_drop_during_the_drain_installs_nothing(
     agent.close();
     session.settle().await;
     // the agent's process exits while the app reaches it again, and the user quits
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.handle.quit();
     session.wait(secs(3)).await;
     assert!(session.updates.installed().is_empty());
@@ -438,7 +438,7 @@ async fn try_again_after_a_dropped_drain_starts_an_agent_and_installs_nothing() 
     session.world.then(Answer::NotAnswering);
     agent.close();
     session.settle().await;
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     // Try Again starts an agent whose channel does not open in time
     session.handle.try_again().await.unwrap();
     session.wait(secs(15)).await;
@@ -454,11 +454,11 @@ async fn an_older_agent_that_drains_is_replaced_keeping_stopped_by_you() {
         drains: true,
         edits: true,
     });
-    agent.answer_pid(PID);
+    agent.answer_pid(AGENT_PID);
     let world = World::default();
     world.then(Answer::Agent(connected));
     let updates = Updates::default();
-    updates.process(PID);
+    updates.process(AGENT_PID);
     let session = start_as(world, updates, "1.3.0", Launch::Running);
     agent.push(fixture("stopped_by_you"));
     session.settle().await;
@@ -469,7 +469,7 @@ async fn an_older_agent_that_drains_is_replaced_keeping_stopped_by_you() {
     );
     agent.end_for_update("1.3.0", true);
     agent.close();
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.wait(secs(1)).await;
     assert_eq!(session.world.started(), [Launch::Stopped]);
     assert!(session.updates.installed().is_empty());
@@ -556,7 +556,7 @@ async fn a_signal_stop_is_recorded_as_stopped_for_the_update() {
     let (agent, session) = offered().await;
     agent.end_for_update_with("1.4.0", "slept");
     agent.close();
-    session.updates.exit(PID);
+    session.updates.exit(AGENT_PID);
     session.settle().await;
     assert_eq!(
         session.updates.record(),
