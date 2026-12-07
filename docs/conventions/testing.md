@@ -101,7 +101,7 @@ only, so `mise run test:app` and a Linux run do not run them; the `app-macos` jo
 The update failure tests in `app/crates/app/src/updates/update_failures.rs` exercise the
 Windows and macOS session bridge. The `app` and `app-macos` jobs in `merge-checks.yaml`
 run them with the other app tests. To run them separately on either platform, run
-`cargo test --locked -p marshal-app --lib updates::update_failures` in `app/`.
+`cargo test --locked -p marshal-app --test app_unit updates::update_failures` in `app/`.
 
 The installed copies under `.claude/skills/` are generated and are excluded from
 formatting and linting. [Agent Skills](../agent-work/skill-installation.md) owns

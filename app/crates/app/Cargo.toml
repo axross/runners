@@ -7,6 +7,15 @@ publish.workspace = true
 build = "build.rs"
 default-run = "marshal-app"
 
+# Run the library's tests as an integration target so Windows MSVC embeds the
+# common-controls manifest required by test executables that use the Tauri runtime.
+[lib]
+test = false
+
+[[test]]
+name = "app_unit"
+path = "src/modules.rs"
+
 [[bin]]
 name = "marshal-app"
 path = "src/main.rs"
