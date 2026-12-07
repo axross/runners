@@ -132,8 +132,8 @@ that variable outranks the flag, and the guard fails if one appears. The logs
 show neither the flag nor the level the CLI resolved, so a round's turns,
 duration and summary are the only evidence of its effect. Whether the level and
 the read procedure below make a round read every changed file is tracked on the
-follow-up issue #FOLLOWUP, a placeholder to replace with the issue's link while
-it is open.
+follow-up issue [#258](https://github.com/axross/runners/issues/258) while it is
+open.
 
 The reviewer's instructions require it to cover the whole change before it posts.
 It lists the changed files with `gh pr diff <number> --name-only`. For each
