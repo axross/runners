@@ -131,10 +131,10 @@ impl<R: Runtime> Feed<R> {
     /// reads the feed and, for an update this app takes, downloads it, which verifies its
     /// signature and the version it names.
     async fn fetch(&self) -> Checked<Downloaded> {
-        self.read().await.unwrap_or_else(Checked::Failed)
+        self.try_fetch().await.unwrap_or_else(Checked::Failed)
     }
 
-    async fn read(&self) -> Result<Checked<Downloaded>, String> {
+    async fn try_fetch(&self) -> Result<Checked<Downloaded>, String> {
         let builder = self.app.updater_builder().timeout(CHECK_WITHIN);
         // on the Mac the bundle an update replaces is the one this executable is in
         #[cfg(target_os = "macos")]

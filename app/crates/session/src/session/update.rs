@@ -15,7 +15,7 @@ use tokio::time::Instant;
 
 use super::{CALL_WITHIN, Ended, Internal, Session, Stage, keeps_stopped, launch_for};
 use crate::seam::{AgentInfo, Checked, Dial, Failure, InstallError, Link, Process};
-use crate::update_status::Reason;
+use crate::update_status::UpdateFailureReason;
 
 /// how often the feed is read while the app runs.
 pub const CHECK_EVERY: Duration = Duration::from_secs(60 * 60);
@@ -35,12 +35,12 @@ enum Purpose {
 }
 
 /// why the agent's process was not seen to exit.
-enum Stayed {
+enum ExitUnseen {
     NotWatched,
     TimedOut,
 }
 
-impl Stayed {
+impl ExitUnseen {
     fn words(&self) -> String {
         match self {
             Self::NotWatched => "The agent's process was not watched, so the app cannot tell it exited and nothing installs.".to_string(),
@@ -51,10 +51,10 @@ impl Stayed {
         }
     }
 
-    fn reason(&self) -> Reason {
+    fn reason(&self) -> UpdateFailureReason {
         match self {
-            Self::NotWatched => Reason::AgentNotWatched,
-            Self::TimedOut => Reason::AgentNotEnded,
+            Self::NotWatched => UpdateFailureReason::AgentNotWatched,
+            Self::TimedOut => UpdateFailureReason::AgentNotEnded,
         }
     }
 }
@@ -122,7 +122,7 @@ impl<D: Dial> Session<D> {
 
     pub(super) fn checked(&mut self, checked: Checked) {
         self.checking = false;
-        self.status.checked(&checked);
+        self.update_status.checked(&checked);
         match checked {
             Checked::Verified(verified) => {
                 self.log.info(&format!(
@@ -361,7 +361,7 @@ impl<D: Dial> Session<D> {
             return;
         }
         let Some(process) = drain.process.clone() else {
-            self.leave_drain(Err(Stayed::NotWatched));
+            self.leave_drain(Err(ExitUnseen::NotWatched));
             return;
         };
         let report = self.report.clone();
@@ -374,13 +374,17 @@ impl<D: Dial> Session<D> {
     /// the agent's process exited, or did not within 60 s: install, start this app's
     /// own agent, or handle the agent's end as any drop.
     pub(super) fn agent_gone(&mut self, gone: bool) {
-        self.leave_drain(if gone { Ok(()) } else { Err(Stayed::TimedOut) });
+        self.leave_drain(if gone {
+            Ok(())
+        } else {
+            Err(ExitUnseen::TimedOut)
+        });
     }
 
     /// ends this app's drain: on `Ok` the agent's process has exited and the drain's
     /// purpose goes on; on `Err` the app could not see it exit, that is logged, and
     /// nothing installs.
-    fn leave_drain(&mut self, exit: Result<(), Stayed>) {
+    fn leave_drain(&mut self, exit: Result<(), ExitUnseen>) {
         let Some(drain) = self.drain.take() else {
             return;
         };
@@ -429,13 +433,14 @@ impl<D: Dial> Session<D> {
         ));
         match verified.install() {
             Ok(()) => {
-                self.status.installer_started();
                 self.ended = Some(Ended::Installing(version.to_string()));
             }
             Err(error) => {
                 let (why, reason) = match error {
-                    InstallError::Installer(why) => (why, Reason::InstallerNotStarted),
-                    InstallError::Bundle(why) => (why.clone(), Reason::BundleNotExchanged(why)),
+                    InstallError::Installer(why) => (why, UpdateFailureReason::InstallerNotStarted),
+                    InstallError::Bundle(why) => {
+                        (why.clone(), UpdateFailureReason::BundleNotExchanged(why))
+                    }
                 };
                 self.log
                     .warn(&format!("The update's installer did not start: {why}"));
@@ -446,8 +451,8 @@ impl<D: Dial> Session<D> {
     }
 
     /// records that the update to `version` did not install, and drops it.
-    fn update_failed(&mut self, version: &str, reason: Reason) {
-        self.status.update_failed(version, reason);
+    fn update_failed(&mut self, version: &str, reason: UpdateFailureReason) {
+        self.update_status.update_failed(version, reason);
         self.drop_update();
     }
 

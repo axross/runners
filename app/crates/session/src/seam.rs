@@ -300,7 +300,7 @@ pub enum InstallError {
     /// the installer did not start.
     Installer(String),
     /// the Mac's bundle was not exchanged, or the new one not opened; the text is the
-    /// updater's own reason, which the window gives as it stands.
+    /// updater's own reason, kept as written.
     Bundle(String),
 }
 

@@ -538,7 +538,8 @@ pub struct Session<D: Dial> {
     checking: bool,
     /// the update downloaded and verified, until it installs or is dropped.
     verified: Option<Box<dyn Verified>>,
-    status: UpdateStatus,
+    /// what the session knows of the app's own update.
+    update_status: UpdateStatus,
     /// the drain this app asked for.
     drain: Option<Drain>,
     /// when a drain the agent did not take is asked for again.
@@ -621,7 +622,7 @@ impl<D: Dial> Session<D> {
             next_check: None,
             checking: false,
             verified: None,
-            status: UpdateStatus::default(),
+            update_status: UpdateStatus::default(),
             drain: None,
             drain_again_at: None,
             told_no_drain: false,
@@ -1047,7 +1048,7 @@ impl<D: Dial> Session<D> {
                 }
             }
             Command::UpdateStatus { reply } => {
-                let _ = reply.send(self.status.clone());
+                let _ = reply.send(self.update_status.clone());
             }
             Command::Act { act, reply } => self.act(act, reply),
             Command::TryAgain { reply } => self.try_again(reply),

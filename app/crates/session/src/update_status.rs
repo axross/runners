@@ -6,7 +6,7 @@ use crate::seam::Checked;
 
 /// what the latest check, or the latest install, found.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub enum Outcome {
+pub enum UpdateOutcome {
     #[default]
     NotChecked,
     UpToDate,
@@ -16,7 +16,8 @@ pub enum Outcome {
     },
     /// the feed or the download failed, or the download did not verify.
     CheckFailed,
-    UpdateFailed(FailedUpdate),
+    /// an update did not install; `UpdateStatus::failed` says which and why.
+    UpdateFailed,
     /// the feed has no entry for this platform.
     NoEntry,
 }
@@ -24,11 +25,11 @@ pub enum Outcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FailedUpdate {
     pub version: String,
-    pub reason: Reason,
+    pub reason: UpdateFailureReason,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Reason {
+pub enum UpdateFailureReason {
     InstallerNotStarted,
     /// the agent did not end within 60 s, so its installer was not started.
     AgentNotEnded,
@@ -42,65 +43,37 @@ pub enum Reason {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpdateStatus {
-    pub latest: Outcome,
+    pub latest: UpdateOutcome,
+    /// the update that did not install, kept until a check finds this version current. An
+    /// update that installs ends the app, so nothing here records that end.
     pub failed: Option<FailedUpdate>,
 }
 
 impl UpdateStatus {
     pub(crate) fn checked(&mut self, checked: &Checked) {
-        self.latest = match checked {
+        match checked {
             Checked::UpToDate => {
+                self.latest = UpdateOutcome::UpToDate;
                 self.failed = None;
-                Outcome::UpToDate
             }
-            Checked::Verified(verified) => Outcome::Waiting {
-                version: verified.version().to_string(),
-            },
-            Checked::Failed(_) => Outcome::CheckFailed,
+            Checked::Verified(verified) => {
+                self.latest = UpdateOutcome::Waiting {
+                    version: verified.version().to_string(),
+                };
+            }
+            Checked::Failed(_) => self.latest = UpdateOutcome::CheckFailed,
             Checked::CannotReplace { version, reason } => {
-                self.update_failed(version, Reason::CannotReplace(reason.clone()));
-                return;
+                self.update_failed(version, UpdateFailureReason::CannotReplace(reason.clone()));
             }
-            Checked::NoEntry => Outcome::NoEntry,
-        };
+            Checked::NoEntry => self.latest = UpdateOutcome::NoEntry,
+        }
     }
 
-    pub(crate) fn update_failed(&mut self, version: &str, reason: Reason) {
-        let failed = FailedUpdate {
+    pub(crate) fn update_failed(&mut self, version: &str, reason: UpdateFailureReason) {
+        self.latest = UpdateOutcome::UpdateFailed;
+        self.failed = Some(FailedUpdate {
             version: version.to_string(),
             reason,
-        };
-        self.latest = Outcome::UpdateFailed(failed.clone());
-        self.failed = Some(failed);
-    }
-
-    pub(crate) fn installer_started(&mut self) {
-        self.failed = None;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn failed_installer() -> UpdateStatus {
-        let mut status = UpdateStatus::default();
-        status.update_failed("1.4.0", Reason::InstallerNotStarted);
-        status
-    }
-
-    #[test]
-    fn an_installer_that_starts_ends_the_failed_update() {
-        let mut status = failed_installer();
-        assert!(status.failed.is_some());
-        status.installer_started();
-        assert_eq!(status.failed, None);
-    }
-
-    #[test]
-    fn an_installer_that_starts_with_no_failed_update_leaves_none() {
-        let mut status = UpdateStatus::default();
-        status.installer_started();
-        assert_eq!(status, UpdateStatus::default());
+        });
     }
 }
