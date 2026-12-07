@@ -8,7 +8,7 @@ use marshal_session::{
     UpdateStatus,
 };
 
-use crate::support::{Agent, Answer, Running, Updates, World, fixture, secs, start, start_as};
+use crate::support::{Agent, Answer, Running, Updates, World, fixture, secs, start_as};
 use crate::update::offered_with;
 
 const PID: u32 = 4242;
@@ -40,13 +40,6 @@ async fn offered_and_ended(updates: Updates) -> Running {
     agent.end_for_update("1.4.0", false);
     agent.close();
     session
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_session_that_has_not_checked_says_so() {
-    let session = start(World::default());
-    session.settle().await;
-    assert_eq!(status(&session).await, UpdateStatus::default());
 }
 
 #[tokio::test(start_paused = true)]
@@ -287,7 +280,13 @@ async fn a_development_build_start_is_not_a_check() {
     updates.up_to_date();
     let session = start_as(World::default(), updates, "0.0.0-dev", Launch::Running);
     session.wait(CHECK_EVERY * 2).await;
-    assert_eq!(status(&session).await.latest, UpdateOutcome::NotChecked);
+    assert_eq!(
+        status(&session).await,
+        UpdateStatus {
+            latest: UpdateOutcome::NotChecked,
+            failed: None
+        }
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -346,80 +345,95 @@ async fn an_update_that_installs_ends_the_session_with_no_failed_update_left() {
     session.updates.exit(PID);
     session.settle().await;
     assert_eq!(session.updates.installed(), ["1.4.0"]);
+    let handle = session.handle.clone();
     assert_eq!(session.ended().await, Ended::Installing("1.4.0".into()));
-}
-
-fn logged(session: &Running, line: &str) -> bool {
-    session.log.lines().iter().any(|logged| logged == line)
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_failed_check_is_logged_as_a_warning_with_the_next_check_in_an_hour() {
-    let updates = Updates::default();
-    updates.fail_check("timed out");
-    let (_agent, session) = checked_first(updates).await;
-    let lines = session.log.lines();
     assert!(
-        logged(
-            &session,
-            "WARNING: The update check failed: timed out. The next check is in an hour."
-        ),
-        "{lines:?}"
+        handle.update_status().await.is_err(),
+        "the failed update lives and ends with the session"
     );
 }
 
-#[tokio::test(start_paused = true)]
-async fn an_agent_that_does_not_exit_in_time_is_logged_with_the_60_s() {
-    let session = offered_and_ended(Updates::default()).await;
-    session.wait(EXIT_WITHIN + secs(1)).await;
-    let lines = session.log.lines();
-    assert!(
-        logged(
-            &session,
-            "WARNING: The agent's process did not exit within 60 s, so nothing installs."
-        ),
-        "{lines:?}"
-    );
+/// the lines the session logs after one way an update goes wrong.
+async fn logged_after(failure: Failure) -> Vec<String> {
+    match failure {
+        Failure::Check => {
+            let updates = Updates::default();
+            updates.fail_check("timed out");
+            let (_agent, session) = checked_first(updates).await;
+            session.log.lines()
+        }
+        Failure::SlowAgent => {
+            let session = offered_and_ended(Updates::default()).await;
+            session.wait(EXIT_WITHIN + secs(1)).await;
+            session.log.lines()
+        }
+        Failure::UnwatchedAgent => {
+            let updates = Updates::default();
+            updates.unwatchable(PID);
+            updates.offer("1.4.0");
+            let (agent, session) = offered_with(updates).await;
+            agent.end_for_update("1.4.0", false);
+            agent.close();
+            session.settle().await;
+            session.log.lines()
+        }
+        Failure::Installer(refuse) => {
+            let updates = Updates::default();
+            refuse(&updates, "access denied");
+            let session = offered_and_ended(updates).await;
+            session.updates.exit(PID);
+            session.settle().await;
+            session.log.lines()
+        }
+    }
+}
+
+enum Failure {
+    Check,
+    SlowAgent,
+    UnwatchedAgent,
+    Installer(fn(&Updates, &str)),
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_agent_whose_end_cannot_be_watched_is_logged_as_not_watched() {
-    let updates = Updates::default();
-    updates.unwatchable(PID);
-    updates.offer("1.4.0");
-    let (agent, session) = offered_with(updates).await;
-    agent.end_for_update("1.4.0", false);
-    agent.close();
-    session.settle().await;
-    let lines = session.log.lines();
-    assert!(
-        logged(
-            &session,
-            "WARNING: The agent's process was not watched, so the app cannot tell it exited and nothing installs."
+async fn each_failure_is_logged_as_a_warning_in_its_own_words() {
+    let cases = [
+        (
+            "a failed check, with the next check in an hour",
+            Failure::Check,
+            "WARNING: The update check failed: timed out. The next check is in an hour.",
         ),
-        "{lines:?}"
-    );
-}
-
-#[tokio::test(start_paused = true)]
-async fn an_installer_that_does_not_start_is_logged_with_its_reason() {
-    for refused in [
-        Updates::refuse_install,
-        Updates::refuse_exchange,
-        Updates::refuse_relaunch,
-    ] {
-        let updates = Updates::default();
-        refused(&updates, "access denied");
-        let session = offered_and_ended(updates).await;
-        session.updates.exit(PID);
-        session.settle().await;
-        let lines = session.log.lines();
+        (
+            "an agent that does not exit in time, with the 60 s",
+            Failure::SlowAgent,
+            "WARNING: The agent's process did not exit within 60 s, so nothing installs.",
+        ),
+        (
+            "an agent whose end cannot be watched",
+            Failure::UnwatchedAgent,
+            "WARNING: The agent's process was not watched, so the app cannot tell it exited and nothing installs.",
+        ),
+        (
+            "an installer that does not start",
+            Failure::Installer(Updates::refuse_install),
+            "WARNING: The update's installer did not start: access denied",
+        ),
+        (
+            "a bundle that is not exchanged",
+            Failure::Installer(Updates::refuse_exchange),
+            "WARNING: The update's installer did not start: access denied",
+        ),
+        (
+            "a new app that is not started",
+            Failure::Installer(Updates::refuse_relaunch),
+            "WARNING: The update's installer did not start: access denied",
+        ),
+    ];
+    for (case, failure, line) in cases {
+        let lines = logged_after(failure).await;
         assert!(
-            logged(
-                &session,
-                "WARNING: The update's installer did not start: access denied"
-            ),
-            "{lines:?}"
+            lines.iter().any(|logged| logged == line),
+            "{case}: {lines:?}"
         );
     }
 }

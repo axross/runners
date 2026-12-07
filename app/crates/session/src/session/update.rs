@@ -393,10 +393,10 @@ impl<D: Dial> Session<D> {
         // last snapshot, which shows the agent quitting or stopping
         self.next_launch = Some(launch_for(stopped));
         self.stage = Stage::Attempting;
-        if let Err(stayed) = exit {
-            self.log.warn(&stayed.words());
+        if let Err(unseen) = exit {
+            self.log.warn(&unseen.words());
             if drain.purpose == Purpose::Install {
-                self.update_failed(&drain.version, stayed.reason());
+                self.update_failed(&drain.version, unseen.reason());
             }
             self.restart_after_drop();
             return;
@@ -432,9 +432,7 @@ impl<D: Dial> Session<D> {
             "Starting the installer of the update to {version}."
         ));
         match verified.install() {
-            Ok(()) => {
-                self.ended = Some(Ended::Installing(version.to_string()));
-            }
+            Ok(()) => self.ended = Some(Ended::Installing(version.to_string())),
             Err(error) => {
                 let (why, reason) = match error {
                     InstallError::Installer(why) => (why, UpdateFailureReason::InstallerNotStarted),

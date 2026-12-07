@@ -341,25 +341,25 @@ async fn an_archive_with_a_changed_byte_is_refused_and_the_bundle_stays() {
     let applications = Applications::new("changed");
     let mut changed = ARCHIVE.to_vec();
     *changed.last_mut().unwrap() ^= 1;
-    let refusal = refusal(taken("1.4.0", SIGNED, &changed, &applications).await);
-    assert!(refusal.contains("verification failed"), "{refusal}");
+    let refused = refusal(taken("1.4.0", SIGNED, &changed, &applications).await);
+    assert!(refused.contains("verification failed"), "{refused}");
     assert_eq!(applications.running(), INSTALLED_EXECUTABLE);
 }
 
 #[tokio::test]
 async fn a_signature_by_another_key_is_refused() {
     let applications = Applications::new("other-key");
-    let refusal = refusal(taken("1.4.0", OTHER_KEYS, ARCHIVE, &applications).await);
-    assert!(refusal.contains("different key"), "{refusal}");
+    let refused = refusal(taken("1.4.0", OTHER_KEYS, ARCHIVE, &applications).await);
+    assert!(refused.contains("different key"), "{refused}");
 }
 
 #[tokio::test]
 async fn a_signature_made_for_another_version_than_the_feeds_is_refused() {
     let applications = Applications::new("version");
-    let refusal = refusal(taken("1.4.0", SIGNED_FOR_OLDER, ARCHIVE, &applications).await);
+    let refused = refusal(taken("1.4.0", SIGNED_FOR_OLDER, ARCHIVE, &applications).await);
     assert!(
-        refusal.contains("signed for version 1.3.0") && refusal.contains("announced version 1.4.0"),
-        "{refusal}"
+        refused.contains("signed for version 1.3.0") && refused.contains("announced version 1.4.0"),
+        "{refused}"
     );
 }
 
@@ -413,12 +413,12 @@ async fn an_address_outside_the_repositorys_releases_is_refused_before_anything_
     let app = app(&local.feed_address());
     let lines = Arc::new(Lines::default());
     // the build's own rule, not the test's: the loopback is not under the releases
-    let refusal = refusal(
+    let refused = refusal(
         feed_of(&app, &applications, &lines, builds_download_allowed)
             .fetch()
             .await,
     );
-    assert!(refusal.contains("127.0.0.1"), "{refusal}");
+    assert!(refused.contains("127.0.0.1"), "{refused}");
     assert_eq!(local.asked_for(&format!("/{ARCHIVE_NAME}")), 0);
 }
 
@@ -491,6 +491,20 @@ async fn an_install_that_fails_carries_the_updaters_reason_as_the_bundles() {
         matches!(&error, InstallError::Bundle(why) if why.contains("cannot be changed")),
         "{error:?}"
     );
+}
+
+#[tokio::test]
+async fn a_relaunch_that_fails_after_the_exchange_is_the_relaunchs_and_not_the_bundles() {
+    let applications = Applications::new("relaunch-fails");
+    let downloaded = verified(taken("1.4.0", SIGNED, ARCHIVE, &applications).await);
+    let error = downloaded
+        .install_then(|_| Err("the new app could not be started: no shell".into()))
+        .unwrap_err();
+    assert!(
+        matches!(&error, InstallError::Relaunch(why) if why == "the new app could not be started: no shell"),
+        "{error:?}"
+    );
+    assert_eq!(applications.running(), UPDATED, "the bundle was exchanged");
 }
 
 #[test]

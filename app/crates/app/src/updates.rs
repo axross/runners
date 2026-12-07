@@ -134,6 +134,7 @@ impl<R: Runtime> Feed<R> {
         self.try_fetch().await.unwrap_or_else(Checked::Failed)
     }
 
+    /// every failure is the `Err`, never a `Checked::Failed`.
     async fn try_fetch(&self) -> Result<Checked<Downloaded>, String> {
         let builder = self.app.updater_builder().timeout(CHECK_WITHIN);
         // on the Mac the bundle an update replaces is the one this executable is in
@@ -243,13 +244,21 @@ impl Verified for Downloaded {
     /// starts a shell that opens the new bundle once this process has exited.
     #[cfg(target_os = "macos")]
     fn install(self: Box<Self>) -> Result<(), InstallError> {
-        self.exchange().map_err(InstallError::Bundle)?;
-        macos::relaunch(&self.bundle).map_err(InstallError::Relaunch)
+        self.install_then(macos::relaunch)
     }
 }
 
 #[cfg(target_os = "macos")]
 impl Downloaded {
+    /// the exchange, then `relaunch` of the new bundle; each one's failure is its own error.
+    fn install_then(
+        &self,
+        relaunch: impl FnOnce(&std::path::Path) -> Result<(), String>,
+    ) -> Result<(), InstallError> {
+        self.exchange().map_err(InstallError::Bundle)?;
+        relaunch(&self.bundle).map_err(InstallError::Relaunch)
+    }
+
     /// replaces the bundle with the update's, once this user is known to be able to: the
     /// updater's own exchange is the one route that asks for a password.
     fn exchange(&self) -> Result<(), String> {
