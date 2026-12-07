@@ -8,7 +8,11 @@ description: "How are the platform notices produced and verified before packagin
 
 ## Licence Notices
 
-The Windows installer installs a notices file, so the notices are checked in.
+The checked-in notices cover the default Tauri release that ships in the installers.
+CI also builds the experimental GPUI shell for Windows and macOS without publishing
+that binary. Distributing a GPUI build requires its own platform notices, including
+the BSD-2-Clause notice for `arrayref` and the MIT notices for the portions of the
+coverage estimate in the Metal and HLSL shaders and the Windows text renderer.
 [`app/notices/`](../../app/notices) holds one file for each tree the app is built
 for, `THIRD-PARTY-NOTICES-windows.txt` for `x86_64-pc-windows-msvc` and
 `THIRD-PARTY-NOTICES-macos.txt` for `aarch64-apple-darwin`, and what writes them:

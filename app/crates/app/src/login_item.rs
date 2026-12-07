@@ -39,13 +39,13 @@ impl LoginItemService for MainApp {
     }
 }
 
+#[cfg(feature = "tauri-shell")]
 pub fn open_settings() {
     AppService::open_system_settings_login_items();
 }
 
 /// the Apple Event macOS is delivering, which at launch is the open-application event, and
-/// none outside an event's delivery. call it before anything that can run the event loop,
-/// as `start` does from Tauri's setup.
+/// none outside an event's delivery. call it from the shell's launch callback.
 pub fn launch_event() -> Option<LaunchEvent> {
     let event = NSAppleEventManager::sharedAppleEventManager().currentAppleEvent()?;
     Some(LaunchEvent {

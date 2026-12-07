@@ -92,6 +92,13 @@ hold `contents: read` and reach no Environment.
 says what each job does. The `sign-update` tests extract the whole job's scripts with
 `.github/scripts/tests/extract-run-scripts.mjs --job`.
 
+The GPUI matrix in `merge-checks.yaml` builds the [experimental shell](../marshal/building.md#select-the-experimental-gpui-build)
+on Windows and macOS. From `app/`, run `cargo test --locked -p marshal-app --no-default-features --features gpui-shell,fake-engine --lib --test process`
+to exercise the presentation bridge and run the agent and exporter from that
+build of the executable. The process suite also invokes both Unix shims on macOS.
+On Linux, the matrix runs the library tests with Pre's display-free backend to
+exercise closing the last window, presenting a view and reopening the window.
+
 The Mac updater's tests, in `app/crates/app/src/updates/tests.rs`, are built for macOS
 only, so `mise run test:app` and a Linux run do not run them; the `app-macos` job of
 `merge-checks.yaml` does, with the app workspace's other tests, and so does

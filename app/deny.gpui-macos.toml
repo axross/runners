@@ -1,0 +1,3 @@
+[[licenses.exceptions]]
+crate = "cbindgen@=0.28.0"
+allow = ["MPL-2.0"]

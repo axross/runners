@@ -426,14 +426,15 @@ fn no_default_feature_workflow_or_task_enables_the_rehearsal_build() {
     // by lines, so a checkout with CRLF line ends reads the same table
     let mut lines = manifest.lines().map(str::trim);
     assert!(lines.any(|line| line == "[features]"), "a features table");
-    let features: Vec<&str> = lines
+    let rehearsal: Vec<_> = lines
         .take_while(|line| !line.starts_with('['))
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|line| line.split('#').next().unwrap_or_default().trim())
+        .filter(|line| line.contains("rehearsal"))
         .collect();
     assert_eq!(
-        features,
-        ["fake-engine = []", "rehearsal = []"],
-        "each feature is declared alone, so no default or other feature turns the rehearsal on"
+        rehearsal,
+        ["rehearsal = [\"tauri-shell\"]"],
+        "no default or other feature turns the rehearsal on"
     );
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut files = files_under(&root.join(".github"));

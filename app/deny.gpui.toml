@@ -1,0 +1,7 @@
+[[licenses.exceptions]]
+crate = "arrayref@=0.3.9"
+allow = ["BSD-2-Clause"]
+
+[[licenses.exceptions]]
+crate = "slotmap@=1.1.1"
+allow = ["Zlib"]
