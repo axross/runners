@@ -58,12 +58,12 @@ tauri-shell = [
 gpui-shell = ["dep:gpui-kit", "dep:tokio"]
 shell-test-support = ["tauri?/test"]
 fake-engine = []
-# the Mac rehearsal's build, made by hand on the Mac the update is tried on: the feed
+# the manually built Windows and Mac update rehearsals: the feed
 # address, the public key and the accepted download prefix come from three environment
 # variables of the build and replace the committed ones, and the feed may be plain HTTP
 # (see src/updates/rehearsal.rs and docs/marshal/updates.md). It is not a default feature,
 # and no workflow or mise task enables it; a test in marshal-feed keeps it so.
-rehearsal = ["tauri-shell"]
+rehearsal = ["tauri-shell", "winsafe?/advapi", "winsafe?/shell"]
 
 [dependencies]
 gpui-kit = { version = "=0.12.0", optional = true, default-features = false, features = ["gpui-pre"] }
@@ -133,6 +133,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = ["
 # that holds the agent's channel.
 [target.'cfg(windows)'.dev-dependencies]
 interprocess = { version = "2.4.7", default-features = false, features = ["tokio"] }
+winsafe = { version = "0.0.29", default-features = false, features = ["advapi", "shell"] }
 
 [build-dependencies]
 tauri-build = { version = "2.7", optional = true, features = [] }

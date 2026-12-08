@@ -199,11 +199,14 @@ runs; these are the rules it is reviewed against.
   [The Mac Update Archive](../marshal-cli/release-artifacts.md#the-mac-update-archive)
   lists. The updater drops the first path component of each entry unchecked and
   unpacks the rest of the path, which is why `..`, AppleDouble and link entries are refused.
-- **The rehearsal build is not a release.** The `rehearsal` feature replaces the feed,
-  the key and the download prefix and allows plain HTTP, for a local rehearsal on a Mac
-  only. It is off by default, no workflow or mise task enables it, and a test fails if
-  one does; a default build carries the committed feed, key and download rule and no
-  `dangerous` option, which tests also show.
+- **Manual update rehearsals.** A maintainer may build with the explicit `rehearsal`
+  feature for a local Mac rehearsal or a [disposable Windows installation](../marshal/windows-update-qualification.md).
+  On Windows, bind the feed to loopback, scope downloads to its local path prefix and
+  compile in a throwaway public key. The client verifies the signature and signed
+  version before the session can hand the MSI to the installer. Keep the private
+  key outside the served files and discard the test packages and key after use.
+  Default builds use the committed feed, key and address rules. The feed crate tests
+  the prohibition on enabling rehearsal in default features, workflows and mise tasks.
 - **The record across an update holds no secret.** It is a version and a time in
   Marshal's local data folder, applies for 30 minutes to that version only, and every
   launch removes it.

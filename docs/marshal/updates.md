@@ -113,8 +113,8 @@ could not be installed and the previous version could not be put back; it was ke
 move that bundle back to `Marshal.app` in Applications (replacing what is there), and
 open it, or install from the disk image.
 
-**The rehearsal build.** The app crate's `rehearsal` feature, off by default, is for the
-Mac rehearsal only, in a build made by hand; no workflow or task enables it, and
+**The rehearsal build.** The app crate's `rehearsal` feature, off by default, is for manual Mac and
+[disposable Windows rehearsals](./windows-update-qualification.md). No workflow or task enables it, and
 `app/crates/feed/tests/feed.rs` fails if one does. It takes three values when the build
 is made, and the build fails without them:
 
@@ -125,8 +125,9 @@ is made, and the build fails without them:
 - `MARSHAL_REHEARSAL_DOWNLOAD_PREFIX`: the address every download must start with, ending
   in `/`, in place of the rule for this repository's release files.
 
-The rehearsal client accepts its local feed over HTTP. Its installer uses the rehearsal
-key and keeps `requireSignedVersion`. A default build
+The rehearsal client accepts its local feed over HTTP and requires the throwaway key's
+signature to name the offered version. On the Mac the installer also uses that key and
+keeps `requireSignedVersion`. A default build
 carries the committed feed, key and download rule and no `dangerous` option, which a test
 of `marshal-feed` shows. For example:
 
@@ -137,7 +138,8 @@ MARSHAL_REHEARSAL_DOWNLOAD_PREFIX=http://127.0.0.1:8765/download/ \
 cargo build --locked --release -p marshal-app --features rehearsal
 ```
 
-That builds the executable only; the rehearsal puts it in its own `Marshal.app`. A
+That builds the executable. The Mac rehearsal puts it in its own `Marshal.app`; the
+Windows procedure packages it with the per-user MSI. A
 rehearsal build needs a version other than `0.0.0-dev`, since a development build never
 checks. `.github/scripts/set-release-version.sh <version> [<repository root>]` gives it
 one: it writes `<version>`, which must be `X.Y.Z` or `X.Y.Z-<prerelease>`, over the

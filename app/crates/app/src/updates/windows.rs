@@ -1,6 +1,11 @@
 //! Windows' part of an update: a process handle tells when the agent has exited, without
 //! unsafe code.
 
+#[cfg(any(feature = "rehearsal", test))]
+mod installer;
+#[cfg(feature = "rehearsal")]
+pub(super) use installer::{cleanup_staged, install};
+
 use std::sync::{Arc, Mutex};
 
 use marshal_session::{Process, Processes};

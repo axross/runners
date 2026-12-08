@@ -21,6 +21,7 @@ The desktop app starts a resident agent and presents its pools, configuration an
 
 ## Build and maintain the app
 
+- [How do I qualify a signed MSI update through the installed Windows GUI?](./windows-update-qualification.md)
 - [Which capabilities may the web view use, and what authorizes an update?](../security/app-trust.md)
 - [Which commands and events can the bundled web view use?](./webview-commands.md)
 - [What do the window, menu icons, fonts and colours show, what does a click on the icon do, and how does the window meet a larger text size?](./window.md)

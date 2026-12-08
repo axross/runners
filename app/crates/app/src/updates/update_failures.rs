@@ -280,6 +280,7 @@ async fn a_feed_that_answers_with_no_release_logs_the_updaters_own_words() {
     assert_eq!(why, "Could not fetch a valid release JSON from the remote");
 }
 
+#[cfg(not(all(windows, feature = "rehearsal")))]
 #[tokio::test]
 async fn an_updater_that_cannot_be_built_is_a_failed_check_with_no_reason() {
     let address = feed_serving(ok(ARCHIVE), SIGNED).await;
@@ -287,6 +288,18 @@ async fn an_updater_that_cannot_be_built_is_a_failed_check_with_no_reason() {
         failed(check_using(&app_trusting(&[], KEY), &address, "empty", anywhere).await);
     assert_eq!(why, "Updater does not have any endpoints set.");
     assert_eq!(reason, None);
+}
+
+#[cfg(all(windows, feature = "rehearsal"))]
+#[tokio::test]
+async fn the_native_handoff_needs_only_the_verified_artifact() {
+    let address = feed_serving(ok(ARCHIVE), SIGNED).await;
+    let checked = check_using(&app_trusting(&[], KEY), &address, "native", anywhere).await;
+    let Checked::Verified(downloaded) = checked else {
+        panic!("the signed feed entry must reach the native installer handoff");
+    };
+    assert_eq!(downloaded.version(), "1.4.0");
+    assert_eq!(downloaded.artifact.bytes(), ARCHIVE);
 }
 
 #[tokio::test]

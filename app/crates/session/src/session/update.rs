@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use marshal_cli::agent::wire::UpdateEnding;
 use marshal_feed::{DEVELOPMENT_VERSION, newer};
-use marshal_view::{Cause, Connection};
+use marshal_view::{Cause, Connection, Platform};
 use tokio::time::Instant;
 
 use super::{CALL_WITHIN, Ended, Internal, Session, Stage, keeps_stopped, launch_for};
@@ -420,6 +420,11 @@ impl<D: Dial> Session<D> {
             self.log.warn(&format!(
                 "The record of how the runners stood for the update was not written: {why}"
             ));
+            if self.words.platform == Platform::Windows {
+                self.update_failed(version, UpdateFailureReason::InstallerNotStarted);
+                self.restart_after_drop();
+                return;
+            }
         }
         let Some(verified) = self.verified.take() else {
             self.log

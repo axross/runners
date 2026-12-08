@@ -20,11 +20,13 @@ use marshal_session::{
     CheckFailureReason, Checked, Children, InstallError, Later, Log, Processes, Updater, Verified,
 };
 use tauri::{AppHandle, Runtime};
+#[cfg(not(all(windows, feature = "rehearsal")))]
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::update_client::{Artifact, Client, Error, Selection};
 
 /// the updater plugin, registered in the app mode only.
+#[cfg(not(all(windows, feature = "rehearsal")))]
 #[must_use]
 pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R, tauri_plugin_updater::Config> {
     tauri_plugin_updater::Builder::new().build()
@@ -56,6 +58,9 @@ pub fn feed<R: Runtime>(
     executable: std::path::PathBuf,
     in_place: bool,
 ) -> Option<Arc<dyn Updater>> {
+    #[cfg(all(windows, feature = "rehearsal"))]
+    windows::cleanup_staged();
+
     #[cfg(not(feature = "rehearsal"))]
     let client = Client::production;
     #[cfg(feature = "rehearsal")]
@@ -147,15 +152,16 @@ impl<R: Runtime> Feed<R> {
             }
         };
         let artifact = self.client.download(offer).await?;
-        let update = self.installer(&artifact).map_err(Error::Other)?;
         Ok(Checked::Verified(Downloaded {
-            update,
+            #[cfg(not(all(windows, feature = "rehearsal")))]
+            update: self.installer(&artifact).map_err(Error::Other)?,
             artifact,
             #[cfg(target_os = "macos")]
             bundle,
         }))
     }
 
+    #[cfg(not(all(windows, feature = "rehearsal")))]
     fn installer(&self, artifact: &Artifact) -> Result<Update, String> {
         let metadata = serde_json::json!({
             "version": artifact.version(),
@@ -217,6 +223,7 @@ impl<R: Runtime> Updater for Feed<R> {
 }
 
 struct Downloaded {
+    #[cfg(not(all(windows, feature = "rehearsal")))]
     update: Update,
     artifact: Artifact,
     /// the bundle the update replaces.
@@ -231,11 +238,16 @@ impl Verified for Downloaded {
 
     /// verifies the bytes again and starts `msiexec`; the plugin ends this process when
     /// the installer has started.
-    #[cfg(windows)]
+    #[cfg(all(windows, not(feature = "rehearsal")))]
     fn install(self: Box<Self>) -> Result<(), InstallError> {
         self.update
             .install(self.artifact.bytes())
             .map_err(|error| InstallError::Installer(error.to_string()))
+    }
+
+    #[cfg(all(windows, feature = "rehearsal"))]
+    fn install(self: Box<Self>) -> Result<(), InstallError> {
+        windows::install(&self.artifact).map_err(InstallError::Installer)
     }
 
     /// checks again that the bundle can be replaced, since the drain may have lasted for
