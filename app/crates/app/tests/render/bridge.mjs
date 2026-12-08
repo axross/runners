@@ -7,9 +7,16 @@ export function bridge({ views, scenario }) {
   let revision = 0;
   let current = structuredClone(
     views[
-      { stopped: "stopped", settings: "settings", github: "github" }[
-        scenario
-      ] ?? "running"
+      [
+        "stopped",
+        "settings",
+        "github",
+        "tokens",
+        "diagnostics",
+        "diagnostics-other",
+      ].includes(scenario)
+        ? scenario
+        : "running"
     ],
   );
   const document = {

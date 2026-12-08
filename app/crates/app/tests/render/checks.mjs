@@ -3,7 +3,11 @@
 
 import assert from "node:assert/strict";
 
-/** checks all laid-out text, input boundaries and the current keyboard focus. */
+/**
+ * checks the laid-out page against the size scale (control, row and target heights, the
+ * checkbox and its clearance, the minimum-height probe and the text pairs), then its
+ * overflow, text contrast, input boundaries and the current keyboard focus.
+ */
 export async function geometryAndContrast(page) {
   const result = await page.evaluate(() => {
     const rgb = (text) => {
@@ -95,11 +99,11 @@ export async function geometryAndContrast(page) {
     const checkboxSize = 16;
     const checkboxClearance = 4;
     const textPairs = ["13/18", "12/16", "14/20", "17/22"];
-    // elements whose line height the page cannot set, with the reason; the size still
-    // has to be one of the scale's
-    const lineHeightExemptions = [
-      ["select", "Chromium computes line-height: normal on a select"],
-    ];
+    // Chromium computes line-height: normal on a select, so the page cannot set it; the
+    // select's size still has to be one of the scale's
+    const lineHeightUnset = "select";
+    const probeText = 40;
+    const probeLine = 48;
     const tolerance = 0.01;
     const isCheckbox = (element) => element.matches("input[type=checkbox]");
     const isTarget = (element) =>
@@ -128,7 +132,6 @@ export async function geometryAndContrast(page) {
         Math.max(0, b.top - a.bottom, a.top - b.bottom),
       );
     let smallestTarget = Infinity;
-    let shortestControl = Infinity;
     let shortestRow = Infinity;
     let smallestFont = Infinity;
     let smallestLine = Infinity;
@@ -138,13 +141,26 @@ export async function geometryAndContrast(page) {
       const name = describe(element);
       for (const [selector, height] of controlHeights)
         if (element.matches(selector)) {
-          shortestControl = Math.min(shortestControl, rect.height);
           if (
             parseFloat(style.minHeight) !== height ||
             rect.height < height - tolerance
           )
             issues.push(
               `control height ${style.minHeight} min, ${rect.height} laid out, ${height} required: ${name}`,
+            );
+          // a height is a minimum only if a taller text makes the control grow; a
+          // select ignores the line height, so the size is raised with it
+          for (const [property, value] of [
+            ["font-size", `${probeText}px`],
+            ["line-height", `${probeLine}px`],
+          ])
+            element.style.setProperty(property, value, "important");
+          const grown = element.getBoundingClientRect().height;
+          element.style.removeProperty("font-size");
+          element.style.removeProperty("line-height");
+          if (grown < probeText - tolerance)
+            issues.push(
+              `control height is not a minimum, ${grown} with ${probeText} px text: ${name}`,
             );
         }
       if (isCheckbox(element)) {
@@ -168,10 +184,11 @@ export async function geometryAndContrast(page) {
         }
       } else if (isTarget(element)) {
         smallestTarget = Math.min(smallestTarget, rect.height);
-        if (rect.height < minimumTarget - tolerance)
-          issues.push(
-            `target height ${rect.height}, ${minimumTarget} required: ${name} ${element.textContent.trim().slice(0, 20)}`,
-          );
+        for (const side of ["height", "width"])
+          if (rect[side] < minimumTarget - tolerance)
+            issues.push(
+              `target ${side} ${rect[side]}, ${minimumTarget} required: ${name} ${element.textContent.trim().slice(0, 20)}`,
+            );
         // a label or link that a margin of the opposite sign lifts to the target size
         // has to answer a click along its whole height, not only the part its neighbours
         // leave clear; one a scroll region or the viewport cuts off is not tested
@@ -204,9 +221,7 @@ export async function geometryAndContrast(page) {
       }
       if (holdsText(element) && !element.matches("option")) {
         const size = parseFloat(style.fontSize);
-        const exempt = lineHeightExemptions.some(([selector]) =>
-          element.matches(selector),
-        );
+        const exempt = element.matches(lineHeightUnset);
         const line = exempt ? null : parseFloat(style.lineHeight);
         const pair = `${size}/${line}`;
         smallestFont = Math.min(smallestFont, size);
@@ -275,9 +290,6 @@ export async function geometryAndContrast(page) {
       lowestBorder: Number.isFinite(lowestBorder) ? lowestBorder : null,
       focusContrast,
       smallestTarget: Number.isFinite(smallestTarget) ? smallestTarget : null,
-      shortestControl: Number.isFinite(shortestControl)
-        ? shortestControl
-        : null,
       shortestRow: Number.isFinite(shortestRow) ? shortestRow : null,
       smallestFontSize: Number.isFinite(smallestFont) ? smallestFont : null,
       smallestLineHeight: Number.isFinite(smallestLine) ? smallestLine : null,

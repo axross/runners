@@ -55,48 +55,67 @@ await mkdir(output, { recursive: true });
 /** builds both profiles' editor metadata from the real Rust view and recorded snapshots. */
 function recordedViews(profile) {
   return Object.fromEntries(
-    ["running", "stopped", "busy", "lost", "settings", "github"].map(
-      (state) => {
-        const fixture =
-          {
-            stopped: "stopped_by_you",
-            busy: "resuming",
-            settings: "running_lifecycle",
-          }[state] ?? "running";
-        const options =
-          {
-            lost: ["--connection", "dropped", "--keep-snapshot"],
-            settings: ["--agent-offers-editor"],
-            github: [
-              "--github",
-              "crates/view/tests/fixtures/github/running.json",
+    [
+      "running",
+      "stopped",
+      "busy",
+      "lost",
+      "settings",
+      "github",
+      "tokens",
+      "diagnostics",
+      "diagnostics-other",
+    ].map((state) => {
+      const fixture =
+        {
+          stopped: "stopped_by_you",
+          busy: "resuming",
+          settings: "running_lifecycle",
+          diagnostics: "diagnostics",
+          "diagnostics-other": "diagnostics_other_cases",
+        }[state] ?? "running";
+      const options =
+        {
+          lost: ["--connection", "dropped", "--keep-snapshot"],
+          settings: ["--agent-offers-editor"],
+          github: [
+            "--github",
+            "crates/view/tests/fixtures/github/running.json",
+          ],
+          // one token form with its error and one removal question, beside a plain row
+          tokens: [
+            "--editing",
+            "owner/docs",
+            "--removing",
+            "owner/app",
+            "--result",
+            "owner/docs=refused:Nope",
+          ],
+        }[state] ?? [];
+      return [
+        state,
+        JSON.parse(
+          execFileSync(
+            "cargo",
+            [
+              "run",
+              "--locked",
+              "--quiet",
+              "-p",
+              "marshal-view",
+              "--example",
+              "dump_view",
+              "--",
+              `crates/view/tests/fixtures/${fixture}.json`,
+              "--editor-profile",
+              profile,
+              ...options,
             ],
-          }[state] ?? [];
-        return [
-          state,
-          JSON.parse(
-            execFileSync(
-              "cargo",
-              [
-                "run",
-                "--locked",
-                "--quiet",
-                "-p",
-                "marshal-view",
-                "--example",
-                "dump_view",
-                "--",
-                `crates/view/tests/fixtures/${fixture}.json`,
-                "--editor-profile",
-                profile,
-                ...options,
-              ],
-              { cwd: path.join(root, "app"), encoding: "utf8" },
-            ),
+            { cwd: path.join(root, "app"), encoding: "utf8" },
           ),
-        ];
-      },
-    ),
+        ),
+      ];
+    }),
   );
 }
 
@@ -167,13 +186,14 @@ async function open({
     page,
     ["unusable", "missing", "too-large"].includes(scenario)
       ? "read-config"
-      : "edit-pool:0",
+      : scenario === "tokens"
+        ? "tab:tokens"
+        : "edit-pool:0",
   ).waitFor();
   await page.evaluate(() => document.fonts.ready);
   return { page, context, failures };
 }
 
-/** reaches the named state by the page's own controls, not by replacing its DOM. */
 /** the Open run link's padding and opposite margin must make it a 24 px target without growing its row. */
 async function runLinkKeepsRow(page) {
   const heights = await page.locator(".run-link").evaluate((link) => {
@@ -194,6 +214,31 @@ async function runLinkKeepsRow(page) {
   );
 }
 
+/** brings a view that the editor scenarios do not enter to the part of it the check measures. */
+async function reach(page, scenario) {
+  if (scenario === "settings") {
+    await enter(page, "edit");
+    await key(page, "tab:settings").click();
+  } else if (scenario === "tokens") {
+    await key(page, "tab:tokens").click();
+    await key(page, "confirm-remove:owner/app").waitFor();
+    assert.equal(await page.locator(".token-row").count(), 3);
+    assert.equal(await key(page, "field:owner/docs").count(), 1);
+    assert.equal(await page.locator(".field-error").count(), 1);
+  } else if (scenario.startsWith("diagnostics")) {
+    assert.ok(await page.locator(".diagnostic").count());
+  } else if (scenario === "github") {
+    assert.equal(await page.locator(".run-link").count(), 1);
+  } else await enter(page, scenario);
+}
+
+/** the geometry check, and for the GitHub view the Open run link's row. */
+async function measured(page, scenario) {
+  if (scenario === "github") await runLinkKeepsRow(page);
+  return geometryAndContrast(page);
+}
+
+/** reaches the named state by the page's own controls, not by replacing its DOM. */
 async function enter(page, scenario) {
   if (["default", "unusable", "missing", "too-large"].includes(scenario))
     return;
@@ -778,36 +823,47 @@ try {
         }
       }
 
-  // the recorded GitHub topic puts a job, and so the Open run link, on a runner row
-  for (const width of [880, 480])
-    for (const theme of ["light", "dark"])
-      for (const forcedColors of ["none", "active"]) {
-        const label = `axpc-github-${width}-${theme}-${forcedColors}`;
-        const { page, context, failures } = await open({
-          profile: "axpc",
-          width,
-          theme,
-          forcedColors,
-          scenario: "github",
-        });
-        try {
-          await page.mouse.move(0, 0);
-          assert.equal(await page.locator(".run-link").count(), 1);
-          await runLinkKeepsRow(page);
-          const geometry = await geometryAndContrast(page);
-          const tree = await accessibility(page);
-          await page.screenshot({ path: path.join(output, `${label}.png`) });
-          results.push({ label, ...geometry, ...tree });
-          assert.deepEqual(failures, [], `${label}: page or policy failure`);
-        } catch (error) {
-          await page.screenshot({
-            path: path.join(output, `${label}-failure.png`),
+  // views the editor scenarios do not reach: the GitHub topic puts a job, and so the
+  // Open run link, on a runner row; the Tokens tab shows its rows, a form and a question
+  // (hidden unless selected); the diagnostics lists carry the problem icon and the dot
+  for (const [scenario, colours] of [
+    ["github", ["none", "active"]],
+    ["tokens", ["none", "active"]],
+    ["diagnostics", ["none"]],
+    ["diagnostics-other", ["none"]],
+  ])
+    for (const width of [880, 480])
+      for (const theme of ["light", "dark"])
+        for (const forcedColors of colours) {
+          const label = `axpc-${scenario}-${width}-${theme}-${forcedColors}`;
+          const { page, context, failures } = await open({
+            profile: "axpc",
+            width,
+            theme,
+            forcedColors,
+            scenario,
           });
-          throw new Error(label, { cause: error });
-        } finally {
-          await context.close();
+          try {
+            await reach(page, scenario);
+            await page.mouse.move(0, 0);
+            const geometry = await measured(page, scenario);
+            // the pool headings are on the Pools tab, which this view hides
+            const tree = await accessibility(
+              page,
+              scenario === "tokens" ? [] : undefined,
+            );
+            await page.screenshot({ path: path.join(output, `${label}.png`) });
+            results.push({ label, ...geometry, ...tree });
+            assert.deepEqual(failures, [], `${label}: page or policy failure`);
+          } catch (error) {
+            await page.screenshot({
+              path: path.join(output, `${label}-failure.png`),
+            });
+            throw new Error(label, { cause: error });
+          } finally {
+            await context.close();
+          }
         }
-      }
 
   for (const width of [880, 480])
     for (const scenario of ["saved-unreadable", "saved-token-wait"]) {
@@ -978,6 +1034,10 @@ try {
       ".caption { font-size: 11px !important; line-height: 14px !important; }",
       /text 11px\/14px/,
     ],
+    // a height that does not grow with a taller line is not a minimum
+    [".button { height: 28px !important; }", /not a minimum/],
+    // the Tokens tab is hidden until selected, so only its own state measures its rows
+    [".token-row { height: 20px !important; }", /row height/, "tokens", 880],
     // a Settings checkbox's label is lifted to the target size by a padding and a
     // margin that overlaps the description, so the label has to stay above it
     [
@@ -1022,15 +1082,8 @@ try {
       scenario,
       mutation,
     });
-    if (scenario === "settings") {
-      await enter(page, "edit");
-      await key(page, "tab:settings").click();
-    } else if (scenario !== "github") await enter(page, scenario);
-    const measure = async () => {
-      if (scenario === "github") await runLinkKeepsRow(page);
-      return geometryAndContrast(page);
-    };
-    if (mutation) await assert.rejects(measure(), expected);
+    await reach(page, scenario);
+    if (mutation) await assert.rejects(measured(page, scenario), expected);
     else {
       await key(page, "config-field:0:name").evaluate((element) =>
         element.setAttribute("aria-label", "broken name"),
@@ -1040,7 +1093,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, row height, target height, target hit area, checkbox size and clearance, Open run link and text size mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height, target hit area, checkbox size and clearance, Open run link and text size mutation controls failed as required.`,
   );
 } finally {
   await writeFile(
