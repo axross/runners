@@ -287,6 +287,23 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   macOS also accepts `cbindgen` 0.28.0 (MPL-2.0) for generating the Metal
   bindings at build time. The check rejects it in the macOS runtime tree.
   The Windows check grants no exception for DirectWrite's `dwrote` crate.
+- **GPUI tray and activation.** The `gpui-shell` feature enables these optional
+  runtime dependencies on their respective targets. All versions below were
+  already in the app lockfile before the app used them directly.
+  - On Windows and macOS, `tray-icon` 0.25.1 displays the icon and tooltip and
+    delivers clicks. `muda` 0.20.0 builds the tray menu and delivers selections.
+    Both use exact pins with default features disabled.
+  - On Windows, `interprocess` is pinned to 2.4.9 with defaults disabled and
+    the `tokio` feature enabled. It serves the per-user GUI named pipe and lets
+    the client identify the server process. GPUI also enables `user` alongside
+    `kernel` on `winsafe` 0.0.29 for taskbar DPI and overlapped pipe I/O.
+  - On Unix, `libc` 0.2.191 with defaults disabled supplies `O_NOFOLLOW` and
+    `O_NONBLOCK` when opening the GUI election lock.
+  - On macOS, `objc2` is pinned to 0.6.5 with its default features so the
+    shell can obtain a main-thread marker for AppKit calls. `objc2-app-kit`
+    is pinned to 0.3.2 to read the primary screen scale and open the About
+    panel. Its defaults are disabled and its requested features are `std`,
+    `NSApplication`, `NSResponder`, `NSScreen` and `objc2-core-foundation`.
 - **Duplicates are reported, not denied.** `deny.toml` sets `multiple-versions` to
   `warn`, because Tauri's tree carries many duplicate versions and each would need a
   skip that the next Tauri release changes. This is the app only: the CLI's
@@ -331,9 +348,9 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   default features, which asks Windows not to idle-sleep while the agent's runners run
   and which the library's policy does not admit, so the executable gives the request to
   the agent. Its `derive_builder` macros bring a second version of the `darling`
-  crates beside the one the tree already has. Its development-only dependencies are
-  Tauri's `test` feature, and on Windows `interprocess`, which a test uses to squat on
-  the agent's channel. On macOS, `smappservice-rs` 0.1.3 (MIT), which registers
+  crates beside the one the tree already has. Tests enable Tauri's `test` feature.
+  Windows tests also use `interprocess` to hold the agent's channel while testing
+  a competing launch. On macOS, `smappservice-rs` 0.1.3 (MIT), which registers
   the app's own bundle as its login item through Apple's `SMAppService` main-app item
   (M4, [#90](https://github.com/axross/runners/issues/90)); it wraps
   `objc2-service-management` 0.3, whose calls are `unsafe`, behind a safe interface,
