@@ -23,6 +23,12 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   and only when the executable is started in its agent mode; the app's session
   reaches the agent through the library's client alone. A review checks that no
   other app crate takes the lock, opens the store or starts `docker`.
+- **A second GPUI launch can show the resident window.** On Windows the GUI
+  owns a local named pipe scoped to the user's SID and the client checks the
+  server process's SID. On macOS the GUI holds a separate lock alongside its
+  socket in the user's private channel directory. Both ends check the peer's
+  UID. A connection requests Show and receives an acknowledgement. Running a
+  session command requires the agent's separate control channel.
 - **The web view loads only bundled content.** Its pages, styles, scripts and fonts
   are the files the app embeds. It never navigates away from them, never opens a
   window from page content, and the release build has no developer tools. The policy

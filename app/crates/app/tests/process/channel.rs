@@ -139,7 +139,7 @@ async fn an_agent_at_its_connection_limit_is_asked_again_until_it_answers() {
 
 #[cfg(feature = "gpui-shell")]
 #[tokio::test(flavor = "current_thread")]
-async fn gpui_at_sign_in_receives_agent_events_without_a_window_and_exits_when_the_agent_ends() {
+async fn gpui_sign_in_session_survives_a_second_launch_and_exits_when_the_agent_ends() {
     let scratch = Scratch::new();
     let roots = scratch.roots();
     let lock = InstanceLock::acquire(&roots).unwrap();
@@ -169,6 +169,28 @@ async fn gpui_at_sign_in_receives_agent_events_without_a_window_and_exits_when_t
     })
     .await
     .expect("the windowless app subscribed to the agent");
+
+    let subscriptions = published.receiver_count();
+    let mut secondary = tokio::process::Command::new(crate::support::APP)
+        .envs(scratch.agent_environment())
+        .env(marshal_session::ANY_LOCATION_VARIABLE, "1")
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let second_status = tokio::time::timeout(Duration::from_secs(10), secondary.wait())
+        .await
+        .expect("the second launch returned after requesting the window")
+        .unwrap();
+    assert!(
+        second_status.success(),
+        "secondary exited with {second_status}"
+    );
+    assert_eq!(
+        app.try_wait().unwrap(),
+        None,
+        "the first GUI is still running"
+    );
+    assert_eq!(published.receiver_count(), subscriptions);
     channel.close("quit", None, Duration::from_secs(5)).await;
 
     let status = tokio::time::timeout(Duration::from_secs(10), app.wait())

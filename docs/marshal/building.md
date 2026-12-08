@@ -38,10 +38,11 @@ check and the launcher for child processes.
 
 The GPUI shell owns a Tokio runtime for the session. The foreground event loop
 owns the presentation state. Closing the last window leaves the session running.
-On Windows the experimental shell has no tray or reopen command yet. Use **Quit
-Marshal** while the window is open to end the app and its agent together.
-Native tray activation and packaging are later parts of the
-[migration](https://github.com/axross/runners/issues/252).
+On Windows, click the notification icon to open Marshal, or right-click for its
+menu. On macOS, use the menu bar icon. Launching the executable again asks the
+resident GUI to show its window. **Quit Marshal** uses the session's runner
+policy from either menu. A sign-in launch keeps the session in the tray until
+a window is requested.
 The GPUI merge checks build and exercise the executable on both native hosts.
 Release installers and updates continue to use the Tauri build.
 
