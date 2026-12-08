@@ -40,13 +40,21 @@ export async function geometryAndContrast(page) {
     };
     const issues = [];
     const width = document.documentElement.clientWidth;
+    // what the page lays out and a person can see, and the name an issue gives it
+    const shown = [...document.querySelectorAll("#app *")].filter(
+      (element) => !element.closest(".vh") && element.getClientRects().length,
+    );
+    const describe = (element) => element.dataset.key ?? element.className;
+    const holdsText = (element) =>
+      [...element.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+      ) || element.matches("input:not([type=checkbox]),textarea,select");
     let lowestText = Infinity;
     let lowestBorder = Infinity;
-    for (const element of document.querySelectorAll("#app *")) {
-      if (element.closest(".vh") || !element.getClientRects().length) continue;
+    for (const element of shown) {
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
-      const name = element.dataset.key ?? element.className;
+      const name = describe(element);
       if (
         rect.left < -1 ||
         rect.right > width + 1 ||
@@ -54,13 +62,7 @@ export async function geometryAndContrast(page) {
           style.overflowX === "hidden")
       )
         issues.push(`overflow: ${name}`);
-      const hasText = [...element.childNodes].some(
-        (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
-      );
-      if (
-        hasText ||
-        element.matches("input:not([type=checkbox]),textarea,select")
-      ) {
+      if (holdsText(element)) {
         const ratio = contrast(
           over(rgb(style.color), background(element)),
           background(element),
@@ -99,10 +101,6 @@ export async function geometryAndContrast(page) {
       ["select", "Chromium computes line-height: normal on a select"],
     ];
     const tolerance = 0.01;
-    const shown = [...document.querySelectorAll("#app *")].filter(
-      (element) => !element.closest(".vh") && element.getClientRects().length,
-    );
-    const describe = (element) => element.dataset.key ?? element.className;
     const isCheckbox = (element) => element.matches("input[type=checkbox]");
     const isTarget = (element) =>
       element.matches(
@@ -174,6 +172,28 @@ export async function geometryAndContrast(page) {
           issues.push(
             `target height ${rect.height}, ${minimumTarget} required: ${name} ${element.textContent.trim().slice(0, 20)}`,
           );
+        // a label or link that a margin of the opposite sign lifts to the target size
+        // has to answer a click along its whole height, not only the part its neighbours
+        // leave clear; one a scroll region or the viewport cuts off is not tested
+        const seen = visibleRect(element);
+        if (
+          element.matches("label,[role=link]") &&
+          seen &&
+          seen.top === rect.top &&
+          seen.bottom === rect.bottom &&
+          rect.top >= 0 &&
+          rect.bottom <= innerHeight
+        )
+          for (const y of [rect.top + 1, rect.bottom - 1]) {
+            const hit = document.elementFromPoint(
+              (rect.left + rect.right) / 2,
+              y,
+            );
+            if (hit && !element.contains(hit) && !hit.closest("[role=tooltip]"))
+              issues.push(
+                `target covered at y ${y - rect.top}: ${name} under ${describe(hit)}`,
+              );
+          }
       }
       if (element.matches(".row,.set-row,.token-row")) {
         shortestRow = Math.min(shortestRow, rect.height);
@@ -182,11 +202,7 @@ export async function geometryAndContrast(page) {
             `row height ${rect.height}, ${minimumRow} required: ${name}`,
           );
       }
-      const holdsText =
-        [...element.childNodes].some(
-          (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
-        ) || element.matches("input:not([type=checkbox]),textarea,select");
-      if (holdsText && !element.matches("option")) {
+      if (holdsText(element) && !element.matches("option")) {
         const size = parseFloat(style.fontSize);
         const exempt = lineHeightExemptions.some(([selector]) =>
           element.matches(selector),

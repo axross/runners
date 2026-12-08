@@ -55,42 +55,48 @@ await mkdir(output, { recursive: true });
 /** builds both profiles' editor metadata from the real Rust view and recorded snapshots. */
 function recordedViews(profile) {
   return Object.fromEntries(
-    ["running", "stopped", "busy", "lost", "settings"].map((state) => {
-      const fixture =
-        {
-          stopped: "stopped_by_you",
-          busy: "resuming",
-          settings: "running_lifecycle",
-        }[state] ?? "running";
-      const options =
-        {
-          lost: ["--connection", "dropped", "--keep-snapshot"],
-          settings: ["--agent-offers-editor"],
-        }[state] ?? [];
-      return [
-        state,
-        JSON.parse(
-          execFileSync(
-            "cargo",
-            [
-              "run",
-              "--locked",
-              "--quiet",
-              "-p",
-              "marshal-view",
-              "--example",
-              "dump_view",
-              "--",
-              `crates/view/tests/fixtures/${fixture}.json`,
-              "--editor-profile",
-              profile,
-              ...options,
+    ["running", "stopped", "busy", "lost", "settings", "github"].map(
+      (state) => {
+        const fixture =
+          {
+            stopped: "stopped_by_you",
+            busy: "resuming",
+            settings: "running_lifecycle",
+          }[state] ?? "running";
+        const options =
+          {
+            lost: ["--connection", "dropped", "--keep-snapshot"],
+            settings: ["--agent-offers-editor"],
+            github: [
+              "--github",
+              "crates/view/tests/fixtures/github/running.json",
             ],
-            { cwd: path.join(root, "app"), encoding: "utf8" },
+          }[state] ?? [];
+        return [
+          state,
+          JSON.parse(
+            execFileSync(
+              "cargo",
+              [
+                "run",
+                "--locked",
+                "--quiet",
+                "-p",
+                "marshal-view",
+                "--example",
+                "dump_view",
+                "--",
+                `crates/view/tests/fixtures/${fixture}.json`,
+                "--editor-profile",
+                profile,
+                ...options,
+              ],
+              { cwd: path.join(root, "app"), encoding: "utf8" },
+            ),
           ),
-        ),
-      ];
-    }),
+        ];
+      },
+    ),
   );
 }
 
@@ -168,6 +174,26 @@ async function open({
 }
 
 /** reaches the named state by the page's own controls, not by replacing its DOM. */
+/** the Open run link's padding and opposite margin must make it a 24 px target without growing its row. */
+async function runLinkKeepsRow(page) {
+  const heights = await page.locator(".run-link").evaluate((link) => {
+    const row = link.closest(".row");
+    const withTarget = row.getBoundingClientRect().height;
+    const { style } = link;
+    style.setProperty("padding-block", "0", "important");
+    style.setProperty("margin-block", "0", "important");
+    const without = row.getBoundingClientRect().height;
+    style.removeProperty("padding-block");
+    style.removeProperty("margin-block");
+    return { withTarget, without };
+  });
+  assert.equal(
+    heights.withTarget,
+    heights.without,
+    `the Open run link grew its row: ${JSON.stringify(heights)}`,
+  );
+}
+
 async function enter(page, scenario) {
   if (["default", "unusable", "missing", "too-large"].includes(scenario))
     return;
@@ -752,6 +778,37 @@ try {
         }
       }
 
+  // the recorded GitHub topic puts a job, and so the Open run link, on a runner row
+  for (const width of [880, 480])
+    for (const theme of ["light", "dark"])
+      for (const forcedColors of ["none", "active"]) {
+        const label = `axpc-github-${width}-${theme}-${forcedColors}`;
+        const { page, context, failures } = await open({
+          profile: "axpc",
+          width,
+          theme,
+          forcedColors,
+          scenario: "github",
+        });
+        try {
+          await page.mouse.move(0, 0);
+          assert.equal(await page.locator(".run-link").count(), 1);
+          await runLinkKeepsRow(page);
+          const geometry = await geometryAndContrast(page);
+          const tree = await accessibility(page);
+          await page.screenshot({ path: path.join(output, `${label}.png`) });
+          results.push({ label, ...geometry, ...tree });
+          assert.deepEqual(failures, [], `${label}: page or policy failure`);
+        } catch (error) {
+          await page.screenshot({
+            path: path.join(output, `${label}-failure.png`),
+          });
+          throw new Error(label, { cause: error });
+        } finally {
+          await context.close();
+        }
+      }
+
   for (const width of [880, 480])
     for (const scenario of ["saved-unreadable", "saved-token-wait"]) {
       const label = `axpc-${scenario}-${width}-dark-none`;
@@ -921,6 +978,41 @@ try {
       ".caption { font-size: 11px !important; line-height: 14px !important; }",
       /text 11px\/14px/,
     ],
+    // a Settings checkbox's label is lifted to the target size by a padding and a
+    // margin that overlaps the description, so the label has to stay above it
+    [
+      ".set-label { position: static !important; }",
+      /target covered/,
+      "settings",
+      880,
+    ],
+    // a checkbox box beside its label's neighbour needs 4 px clear; the box itself is 16 px
+    [
+      ".set-row { column-gap: 0 !important; }",
+      /px from another target/,
+      "settings",
+      880,
+    ],
+    [
+      ".check { width: 20px !important; height: 20px !important; }",
+      /checkbox 20 x 20/,
+      "settings",
+      880,
+    ],
+    // an Open run link without its padding is under the target size; without the
+    // opposite margin it makes its row taller
+    [
+      ".run-link { padding-block: 0 !important; margin-block: 0 !important; }",
+      /target height/,
+      "github",
+      880,
+    ],
+    [
+      ".run-link { margin-block: 0 !important; }",
+      /grew its row/,
+      "github",
+      880,
+    ],
   ]) {
     const { page, context } = await open({
       profile: "axpc",
@@ -930,8 +1022,15 @@ try {
       scenario,
       mutation,
     });
-    await enter(page, scenario);
-    if (mutation) await assert.rejects(geometryAndContrast(page), expected);
+    if (scenario === "settings") {
+      await enter(page, "edit");
+      await key(page, "tab:settings").click();
+    } else if (scenario !== "github") await enter(page, scenario);
+    const measure = async () => {
+      if (scenario === "github") await runLinkKeepsRow(page);
+      return geometryAndContrast(page);
+    };
+    if (mutation) await assert.rejects(measure(), expected);
     else {
       await key(page, "config-field:0:name").evaluate((element) =>
         element.setAttribute("aria-label", "broken name"),
@@ -941,7 +1040,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, row height, target height and text size mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, row height, target height, target hit area, checkbox size and clearance, Open run link and text size mutation controls failed as required.`,
   );
 } finally {
   await writeFile(

@@ -229,13 +229,18 @@ themes and widths, while the editor holds unapplied changes: each setting's
 checkbox stays focusable, does not toggle, is reported disabled in Chromium's
 accessibility tree, and carries the editing reason in its accessible description
 and balloon.
+It also renders the main window on the axpc profile with the recorded GitHub topic
+(`--github`), in the same themes, widths and forced-colours settings, so that a runner
+row carries a job, the GitHub column and the Open run link.
 It measures horizontal overflow, the scroll/footer boundary, a balloon cut off by
 the scrolling area, text contrast (4.5:1), field boundaries and keyboard focus
 (3:1), and Chromium's accessibility tree for field names, problem/reason
 descriptions and pool headings. It also measures [the size scale](./window.md#size-scale):
 button, tab, field and pill heights (28 px, 28 px, 28 px and 24 px, each as a
 `min-height` and as laid out), the 16 px checkboxes, rows of at least 32 px, every
-target at least 24 px high (the checkbox clear of other targets by 4 px instead), and
+target at least 24 px high (the checkbox clear of other targets by 4 px instead, and a
+checkbox label or link answering a click along its whole height), the Open run link
+leaving its row's height unchanged, and
 text of at least 12/16 in one of the scale's four size and line-height pairs. It reports the
 smallest target and the smallest text with the other measurements.
 Keyboard checks retain focus through held writes, confirmation refusals, token
@@ -243,8 +248,8 @@ removal retries and failed read-back. They keep uneditable Host Settings inert
 with an explained reason. Pool heading expectations come from fixture names,
 including pools marked for removal, not from the headings already in the DOM.
 Deliberate overflow, low-contrast, broken-name, missing-heading,
-missing-reason, control-height, row-height, target-height and text-size mutations
-must fail those checks. The job retains screenshots and
+missing-reason, control-height, row-height, target-height, label-hit-area, checkbox-size,
+checkbox-clearance, Open-run-link and text-size mutations must fail those checks. The job retains screenshots and
 measurements for 14 days. This is browser evidence, not a native Windows or Mac
 app, IPC, contrast-theme or screen-reader run; those stay manual checks on a real
 host.

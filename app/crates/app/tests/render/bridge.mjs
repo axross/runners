@@ -6,7 +6,11 @@ export function bridge({ views, scenario }) {
   const callbacks = new Map();
   let revision = 0;
   let current = structuredClone(
-    views[{ stopped: "stopped", settings: "settings" }[scenario] ?? "running"],
+    views[
+      { stopped: "stopped", settings: "settings", github: "github" }[
+        scenario
+      ] ?? "running"
+    ],
   );
   const document = {
     revision: "file-fixture",
