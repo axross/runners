@@ -49,8 +49,9 @@ it without opening the tracking issue.
 
 <!--
 Evidence, not assertion. Where CI does not cover the changed paths, give a
-one-line local-check summary: the command, its result and the tested commit. Add the manual checks performed, and for each skipped check, why it was
-skipped and the residual risk it leaves. Do not repeat CI results or paste
+one-line local-check summary: the command, its result and the tested commit.
+Add the manual checks performed, and for each skipped check, why it was skipped
+and the residual risk it leaves. Do not repeat CI results or paste
 transcripts; the checks report those. Claim that CI excludes a path only where
 the CI configuration or a run establishes it, and state a pending or failed
 status as it is. When the linked issue lists acceptance criteria, state each

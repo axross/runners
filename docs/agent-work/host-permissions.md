@@ -100,9 +100,11 @@ for [#244](https://github.com/axross/runners/issues/244) adopted the prompt, and
 the maintainer's merge of the pull request for
 [#249](https://github.com/axross/runners/issues/249) adopted this
 three-question form. The maintainer's merge of the pull request that closes
-[#260](https://github.com/axross/runners/issues/260) adopts the rules in
-[Asking again](#asking-again) and [Recording](#recording) for a revised plan, a
-fresh session and a watch answer, on the decisions recorded in
+[#260](https://github.com/axross/runners/issues/260) adopts the revised-plan,
+fresh-session and watch-answer rules in [What each answer means](#what-each-answer-means),
+[Asking again](#asking-again) and [Recording](#recording), and the per-run
+consent in [Waiting and Watching](./independent-review.md#waiting-and-watching),
+on the decisions recorded in
 [the decision comment](https://github.com/axross/runners/issues/260#issuecomment-7493223307).
 That adoption takes effect on that merge. Every plan-approval exchange collects
 the explicit requests the rest of the run needs and lacks a standing answer for,
@@ -134,7 +136,7 @@ run's pull request and for the subagents the run spawns after the gate. While
 that answer stands in the conversation, the run follows the change loop to ready
 without asking again. The other answers narrow the request:
 
-- **Approval not given (declined or not answered).** Implementation, the push,
+- **Approval not given (declined, revised or not answered).** Implementation, the push,
   the pull request and every subagent spawn after the gate stay pending,
   whatever the later answers say. A declined plan is revised and asked again;
   nothing is implemented in the meantime. On "revise" or no answer, the delivery
@@ -168,9 +170,9 @@ without asking again. The other answers narrow the request:
 
 Within the session that collected the confirmation, the run asks nothing again
 after the plan gate, apart from the cases below. A revised plan and a fresh
-session each have a rule of their own, and a part of a split change follows
-them: the session that delivers the next part is a fresh session, and the plan
-approval recorded for the current revision serves it.
+session each have a rule of their own. A session that starts the next part of a
+split change with no confirmation in its own conversation is a fresh session and
+follows the fresh-session rule.
 
 **Guidelines:**
 
@@ -191,8 +193,6 @@ approval recorded for the current revision serves it.
   continues other authorized work meanwhile. The same session does not ask again.
   - Omit plan approval only when approval is recorded for the current revision.
     At an awaiting-approval boundary the full prompt applies.
-  - Omit the watch question when run state records the watch answer with its
-    locator, as [Recording](#recording) says.
 - MUST, in a fresh session, ask the pre-gate subagent question again only for a
   pre-gate spawn that is still pending and only when the request is absent from
   its own conversation.
@@ -212,7 +212,10 @@ recording an unanswered question as unanswered and never as declined. It records
 the watch answer with a locator to the tracking-issue comment that records it.
 When that locator is missing, the answer cannot be shown to be the human's, and
 the run asks the watch question again, when it is about to subscribe, before it
-relies on the answer.
+relies on a yes. A recorded decline is not asked again even without a locator,
+as the declined state in
+[Waiting and Watching](./independent-review.md#waiting-and-watching) says. A
+withdrawal is recorded and supersedes an earlier yes.
 
 ### Project rules in Claude Code
 
