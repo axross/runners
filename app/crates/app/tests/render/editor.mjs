@@ -10,6 +10,8 @@ import { chromium } from "playwright-core";
 import { bridge } from "./bridge.mjs";
 import {
   accessibility,
+  bandHeights,
+  budgetLineKeepsItsInterval,
   geometryAndContrast,
   settingsAccessibility,
 } from "./checks.mjs";
@@ -49,6 +51,13 @@ const scenarios = [
 ];
 const editingReason =
   "Settings cannot be changed while the configuration is open for editing. Apply, discard or close your changes first.";
+// the header and the footer together, at the default size, on each host
+const bandBounds = { axpc: 212, axmc: 248 };
+// what the Mac's web view reports, so that the page marks itself as it does there
+const macUserAgent =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
+// the confirmation window's own size, which the app fixes
+const confirmationSize = { width: 440, height: 240 };
 const results = [];
 await mkdir(output, { recursive: true });
 
@@ -65,9 +74,12 @@ function recordedViews(profile) {
       "tokens",
       "diagnostics",
       "diagnostics-other",
+      "calm",
     ].map((state) => {
+      const mac = profile === "axmc";
       const fixture =
         {
+          calm: mac ? "on_demand_mac" : "on_demand",
           stopped: "stopped_by_you",
           busy: "resuming",
           settings: "running_lifecycle",
@@ -81,6 +93,13 @@ function recordedViews(profile) {
           github: [
             "--github",
             "crates/view/tests/fixtures/github/running.json",
+          ],
+          // running with no problem and the budget line; the Mac draws its own words and
+          // its second image line, the golden macOS VM
+          calm: [
+            "--github",
+            "crates/view/tests/fixtures/github/running.json",
+            ...(mac ? ["--host", "macos", "--golden-macos-vm"] : []),
           ],
           // one token form with its error and one removal question, beside a plain row
           tokens: [
@@ -138,10 +157,12 @@ async function open({
   scenario,
   mutation = null,
 }) {
+  const confirmation = scenario === "confirmation";
   const context = await browser.newContext({
-    viewport: { width, height: 680 },
+    viewport: confirmation ? confirmationSize : { width, height: 680 },
     colorScheme: theme,
     forcedColors,
+    userAgent: profile === "axmc" ? macUserAgent : undefined,
   });
   const page = await context.newPage();
   const failures = [];
@@ -175,20 +196,26 @@ async function open({
     await route.fulfill({
       body,
       contentType: type,
-      headers: file.endsWith("index.html")
+      headers: file.endsWith(".html")
         ? { "Content-Security-Policy": policy }
         : {},
     });
   });
   await page.addInitScript(bridge, { views: views[profile], scenario });
-  await page.goto("http://marshal-render.invalid/");
-  await key(
-    page,
-    ["unusable", "missing", "too-large"].includes(scenario)
-      ? "read-config"
-      : scenario === "tokens"
-        ? "tab:tokens"
-        : "edit-pool:0",
+  await page.goto(
+    `http://marshal-render.invalid/${confirmation ? "confirmation.html" : ""}`,
+  );
+  await (
+    confirmation
+      ? page.locator(".dialog")
+      : key(
+          page,
+          ["unusable", "missing", "too-large"].includes(scenario)
+            ? "read-config"
+            : scenario === "tokens"
+              ? "tab:tokens"
+              : "edit-pool:0",
+        )
   ).waitFor();
   await page.evaluate(() => document.fonts.ready);
   return { page, context, failures };
@@ -212,7 +239,13 @@ async function reach(page, scenario) {
       assert.ok(await page.locator(".diagnostic .dot").count());
   } else if (scenario === "github") {
     assert.equal(await page.locator(".run-link").count(), 1);
-  } else await enter(page, scenario);
+  } else if (scenario === "stop-dialog") {
+    // the question the window puts in its own layer, over the page
+    await key(page, "stop_all").click();
+    await page.locator("#layer .dialog").waitFor();
+    assert.equal(await page.locator("#app .dialog").count(), 0);
+  } else if (!["calm", "confirmation"].includes(scenario))
+    await enter(page, scenario);
 }
 
 /** reaches the named state by the page's own controls, not by replacing its DOM. */
@@ -842,6 +875,113 @@ try {
           }
         }
 
+  // a running state with no problem, the budget line shown and the editor offered, on each
+  // host: the header and the footer together stay within the host's bound at the default size
+  for (const profile of ["axpc", "axmc"]) {
+    const { footer } = views[profile].calm.window;
+    assert.deepEqual(
+      footer.warnings,
+      [],
+      `${profile}: the calm state has a warning`,
+    );
+    assert.equal(footer.github.length, 1);
+    assert.equal(footer.image_lines.length, profile === "axmc" ? 2 : 1);
+    for (const width of [880, 480])
+      for (const theme of ["light", "dark"])
+        for (const forcedColors of ["none", "active"]) {
+          const label = `${profile}-calm-${width}-${theme}-${forcedColors}`;
+          const { page, context, failures } = await open({
+            profile,
+            width,
+            theme,
+            forcedColors,
+            scenario: "calm",
+          });
+          try {
+            await page.mouse.move(0, 0);
+            assert.equal(await page.locator(".banner").count(), 0);
+            const geometry = await geometryAndContrast(page);
+            await budgetLineKeepsItsInterval(page);
+            const bands =
+              width === 880
+                ? await bandHeights(page, bandBounds[profile])
+                : null;
+            await page.screenshot({ path: path.join(output, `${label}.png`) });
+            results.push({ label, ...geometry, bands });
+            assert.deepEqual(failures, [], `${label}: page or policy failure`);
+          } catch (error) {
+            await page.screenshot({
+              path: path.join(output, `${label}-failure.png`),
+            });
+            throw new Error(label, { cause: error });
+          } finally {
+            await context.close();
+          }
+        }
+  }
+
+  // the menu's confirmation window with the longest Quit question, in its own 440 x 240
+  // window, and the main window's dialog in its layer, which hold the same buttons
+  const quitQuestions = (profile) =>
+    Object.values(views[profile])
+      .flatMap((view) => view.menu.items)
+      .filter((item) => item.action === "quit")
+      .map((item) => item.confirmation);
+  for (const profile of ["axpc", "axmc"]) {
+    const longest = Math.max(
+      ...quitQuestions(profile).map((question) => question.body.length),
+    );
+    const question = views[profile].lost.menu.items.find(
+      (item) => item.action === "quit",
+    ).confirmation;
+    assert.equal(
+      question.body.length,
+      longest,
+      "the bridge's Quit question is not the longest one",
+    );
+    for (const [scenario, widths] of [
+      ["confirmation", [confirmationSize.width]],
+      ["stop-dialog", [880, 480]],
+    ])
+      for (const width of widths)
+        for (const [theme, forcedColors] of [
+          ["light", "none"],
+          ["dark", "none"],
+          ["light", "active"],
+        ]) {
+          const label = `${profile}-${scenario}-${width}-${theme}-${forcedColors}`;
+          const { page, context, failures } = await open({
+            profile,
+            width,
+            theme,
+            forcedColors,
+            scenario,
+          });
+          try {
+            await reach(page, scenario);
+            if (scenario === "confirmation") {
+              assert.equal(
+                await page.locator(".dialog-text p").innerText(),
+                question.body,
+              );
+              assert.equal(await page.locator(".dialog-button").count(), 2);
+            }
+            await page.mouse.move(0, 0);
+            const geometry = await geometryAndContrast(page);
+            await page.screenshot({ path: path.join(output, `${label}.png`) });
+            results.push({ label, ...geometry });
+            assert.deepEqual(failures, [], `${label}: page or policy failure`);
+          } catch (error) {
+            await page.screenshot({
+              path: path.join(output, `${label}-failure.png`),
+            });
+            throw new Error(label, { cause: error });
+          } finally {
+            await context.close();
+          }
+        }
+  }
+
   for (const width of [880, 480])
     for (const scenario of ["saved-unreadable", "saved-token-wait"]) {
       const label = `axpc-${scenario}-${width}-dark-none`;
@@ -987,7 +1127,21 @@ try {
     await context.close();
   }
 
-  for (const [mutation, expected, scenario = "edit", width = 480] of [
+  // a state that uses each of the scale's named exemptions has to exist, so that none is dead
+  for (const rule of Object.keys(results[0].exempted))
+    assert.ok(
+      results.some((result) => result.exempted?.[rule] > 0),
+      `no rendered state uses the ${rule} exemption`,
+    );
+
+  for (const [
+    mutation,
+    expected,
+    scenario = "edit",
+    width = 480,
+    measure = "geometry",
+    profile = "axpc",
+  ] of [
     [".config-input { width: 1500px !important; }", /overflow/],
     [
       ".config-input { color: #eee !important; background: #eee !important; }",
@@ -1088,9 +1242,54 @@ try {
       "diagnostics",
       880,
     ],
+    // a corner and a spacing value that the scale does not have
+    [
+      ".card { border-radius: 5px !important; }",
+      /radius border-top-left-radius 5px is not a scale radius/,
+    ],
+    [
+      ".footer { padding: 6px 24px !important; }",
+      /spacing padding-top 6px is not a scale step/,
+    ],
+    // the dialog buttons are 32 px, as a minimum, in the window and in its layer
+    [
+      ".dialog-button { min-height: 28px !important; }",
+      /control height 28px min, [\d.]+ laid out, 32 required/,
+      "confirmation",
+      confirmationSize.width,
+    ],
+    [
+      ".dialog-button { height: 32px !important; }",
+      /not a minimum/,
+      "stop-dialog",
+      880,
+    ],
+    // a Quit question that needs more room than the window has cuts the dialog off at both ends
+    [
+      ".dialog-text { min-height: 200px !important; }",
+      /dialog does not fit the window/,
+      "confirmation",
+      confirmationSize.width,
+    ],
+    // the header and the footer together take more than the host's bound
+    [
+      ".footer { padding-block: 24px !important; }",
+      /header and footer take [\d.]+ px .*, at most 212 allowed/,
+      "calm",
+      880,
+      "bands",
+    ],
+    [
+      ".footer { padding-block: 24px !important; }",
+      /header and footer take [\d.]+ px .*, at most 248 allowed/,
+      "calm",
+      880,
+      "bands",
+      "axmc",
+    ],
   ]) {
     const { page, context } = await open({
-      profile: "axpc",
+      profile,
       width,
       theme: "light",
       forcedColors: "none",
@@ -1098,7 +1297,10 @@ try {
       mutation,
     });
     await reach(page, scenario);
-    if (mutation) await assert.rejects(geometryAndContrast(page), expected);
+    if (measure === "bands")
+      await assert.rejects(bandHeights(page, bandBounds[profile]), expected);
+    else if (mutation)
+      await assert.rejects(geometryAndContrast(page), expected);
     else {
       await key(page, "config-field:0:name").evaluate((element) =>
         element.setAttribute("aria-label", "broken name"),
@@ -1107,8 +1309,28 @@ try {
     }
     await context.close();
   }
+
+  // a budget line whose "15 s" has a plain space breaks between them where it wraps there
+  {
+    const { page, context } = await open({
+      profile: "axpc",
+      width: 880,
+      theme: "light",
+      forcedColors: "none",
+      scenario: "calm",
+    });
+    await budgetLineKeepsItsInterval(page);
+    await page.locator(".github-line").evaluate((element) => {
+      element.firstChild.data = element.firstChild.data.replace("\u00a0", " ");
+    });
+    await assert.rejects(
+      budgetLineKeepsItsInterval(page),
+      /breaks between 15 and s/,
+    );
+    await context.close();
+  }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size and text size mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height and budget line break mutation controls failed as required.`,
   );
 } finally {
   await writeFile(
