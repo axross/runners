@@ -22,8 +22,8 @@ body {
     "Segoe UI",
     -apple-system,
     sans-serif;
-  font-size: var(--text-body);
-  line-height: var(--line-body);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 h1,
@@ -72,19 +72,19 @@ svg {
 }
 
 .heading {
-  font-size: var(--text-heading);
-  line-height: var(--line-heading);
+  font-size: var(--font-size-heading);
+  line-height: var(--line-height-heading);
   font-weight: 600;
 }
 
 .description {
-  font-size: var(--text-body);
-  line-height: var(--line-body);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 .caption {
-  font-size: var(--text-small);
-  line-height: var(--line-small);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
 }
 
 .label {
@@ -92,8 +92,8 @@ svg {
 }
 
 .row-label {
-  font-size: var(--text-title);
-  line-height: var(--line-title);
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
   font-weight: 600;
 }
 
@@ -297,8 +297,8 @@ svg {
   padding: 0 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-full);
-  font-size: var(--text-small);
-  line-height: var(--line-small);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
   font-weight: 500;
   white-space: nowrap;
   cursor: default;
@@ -352,6 +352,20 @@ svg {
   color: var(--text-neutral-low);
 }
 
+/* a text target shorter than the minimum: the padding makes it a minimum-size target
+   and the opposite margin keeps the space around it as it was */
+.run-link,
+.set-label,
+.config-checkbox {
+  --target-line-height: var(--line-height-body);
+  padding-block: calc((var(--target-min) - var(--target-line-height)) / 2);
+  margin-block: calc((var(--target-line-height) - var(--target-min)) / 2);
+}
+
+.run-link {
+  --target-line-height: var(--line-height-small);
+}
+
 /* the balloon that says why a control is unavailable */
 .tip {
   position: absolute;
@@ -364,8 +378,8 @@ svg {
   border-radius: var(--radius-md);
   background: var(--background-neutral-app);
   color: var(--text-neutral-high);
-  font-size: var(--text-small);
-  line-height: var(--line-small);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
   white-space: normal;
 }
 
@@ -630,7 +644,7 @@ svg {
      state phrase (136 px) and narrows, to no less than 64 px, only once the name would
      have less than 160 px */
   grid-template-columns:
-    16px 64px minmax(108px, max-content) minmax(160px, 1fr)
+    var(--icon-size) 64px minmax(108px, max-content) minmax(160px, 1fr)
     minmax(64px, 136px) 72px;
   grid-template-areas:
     "m n s c g t"
@@ -685,19 +699,9 @@ svg {
   min-width: 0;
 }
 
-/* a text target shorter than the minimum: the padding makes it a minimum-size target
-   and the opposite margin keeps the space around it as it was */
-.run-link,
-.set-label,
-.config-checkbox {
-  --text-line: var(--line-body);
-  padding-block: calc((var(--target-min) - var(--text-line)) / 2);
-  margin-block: calc((var(--text-line) - var(--target-min)) / 2);
-}
-
-/* Open run is a link: underlined, so it is not told by its colour alone */
+/* Open run is a link: underlined, so it is not told by its colour alone; its size is
+   with the other text targets, under controls */
 .run-link {
-  --text-line: var(--line-small);
   color: var(--text-accent-brand);
   text-decoration: underline;
   cursor: pointer;
@@ -707,7 +711,7 @@ svg {
 /* from 720 px down, the container's name moves to a second line */
 @media (max-width: 720px) {
   .row {
-    grid-template-columns: 16px 64px minmax(0, 1fr) 72px;
+    grid-template-columns: var(--icon-size) 64px minmax(0, 1fr) 72px;
     grid-template-areas:
       "m n s t"
       ". . c c"
@@ -736,8 +740,8 @@ svg {
 }
 
 .diagnostics-head h3 {
-  font-size: var(--text-body);
-  line-height: var(--line-body);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: 600;
 }
 
@@ -754,7 +758,7 @@ svg {
 
 .diagnostic {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
+  grid-template-columns: var(--icon-size) minmax(0, 1fr);
   grid-template-areas:
     "m x"
     ". c";
@@ -961,8 +965,8 @@ svg {
 
 .set-group-title {
   margin: 8px 4px 0;
-  font-size: var(--text-title);
-  line-height: var(--line-title);
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
   font-weight: 600;
   color: var(--text-neutral-high);
 }
@@ -1114,8 +1118,8 @@ svg {
 }
 
 .dialog-text p {
-  font-size: var(--text-body);
-  line-height: var(--line-body);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   color: var(--text-neutral-low);
 }
 
@@ -1286,8 +1290,8 @@ textarea.config-input {
   border: 1px solid var(--border-accent-subtle);
   border-radius: var(--radius-full);
   padding: 0 8px;
-  font-size: var(--text-small);
-  line-height: var(--line-small);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
   color: var(--text-accent-brand);
 }
 

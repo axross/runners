@@ -122,14 +122,14 @@
 
 /* the desktop size scale: text, spacing, radii and control sizes; heights are minimums */
 :root {
-  --text-body: 13px;
-  --line-body: 18px;
-  --text-small: 12px;
-  --line-small: 16px;
-  --text-title: 14px;
-  --line-title: 20px;
-  --text-heading: 17px;
-  --line-heading: 22px;
+  --font-size-body: 13px;
+  --line-height-body: 18px;
+  --font-size-small: 12px;
+  --line-height-small: 16px;
+  --font-size-title: 14px;
+  --line-height-title: 20px;
+  --font-size-heading: 17px;
+  --line-height-heading: 22px;
   --space-x4: 4px;
   --space-x8: 8px;
   --space-x12: 12px;
