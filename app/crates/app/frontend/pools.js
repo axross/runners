@@ -189,7 +189,7 @@ function diagnosticItem(item) {
     h(
       "span",
       { class: "m", "aria-hidden": "true" },
-      item.problem ? icon("warning", 20) : h("span", { class: "dot" }),
+      item.problem ? icon("warning", 16) : h("span", { class: "dot" }),
     ),
     h("span", { class: "x caption wrap", text: item.text }),
     h("span", { class: "c caption low wrap", text: where }),

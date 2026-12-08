@@ -51,7 +51,7 @@ follows the snapshot, since the agent may still do it.
 | `render.js`, `pools.js`, `tokens.js`, `settings.js` | The header, tabs and footer; the pool cards, runner rows and diagnostics; the token rows; the settings                                 |
 | `controls.js`, `tooltip.js`, `dialog.js`, `live.js` | Buttons that stay focusable when unavailable; the balloon; the confirmation; the live region                                           |
 | `dom.js`, `icons.js`                                | The element builder, which refuses `style`, `href`, `src`, `srcdoc`, `action`, `formaction` and `on*` attributes, and the inline icons |
-| `main.css`, `tokens.css`, `fonts.css`               | The window stylesheet; the colour tokens; the one place that names the font files                                                      |
+| `main.css`, `tokens.css`, `fonts.css`               | The window stylesheet; the colour and size tokens; the one place that names the font files                                             |
 | `confirmation.html`, `confirmation.js`              | The confirmation window's page, with Cancel focused                                                                                    |
 | `config-editor.js`, `editor.js`                     | The editor's unapplied draft and its calls to the agent; its fields, review, notice, bar and footer                                    |
 
@@ -131,7 +131,7 @@ Chromium computes `normal` for it, and its size is still one of the four.
   buttons and the runner row are `min-height` values, so text that wraps, or that a
   person spaces more widely, grows them and is never cut off. A Settings row and a
   token row take their 32 px from their content and padding and grow the same way.
-  Only the checkbox is a fixed size, 16 × 16 px.
+  Of the controls, only the checkbox is a fixed size, 16 × 16 px.
 - **Spacing.** Padding, gaps and margins take the steps 4, 8, 12, 16 and 24 px,
   except where the next paragraph exempts them.
 - **Radii.** Buttons, fields and the balloon take 6 px; banners, cards, the token and

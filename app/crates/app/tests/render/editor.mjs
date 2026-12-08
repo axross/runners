@@ -1034,6 +1034,11 @@ try {
       ".caption { font-size: 11px !important; line-height: 14px !important; }",
       /text 11px\/14px/,
     ],
+    [".caption { line-height: 20px !important; }", /is not a scale pair/],
+    [
+      ".pill { padding: 0 !important; width: 20px !important; }",
+      /target width/,
+    ],
     // a height that does not grow with a taller line is not a minimum
     [".button { height: 28px !important; }", /not a minimum/],
     // the Tokens tab is hidden until selected, so only its own state measures its rows
@@ -1093,7 +1098,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height, target hit area, checkbox size and clearance, Open run link and text size mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area, checkbox size and clearance, Open run link and text size mutation controls failed as required.`,
   );
 } finally {
   await writeFile(

@@ -3,11 +3,7 @@
 
 import assert from "node:assert/strict";
 
-/**
- * checks the laid-out page against the size scale (control, row and target heights, the
- * checkbox and its clearance, the minimum-height probe and the text pairs), then its
- * overflow, text contrast, input boundaries and the current keyboard focus.
- */
+/** checks the laid-out page: the size scale, overflow, text contrast, field boundaries and keyboard focus. */
 export async function geometryAndContrast(page) {
   const result = await page.evaluate(() => {
     const rgb = (text) => {

@@ -685,11 +685,19 @@ svg {
   min-width: 0;
 }
 
-/* Open run is a link: underlined, so it is not told by its colour alone; the padding
-   and the opposite margin make it a minimum-size target without changing the row */
+/* a text target shorter than the minimum: the padding makes it a minimum-size target
+   and the opposite margin keeps the space around it as it was */
+.run-link,
+.set-label,
+.config-checkbox {
+  --text-line: var(--line-body);
+  padding-block: calc((var(--target-min) - var(--text-line)) / 2);
+  margin-block: calc((var(--text-line) - var(--target-min)) / 2);
+}
+
+/* Open run is a link: underlined, so it is not told by its colour alone */
 .run-link {
-  padding-block: calc((var(--target-min) - var(--line-small)) / 2);
-  margin-block: calc((var(--line-small) - var(--target-min)) / 2);
+  --text-line: var(--line-small);
   color: var(--text-accent-brand);
   text-decoration: underline;
   cursor: pointer;
@@ -757,11 +765,6 @@ svg {
 
 .diagnostic > .m {
   grid-area: m;
-}
-
-.diagnostic > .m svg {
-  width: var(--icon-size);
-  height: var(--icon-size);
 }
 
 .diagnostic > .x {
@@ -985,8 +988,6 @@ svg {
 .set-label {
   /* paints over the description that the opposite margin makes it overlap */
   position: relative;
-  padding-block: calc((var(--target-min) - var(--line-body)) / 2);
-  margin-block: calc((var(--line-body) - var(--target-min)) / 2);
   font-weight: 500;
 }
 
@@ -1246,8 +1247,6 @@ textarea.config-input {
 .config-checkbox {
   flex-wrap: nowrap;
   align-items: start;
-  padding-block: calc((var(--target-min) - var(--line-body)) / 2);
-  margin-block: calc((var(--line-body) - var(--target-min)) / 2);
 }
 
 .config-checkbox input {
