@@ -131,9 +131,34 @@ three stops: the ready transition ([Ready Gate](../../.claude/skills/loop-engine
 non-convergence at the round cap ([Round Cap](../../.claude/skills/loop-engineering/references/post-push-review.md#round-cap)),
 and the waiting bound itself. This section adds what this project requires.
 
-A run uses a subscription route only when it holds authorization for it. While
-one exists, the agent never schedules a check-in, whether by a delayed message,
-a created or fired trigger, a cron or wakeup tool, or a loop command, which
+A run uses a subscription route only when it holds authorization for it, and
+this project requires per-run consent from the human before a watch, even where
+the [standing delivery grant](./delivery-grant.md#authorizing-delivery-operations)
+covers the subscription. In Claude Code that consent is the watch answer of the
+[plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code),
+which also says when it is asked and how it is recorded. The answer is in one of
+four states:
+
+- **Declined.** The subscription and any substitute check-in stay off, and the
+  question is not asked again. While a CI or review result is outstanding, the
+  run finishes independent permitted work, then ends the turn on a human wait
+  and resumes on the human's next message. A delegated worker's completion
+  notification still resumes the run.
+- **Unanswered.** The subscription and any check-in stay off, the run requests
+  the post-push review and continues other authorized work, and it asks the watch
+  question once, when it is about to subscribe. If the question is left
+  unanswered again, the run waits as for a declined watch and records the answer
+  as unanswered.
+- **Withdrawn.** When the human withdraws consent for a watch already running,
+  the run unsubscribes at once, in the same turn, and schedules no substitute.
+  It subscribes again only on the human's renewed consent.
+- **Discarded.** The answer has no effect only when the human declines the plan
+  or answers "neither" to the delivery question, because no pull request then
+  exists to watch. A revised plan's prompt asks the question afresh.
+
+While a subscription route exists, the agent never schedules a check-in,
+whether by a delayed message, a created or fired trigger, a cron or wakeup tool,
+or a loop command, which
 [CLAUDE.md's Waiting on a Pull Request](../../CLAUDE.md#waiting-on-a-pull-request)
 lists for Claude Code. Only when no subscription route exists and the human
 explicitly permitted it in the run's session may the agent schedule a check-in,
