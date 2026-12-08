@@ -194,26 +194,6 @@ async function open({
   return { page, context, failures };
 }
 
-/** the Open run link's padding and opposite margin must make it a 24 px target without growing its row. */
-async function runLinkKeepsRow(page) {
-  const heights = await page.locator(".run-link").evaluate((link) => {
-    const row = link.closest(".row");
-    const withTarget = row.getBoundingClientRect().height;
-    const { style } = link;
-    style.setProperty("padding-block", "0", "important");
-    style.setProperty("margin-block", "0", "important");
-    const without = row.getBoundingClientRect().height;
-    style.removeProperty("padding-block");
-    style.removeProperty("margin-block");
-    return { withTarget, without };
-  });
-  assert.equal(
-    heights.withTarget,
-    heights.without,
-    `the Open run link grew its row: ${JSON.stringify(heights)}`,
-  );
-}
-
 /** brings a view that the editor scenarios do not enter to the part of it the check measures. */
 async function reach(page, scenario) {
   if (scenario === "settings") {
@@ -226,16 +206,13 @@ async function reach(page, scenario) {
     assert.equal(await key(page, "field:owner/docs").count(), 1);
     assert.equal(await page.locator(".field-error").count(), 1);
   } else if (scenario.startsWith("diagnostics")) {
-    assert.ok(await page.locator(".diagnostic").count());
+    assert.ok(await page.locator(".diagnostic .m svg").count());
+    // only the first fixture holds items without a problem, which draw the dot
+    if (scenario === "diagnostics")
+      assert.ok(await page.locator(".diagnostic .dot").count());
   } else if (scenario === "github") {
     assert.equal(await page.locator(".run-link").count(), 1);
   } else await enter(page, scenario);
-}
-
-/** the geometry check, and for the GitHub view the Open run link's row. */
-async function measured(page, scenario) {
-  if (scenario === "github") await runLinkKeepsRow(page);
-  return geometryAndContrast(page);
 }
 
 /** reaches the named state by the page's own controls, not by replacing its DOM. */
@@ -846,7 +823,7 @@ try {
           try {
             await reach(page, scenario);
             await page.mouse.move(0, 0);
-            const geometry = await measured(page, scenario);
+            const geometry = await geometryAndContrast(page);
             // the pool headings are on the Pools tab, which this view hides
             const tree = await accessibility(
               page,
@@ -1078,6 +1055,39 @@ try {
       "github",
       880,
     ],
+    // the opposite margin is also what keeps the checkbox labels' rows as they were
+    [
+      ".set-label { margin-block: 0 !important; }",
+      /grew its row/,
+      "settings",
+      880,
+    ],
+    [
+      ".config-checkbox { margin-block: 0 !important; }",
+      /grew its row/,
+      "review-tokens",
+      880,
+    ],
+    // a neighbour painted over the link's or the review label's padding takes its clicks
+    [
+      ".job-name { position: relative !important; }",
+      /target covered/,
+      "github",
+      880,
+    ],
+    [
+      ".config-actions { position: relative !important; margin-top: -16px !important; }",
+      /target covered/,
+      "review-tokens",
+      880,
+    ],
+    // a diagnostics mark has to fit the 16 px column the text is aligned to
+    [
+      ".diagnostic .m svg { width: 20px !important; height: 20px !important; }",
+      /diagnostic mark 20 px/,
+      "diagnostics",
+      880,
+    ],
   ]) {
     const { page, context } = await open({
       profile: "axpc",
@@ -1088,7 +1098,7 @@ try {
       mutation,
     });
     await reach(page, scenario);
-    if (mutation) await assert.rejects(measured(page, scenario), expected);
+    if (mutation) await assert.rejects(geometryAndContrast(page), expected);
     else {
       await key(page, "config-field:0:name").evaluate((element) =>
         element.setAttribute("aria-label", "broken name"),
@@ -1098,7 +1108,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area, checkbox size and clearance, Open run link and text size mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size and text size mutation controls failed as required.`,
   );
 } finally {
   await writeFile(

@@ -93,11 +93,15 @@ export async function geometryAndContrast(page) {
     const minimumRow = 32;
     const minimumTarget = 24;
     const checkboxSize = 16;
+    const iconSize = 16;
     const checkboxClearance = 4;
     const textPairs = ["13/18", "12/16", "14/20", "17/22"];
     // Chromium computes line-height: normal on a select, so the page cannot set it; the
     // select's size still has to be one of the scale's
     const lineHeightUnset = "select";
+    // text targets lifted to the minimum by a padding that a margin of the opposite sign
+    // takes back
+    const padded = [".run-link", ".set-label", ".config-checkbox"];
     const probeText = 40;
     const probeLine = 48;
     const tolerance = 0.01;
@@ -127,6 +131,8 @@ export async function geometryAndContrast(page) {
         Math.max(0, b.left - a.right, a.left - b.right),
         Math.max(0, b.top - a.bottom, a.top - b.bottom),
       );
+    const present = Object.fromEntries(padded.map((kind) => [kind, 0]));
+    const tested = { ...present };
     let smallestTarget = Infinity;
     let shortestRow = Infinity;
     let smallestFont = Infinity;
@@ -185,10 +191,28 @@ export async function geometryAndContrast(page) {
             issues.push(
               `target ${side} ${rect[side]}, ${minimumTarget} required: ${name} ${element.textContent.trim().slice(0, 20)}`,
             );
-        // a label or link that a margin of the opposite sign lifts to the target size
-        // has to answer a click along its whole height, not only the part its neighbours
-        // leave clear; one a scroll region or the viewport cuts off is not tested
+        const kind = padded.find((selector) => element.matches(selector));
         const seen = visibleRect(element);
+        // a target that no part of shows is not in view, and is not tested
+        if (kind && seen && seen.bottom > 0 && seen.top < innerHeight)
+          present[kind]++;
+        if (kind) {
+          // the padding must not grow the row around the target
+          const row = element.closest(".row,.set-row") ?? element.parentElement;
+          const withPadding = row.getBoundingClientRect().height;
+          for (const property of ["padding-block", "margin-block"])
+            element.style.setProperty(property, "0", "important");
+          const without = row.getBoundingClientRect().height;
+          for (const property of ["padding-block", "margin-block"])
+            element.style.removeProperty(property);
+          if (Math.abs(withPadding - without) > tolerance)
+            issues.push(
+              `target grew its row to ${withPadding}, from ${without} without its padding and margin: ${name}`,
+            );
+        }
+        // a label or link has to answer a click along its whole height, not only the
+        // part its neighbours leave clear; one a scroll region or the viewport cuts
+        // off is not tested
         if (
           element.matches("label,[role=link]") &&
           seen &&
@@ -196,7 +220,8 @@ export async function geometryAndContrast(page) {
           seen.bottom === rect.bottom &&
           rect.top >= 0 &&
           rect.bottom <= innerHeight
-        )
+        ) {
+          if (kind) tested[kind]++;
           for (const y of [rect.top + 1, rect.bottom - 1]) {
             const hit = document.elementFromPoint(
               (rect.left + rect.right) / 2,
@@ -207,6 +232,16 @@ export async function geometryAndContrast(page) {
                 `target covered at y ${y - rect.top}: ${name} under ${describe(hit)}`,
               );
           }
+        }
+      }
+      if (element.matches(".diagnostic .m > *")) {
+        const { marginLeft, marginRight } = style;
+        const column =
+          rect.width + parseFloat(marginLeft) + parseFloat(marginRight);
+        if (Math.abs(column - iconSize) > tolerance)
+          issues.push(
+            `diagnostic mark ${column} px wide, ${iconSize} required: ${name}`,
+          );
       }
       if (element.matches(".row,.set-row,.token-row")) {
         shortestRow = Math.min(shortestRow, rect.height);
@@ -234,6 +269,11 @@ export async function geometryAndContrast(page) {
           );
       }
     }
+    for (const kind of padded)
+      if (present[kind] && !tested[kind])
+        issues.push(
+          `no ${kind} was hit-tested: each in view is cut off by a scroll region or the viewport`,
+        );
     const focus = document.activeElement;
     let focusContrast = null;
     if (focus?.matches(":focus-visible") && focus.closest("#app")) {
