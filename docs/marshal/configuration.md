@@ -243,8 +243,10 @@ button, tab, field and pill heights (28 px, 28 px, 28 px and 24 px, each as a
 `min-height` and as laid out, and each growing when its text is raised to 40 px, which a
 fixed height would not), the 16 px checkboxes, rows of at least 32 px, every
 target at least 24 × 24 px (the checkbox clear of other targets by 4 px instead, and a
-checkbox label or link answering a click along its whole height), the Open run link
-leaving its row's height unchanged, and
+checkbox label or link answering a click along its whole height, and a state with one in view
+testing none failing), the Open run link
+and the checkbox labels leaving their rows' heights unchanged, the diagnostics marks
+filling their 16 px column, and
 text of at least 12/16 in one of the scale's four size and line-height pairs. It reports the
 smallest target and the smallest text with the other measurements.
 Keyboard checks retain focus through held writes, confirmation refusals, token
@@ -253,8 +255,9 @@ with an explained reason. Pool heading expectations come from fixture names,
 including pools marked for removal, not from the headings already in the DOM.
 Deliberate overflow, low-contrast, broken-name, missing-heading,
 missing-reason, control-height, minimum-height, row-height, token-row-height,
-target-height, label-hit-area, checkbox-size, checkbox-clearance, Open-run-link and
-text-size mutations must fail those checks. The job retains screenshots and
+target-height, target-width, text-pair, hit-area (on the labels and the Open run
+link), checkbox-size, checkbox-clearance, kept-row (the labels and the Open run
+link), diagnostics-mark-size and text-size mutations must fail those checks. The job retains screenshots and
 measurements for 14 days. This is browser evidence, not a native Windows or Mac
 app, IPC, contrast-theme or screen-reader run; those stay manual checks on a real
 host.

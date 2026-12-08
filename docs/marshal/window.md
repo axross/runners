@@ -144,8 +144,8 @@ Chromium computes `normal` for it, and its size is still one of the four.
   (AA). The Open run link and the checkbox labels get that height from padding that a
   margin of the opposite sign takes back, so the row around them keeps its height.
   The 16 px checkbox meets the criterion through its spacing exception, which holds
-  while the box stays at least 4 px clear of every other target; its own label is the
-  same target. The 44 px target of success criterion 2.5.5 (AAA) is given up.
+  while the box stays at least 4 px clear of every other target, its label included;
+  a label that wraps the box is the same target, so it is not held apart from it. The 44 px target of success criterion 2.5.5 (AAA) is given up.
 
 The scale exempts the focus outline, icons and glyphs (the status marks, the ring and
 the dot, and their margins), the 3 px padding and opposite 3 px margin (4 px on the
