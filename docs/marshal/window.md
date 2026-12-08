@@ -138,6 +138,16 @@ Chromium computes `normal` for it, and its size is still one of the four.
   Settings lists and the in-window dialog take 8 px; a banner's details list takes
   4 px; pills, tabs and chips are fully round. The confirmation window's dialog fills
   its window with square corners.
+- **The header and the footer.** The footer's editor part is one row: the two lines of
+  text, the configuration path and then the host-wide settings, with the Reload
+  config.toml and Edit Host Settings buttons beside them. At 480 px the buttons wrap under
+  the text. It sits below the request budget line, the image lines and the warnings, and
+  above the note. The request budget line keeps its "15 s" together with a no-break space,
+  so that it never breaks between the number and the unit; the announcement of the same
+  words keeps a plain space. With the editor offered, the budget line shown, no warning
+  and nothing open or focused, the header and the footer together take at most 212 px on
+  Windows and 248 px on the Mac, where a second image line, the golden macOS VM, is shown,
+  at the default 880 × 680.
 - **Targets.** A button, tab, pill, text field, link or checkbox label is at least
   24 × 24 px, which meets
   [WCAG 2.2 success criterion 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
@@ -147,19 +157,32 @@ Chromium computes `normal` for it, and its size is still one of the four.
   while the box stays at least 4 px clear of every other target, its label included;
   a label that wraps the box is the same target, so it is not held apart from it. The 44 px target of success criterion 2.5.5 (AAA) is given up.
 
-The scale exempts the focus outline, icons and glyphs (the status marks, the ring and
-the dot, and their margins), the 3 px padding and opposite 3 px margin (4 px on the
-Open run link) that give the checkbox labels and the Open run link their 24 px
-targets, and three alignment offsets: the 44 px left padding of a card's note, which
-lines it up with the runners' names (the row's 16 px gutter, the 16 px icon column and
-a 12 px gap); the 1 px top margin of a checkbox, which centres the 16 px box on the
-first 18 px line of text; and the 88 px left padding of the Mac header, which leaves
-room for the window buttons.
+The scale exempts the focus outline, which the tests do not read, and these named values,
+which the tests allow and nothing else:
+
+- an icon, an `svg` and anything inside it, in every size and radius, and the status marks, the
+  ring and the dot, whose margins and round corners are theirs;
+- the 3 px padding above and below, and the opposite 3 px margin, of the checkbox labels
+  (`.set-label` and `.config-checkbox`), which give them their 24 px targets; the Open run link
+  does the same with 4 px, a step of the scale, so it needs no exemption;
+- three alignment offsets: the 44 px left padding of a card's note, which lines it up with
+  the runners' names (the row's 16 px gutter, the 16 px icon column and a 12 px gap); the 1 px
+  top margin of a checkbox (`.check` and `.config-checkbox input`), which centres the 16 px box
+  on the first 18 px line of text; and the 88 px left padding of the Mac header, which leaves
+  room for the window buttons.
+
+The tests read the padding, the margin, the row gap and the column gap of every rendered
+element, as steps of 0, 4, 8, 12, 16 and 24 px, a margin of the opposite sign by its size,
+and all four corner radii, as 0, 4, 6 or 8 px or fully round (100 px or more). A value outside
+those that none of the rules above covers fails the state.
 
 The main window's tests of these sizes are described under
-[the configuration editor](./configuration.md#the-configuration-editor). The
-confirmation window and the in-window dialog take the scale's sizes but are not
-rendered by them yet.
+[the configuration editor](./configuration.md#the-configuration-editor). The same tests
+render the confirmation window, in its own 440 × 240 window with the longest Quit
+question, and the in-window dialog in the main window's layer, on both hosts. The
+confirmation window's dialog has to lie wholly inside its window, with nothing scrolling:
+before the scale it was 243 px high in the 240 px window, which cut it off at both ends,
+and with the scale it is 180 px.
 
 ## The Icons
 
