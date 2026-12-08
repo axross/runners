@@ -48,9 +48,13 @@ it without opening the tracking issue.
 ## Verification
 
 <!--
-Evidence, not assertion: the commands run and their observed results, manual
-checks performed, and any check that was skipped and why. When the
-linked issue lists acceptance criteria, state each criterion's status.
+Evidence, not assertion. Where CI does not cover the changed paths, give a
+one-line local-check summary: the command, its result and the tested commit. Add the manual checks performed, and for each skipped check, why it was
+skipped and the residual risk it leaves. Do not repeat CI results or paste
+transcripts; the checks report those. Claim that CI excludes a path only where
+the CI configuration or a run establishes it, and state a pending or failed
+status as it is. When the linked issue lists acceptance criteria, state each
+criterion's status.
 Required pre-ready evidence is not satisfied by reviewer silence or a pending
 post-merge check. Identify approved post-merge follow-ups separately, with their
 tracking and evidence destinations. For user-visible changes, add before/after
