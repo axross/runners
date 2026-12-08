@@ -27,7 +27,8 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   owns a local named pipe scoped to the user's SID and the client checks the
   server process's SID. On macOS the GUI holds a separate lock alongside its
   socket in the user's private channel directory. Both ends check the peer's
-  UID. A connection requests Show and receives an acknowledgement. Running a
+  UID. The secondary sends Show after checking the server's identity. The
+  resident GUI queues the request and acknowledges it. Running a
   session command requires the agent's separate control channel.
 - **The web view loads only bundled content.** Its pages, styles, scripts and fonts
   are the files the app embeds. It never navigates away from them, never opens a

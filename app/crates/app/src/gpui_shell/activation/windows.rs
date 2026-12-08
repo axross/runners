@@ -5,13 +5,13 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::OwnedHandle;
 use std::path::Path;
 
-use interprocess::os::windows::named_pipe::tokio::{PipeListener, RecvPipeStream};
+use interprocess::os::windows::named_pipe::tokio::{DuplexPipeStream, PipeListener};
 use interprocess::os::windows::named_pipe::{PipeListenerOptions, PipeMode, pipe_mode};
 use marshal_cli::instance::windows::{
     current_user_sid, name_is_taken, only_user_descriptor, process_user_sid,
 };
 
-type Client = RecvPipeStream<pipe_mode::Bytes>;
+type Client = DuplexPipeStream<pipe_mode::Bytes>;
 pub(super) type Listener = PipeListener<pipe_mode::Bytes, pipe_mode::Bytes>;
 
 pub(super) struct Endpoint {
@@ -60,6 +60,7 @@ impl Endpoint {
         // from impersonating the secondary, even before its SID is checked.
         let handle = OpenOptions::new()
             .read(true)
+            .write(true)
             .share_mode(0)
             .security_qos_flags(0)
             .custom_flags(winsafe::co::FILE_FLAG::OVERLAPPED.raw())

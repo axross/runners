@@ -1,4 +1,4 @@
-//! A connection from the current user requests Show. The acknowledgement means
+//! A secondary verifies the server before sending Show. The acknowledgement means
 //! the foreground notification was queued, including during application startup.
 
 #[cfg(unix)]
@@ -17,6 +17,7 @@ use unix as platform;
 #[cfg(windows)]
 use windows as platform;
 
+const SHOW: u8 = 1;
 const SHOW_QUEUED: u8 = 1;
 
 pub(super) struct Primary(platform::Listener);
@@ -32,10 +33,12 @@ async fn claim_at(test_root: Option<&Path>) -> io::Result<Option<Primary>> {
             if let Some(listener) = endpoint.try_bind()? {
                 return Ok(Some(Primary(listener)));
             }
-            let reply = match endpoint.connect().await {
-                Ok(mut stream) => stream.read_u8().await,
-                Err(error) => Err(error),
-            };
+            let reply = async {
+                let mut stream = endpoint.connect().await?;
+                stream.write_u8(SHOW).await?;
+                stream.read_u8().await
+            }
+            .await;
             match reply {
                 Ok(SHOW_QUEUED) => return Ok(None),
                 Ok(_) => return Err(io::Error::other("unexpected GUI activation reply")),
@@ -43,7 +46,8 @@ async fn claim_at(test_root: Option<&Path>) -> io::Result<Option<Primary>> {
                     if platform::starting_or_closing(&error)
                         || matches!(
                             error.kind(),
-                            io::ErrorKind::UnexpectedEof
+                            io::ErrorKind::NotConnected
+                                | io::ErrorKind::UnexpectedEof
                                 | io::ErrorKind::BrokenPipe
                                 | io::ErrorKind::ConnectionReset
                         ) =>
@@ -62,6 +66,12 @@ impl Primary {
         loop {
             match self.0.accept().await {
                 Ok(mut peer) => {
+                    if !matches!(
+                        timeout(Duration::from_secs(1), peer.read_u8()).await,
+                        Ok(Ok(SHOW))
+                    ) {
+                        continue;
+                    }
                     show();
                     let _ = timeout(Duration::from_secs(1), peer.write_u8(SHOW_QUEUED)).await;
                 }
@@ -122,6 +132,27 @@ mod tests {
             let _ = server.await;
         }
         assert!(claim_at(Some(&root)).await.unwrap().is_some());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn only_a_show_request_activates_the_primary() {
+        let root = directory("request");
+        let primary = claim_at(Some(&root)).await.unwrap().unwrap();
+        let endpoint = platform::Endpoint::new(Some(&root)).unwrap();
+        let shows = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&shows);
+        let server = tokio::spawn(primary.listen(move || {
+            seen.fetch_add(1, Ordering::SeqCst);
+        }));
+        let mut peer = endpoint.connect().await.unwrap();
+        peer.write_u8(0xff).await.unwrap();
+        assert!(peer.read_u8().await.is_err());
+        drop(peer);
+        assert!(claim_at(Some(&root)).await.unwrap().is_none());
+        assert_eq!(shows.load(Ordering::SeqCst), 1);
+        server.abort();
+        let _ = server.await;
         fs::remove_dir_all(root).unwrap();
     }
 
