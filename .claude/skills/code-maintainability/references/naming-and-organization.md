@@ -14,31 +14,18 @@ A file that breaks the surrounding naming convention is harder to locate and mak
 
 ## Directory Tier
 
-Choose the lowest tier that covers the consuming routes or features. A helper used by a route's form and its summary stays local to that route. When a second route in the group imports it, the group-shared tier covers both. For UI, first check whether the component belongs in a [declared design-system tier](#declared-design-system-tier).
+A domain-neutral UI component admitted by a [declared design-system tier](#declared-design-system-tier) belongs there regardless of caller count. For other modules, count the routes or features that use the module. A route's form and summary count as one consuming route.
 
-| Tier                   | When to use                                                                               |
-| ---------------------- | ----------------------------------------------------------------------------------------- |
-| Declared design-system | A domain-neutral UI component the project's declaration admits, whatever its caller count |
-| Route-local            | Used only by the files of one route/feature                                               |
-| Group-shared           | Used by ≥ 2 routes/features within the same group                                         |
-| Global / shared        | Used by routes/features across groups                                                     |
-
-```mermaid
-flowchart TD
-  A[Module to add or move] --> U{Domain-neutral UI component<br/>that a declared tier admits?}
-  U -- Yes --> T[Declared design-system tier<br/>whatever the caller count]
-  U -- No --> B{All callers in one<br/>route or feature?}
-  B -- Yes --> C[Route-local tier]
-  B -- No --> D{All consuming routes or features<br/>in one group?}
-  D -- Yes --> E[Group-shared tier]
-  D -- No --> F[Global / shared tier]
-```
+| Caller scope                                | Lowest tier     |
+| ------------------------------------------- | --------------- |
+| One route or feature                        | Route-local     |
+| Two or more routes or features in one group | Group-shared    |
+| Routes or features across groups            | Global / shared |
 
 **Guidelines:**
 
-- MUST place a module used by only one route/feature in that route's local tier, except a UI component that a declared design-system tier admits; the same module sitting in a group-shared or global tier is the finding — pull it down.
-- MUST promote a route-local module to the lowest shared tier covering all its callers once a second route/feature imports it, unless a declared tier admits it as a UI component; a route-local file imported across routes is the finding.
-- MUST keep a helper or component out of any location the framework would misinterpret (e.g., a non-route file dropped directly into a directory the framework treats as a route segment).
+- MUST use the lowest tier covering all callers when caller scope governs placement. Promote a route-local module to that shared tier when a second route or feature imports it.
+- MUST keep helpers and components out of locations the framework would misinterpret, such as a directory where it treats each file as a route.
 
 ### Declared Design-System Tier
 

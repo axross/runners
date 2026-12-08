@@ -45,7 +45,7 @@ skill per flag: repeat the flag (`--skill a --skill b`) rather than passing a
 comma-separated list. Agent Skill Management's
 [Distributable Skills: Install and Refresh](../../.claude/skills/agent-skill-management/SKILL.md#distributable-skills-install-and-refresh)
 covers a comma-separated value, and its
-[The Lockfile](../../.claude/skills/agent-skill-management/SKILL.md#the-lockfile)
+[The Lockfile](../../.claude/skills/agent-skill-management/references/refresh-and-drift.md#the-lockfile)
 covers a CLI that fails to resolve; the first also covers how the installed
 directories are generated and committed, and the second how the lockfile is
 regenerated and committed.

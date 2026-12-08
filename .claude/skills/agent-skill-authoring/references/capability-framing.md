@@ -100,8 +100,12 @@ Recasting is a mechanical pass in a fixed order — outermost surface first, bec
 
 ```mermaid
 flowchart TD
-  A[Skill reads as a document] --> B{Name states an artifact,<br/>not an activity?}
-  B -->|yes| C[Rename: directory + name field<br/>+ every reference]
+  A[Skill reads as a document] --> Tier{Distributable skill?}
+  Tier -->|yes| Source[Select the editable source directory]
+  Tier -->|no| Local[Select the repository-local skill directory]
+  Source --> B{Name states an artifact,<br/>not an activity?}
+  Local --> B
+  B -->|yes| C[Rename the selected directory,<br/>update the name field and every reference]
   B -->|no| D{description opens in<br/>document voice?}
   C --> D
   D -->|yes| E[Rewrite the opening clause;<br/>keep coverage and length]
@@ -111,11 +115,11 @@ flowchart TD
   F -->|no| H{Body describes a practice<br/>rather than instructing?}
   G --> H
   H -->|yes| I[Sweep body voice]
-  H -->|no| J[Run the structure validator]
+  H -->|no| J[Run the structure validator on the<br/>selected skill at its resulting path]
   I --> J
-  J --> K{Distributable skill?}
-  K -->|yes| L[Edit the source, reinstall,<br/>commit regenerated copies]
-  K -->|no| M[Commit in place]
+  J --> K{Which directory was selected?}
+  K -->|distributable source| L[Reinstall from the validated source,<br/>then commit the source and regenerated copies]
+  K -->|repository-local| M[Commit the validated skill in place]
 ```
 
 **Guidelines:**

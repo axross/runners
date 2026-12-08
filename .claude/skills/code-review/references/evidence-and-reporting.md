@@ -46,7 +46,7 @@ Recommended Actions
 
 The reviewer emits findings in this exact section order so a human or a downstream agent can parse the report the same way every time.
 
-1. **Summary** — 2-4 sentences. MUST end with the verdict (Request Changes / Approve with Nits / Approve).
+1. **Summary** — 2-4 sentences. State the merge recommendation, then end with the internal verdict.
 2. **Strengths** — a short bullet list of what the change does well. MUST contain at least one item unless the diff is trivially small.
 3. **Critical Findings** — numbered. Each entry: `[CRITICAL] file:line — short title`, then a "Risk:" line, then a "Fix:" snippet, then a "Rule:" line naming the violated rule when applicable.
 4. **Major Findings** — same structure, prefixed `[MAJOR]`.

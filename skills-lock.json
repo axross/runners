@@ -1,117 +1,131 @@
 {
+  "version": 2,
   "skills": {
     "agent-skill-authoring": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "a96ed1140685e15072b6a2cce383b3e50be5f28aee4892164b9ca4e9ac238fd9",
-      "installMode": "copy",
-      "skillPath": "skills/agent-skill-authoring/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/agent-skill-authoring/SKILL.md",
+      "computedHash": "db242d8c9e8e11fed20da89b667f651f9364cab1237e73817cd12aaf5c8ec874",
+      "installMode": "copy"
     },
     "agent-skill-management": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "310bb89872514411eef17a570cf8d0fd56849189fb4658a59bd2dbc76b899835",
-      "installMode": "copy",
-      "skillPath": "skills/agent-skill-management/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/agent-skill-management/SKILL.md",
+      "computedHash": "6d386ce4c2ab9424da480539b9d0f2faacac5f034d81e0264593905cbbccd84d",
+      "installMode": "copy"
     },
     "application-security": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "d177dcc45e725afa3214d79a600d14f65552003a122ee1c788974bedb84222a8",
-      "installMode": "copy",
-      "skillPath": "skills/application-security/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/application-security/SKILL.md",
+      "computedHash": "1f97c2448ddc99bf277d57fa70af56014f1461074f92195219a88f94734057ca",
+      "installMode": "copy"
     },
     "code-maintainability": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "2a75db5f0520fd4f4e588901327301c7243d8b0753a7510edcfa32304adfb69e",
-      "installMode": "copy",
-      "skillPath": "skills/code-maintainability/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/code-maintainability/SKILL.md",
+      "computedHash": "d42c6c81355c4fbb1267c88b70c229b65d287b2c77d2d4221675231c8eb3b1f8",
+      "installMode": "copy"
     },
     "code-review": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "dbba60802dab11212eff369614788fa6d7c4c9de8bf9194aa6d23909b8294026",
-      "installMode": "copy",
-      "skillPath": "skills/code-review/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/code-review/SKILL.md",
+      "computedHash": "c199db32a29fdc3b0dbfdc242035c0c4a070641d54633849776a23eb50a43490",
+      "installMode": "copy"
     },
     "conventional-commits": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "ae9f3161fe7f69e1d1ee8a4eb9111240378150411d190a230949d61189efa78f",
-      "installMode": "copy",
-      "skillPath": "skills/conventional-commits/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/conventional-commits/SKILL.md",
+      "computedHash": "67333decdf66f1f3d179e57accad18e6624e84de5006f543520e5000fc7e835f",
+      "installMode": "copy"
     },
     "github-operation": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "52488ce63ff4276138139c35e12d4f1bf29e5603bb215cbe53bca698233f0d1b",
-      "installMode": "copy",
-      "skillPath": "skills/github-operation/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/github-operation/SKILL.md",
+      "computedHash": "9176f6686676246940caba27389fd94a7648a16e79c7e5c1e0bcf49ca8a91b84",
+      "installMode": "copy"
     },
     "living-project-documentation": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "c4ec221441a7d9f899e8f849c70ed9de538233adc45fbe653952d5d7bf3fa607",
-      "installMode": "copy",
-      "skillPath": "skills/living-project-documentation/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/living-project-documentation/SKILL.md",
+      "computedHash": "382557886529f45fe72a55d714a30e6a462c5202056e829a9364268dcc5b3078",
+      "installMode": "copy"
     },
     "loop-engineering": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "af022cf10d980fce9cc21aef88230c5f83b06a7b466e11aa3486c86d383c916d",
-      "installMode": "copy",
-      "skillPath": "skills/loop-engineering/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/loop-engineering/SKILL.md",
+      "computedHash": "a318cf662847e1397f214a6a7810caa48a4ea93f9b7c2e8e1ab0c715591e9de5",
+      "installMode": "copy"
     },
     "product-requirement-document-authoring": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "98cd7b191717d7cd0c85715ba55d1c1e84ee034dc61eb15037ce90217d289155",
-      "installMode": "copy",
-      "skillPath": "skills/product-requirement-document-authoring/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/product-requirement-document-authoring/SKILL.md",
+      "computedHash": "c2c696df067ec1383fa8b0e2f9ee5c3672bfb615fedf083a67ba1fa2c10c22ca",
+      "installMode": "copy"
     },
     "professional-behavior": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "54e28684b18b530cfabd5729e3d5565d20756e1db4239932b60d12fb5153c898",
-      "installMode": "copy",
-      "skillPath": "skills/professional-behavior/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/professional-behavior/SKILL.md",
+      "computedHash": "58a8676d1d4f3bf60ff9fcbc268dda32f970f37e9023c9ad92c4b35701b756c4",
+      "installMode": "copy"
     },
     "quality-assurance": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "6576bd91afad51c7796217b59aa75cb262b7073edc62265987e0c0bdc0762239",
-      "installMode": "copy",
-      "skillPath": "skills/quality-assurance/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/quality-assurance/SKILL.md",
+      "computedHash": "6bd7b83454893088a4e2444c19a99cfe9a1c9890057479474c5de14b577c270b",
+      "installMode": "copy"
     },
     "software-development": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "74674ec560134af7fd9c193512f5133d1eb79fd8987f31c122501de8544cc0f7",
-      "installMode": "copy",
-      "skillPath": "skills/software-development/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/software-development/SKILL.md",
+      "computedHash": "768cd47ddd1f7b4254bc53c0c32152d974c4e99e32654c2e43e4164377a61216",
+      "installMode": "copy"
     },
     "technical-document-authoring": {
-      "commit": "c786fa25fd9ca72de714d62ca95748cba4687b0b",
-      "computedHash": "c65ecbe449e26c51991d8e6c84ec414f40cb9ae025f69bd0b1702a960974d90b",
-      "installMode": "copy",
-      "skillPath": "skills/technical-document-authoring/SKILL.md",
       "source": "axross/skills",
-      "sourceType": "github"
+      "ref": "661af6a305457302c44f40e363387d99d9c2b228",
+      "commit": "661af6a305457302c44f40e363387d99d9c2b228",
+      "sourceType": "github",
+      "skillPath": "skills/technical-document-authoring/SKILL.md",
+      "computedHash": "e3020d110519a18e42ccfe8371aec28753b777d52afaaba593051926ced4bebd",
+      "installMode": "copy"
     }
-  },
-  "version": 2
+  }
 }

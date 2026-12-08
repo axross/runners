@@ -45,6 +45,7 @@ For example, a reviewer whose checkout holds only the base revision reports the 
 - MUST NOT hold the gate on a reported item outside required review scope, such as tests the reviewer could not run on the delivered material; execution-dependent verification stays with required checks.
 - MUST treat a reported unchecked item of required material the route could reach, judged under the material-access qualification in [review-workflow.md](./review-workflow.md#post-push-review-route), as unchecked required scope, and re-request review once for that item.
   - Make the re-request within the round cap and the existing request grant; it is a review round and counts toward the cap.
+  - Apply the [Post-Push Review Route](./review-workflow.md#post-push-review-route) when re-requesting review. Naming the unchecked files in a fixed-prompt trigger comment establishes neither their assignment to the reviewer nor their coverage.
   - If the same item is reported again, stop re-requesting and report it as a blocker through the route-unavailable and human-decision path in [review-workflow.md](./review-workflow.md#select-each-checkpoints-route), without spending the remaining rounds.
   - Never substitute the route.
 - MUST treat unreachable required material as unchecked required scope unless a route exclusion covers it; cite the exclusion's default-branch locator, because an exclusion that exists only in the change's own edit does not count.
@@ -95,7 +96,8 @@ Waiting follows one rule: use an event the host delivers rather than a timer the
 
 **Guidelines:**
 
-- MUST, before waiting on a check, review, mergeability or delegated-run result, check whether a webhook or event-subscription route exists for what is awaited, such as a pull-request activity subscription or a delegated worker's completion notification, and MUST use it when available and permitted. If the human declines or withdraws a watch, keep it off and do not schedule a substitute.
+- MUST, before waiting on a check, review, mergeability or delegated-run result, check whether a webhook or event-subscription route exists for what is awaited, such as a pull-request activity subscription or a delegated worker's completion notification, and MUST use it when available and permitted. If the human declines a watch, keep it off. If they withdraw consent, stop the watch. In either case, do not schedule a substitute.
+- MUST obtain the human's affirmative consent for this run before subscribing to a pull request when project guidance, including guidance specific to a host, requires it. This condition applies even with a verified standing grant for that watch. While the answer is pending, leave the PR subscription off and schedule no substitute check-in. Continue independent authorized work, read already published results and receive independent workers' completion notifications.
 - MUST NOT schedule a check-in unless no subscription route exists for the awaited result and a verified conversational or standing grant explicitly permits that check-in for this target within the waiting bound. Honor any further host opt-in. A publication or review request, a round cap, or an available timer supplies no such permission.
 - MUST distinguish reading an already published result from arranging a future wake. On intake or resume, inspect current results through an available read route without seeking scheduling permission. Reconcile an existing subscription or check-in before creating another.
 - MUST NOT poll inside a turn as a substitute for a subscription or a permitted check-in.

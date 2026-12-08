@@ -113,6 +113,5 @@ Discovery starts with the skill name and description. A name that already implie
 
 - SHOULD choose a name that a future contributor can map to the right skill on the first try.
 - SHOULD keep naming conventions consistent across the skill set.
-- SHOULD name the skill as a capability — what it lets an agent do — per [capability-framing.md](./capability-framing.md), which owns the preference and the suffixes to avoid.
-- SHOULD use a plain verb name (`address`, `handoff`) for a workflow entry-point skill whose `/<name>` invocation reads as a command.
+- SHOULD follow [Naming as a Capability](./capability-framing.md#naming-as-a-capability) when choosing a skill name, including when naming a workflow entry point.
 - MUST rename a skill when its existing name would misroute likely prompts after a scope change.
