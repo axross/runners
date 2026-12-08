@@ -81,9 +81,9 @@ The rest of that section applies as installed.
 [Waiting Bound](./.claude/skills/loop-engineering/references/post-push-review.md#waiting-bound)
 owns the waiting rule: when a subscription is used and when it ends, and what the
 run may schedule. [Waiting and Watching](./docs/agent-work/independent-review.md#waiting-and-watching)
-holds this project's additions: the per-run consent and its four states, the
-unsubscribe at a reported stop and the handling of an instruction to keep
-watching. This section names the Claude Code tools. The host provides two for a
+holds this project's additions: the per-run consent and the states of a watch
+answer that is not a yes, the unsubscribe at a reported stop and the handling of
+an instruction to keep watching. This section names the Claude Code tools. The host provides two for a
 pull request's activity subscription:
 
 - `mcp__claude-code-remote__subscribe_pr_activity` subscribes, only once the

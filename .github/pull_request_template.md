@@ -50,8 +50,8 @@ it without opening the tracking issue.
 <!--
 Evidence, not assertion. Where CI does not cover the changed paths, give a
 one-line local-check summary: the command, its result and the tested commit.
-Add the manual checks performed, and for each skipped check, why it was skipped
-and the residual risk it leaves. Do not repeat CI results or paste
+Add the manual checks performed. Name each skipped required check under the
+risks section below, with the risk it leaves. Do not repeat CI results or paste
 transcripts; the checks report those. Claim that CI excludes a path only where
 the CI configuration or a run establishes it, and state a pending or failed
 status as it is. When the linked issue lists acceptance criteria, state each
@@ -66,8 +66,8 @@ screenshots or a recording.
 
 <!--
 Breaking changes (what breaks, who is affected, the migration path), risky
-areas to scrutinize, and rollback notes. Delete this section if there are
-none.
+areas to scrutinize, and rollback notes. Name each skipped required check, why
+it was skipped, and the risk it leaves. Delete this section if there are none.
 -->
 
 ## Notes for reviewers

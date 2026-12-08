@@ -210,10 +210,11 @@ follows the fresh-session rule.
 The run records the confirmation and each answer's disposition in run state,
 recording an unanswered question as unanswered and never as declined. It records
 the watch answer with a locator to the tracking-issue comment that records it.
-When that locator is missing, the answer cannot be shown to be the human's, and
-the run asks the watch question again, when it is about to subscribe, before it
-relies on a yes. A recorded decline is not asked again even without a locator,
-as the declined state in
+A session that relies on a recorded yes, rather than on one given in its own
+conversation, needs that locator: when it is missing, the answer cannot be shown
+to be the human's, and the run asks the watch question again, when it is about
+to subscribe, before it relies on the yes. A recorded decline is not asked
+again even without a locator, as the declined state in
 [Waiting and Watching](./independent-review.md#waiting-and-watching) says. A
 withdrawal is recorded and supersedes an earlier yes.
 

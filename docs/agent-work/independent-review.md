@@ -137,8 +137,10 @@ this project requires per-run consent from the human before a watch. The
 covers no subscription, so in Claude Code the only authorization is the watch
 answer of the
 [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code),
-which also says when it is asked and how it is recorded. The answer is in one of
-four states:
+which also says when it is asked and how it is recorded. The answer covers each
+pull request the approved plan delivers; a split change's later parts use it
+under the fresh-session and recording rules there. A yes lets the run subscribe
+once the pull request opens. Otherwise the answer is in one of four states:
 
 - **Declined.** The subscription and any substitute check-in stay off, and the
   question is not asked again. While a CI or review result is outstanding, the
