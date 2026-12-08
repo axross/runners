@@ -289,7 +289,6 @@ svg {
 }
 
 .pill {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -760,6 +759,11 @@ svg {
   grid-area: m;
 }
 
+.diagnostic > .m svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
 .diagnostic > .x {
   grid-area: x;
 }
@@ -979,6 +983,8 @@ svg {
 }
 
 .set-label {
+  /* paints over the description that the opposite margin makes it overlap */
+  position: relative;
   padding-block: calc((var(--target-min) - var(--line-body)) / 2);
   margin-block: calc((var(--line-body) - var(--target-min)) / 2);
   font-weight: 500;

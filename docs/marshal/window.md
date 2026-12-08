@@ -120,16 +120,20 @@ changes sizes, not structure.
 | Heading    | 17/22, semibold      | The status heading, the full-window headings and a dialog's title                                 |
 
 No text is smaller than 12/16. These are the only size and line-height pairs; a
-select box is the one element whose line height the page does not set, because
+select box is the one element whose line height the page cannot set, because
 Chromium computes `normal` for it, and its size is still one of the four.
 
 - **Controls.** Buttons, tabs and text fields are 28 px high, small actions such as the
   pills are 24 px, dialog buttons are 32 px, and a checkbox is 16 × 16 px. Icons and
   glyphs in these controls are 16 px.
 - **Rows.** A runner row, a Settings row and a token row are at least 32 px high.
-- **Heights are minimums.** Each height above is a `min-height`, so text that wraps,
-  or that a person spaces more widely, grows the control and is never cut off.
-- **Spacing.** Padding, gaps and margins take the steps 4, 8, 12, 16 and 24 px.
+- **Heights are minimums.** The heights of buttons, tabs, text fields, pills, dialog
+  buttons and the runner row are `min-height` values, so text that wraps, or that a
+  person spaces more widely, grows them and is never cut off. A Settings row and a
+  token row take their 32 px from their content and padding and grow the same way.
+  Only the checkbox is a fixed size, 16 × 16 px.
+- **Spacing.** Padding, gaps and margins take the steps 4, 8, 12, 16 and 24 px,
+  except where the next paragraph exempts them.
 - **Radii.** Buttons, fields and the balloon take 6 px; banners, cards, the token and
   Settings lists and the dialog take 8 px; the details disclosure takes 4 px; pills,
   tabs and chips are fully round.
@@ -143,14 +147,18 @@ Chromium computes `normal` for it, and its size is still one of the four.
   same target. The 44 px target of success criterion 2.5.5 (AAA) is given up.
 
 The scale exempts the focus outline, icons and glyphs (the status marks, the ring and
-the dot, and their margins) and three alignment offsets: the 44 px left padding of a
-card's note, which lines it up with the card's title; the 1 px top margin of a
-checkbox, which centres the 16 px box on the first 18 px line of text; and the 88 px
-left padding of the Mac header, which leaves room for the window buttons.
+the dot, and their margins), the 3 px padding and opposite 3 px margin (4 px on the
+Open run link) that give the checkbox labels and the Open run link their 24 px
+targets, and three alignment offsets: the 44 px left padding of a card's note, which
+lines it up with the runners' names (the row's 16 px gutter, the 16 px icon column and
+a 12 px gap); the 1 px top margin of a checkbox, which centres the 16 px box on the
+first 18 px line of text; and the 88 px left padding of the Mac header, which leaves
+room for the window buttons.
 
 The main window's tests of these sizes are described under
 [the configuration editor](./configuration.md#the-configuration-editor). The
-confirmation window takes the scale's sizes but is not rendered by them yet.
+confirmation window and the in-window dialog take the scale's sizes but are not
+rendered by them yet.
 
 ## The Icons
 
