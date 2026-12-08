@@ -2,30 +2,26 @@
 //! failed check carries, the failed update a signature that does not verify is, and the
 //! failures that carry no reason. the updater is built on Windows and the Mac only, and the
 //! servers answer on the loopback with throwaway keys and signatures.
-#![cfg(any(windows, target_os = "macos"))]
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use std::sync::Arc;
 
-use marshal_app::{Allowed, Downloaded, Feed};
 use marshal_session::{CheckFailureReason, Checked, Log, Verified};
 use tauri::Url;
 use tauri::test::MockRuntime;
 use tokio::net::TcpListener;
 
-#[path = "../src/updates/support.rs"]
-mod support;
-
-use support::{
+use super::Downloaded;
+use super::support::{
     ARCHIVE, ARCHIVE_NAME, Applications, KEY, NOT_FOUND, OTHER_KEYS, SIGNED, SIGNED_FOR_OLDER,
-    anywhere, app, app_trusting, feed_text, listen, machine, ok, respond,
+    anywhere, app, app_trusting, feed_text, listen, machine, ok, respond, test_feed,
 };
 
 /// the feed crate's fixtures: a key, a file it signed, and a signature of that file that
 /// names no version.
-const UNVERSIONED_SIGNER: &str = include_str!("../../feed/tests/fixtures/key.pub");
-const UNVERSIONED_FILE: &[u8] = include_bytes!("../../feed/tests/fixtures/release-file.bin");
-const UNVERSIONED: &str = include_str!("../../feed/tests/fixtures/unversioned.sig");
+const UNVERSIONED_SIGNER: &str = include_str!("../../../feed/tests/fixtures/key.pub");
+const UNVERSIONED_FILE: &[u8] = include_bytes!("../../../feed/tests/fixtures/release-file.bin");
+const UNVERSIONED: &str = include_str!("../../../feed/tests/fixtures/unversioned.sig");
 
 struct Silent;
 
@@ -34,17 +30,26 @@ impl Log for Silent {
     fn warn(&self, _: &str) {}
 }
 
-/// what a check of the feed `app` reads finds, taking the download addresses `allowed` takes.
 async fn check(
-    app: &tauri::App<MockRuntime>,
+    address: &str,
     folder: &str,
-    allowed: Allowed,
+    allowed: fn(&Url) -> Result<(), String>,
 ) -> Checked<Downloaded> {
-    let applications = Applications::new(folder);
-    let feed = Feed::new(
-        app.handle().clone(),
+    check_using(&app(address), address, folder, allowed).await
+}
+
+async fn check_using(
+    app: &tauri::App<MockRuntime>,
+    address: &str,
+    folder: &str,
+    allowed: fn(&Url) -> Result<(), String>,
+) -> Checked<Downloaded> {
+    let applications = Applications::new(&format!("failure-{folder}"));
+    let feed = test_feed(
+        app,
         Arc::new(Silent),
         applications.executable(),
+        address,
         allowed,
     );
     feed.fetch().await
@@ -104,7 +109,7 @@ async fn feed_serving(archive: impl Into<Vec<u8>>, signature: &str) -> String {
 #[tokio::test]
 async fn a_signed_update_for_this_machine_is_taken() {
     let address = feed_serving(ok(ARCHIVE), SIGNED).await;
-    let checked = check(&app(&address), "taken", anywhere).await;
+    let checked = check(&address, "taken", anywhere).await;
     assert!(
         matches!(&checked, Checked::Verified(downloaded) if downloaded.version() == "1.4.0"),
         "the fixtures serve an update that verifies"
@@ -114,7 +119,7 @@ async fn a_signed_update_for_this_machine_is_taken() {
 #[tokio::test]
 async fn a_feed_that_cannot_be_reached_is_unreachable() {
     let address = format!("{}/latest.json", closed().await);
-    let (_, reason) = failed(check(&app(&address), "unreachable", anywhere).await);
+    let (_, reason) = failed(check(&address, "unreachable", anywhere).await);
     assert_eq!(reason, Some(CheckFailureReason::FeedUnreachable));
 }
 
@@ -128,7 +133,7 @@ async fn an_answer_that_is_no_release_is_a_feed_with_invalid_contents() {
     ];
     for (case, answer) in answers {
         let address = format!("{}/latest.json", answering(ok(answer)).await);
-        let (_, reason) = failed(check(&app(&address), "invalid", anywhere).await);
+        let (_, reason) = failed(check(&address, "invalid", anywhere).await);
         assert_eq!(
             reason,
             Some(CheckFailureReason::FeedContentsInvalid),
@@ -141,7 +146,7 @@ async fn an_answer_that_is_no_release_is_a_feed_with_invalid_contents() {
 async fn a_download_address_the_build_refuses_is_refused() {
     // the archive is there and verifies, so that only the refusal keeps it from being taken
     let address = feed_serving(ok(ARCHIVE), SIGNED).await;
-    let (why, reason) = failed(check(&app(&address), "refused", refused).await);
+    let (why, reason) = failed(check(&address, "refused", refused).await);
     assert_eq!(why, "not under the releases");
     assert_eq!(reason, Some(CheckFailureReason::DownloadAddressRefused));
 }
@@ -164,7 +169,7 @@ async fn a_download_that_does_not_come_is_a_failed_download_of_that_version() {
         ),
     ];
     for (case, address) in feeds {
-        let (_, reason) = failed(check(&app(&address), "download", anywhere).await);
+        let (_, reason) = failed(check(&address, "download", anywhere).await);
         assert_eq!(
             reason,
             Some(CheckFailureReason::DownloadFailed {
@@ -210,18 +215,23 @@ async fn a_signature_that_does_not_verify_is_a_failed_update_of_that_version() {
             "another version",
             ARCHIVE,
             SIGNED_FOR_OLDER,
-            "signed for version 1.3.0",
+            "the signature names version 1.3.0",
         ),
-        unverified("no base64", ARCHIVE, "not base64!", "Invalid"),
+        unverified(
+            "no base64",
+            ARCHIVE,
+            "not base64!",
+            "the signature is not base64",
+        ),
         // the base64 of two bytes that are no UTF-8
-        unverified("no text", ARCHIVE, "//4=", "could not be decoded"),
+        unverified("no text", ARCHIVE, "//4=", "the signature is not text"),
         Unverified {
             key: UNVERSIONED_SIGNER,
             ..unverified(
                 "no version",
                 UNVERSIONED_FILE,
                 UNVERSIONED,
-                "does not specify the version",
+                "the signature names no version",
             )
         },
     ];
@@ -234,7 +244,13 @@ async fn a_signature_that_does_not_verify_is_a_failed_update_of_that_version() {
     } in cases
     {
         let address = feed_serving(ok(&archive), signature).await;
-        let checked = check(&app_trusting(&[&address], key), "signed", anywhere).await;
+        let checked = check_using(
+            &app_trusting(&[&address], key),
+            &address,
+            "signed",
+            anywhere,
+        )
+        .await;
         let Checked::NotVerified { version, why } = checked else {
             panic!("{case}: not a failed update");
         };
@@ -252,7 +268,7 @@ async fn the_failures_that_say_nothing_are_failed_checks_with_no_reason() {
     ];
     for (case, answer) in feeds {
         let address = format!("{}/latest.json", answering(answer).await);
-        let (_, reason) = failed(check(&app(&address), "neutral", anywhere).await);
+        let (_, reason) = failed(check(&address, "neutral", anywhere).await);
         assert_eq!(reason, None, "{case}");
     }
 }
@@ -260,13 +276,15 @@ async fn the_failures_that_say_nothing_are_failed_checks_with_no_reason() {
 #[tokio::test]
 async fn a_feed_that_answers_with_no_release_logs_the_updaters_own_words() {
     let address = format!("{}/latest.json", answering(NOT_FOUND).await);
-    let (why, _) = failed(check(&app(&address), "words", anywhere).await);
+    let (why, _) = failed(check(&address, "words", anywhere).await);
     assert_eq!(why, "Could not fetch a valid release JSON from the remote");
 }
 
 #[tokio::test]
 async fn an_updater_that_cannot_be_built_is_a_failed_check_with_no_reason() {
-    let (why, reason) = failed(check(&app_trusting(&[], KEY), "empty", anywhere).await);
+    let address = feed_serving(ok(ARCHIVE), SIGNED).await;
+    let (why, reason) =
+        failed(check_using(&app_trusting(&[], KEY), &address, "empty", anywhere).await);
     assert_eq!(why, "Updater does not have any endpoints set.");
     assert_eq!(reason, None);
 }
@@ -275,6 +293,6 @@ async fn an_updater_that_cannot_be_built_is_a_failed_check_with_no_reason() {
 async fn a_feed_with_no_entry_for_this_machine_is_no_entry() {
     let entry = feed_text("1.4.0", "plan9-x86_64", "https://example.invalid/x", SIGNED);
     let address = format!("{}/latest.json", answering(ok(&entry)).await);
-    let checked = check(&app(&address), "no-entry", anywhere).await;
+    let checked = check(&address, "no-entry", anywhere).await;
     assert!(matches!(checked, Checked::NoEntry));
 }

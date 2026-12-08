@@ -266,6 +266,16 @@ async fn the_feed_is_read_at_launch_and_hourly_but_not_while_an_update_is_held()
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_failed_verification_leaves_a_running_agent_serving_jobs() {
+    let updates = Updates::default();
+    updates.not_verified("1.4.0", "the signature does not verify");
+    let (agent, session) = connected_with(updates).await;
+    assert_eq!(session.updates.checks(session.started_at), [0]);
+    assert!(drains(&agent).is_empty());
+    assert!(session.updates.installed().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_development_build_never_reads_the_feed() {
     let (agent, connected) = Agent::new();
     let world = World::default();

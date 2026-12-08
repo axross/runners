@@ -353,7 +353,11 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   `objc2-core-foundation`, which the tree already has, and `objc2-security`, which
   `smappservice-rs` adds as above, and no procedural macro. Those calls are safe, so the
   app's own code stays without `unsafe`. For updates (see [Updates Come Only From the Signed
-  Feed](./app-trust.md#updates-come-only-from-the-signed-feed)): `tauri-plugin-updater`, pinned to
+  Feed](./app-trust.md#updates-come-only-from-the-signed-feed)), the app checks and downloads through
+  `reqwest` pinned to `=0.13.5`, with defaults off and `rustls-no-provider`. It uses
+  the CLI’s ring provider and honors HTTP proxy environment variables. The Cargo
+  features exclude OS proxy discovery. The same locked `time` and `url` crates as
+  the updater validate the static manifest’s publication date and platform URLs. Installation still uses `tauri-plugin-updater`, pinned to
   `=2.14.1`, on Windows and on macOS, with its defaults off and only `rustls-tls` on, so
   it links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on
   Windows, the crate the library already uses, to check without `unsafe` code whether the
@@ -366,8 +370,7 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   `marshal-feed` crate takes `minisign-verify`, `base64`, `semver`, `url` and `sha2`,
   each at the version the updater plugin or the library already links on Windows, so
   that its feed check verifies exactly as the plugin does, and `serde` and
-  `serde_json`, at the versions the session builds, to read the feed and the app's
-  configuration; on macOS they add
+  `serde_json`, at the versions the session builds, to read the feed and the application key; on macOS they add
   `minisign-verify` to the tree. On macOS the plugin builds in, without a feature, what
   installs an app bundle: `tar` 0.4 and `flate2`, which unpack the update's `tar.gz`
   archive, and `osakit` 0.3 with `objc2-osa-kit` 0.3.2, which the plugin runs to ask an

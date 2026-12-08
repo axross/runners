@@ -7,6 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use marshal_session::Log;
 use serde_json::json;
 use tauri::test::{MockRuntime, mock_builder, mock_context, noop_assets};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -60,6 +61,22 @@ pub(super) fn app_trusting(endpoints: &[&str], key: &str) -> tauri::App<MockRunt
         .plugin(tauri_plugin_updater::Builder::new().build())
         .build(context)
         .unwrap()
+}
+
+pub(super) fn test_feed(
+    app: &tauri::App<MockRuntime>,
+    log: Arc<dyn Log>,
+    executable: PathBuf,
+    endpoint: &str,
+    allowed: fn(&tauri::Url) -> Result<(), String>,
+) -> super::Feed<MockRuntime> {
+    let key = app.config().plugins.0["updater"]["pubkey"]
+        .as_str()
+        .unwrap();
+    super::Feed::for_installation(app.handle(), log, executable, true, || {
+        crate::update_client::Client::local(endpoint.parse().unwrap(), key.to_string(), allowed)
+    })
+    .unwrap()
 }
 
 /// the feed for `version`, with one entry, under `platform`, for the archive at `address`.

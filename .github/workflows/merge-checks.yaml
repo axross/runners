@@ -458,11 +458,8 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # the round trip's last step: the updater plugin's own verification, in the
-  # app's updater test, accepts the feed and the update file (the MSI on Windows,
-  # the app archive on the Mac) and refuses a changed file, another key and another
-  # version. each runs on its own system, because the updater reads only the running
-  # system's entry. skipped when update-feed did not build.
+  # both verifiers read the same signed release fixtures. Each native job exercises
+  # the package selected by the pinned Tauri updater on that operating system.
   update-feed-app:
     name: Update Feed In The App On Windows
     needs: [update-feed-scope, update-feed]

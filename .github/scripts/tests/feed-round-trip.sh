@@ -6,17 +6,17 @@
 # throwaway public key. the archive is not in the build's SHA256SUMS, as in a release,
 # so the feed check takes its hash through --recorded. the feed check must refuse,
 # and say why, a changed MSI, a changed archive, an archive whose recorded hash is
-# not its own, another key's signature, a signature for another version, and the
-# throwaway signature against the release-verification key. no line of this run's
+# not its own, another key's signature, a signature naming the wrong version or no
+# version, and the throwaway signature against the release-verification key. no line of this run's
 # output may hold the throwaway key or its password.
 #
 #   feed-round-trip.sh <update tools> <dry run release files> <Mac update archive> \
 #     <its SHA-256> <version> <output>
 #
 # <output> receives what the update-feed-app jobs hand to the app's updater test:
-# the MSI, the archive, update.pub, other.pub, latest.json, latest-another-key.json
-# and latest-another-version.json. the two other feeds hold both entries, so each
-# system's test reads its own.
+# the MSI, the archive, update.pub, other.pub, latest.json, latest-another-key.json,
+# latest-another-version.json and latest-no-version.json. Each native test reads
+# its platform's entry.
 set -euo pipefail
 
 if [[ $# -ne 6 ]]; then
@@ -129,19 +129,25 @@ feed_with() {
   bash "${scripts}/write-update-feed.sh" "$version" "${output}/$3" \
     "windows-x86_64=${output}/${msi}=$1" "darwin-aarch64=${output}/${archive}=$2" >>"$log" 2>&1
 }
-mkdir "${work}/other" "${work}/version"
+mkdir "${work}/other" "${work}/version" "${work}/no-version"
 for file in "$msi" "$archive"; do
   cp -- "${output}/${file}" "${work}/other/${file}"
   cp -- "${output}/${file}" "${work}/version/${file}"
+  cp -- "${output}/${file}" "${work}/no-version/${file}"
   TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$password" "$signer" signer sign \
-    --private-key-path "${work}/other.key" --app-version "$version" "${work}/other/${file}" >>"$log" 2>&1
+    --private-key-path "${work}/other.key" --app-version "$version" "${work}/other/${file}"
   TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$password" "$signer" signer sign \
-    --private-key-path "${work}/update.key" --app-version 9.9.9 "${work}/version/${file}" >>"$log" 2>&1
-done
+    --private-key-path "${work}/update.key" --app-version 9.9.9 "${work}/version/${file}"
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$password" "$signer" signer sign \
+    --private-key-path "${work}/update.key" "${work}/no-version/${file}"
+done >>"$log" 2>&1
+feed_with "${work}/no-version/${msi}.sig" "${work}/no-version/${archive}.sig" latest-no-version.json
 feed_with "${work}/other/${msi}.sig" "${work}/other/${archive}.sig" latest-another-key.json
 feed_with "${work}/version/${msi}.sig" "${work}/version/${archive}.sig" latest-another-version.json
 refused "another key's signatures" "the signature does not verify: The signature was created with a different key" --public-key "${output}/update.pub" "${output}/latest-another-key.json" \
   "$version" "${release}/SHA256SUMS" "${entries[@]}" "${recorded[@]}"
+refused "signatures without a version" "the signature names no version, and the feed names ${version}" --public-key "${output}/update.pub" \
+  "${output}/latest-no-version.json" "$version" "${release}/SHA256SUMS" "${entries[@]}" "${recorded[@]}"
 refused "signatures for another version" "the signature names version 9.9.9, and the feed names ${version}" --public-key "${output}/update.pub" \
   "${output}/latest-another-version.json" "$version" "${release}/SHA256SUMS" "${entries[@]}" "${recorded[@]}"
 refused "the throwaway signatures against the release-verification key" "the signature does not verify: The signature was created with a different key" "${output}/latest.json" "$version" \

@@ -17,23 +17,22 @@ the rules the update path is reviewed against, and
 [CLI](../marshal-cli/agent-lifecycle.md#the-update-drain) holds the agent's drain.
 
 The maintainer's update-feed public key, minisign key ID `6F39E3131E21E1E4`, is
-committed in `tauri.conf.json`. A release published before the one that first carries
+committed in `app/crates/feed/application-feed.json`. The Tauri installer carries the same key. A release published before the one that first carries
 the feed has no `latest.json`, so a check finds no feed and changes nothing; an app with no
 committed key, or a development build at `0.0.0-dev`, never reads the feed.
 
 **Checking.** The app reads
 `https://github.com/axross/runners/releases/latest/download/latest.json` when it
-starts and every hour after, through Tauri's updater plugin, which only the app mode
-registers. A check gives up after 30 s; a failed one is logged and changes nothing
+starts and every hour after, through the app's Rust HTTP client. A check gives up after 30 s; a failed one is logged and changes nothing
 else. For a release newer than its own, the app checks the download address (`https`,
 `github.com`, under `/axross/runners/releases/download/`), downloads the update file
 (the MSI on Windows, the app archive `marshal-<version>-macos-arm64.app.tar.gz` of the
-feed's `darwin-aarch64` entry on the Mac) within 10 minutes, and the plugin verifies its
-signature against the committed key and that the signature names the feed's version.
+feed's `darwin-aarch64` entry on the Mac) within 10 minutes, and verifies the file against the application key. The trusted comment in its signature
+must name the feed's version.
 Only then does it hold the update, and it does not check again while it holds one. A
-feed with no entry for the platform gives nothing to take: the plugin reports that the
-platform was not found, on Windows and on the Mac alike, and the app reads that as no
-release, not as a failed check, and logs that the feed has no release it takes.
+feed with no entry for the platform gives nothing to take: the app logs that the feed has no release it takes.
+The existing Tauri installer receives the selected entry and verified bytes and
+rechecks the signature at install time.
 
 **Draining.** Holding a verified update, the app asks its agent for
 `drain_for_update` once the agent is running or stopped, no drain is under way and no
@@ -126,8 +125,8 @@ is made, and the build fails without them:
 - `MARSHAL_REHEARSAL_DOWNLOAD_PREFIX`: the address every download must start with, ending
   in `/`, in place of the rule for this repository's release files.
 
-The build also sets the updater plugin's `dangerousInsecureTransportProtocol`, so the
-feed can be served over plain HTTP, and keeps `requireSignedVersion`. A default build
+The rehearsal client accepts its local feed over HTTP. Its installer uses the rehearsal
+key and keeps `requireSignedVersion`. A default build
 carries the committed feed, key and download rule and no `dangerous` option, which a test
 of `marshal-feed` shows. For example:
 
@@ -221,7 +220,7 @@ It checks the feed's version, that it has exactly the given platforms, each entr
 address under the release's tag, each file's SHA-256 against `SHA256SUMS`, and each
 signature, and lists every problem. Without `--public-key` it checks against the
 release-verification public key embedded when it is built, which is separate from the
-key in `tauri.conf.json`; [Security](../security/app-trust.md#updates-come-only-from-the-signed-feed)
+application key in `application-feed.json`; [Security](../security/app-trust.md#updates-come-only-from-the-signed-feed)
 owns that rule. `--public-key` selects a throwaway key for the merge checks' round
 trip, and stays the first argument when it is given. Its tests use throwaway keys in
 `app/crates/feed/tests/fixtures/`.
@@ -261,11 +260,12 @@ The maintainer manages the key as follows:
 - **Generation.** Generate and publish the public key as follows:
   1. Generate the key on your own machine with a password.
   2. Post the public key on [#78](https://github.com/axross/runners/issues/78).
-  3. Commit the public key as the updater's `pubkey` in
-     `app/crates/app/tauri.conf.json`, with the same approved public value in the
-     release-verification source, `app/crates/feed/release-public-key.txt`.
+  3. Set `pubkey` in `app/crates/feed/application-feed.json` and the installer’s
+     `plugins.updater.pubkey` in `app/crates/app/tauri.conf.json`. For the initial
+     release, commit the approved public key separately in
+     `app/crates/feed/release-public-key.txt`.
 
-  Both keys now committed have the minisign key ID `6F39E3131E21E1E4`.
+  The application and release-verification keys now committed have the minisign key ID `6F39E3131E21E1E4`.
 
 - **The two secrets.** The maintainer stores the private key, the whole text of the
   file `tauri signer generate` wrote, as the `release` Environment secret
@@ -276,7 +276,7 @@ The maintainer manages the key as follows:
   secrets and the backup exist before a release is signed with them.
 - **Rotation.** Installed apps trust one key, so a new key is introduced through a
   release:
-  1. Commit the new app public key, retaining the old public key in the separate
+  1. Update both copies of the app public key, retaining the old public key in the separate
      release-verification source. Sign the transition release with the old key,
      which the installed apps and the publication check both accept.
   2. Replace the two secrets with the new key and its password, and switch the

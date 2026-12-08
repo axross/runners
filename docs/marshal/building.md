@@ -59,12 +59,11 @@ runtime, as `tests/ipc.rs` does, stopped at load with `STATUS_ENTRYPOINT_NOT_FOU
 When the target is Windows with the MSVC environment, which the script reads from the
 target's `CARGO_CFG_TARGET_*` variables and not from the host, `build.rs` also compiles
 a manifest holding only that dependency with `embed-resource` and links it with
-`cargo:rustc-link-arg-tests`, which Cargo gives to the integration tests, `ipc.rs`,
-`policy.rs` and `process/`. `marshal-app.exe`, the unit test of its `main.rs` and `fake-docker` keep
-the resource `tauri-build` makes, with its manifest, icon and version, and gain
-nothing. Cargo gives the library's own unit tests neither argument, so a unit test in
-`src/` that linked the Tauri runtime would stop the same way: the tests that link it
-live under `tests/`, and the library has none of its own.
+`cargo:rustc-link-arg-tests`, which Cargo gives to integration test executables. The
+`app_unit` integration target compiles the same module tree as the library, including
+the update tests that use a mock Tauri runtime. Its executable receives the manifest
+alongside the IPC, policy and process integration tests. The app binary and its
+`main.rs` tests keep the manifest, icon and version that `tauri-build` supplies.
 
 The feature stays on, and no test is skipped to avoid the manifest. `tauri-build` 2.7
 has no option to link its resource into every target; when a release has one, it
