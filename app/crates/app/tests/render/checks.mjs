@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 
-/** checks all laid-out text, input boundaries and the current keyboard focus. */
+/** checks the laid-out page: the size scale, overflow, text contrast, field boundaries and keyboard focus. */
 export async function geometryAndContrast(page) {
   const result = await page.evaluate(() => {
     const rgb = (text) => {
@@ -40,13 +40,21 @@ export async function geometryAndContrast(page) {
     };
     const issues = [];
     const width = document.documentElement.clientWidth;
+    // what the page lays out and a person can see, and the name an issue gives it
+    const shown = [...document.querySelectorAll("#app *")].filter(
+      (element) => !element.closest(".vh") && element.getClientRects().length,
+    );
+    const describe = (element) => element.dataset.key ?? element.className;
+    const holdsText = (element) =>
+      [...element.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+      ) || element.matches("input:not([type=checkbox]),textarea,select");
     let lowestText = Infinity;
     let lowestBorder = Infinity;
-    for (const element of document.querySelectorAll("#app *")) {
-      if (element.closest(".vh") || !element.getClientRects().length) continue;
+    for (const element of shown) {
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
-      const name = element.dataset.key ?? element.className;
+      const name = describe(element);
       if (
         rect.left < -1 ||
         rect.right > width + 1 ||
@@ -54,13 +62,7 @@ export async function geometryAndContrast(page) {
           style.overflowX === "hidden")
       )
         issues.push(`overflow: ${name}`);
-      const hasText = [...element.childNodes].some(
-        (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
-      );
-      if (
-        hasText ||
-        element.matches("input:not([type=checkbox]),textarea,select")
-      ) {
+      if (holdsText(element)) {
         const ratio = contrast(
           over(rgb(style.color), background(element)),
           background(element),
@@ -83,6 +85,195 @@ export async function geometryAndContrast(page) {
           issues.push(`border contrast ${ratio.toFixed(2)}: ${name}`);
       }
     }
+    // the size scale: control and row heights, the 24 px targets and the text pairs
+    const controlHeights = [
+      [".button,.tab,.field,textarea", 28],
+      [".pill", 24],
+    ];
+    const minimumRow = 32;
+    const minimumTarget = 24;
+    const checkboxSize = 16;
+    const iconSize = 16;
+    const checkboxClearance = 4;
+    const textPairs = ["13/18", "12/16", "14/20", "17/22"];
+    // Chromium computes line-height: normal on a select, so the page cannot set it; the
+    // select's size still has to be one of the scale's
+    const lineHeightUnset = "select";
+    // text targets lifted to the minimum by a padding that a margin of the opposite sign
+    // takes back
+    const padded = [".run-link", ".set-label", ".config-checkbox"];
+    const probeText = 40;
+    const probeLine = 48;
+    const tolerance = 0.01;
+    const isCheckbox = (element) => element.matches("input[type=checkbox]");
+    const isTarget = (element) =>
+      element.matches(
+        "button,select,textarea,input:not([type=hidden]),[role=link],[role=button],[role=tab]",
+      ) ||
+      (element.matches("label") && element.control?.type === "checkbox");
+    const targets = shown.filter(isTarget);
+    // the part of an element a scroll region shows, or null when it shows none
+    const visibleRect = (element) => {
+      let { left, top, right, bottom } = element.getBoundingClientRect();
+      for (let node = element.parentElement; node; node = node.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(node);
+        if (overflowX === "visible" && overflowY === "visible") continue;
+        const clip = node.getBoundingClientRect();
+        left = Math.max(left, clip.left);
+        top = Math.max(top, clip.top);
+        right = Math.min(right, clip.right);
+        bottom = Math.min(bottom, clip.bottom);
+      }
+      return left < right && top < bottom ? { left, top, right, bottom } : null;
+    };
+    const gap = (a, b) =>
+      Math.hypot(
+        Math.max(0, b.left - a.right, a.left - b.right),
+        Math.max(0, b.top - a.bottom, a.top - b.bottom),
+      );
+    const present = Object.fromEntries(padded.map((kind) => [kind, 0]));
+    const tested = { ...present };
+    let smallestTarget = Infinity;
+    let shortestRow = Infinity;
+    let smallestFont = Infinity;
+    let smallestLine = Infinity;
+    for (const element of shown) {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const name = describe(element);
+      for (const [selector, height] of controlHeights)
+        if (element.matches(selector)) {
+          if (
+            parseFloat(style.minHeight) !== height ||
+            rect.height < height - tolerance
+          )
+            issues.push(
+              `control height ${style.minHeight} min, ${rect.height} laid out, ${height} required: ${name}`,
+            );
+          // a height is a minimum only if a taller text makes the control grow; a
+          // select ignores the line height, so the size is raised with it
+          for (const [property, value] of [
+            ["font-size", `${probeText}px`],
+            ["line-height", `${probeLine}px`],
+          ])
+            element.style.setProperty(property, value, "important");
+          const grown = element.getBoundingClientRect().height;
+          element.style.removeProperty("font-size");
+          element.style.removeProperty("line-height");
+          if (grown < probeText - tolerance)
+            issues.push(
+              `control height is not a minimum, ${grown} with ${probeText} px text: ${name}`,
+            );
+        }
+      if (isCheckbox(element)) {
+        if (
+          Math.abs(rect.width - checkboxSize) > tolerance ||
+          Math.abs(rect.height - checkboxSize) > tolerance
+        )
+          issues.push(
+            `checkbox ${rect.width} x ${rect.height}, ${checkboxSize} required: ${name}`,
+          );
+        const own = visibleRect(element);
+        for (const other of targets) {
+          if (other === element || element.closest("label") === other) continue;
+          const there = visibleRect(other);
+          if (!own || !there) continue;
+          const distance = gap(own, there);
+          if (distance < checkboxClearance)
+            issues.push(
+              `checkbox ${distance.toFixed(1)} px from another target, ${checkboxClearance} required: ${name} near ${describe(other)}`,
+            );
+        }
+      } else if (isTarget(element)) {
+        smallestTarget = Math.min(smallestTarget, rect.height);
+        for (const side of ["height", "width"])
+          if (rect[side] < minimumTarget - tolerance)
+            issues.push(
+              `target ${side} ${rect[side]}, ${minimumTarget} required: ${name} ${element.textContent.trim().slice(0, 20)}`,
+            );
+        const kind = padded.find((selector) => element.matches(selector));
+        const seen = visibleRect(element);
+        // a target that no part of shows is not in view, and is not tested
+        if (kind && seen && seen.bottom > 0 && seen.top < innerHeight)
+          present[kind]++;
+        if (kind) {
+          // the padding must not grow the row around the target
+          const row = element.closest(".row,.set-row") ?? element.parentElement;
+          const withPadding = row.getBoundingClientRect().height;
+          for (const property of ["padding-block", "margin-block"])
+            element.style.setProperty(property, "0", "important");
+          const without = row.getBoundingClientRect().height;
+          for (const property of ["padding-block", "margin-block"])
+            element.style.removeProperty(property);
+          if (Math.abs(withPadding - without) > tolerance)
+            issues.push(
+              `target grew its row to ${withPadding}, from ${without} without its padding and margin: ${name}`,
+            );
+        }
+        // a label or link has to answer a click along its whole height, not only the
+        // part its neighbours leave clear; one a scroll region or the viewport cuts
+        // off is not tested
+        if (
+          element.matches("label,[role=link]") &&
+          seen &&
+          seen.top === rect.top &&
+          seen.bottom === rect.bottom &&
+          rect.top >= 0 &&
+          rect.bottom <= innerHeight
+        ) {
+          if (kind) tested[kind]++;
+          for (const y of [rect.top + 1, rect.bottom - 1]) {
+            const hit = document.elementFromPoint(
+              (rect.left + rect.right) / 2,
+              y,
+            );
+            if (hit && !element.contains(hit) && !hit.closest("[role=tooltip]"))
+              issues.push(
+                `target covered at y ${y - rect.top}: ${name} under ${describe(hit)}`,
+              );
+          }
+        }
+      }
+      if (element.matches(".diagnostic .m > *")) {
+        const { marginLeft, marginRight } = style;
+        const column =
+          rect.width + parseFloat(marginLeft) + parseFloat(marginRight);
+        if (Math.abs(column - iconSize) > tolerance)
+          issues.push(
+            `diagnostic mark ${column} px wide, ${iconSize} required: ${name}`,
+          );
+      }
+      if (element.matches(".row,.set-row,.token-row")) {
+        shortestRow = Math.min(shortestRow, rect.height);
+        if (rect.height < minimumRow - tolerance)
+          issues.push(
+            `row height ${rect.height}, ${minimumRow} required: ${name}`,
+          );
+      }
+      if (holdsText(element) && !element.matches("option")) {
+        const size = parseFloat(style.fontSize);
+        const exempt = element.matches(lineHeightUnset);
+        const line = exempt ? null : parseFloat(style.lineHeight);
+        const pair = `${size}/${line}`;
+        smallestFont = Math.min(smallestFont, size);
+        if (!exempt) smallestLine = Math.min(smallestLine, line);
+        if (!(size >= 12 && (exempt || line >= 16)))
+          issues.push(`text ${style.fontSize}/${style.lineHeight}: ${name}`);
+        else if (
+          !(exempt
+            ? textPairs.some((entry) => entry.startsWith(`${size}/`))
+            : textPairs.includes(pair))
+        )
+          issues.push(
+            `text ${style.fontSize}/${style.lineHeight} is not a scale pair: ${name}`,
+          );
+      }
+    }
+    for (const kind of padded)
+      if (present[kind] && !tested[kind])
+        issues.push(
+          `no ${kind} was hit-tested: each in view is cut off by a scroll region or the viewport`,
+        );
     const focus = document.activeElement;
     let focusContrast = null;
     if (focus?.matches(":focus-visible") && focus.closest("#app")) {
@@ -134,6 +325,10 @@ export async function geometryAndContrast(page) {
       lowestText,
       lowestBorder: Number.isFinite(lowestBorder) ? lowestBorder : null,
       focusContrast,
+      smallestTarget: Number.isFinite(smallestTarget) ? smallestTarget : null,
+      shortestRow: Number.isFinite(shortestRow) ? shortestRow : null,
+      smallestFontSize: Number.isFinite(smallestFont) ? smallestFont : null,
+      smallestLineHeight: Number.isFinite(smallestLine) ? smallestLine : null,
     };
   });
   assert.deepEqual(result.issues, [], result.issues.join("\n"));
