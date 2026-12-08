@@ -232,13 +232,19 @@ and balloon.
 It measures horizontal overflow, the scroll/footer boundary, a balloon cut off by
 the scrolling area, text contrast (4.5:1), field boundaries and keyboard focus
 (3:1), and Chromium's accessibility tree for field names, problem/reason
-descriptions and pool headings.
+descriptions and pool headings. It also measures [the size scale](./window.md#size-scale):
+button, tab, field and pill heights (28 px, 28 px, 28 px and 24 px, each as a
+`min-height` and as laid out), the 16 px checkboxes, rows of at least 32 px, every
+target at least 24 px high (the checkbox clear of other targets by 4 px instead), and
+text of at least 12/16 in one of the scale's four size and line-height pairs. It reports the
+smallest target and the smallest text with the other measurements.
 Keyboard checks retain focus through held writes, confirmation refusals, token
 removal retries and failed read-back. They keep uneditable Host Settings inert
 with an explained reason. Pool heading expectations come from fixture names,
 including pools marked for removal, not from the headings already in the DOM.
-Deliberate overflow, low-contrast, broken-name, missing-heading and
-missing-reason mutations must fail those checks. The job retains screenshots and
+Deliberate overflow, low-contrast, broken-name, missing-heading,
+missing-reason, control-height, row-height, target-height and text-size mutations
+must fail those checks. The job retains screenshots and
 measurements for 14 days. This is browser evidence, not a native Windows or Mac
 app, IPC, contrast-theme or screen-reader run; those stay manual checks on a real
 host.

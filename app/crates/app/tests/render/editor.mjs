@@ -897,23 +897,40 @@ try {
     await context.close();
   }
 
-  for (const [mutation, expected] of [
+  for (const [mutation, expected, scenario = "edit", width = 480] of [
     [".config-input { width: 1500px !important; }", /overflow/],
     [
       ".config-input { color: #eee !important; background: #eee !important; }",
       /text contrast/,
     ],
     [null, /label|accessible name/],
+    // a field one step under the control height still clears the target size
+    [".field { min-height: 26px !important; }", /control height/],
+    [
+      ".row { min-height: 0 !important; padding-block: 0 !important; }",
+      /row height/,
+    ],
+    // the checkbox label's padding is what lifts it to the target size
+    [
+      ".config-checkbox { padding-block: 0 !important; margin-block: 0 !important; }",
+      /target height/,
+      "review-tokens",
+      880,
+    ],
+    [
+      ".caption { font-size: 11px !important; line-height: 14px !important; }",
+      /text 11px\/14px/,
+    ],
   ]) {
     const { page, context } = await open({
       profile: "axpc",
-      width: 480,
+      width,
       theme: "light",
       forcedColors: "none",
-      scenario: "edit",
+      scenario,
       mutation,
     });
-    await enter(page, "edit");
+    await enter(page, scenario);
     if (mutation) await assert.rejects(geometryAndContrast(page), expected);
     else {
       await key(page, "config-field:0:name").evaluate((element) =>
@@ -924,7 +941,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label and removed-pool heading mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, row height, target height and text size mutation controls failed as required.`,
   );
 } finally {
   await writeFile(

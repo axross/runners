@@ -83,6 +83,130 @@ export async function geometryAndContrast(page) {
           issues.push(`border contrast ${ratio.toFixed(2)}: ${name}`);
       }
     }
+    // the size scale: control and row heights, the 24 px targets and the text pairs
+    const controlHeights = [
+      [".button,.tab,.field,textarea", 28],
+      [".pill", 24],
+    ];
+    const minimumRow = 32;
+    const minimumTarget = 24;
+    const checkboxSize = 16;
+    const checkboxClearance = 4;
+    const textPairs = ["13/18", "12/16", "14/20", "17/22"];
+    // elements whose line height the page cannot set, with the reason; the size still
+    // has to be one of the scale's
+    const lineHeightExemptions = [
+      ["select", "Chromium computes line-height: normal on a select"],
+    ];
+    const tolerance = 0.01;
+    const shown = [...document.querySelectorAll("#app *")].filter(
+      (element) => !element.closest(".vh") && element.getClientRects().length,
+    );
+    const describe = (element) => element.dataset.key ?? element.className;
+    const isCheckbox = (element) => element.matches("input[type=checkbox]");
+    const isTarget = (element) =>
+      element.matches(
+        "button,select,textarea,input:not([type=hidden]),[role=link],[role=button],[role=tab]",
+      ) ||
+      (element.matches("label") && element.control?.type === "checkbox");
+    const targets = shown.filter(isTarget);
+    // the part of an element a scroll region shows, or null when it shows none
+    const visibleRect = (element) => {
+      let { left, top, right, bottom } = element.getBoundingClientRect();
+      for (let node = element.parentElement; node; node = node.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(node);
+        if (overflowX === "visible" && overflowY === "visible") continue;
+        const clip = node.getBoundingClientRect();
+        left = Math.max(left, clip.left);
+        top = Math.max(top, clip.top);
+        right = Math.min(right, clip.right);
+        bottom = Math.min(bottom, clip.bottom);
+      }
+      return left < right && top < bottom ? { left, top, right, bottom } : null;
+    };
+    const gap = (a, b) =>
+      Math.hypot(
+        Math.max(0, b.left - a.right, a.left - b.right),
+        Math.max(0, b.top - a.bottom, a.top - b.bottom),
+      );
+    let smallestTarget = Infinity;
+    let shortestControl = Infinity;
+    let shortestRow = Infinity;
+    let smallestFont = Infinity;
+    let smallestLine = Infinity;
+    for (const element of shown) {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const name = describe(element);
+      for (const [selector, height] of controlHeights)
+        if (element.matches(selector)) {
+          shortestControl = Math.min(shortestControl, rect.height);
+          if (
+            parseFloat(style.minHeight) !== height ||
+            rect.height < height - tolerance
+          )
+            issues.push(
+              `control height ${style.minHeight} min, ${rect.height} laid out, ${height} required: ${name}`,
+            );
+        }
+      if (isCheckbox(element)) {
+        if (
+          Math.abs(rect.width - checkboxSize) > tolerance ||
+          Math.abs(rect.height - checkboxSize) > tolerance
+        )
+          issues.push(
+            `checkbox ${rect.width} x ${rect.height}, ${checkboxSize} required: ${name}`,
+          );
+        const own = visibleRect(element);
+        for (const other of targets) {
+          if (other === element || element.closest("label") === other) continue;
+          const there = visibleRect(other);
+          if (!own || !there) continue;
+          const distance = gap(own, there);
+          if (distance < checkboxClearance)
+            issues.push(
+              `checkbox ${distance.toFixed(1)} px from another target, ${checkboxClearance} required: ${name} near ${describe(other)}`,
+            );
+        }
+      } else if (isTarget(element)) {
+        smallestTarget = Math.min(smallestTarget, rect.height);
+        if (rect.height < minimumTarget - tolerance)
+          issues.push(
+            `target height ${rect.height}, ${minimumTarget} required: ${name} ${element.textContent.trim().slice(0, 20)}`,
+          );
+      }
+      if (element.matches(".row,.set-row,.token-row")) {
+        shortestRow = Math.min(shortestRow, rect.height);
+        if (rect.height < minimumRow - tolerance)
+          issues.push(
+            `row height ${rect.height}, ${minimumRow} required: ${name}`,
+          );
+      }
+      const holdsText =
+        [...element.childNodes].some(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+        ) || element.matches("input:not([type=checkbox]),textarea,select");
+      if (holdsText && !element.matches("option")) {
+        const size = parseFloat(style.fontSize);
+        const exempt = lineHeightExemptions.some(([selector]) =>
+          element.matches(selector),
+        );
+        const line = exempt ? null : parseFloat(style.lineHeight);
+        const pair = `${size}/${line}`;
+        smallestFont = Math.min(smallestFont, size);
+        if (!exempt) smallestLine = Math.min(smallestLine, line);
+        if (!(size >= 12 && (exempt || line >= 16)))
+          issues.push(`text ${style.fontSize}/${style.lineHeight}: ${name}`);
+        else if (
+          !(exempt
+            ? textPairs.some((entry) => entry.startsWith(`${size}/`))
+            : textPairs.includes(pair))
+        )
+          issues.push(
+            `text ${style.fontSize}/${style.lineHeight} is not a scale pair: ${name}`,
+          );
+      }
+    }
     const focus = document.activeElement;
     let focusContrast = null;
     if (focus?.matches(":focus-visible") && focus.closest("#app")) {
@@ -134,6 +258,13 @@ export async function geometryAndContrast(page) {
       lowestText,
       lowestBorder: Number.isFinite(lowestBorder) ? lowestBorder : null,
       focusContrast,
+      smallestTarget: Number.isFinite(smallestTarget) ? smallestTarget : null,
+      shortestControl: Number.isFinite(shortestControl)
+        ? shortestControl
+        : null,
+      shortestRow: Number.isFinite(shortestRow) ? shortestRow : null,
+      smallestFontSize: Number.isFinite(smallestFont) ? smallestFont : null,
+      smallestLineHeight: Number.isFinite(smallestLine) ? smallestLine : null,
     };
   });
   assert.deepEqual(result.issues, [], result.issues.join("\n"));
