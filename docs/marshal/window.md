@@ -135,10 +135,11 @@ Chromium computes `normal` for it, and its size is still one of the four.
 - **Spacing.** Padding, gaps and margins take the steps 4, 8, 12, 16 and 24 px,
   except where the next paragraph exempts them.
 - **Radii.** Buttons, fields and the balloon take 6 px; banners, cards, the token and
-  Settings lists and the dialog take 8 px; the details disclosure takes 4 px; pills,
-  tabs and chips are fully round.
+  Settings lists and the in-window dialog take 8 px; a banner's details list takes
+  4 px; pills, tabs and chips are fully round. The confirmation window's dialog fills
+  its window with square corners.
 - **Targets.** A button, tab, pill, text field, link or checkbox label is at least
-  24 px high, which meets
+  24 × 24 px, which meets
   [WCAG 2.2 success criterion 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
   (AA). The Open run link and the checkbox labels get that height from padding that a
   margin of the opposite sign takes back, so the row around them keeps its height.
