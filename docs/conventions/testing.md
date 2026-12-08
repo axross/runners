@@ -59,6 +59,9 @@ Run from the repository root.
 | `mise run check:app-lock`           | Fail when the app's lockfile resolves a crate `marshal-cli` builds with, for Windows, macOS or Linux, to another version than the CLI's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `mise run check`                    | Run every gate above except the writing `format` and the rendering gate, `test:read-head` included, which skips its copy tests where it has no root or passwordless `sudo`; this is what the Check job's `Run Checks` step runs                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
+A lint fix can change formatting, so after one, repeat `mise run format` and
+`mise run lint` before relying on either result.
+
 The Linux x64 rendering gate needs one explicit preparation step,
 `mise run prepare:app-render`;
 [Development Setup](../operations/development-setup.md#rendering-gate) says what
