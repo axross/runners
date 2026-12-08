@@ -633,36 +633,40 @@ export function editorFooter(model, configuration) {
     { class: "config-footer" },
     h(
       "div",
-      { class: "config-actions" },
-      h("p", { class: "caption low wrap grow", text: configuration }),
-      button(
-        "reload-config",
-        "Reload config.toml",
-        () => model.check(true),
-        model.lockReason ?? model.reason,
+      { class: "config-actions config-one" },
+      h(
+        "div",
+        { class: "config-texts" },
+        h("p", { class: "caption low wrap", text: configuration }),
+        model.host
+          ? h("p", {
+              class: "caption low wrap",
+              text: model.access.settings
+                .map(
+                  (spec) =>
+                    `${spec.label}: ${model.host.fields[spec.key] || spec.absent}`,
+                )
+                .join(" · "),
+            })
+          : null,
       ),
-    ),
-    h(
-      "div",
-      { class: "config-actions" },
-      model.host
-        ? h("p", {
-            class: "caption low wrap grow",
-            text: model.access.settings
-              .map(
-                (spec) =>
-                  `${spec.label}: ${model.host.fields[spec.key] || spec.absent}`,
-              )
-              .join(" · "),
-          })
-        : null,
-      button(
-        "host-settings",
-        model.hostOpen ? "Done" : "Edit Host Settings",
-        () => model.toggleHost(),
-        model.lockReason ??
-          (model.document ? model.fileReason : null) ??
-          model.access.read_reason,
+      h(
+        "div",
+        { class: "config-buttons" },
+        button(
+          "reload-config",
+          "Reload config.toml",
+          () => model.check(true),
+          model.lockReason ?? model.reason,
+        ),
+        button(
+          "host-settings",
+          model.hostOpen ? "Done" : "Edit Host Settings",
+          () => model.toggleHost(),
+          model.lockReason ??
+            (model.document ? model.fileReason : null) ??
+            model.access.read_reason,
+        ),
       ),
     ),
     model.hostOpen && model.host && !model.fileReason
