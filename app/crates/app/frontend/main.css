@@ -1,4 +1,4 @@
-/* the look of both windows: Juicio's type, controls and focus on the colour tokens. */
+/* the look of both windows: the size scale's type, controls and focus, on the colour tokens. */
 
 *,
 *::before,
@@ -22,8 +22,8 @@ body {
     "Segoe UI",
     -apple-system,
     sans-serif;
-  font-size: 16px;
-  line-height: 20px;
+  font-size: var(--text-body);
+  line-height: var(--line-body);
 }
 
 h1,
@@ -72,19 +72,19 @@ svg {
 }
 
 .heading {
-  font-size: 18px;
-  line-height: 23px;
+  font-size: var(--text-heading);
+  line-height: var(--line-heading);
   font-weight: 600;
 }
 
 .description {
-  font-size: 14px;
-  line-height: 24px;
+  font-size: var(--text-body);
+  line-height: var(--line-body);
 }
 
 .caption {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--text-small);
+  line-height: var(--line-small);
 }
 
 .label {
@@ -92,8 +92,8 @@ svg {
 }
 
 .row-label {
-  font-size: 16px;
-  line-height: 20px;
+  font-size: var(--text-title);
+  line-height: var(--line-title);
   font-weight: 600;
 }
 
@@ -133,8 +133,8 @@ svg {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 16px;
-  padding: 18px 24px 16px;
+  gap: 8px 16px;
+  padding: 12px 24px 8px;
   background: var(--list-card-ground);
 }
 
@@ -143,7 +143,7 @@ svg {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 
 .summary h1 {
@@ -154,17 +154,17 @@ svg {
   flex: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
 }
 
-@media (max-width: 772px) {
+@media (max-width: 689px) {
   .header[data-buttons="3"] .actions {
     flex-basis: 100%;
   }
 }
 
-@media (max-width: 609px) {
+@media (max-width: 559px) {
   .header[data-buttons="2"] .actions {
     flex-basis: 100%;
   }
@@ -176,13 +176,13 @@ svg {
   padding-left: 88px;
 }
 
-@media (max-width: 836px) {
+@media (max-width: 753px) {
   :root[data-platform="macos"] .header[data-buttons="3"] .actions {
     flex-basis: 100%;
   }
 }
 
-@media (max-width: 673px) {
+@media (max-width: 623px) {
   :root[data-platform="macos"] .header[data-buttons="2"] .actions {
     flex-basis: 100%;
   }
@@ -198,7 +198,7 @@ svg {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 4px 24px 20px;
+  padding: 4px 24px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -214,7 +214,7 @@ svg {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 24px 14px;
+  padding: 8px 24px 8px;
   background: var(--background-neutral-subtle);
 }
 
@@ -225,7 +225,7 @@ svg {
 }
 
 .footer .warning svg {
-  margin-top: 2px;
+  margin-top: 0;
 }
 
 /* ---- controls */
@@ -241,8 +241,8 @@ svg {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: var(--control-height);
-  padding: 0 16px;
+  min-height: var(--control-height);
+  padding: 0 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   font-weight: 500;
@@ -293,23 +293,16 @@ svg {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: var(--pill-action-height);
-  padding: 0 14px;
+  gap: 4px;
+  min-height: var(--pill-action-height);
+  padding: 0 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-full);
-  font-size: 14px;
-  line-height: 18px;
+  font-size: var(--text-small);
+  line-height: var(--line-small);
   font-weight: 500;
   white-space: nowrap;
   cursor: default;
-}
-
-/* a 44 px target around the 32 px pill */
-.pill::after {
-  content: "";
-  position: absolute;
-  inset: -6px 0;
 }
 
 .pill.solid {
@@ -363,17 +356,17 @@ svg {
 /* the balloon that says why a control is unavailable */
 .tip {
   position: absolute;
-  top: calc(100% + 12px);
+  top: calc(100% + 8px);
   z-index: 20;
   width: 320px;
   max-width: calc(100vw - 32px);
-  padding: var(--space-x16);
+  padding: var(--space-x8) var(--space-x12);
   border: 1px solid var(--border-neutral-interactive);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--background-neutral-app);
   color: var(--text-neutral-high);
-  font-size: 14px;
-  line-height: 24px;
+  font-size: var(--text-small);
+  line-height: var(--line-small);
   white-space: normal;
 }
 
@@ -394,10 +387,10 @@ svg {
 .tip::before {
   content: "";
   position: absolute;
-  top: -14px;
+  top: -10px;
   left: 0;
   right: 0;
-  height: 14px;
+  height: 10px;
 }
 
 .tip .tail {
@@ -416,12 +409,12 @@ svg {
 /* near the bottom of the window the balloon opens above its control */
 .tip.above {
   top: auto;
-  bottom: calc(100% + 12px);
+  bottom: calc(100% + 8px);
 }
 
 .tip.above::before {
   top: auto;
-  bottom: -14px;
+  bottom: -10px;
 }
 
 .tip.above .tail {
@@ -448,7 +441,7 @@ svg {
 
 .tabs {
   display: inline-flex;
-  gap: 2px;
+  gap: 4px;
   padding: 4px;
   border-radius: var(--radius-full);
   background: var(--component-neutral-rest);
@@ -458,8 +451,8 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
-  padding: 0 18px;
+  min-height: var(--control-height);
+  padding: 0 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-full);
   background: transparent;
@@ -490,8 +483,8 @@ svg {
 
 .mark {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 
 .mark.check {
@@ -509,17 +502,22 @@ svg {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: var(--icon-size);
+  height: var(--icon-size);
   border-radius: var(--radius-full);
   background: var(--solid-destructive-rest);
   color: var(--text-destructive-on-solid);
 }
 
+.flag svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
 .ring {
-  width: 14px;
-  height: 14px;
-  margin: 3px;
+  width: 12px;
+  height: 12px;
+  margin: 2px;
   border: 2px solid var(--text-accent-brand);
   border-right-color: transparent;
   border-radius: 50%;
@@ -531,7 +529,7 @@ svg {
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border: 1px solid var(--border-neutral-subtle);
   border-radius: var(--radius-lg);
   background: var(--list-card-fill);
@@ -543,7 +541,13 @@ svg {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+}
+
+.banner > svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  margin-top: 1px;
 }
 
 .banner-action {
@@ -569,7 +573,7 @@ svg {
 }
 
 .card {
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--list-card-fill);
   box-shadow: var(--shadow-list-card);
 }
@@ -578,8 +582,8 @@ svg {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
-  padding: 14px 16px 6px;
+  gap: 4px 8px;
+  padding: 12px 16px 4px;
 }
 
 .card-head .grow {
@@ -587,7 +591,7 @@ svg {
 }
 
 .card-line {
-  padding: 0 16px 10px;
+  padding: 0 16px 8px;
 }
 
 .card-state {
@@ -603,7 +607,7 @@ svg {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 0 16px 14px 46px;
+  padding: 0 16px 12px 44px;
 }
 
 .card-note p {
@@ -624,19 +628,19 @@ svg {
 .row {
   display: grid;
   /* the container's name has priority over the GitHub column, which keeps its widest
-     state phrase (159 px) and narrows, to no less than 64 px, only once the name would
-     have less than 187 px */
+     state phrase (136 px) and narrows, to no less than 64 px, only once the name would
+     have less than 160 px */
   grid-template-columns:
-    20px 76px minmax(130px, max-content) minmax(187px, 1fr)
-    minmax(64px, 159px) 84px;
+    16px 64px minmax(108px, max-content) minmax(160px, 1fr)
+    minmax(64px, 136px) 72px;
   grid-template-areas:
     "m n s c g t"
     ". . d d d d";
   column-gap: 12px;
-  row-gap: 2px;
+  row-gap: 0;
   align-items: center;
-  min-height: 44px;
-  padding: 8px 16px;
+  min-height: var(--row-height);
+  padding: 4px 16px;
 }
 
 .row > .m {
@@ -682,8 +686,11 @@ svg {
   min-width: 0;
 }
 
-/* Open run is a link: underlined, so it is not told by its colour alone */
+/* Open run is a link: underlined, so it is not told by its colour alone; the padding
+   and the opposite margin make it a minimum-size target without changing the row */
 .run-link {
+  padding-block: calc((var(--target-min) - var(--line-small)) / 2);
+  margin-block: calc((var(--line-small) - var(--target-min)) / 2);
   color: var(--text-accent-brand);
   text-decoration: underline;
   cursor: pointer;
@@ -693,7 +700,7 @@ svg {
 /* from 720 px down, the container's name moves to a second line */
 @media (max-width: 720px) {
   .row {
-    grid-template-columns: 20px 76px minmax(0, 1fr) 84px;
+    grid-template-columns: 16px 64px minmax(0, 1fr) 72px;
     grid-template-areas:
       "m n s t"
       ". . c c"
@@ -710,7 +717,7 @@ svg {
 
 .diagnostics {
   margin: 0 16px;
-  padding: 12px 0 14px;
+  padding: 12px 0 12px;
   border-top: 1px solid var(--border-neutral-subtle);
 }
 
@@ -718,34 +725,34 @@ svg {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 12px;
+  gap: 0 12px;
 }
 
 .diagnostics-head h3 {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--text-body);
+  line-height: var(--line-body);
   font-weight: 600;
 }
 
 .diagnostics .notes {
-  margin-top: 2px;
+  margin-top: 0;
 }
 
 .diagnostic-items {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .diagnostic {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-columns: 16px minmax(0, 1fr);
   grid-template-areas:
     "m x"
     ". c";
   column-gap: 12px;
-  row-gap: 2px;
+  row-gap: 0;
   align-items: start;
 }
 
@@ -765,13 +772,13 @@ svg {
   display: block;
   width: 6px;
   height: 6px;
-  margin: 7px;
+  margin: 5px;
   border-radius: 50%;
   background: var(--text-neutral-low);
 }
 
 .pools-note {
-  padding: 40px 0;
+  padding: 24px 0;
   text-align: center;
 }
 
@@ -789,7 +796,7 @@ svg {
 }
 
 .token-list {
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--list-card-fill);
   box-shadow: var(--shadow-list-card);
 }
@@ -809,7 +816,7 @@ svg {
 }
 
 .token-row {
-  padding: 12px 16px 14px;
+  padding: 12px 16px 12px;
 }
 
 .token-row + .token-row {
@@ -818,10 +825,10 @@ svg {
 
 .token-line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 284px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 232px;
   grid-template-areas: "r s a";
   column-gap: 16px;
-  row-gap: 6px;
+  row-gap: 4px;
   align-items: center;
 }
 
@@ -838,7 +845,9 @@ svg {
 }
 
 .token-line > .s svg {
-  margin-top: 2px;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  margin-top: 1px;
 }
 
 .token-line > .a {
@@ -871,7 +880,7 @@ svg {
 }
 
 .token-form label {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   font-weight: 500;
 }
 
@@ -882,8 +891,8 @@ svg {
 .field {
   display: block;
   width: 100%;
-  height: var(--control-height);
-  padding: 0 14px;
+  min-height: var(--control-height);
+  padding: 0 8px;
   border: 1px solid var(--border-neutral-unselected-control);
   border-radius: var(--radius-md);
   background: var(--component-neutral-rest);
@@ -919,14 +928,16 @@ svg {
 }
 
 .field-error svg {
-  margin-top: 2px;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  margin-top: 1px;
 }
 
 .form-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 16px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .token-confirm .form-actions {
@@ -943,14 +954,14 @@ svg {
 
 .set-group-title {
   margin: 8px 4px 0;
-  font-size: 16px;
-  line-height: 20px;
-  font-weight: 500;
+  font-size: var(--text-title);
+  line-height: var(--line-title);
+  font-weight: 600;
   color: var(--text-neutral-high);
 }
 
 .set-list {
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--list-card-fill);
   box-shadow: var(--shadow-list-card);
 }
@@ -958,9 +969,9 @@ svg {
 .set-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 16px;
+  gap: 4px 12px;
   align-items: start;
-  padding: 14px 16px;
+  padding: 12px 16px;
 }
 
 .set-row + .set-row {
@@ -968,13 +979,15 @@ svg {
 }
 
 .set-label {
+  padding-block: calc((var(--target-min) - var(--line-body)) / 2);
+  margin-block: calc((var(--line-body) - var(--target-min)) / 2);
   font-weight: 500;
 }
 
 .set-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
   min-width: 0;
 }
 
@@ -991,7 +1004,9 @@ svg {
 
 .set-note svg {
   flex: none;
-  margin-top: 2px;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  margin-top: 1px;
 }
 
 .set-note.bad {
@@ -1014,9 +1029,9 @@ svg {
 }
 
 .check {
-  width: 20px;
-  height: 20px;
-  margin: 0;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
+  margin: 1px 0 0;
   accent-color: var(--solid-accent-rest);
 }
 
@@ -1076,7 +1091,7 @@ svg {
 .dialog {
   display: flex;
   flex-direction: column;
-  gap: var(--space-x24);
+  gap: var(--space-x16);
   width: 340px;
   max-width: var(--dialog-max-width);
   padding: var(--space-x24);
@@ -1087,19 +1102,19 @@ svg {
 .dialog-text {
   display: flex;
   flex-direction: column;
-  gap: var(--space-x12);
+  gap: var(--space-x8);
   text-align: center;
 }
 
 .dialog-text p {
-  font-size: 16px;
-  line-height: 28px;
+  font-size: var(--text-body);
+  line-height: var(--line-body);
   color: var(--text-neutral-low);
 }
 
 .dialog-actions {
   display: flex;
-  gap: var(--space-x12);
+  gap: var(--space-x8);
 }
 
 .dialog-button {
@@ -1108,7 +1123,7 @@ svg {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: var(--button-height);
+  min-height: var(--button-height);
   padding: 0 var(--space-x12);
   border: 0;
   border-radius: var(--radius-md);
@@ -1165,13 +1180,13 @@ svg {
 .config-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px 16px;
 }
 
 .config-field {
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1188,7 +1203,7 @@ svg {
 .config-stepper {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1204,7 +1219,7 @@ svg {
 textarea.config-input {
   height: auto;
   min-height: var(--control-height);
-  padding-block: 10px;
+  padding-block: 4px;
   resize: vertical;
 }
 
@@ -1219,18 +1234,21 @@ textarea.config-input {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .config-checkbox {
   flex-wrap: nowrap;
   align-items: start;
+  padding-block: calc((var(--target-min) - var(--line-body)) / 2);
+  margin-block: calc((var(--line-body) - var(--target-min)) / 2);
 }
 
 .config-checkbox input {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
+  margin: 1px 0 0;
   accent-color: var(--solid-accent-rest);
 }
 
@@ -1261,8 +1279,10 @@ textarea.config-input {
 
 .config-chip {
   border: 1px solid var(--border-accent-subtle);
-  border-radius: 999px;
-  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  padding: 0 8px;
+  font-size: var(--text-small);
+  line-height: var(--line-small);
   color: var(--text-accent-brand);
 }
 
@@ -1270,6 +1290,12 @@ textarea.config-input {
   .config-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.button svg,
+.dialog-button svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 
 /* the menu's own confirmation window is the dialog on the whole window */

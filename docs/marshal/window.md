@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "Window and notification-area presentation"
-description: "What do the window, menu icons, fonts and colours show, what does a click on the icon do, and how does the window meet a larger text size?"
+description: "What do the window, menu icons, fonts, colours and sizes show, what does a click on the icon do, and how does the window meet a larger text size?"
 ---
 
 # Window and notification-area presentation
@@ -104,6 +104,53 @@ boundary needs; a change to these tokens measures them again:
 | Light | Invalid | `#ca244d` | 5.43:1           | 4.77:1           |
 | Dark  | Rest    | `#696e77` | 3.43:1           | 3.10:1           |
 | Dark  | Invalid | `#ff949d` | 8.36:1           | 7.56:1           |
+
+## Size Scale
+
+Both windows share one scale for sizes, set as tokens in `tokens.css` and used by
+`main.css`. It keeps the colours, their roles, the font, the 3 px focus outline at a
+2 px offset, the 880 × 680 default size and the 480 px minimum width; the scale
+changes sizes, not structure.
+
+| Text role  | Size and line height | Taken by                                                                                          |
+| ---------- | -------------------- | ------------------------------------------------------------------------------------------------- |
+| Body       | 13/18                | The page, descriptions, buttons, tabs, fields, the diagnostics heading (semibold) and dialog text |
+| Small      | 12/16                | Captions, pills, the balloon and the editor's chips                                               |
+| Card title | 14/20, semibold      | A pool card's title, a token row's repository and a Settings group's title                        |
+| Heading    | 17/22, semibold      | The status heading, the full-window headings and a dialog's title                                 |
+
+No text is smaller than 12/16. These are the only size and line-height pairs; a
+select box is the one element whose line height the page does not set, because
+Chromium computes `normal` for it, and its size is still one of the four.
+
+- **Controls.** Buttons, tabs and text fields are 28 px high, small actions such as the
+  pills are 24 px, dialog buttons are 32 px, and a checkbox is 16 × 16 px. Icons and
+  glyphs in these controls are 16 px.
+- **Rows.** A runner row, a Settings row and a token row are at least 32 px high.
+- **Heights are minimums.** Each height above is a `min-height`, so text that wraps,
+  or that a person spaces more widely, grows the control and is never cut off.
+- **Spacing.** Padding, gaps and margins take the steps 4, 8, 12, 16 and 24 px.
+- **Radii.** Buttons, fields and the balloon take 6 px; banners, cards, the token and
+  Settings lists and the dialog take 8 px; the details disclosure takes 4 px; pills,
+  tabs and chips are fully round.
+- **Targets.** A button, tab, pill, text field, link or checkbox label is at least
+  24 px high, which meets
+  [WCAG 2.2 success criterion 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
+  (AA). The Open run link and the checkbox labels get that height from padding that a
+  margin of the opposite sign takes back, so the row around them keeps its height.
+  The 16 px checkbox meets the criterion through its spacing exception, which holds
+  while the box stays at least 4 px clear of every other target; its own label is the
+  same target. The 44 px target of success criterion 2.5.5 (AAA) is given up.
+
+The scale exempts the focus outline, icons and glyphs (the status marks, the ring and
+the dot, and their margins) and three alignment offsets: the 44 px left padding of a
+card's note, which lines it up with the card's title; the 1 px top margin of a
+checkbox, which centres the 16 px box on the first 18 px line of text; and the 88 px
+left padding of the Mac header, which leaves room for the window buttons.
+
+The main window's tests of these sizes are described under
+[the configuration editor](./configuration.md#the-configuration-editor). The
+confirmation window takes the scale's sizes but is not rendered by them yet.
 
 ## The Icons
 
