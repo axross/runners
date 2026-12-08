@@ -75,9 +75,10 @@ the web view reports the page hidden, a second route; the form stays open and em
 From `app/`, `cargo run -p marshal-view --example dump_view -- <fixture.json>` prints a
 recorded snapshot's view as JSON, with options to set the connection, a pending
 action, an open token form, a token result, the settled count, a recorded `github`
-value or an agent without one, and whether the agent offers the configuration editor
+value or an agent without one, whether the agent offers the configuration editor
 (`--agent-offers-editor`, which decides the step the window names after a fix to
-`config.toml`), which the example's header comment lists, so the pages can be rendered
+`config.toml`), and the host whose words it draws (`--host`) with the Mac's second
+image (`--golden-macos-vm`), which the example's header comment lists, so the pages can be rendered
 outside the app.
 
 ### Fonts and Colours
@@ -145,7 +146,7 @@ Chromium computes `normal` for it, and its size is still one of the four.
   above the note. The request budget line keeps its "15 s" together with a no-break space,
   so that it never breaks between the number and the unit; the announcement of the same
   words keeps a plain space. With the editor offered, the budget line shown, no warning
-  and nothing open or focused, the header and the footer together take at most 212 px on
+  and nothing open, with focus where the page puts it at load, the header and the footer together take at most 212 px on
   Windows and 248 px on the Mac, where a second image line, the golden macOS VM, is shown,
   at the default 880 × 680.
 - **Targets.** A button, tab, pill, text field, link or checkbox label is at least
@@ -160,8 +161,8 @@ Chromium computes `normal` for it, and its size is still one of the four.
 The scale exempts the focus outline, which the tests do not read, and these named values,
 which the tests allow and nothing else:
 
-- an icon, an `svg` and anything inside it, in every size and radius, and the status marks, the
-  ring and the dot, whose margins and round corners are theirs;
+- the spacing and corner radii of an icon, an `svg` and anything inside it; and the status
+  marks, the ring's 2 px and the dot's 5 px margin, and the round corners of both;
 - the 3 px padding above and below, and the opposite 3 px margin, of the checkbox labels
   (`.set-label` and `.config-checkbox`), which give them their 24 px targets; the Open run link
   does the same with 4 px, a step of the scale, so it needs no exemption;
@@ -172,17 +173,17 @@ which the tests allow and nothing else:
   room for the window buttons.
 
 The tests read the padding, the margin, the row gap and the column gap of every rendered
-element, as steps of 0, 4, 8, 12, 16 and 24 px, a margin of the opposite sign by its size,
-and all four corner radii, as 0, 4, 6 or 8 px or fully round (100 px or more). A value outside
+element in the page's content (`html`, `body` and the window's wrapper are left out, and hold
+none of these) as steps of 0, 4, 8, 12, 16 and 24 px, a margin of the opposite sign by its size,
+and read all four corner radii, as 0, 4, 6 or 8 px or fully round (100 px or more). A value outside
 those that none of the rules above covers fails the state.
 
 The main window's tests of these sizes are described under
 [the configuration editor](./configuration.md#the-configuration-editor). The same tests
 render the confirmation window, in its own 440 × 240 window with the longest Quit
 question, and the in-window dialog in the main window's layer, on both hosts. The
-confirmation window's dialog has to lie wholly inside its window, with nothing scrolling:
-before the scale it was 243 px high in the 240 px window, which cut it off at both ends,
-and with the scale it is 180 px.
+confirmation window's dialog has to lie wholly inside its window, with nothing scrolling,
+which the longest Quit question could not meet before the scale.
 
 ## The Icons
 

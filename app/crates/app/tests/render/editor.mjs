@@ -1274,14 +1274,18 @@ try {
     // the header and the footer together take more than the host's bound
     [
       ".footer { padding-block: 24px !important; }",
-      /header and footer take [\d.]+ px .*, at most 212 allowed/,
+      new RegExp(
+        `header and footer take [\\d.]+ px .*, at most ${bandBounds.axpc} allowed`,
+      ),
       "calm",
       880,
       "bands",
     ],
     [
       ".footer { padding-block: 24px !important; }",
-      /header and footer take [\d.]+ px .*, at most 248 allowed/,
+      new RegExp(
+        `header and footer take [\\d.]+ px .*, at most ${bandBounds.axmc} allowed`,
+      ),
       "calm",
       880,
       "bands",
@@ -1310,6 +1314,24 @@ try {
     await context.close();
   }
 
+  // a footer without the editor's part or the budget line is not the page the bound is about
+  for (const selector of [".config-footer", ".github-line"]) {
+    const { page, context } = await open({
+      profile: "axpc",
+      width: 880,
+      theme: "light",
+      forcedColors: "none",
+      scenario: "calm",
+    });
+    await bandHeights(page, bandBounds.axpc);
+    await page.locator(selector).evaluate((element) => element.remove());
+    await assert.rejects(
+      bandHeights(page, bandBounds.axpc),
+      new RegExp(`the footer has no \\${selector} to measure`),
+    );
+    await context.close();
+  }
+
   // a budget line whose "15 s" has a plain space breaks between them where it wraps there
   {
     const { page, context } = await open({
@@ -1330,7 +1352,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height and budget line break mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part and budget line break mutation controls failed as required.`,
   );
 } finally {
   await writeFile(

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 /**
  * checks the laid-out page: the size scale, overflow, text contrast, field boundaries and keyboard
- * focus. The page is the main window, the confirmation window, or the main window with its dialog.
+ * focus. the page is the main window, the confirmation window, or the main window with its dialog.
  */
 export async function geometryAndContrast(page) {
   const result = await page.evaluate(() => {
@@ -44,7 +44,8 @@ export async function geometryAndContrast(page) {
     const issues = [];
     const width = document.documentElement.clientWidth;
     // what the page lays out and a person can see, and the name an issue gives it
-    const roots = "#app *, #own, #own *, #layer *";
+    // the page's `html`, `body` and `.window` hold no padding, margin, gap or corner
+    const roots = "#app, #app *, #own, #own *, #layer, #layer *";
     const shown = [...document.querySelectorAll(roots)].filter(
       (element) => !element.closest(".vh") && element.getClientRects().length,
     );
@@ -126,11 +127,19 @@ export async function geometryAndContrast(page) {
       "bottom-right",
       "bottom-left",
     ].map((corner) => `border-${corner}-radius`);
-    // a value outside those sets stands only by one of these rules, each naming the elements
-    // and the one property and value it covers
+    // a value outside those sets stands only by one of these rules: an icon's spacing and
+    // corners are not read at all, and each other rule covers the one property and value
+    // of the elements it names
     const exemptions = {
       icon: (element) => element.closest("svg"),
-      "status mark": (element) => element.matches(".ring,.dot"),
+      // the ring's 2 px and the dot's 5 px margin, and both marks' round corners
+      "status mark": (element, property, value, written) =>
+        (property.startsWith("margin") &&
+          ((element.matches(".ring") && value === 2) ||
+            (element.matches(".dot") && value === 5))) ||
+        (property.endsWith("-radius") &&
+          element.matches(".ring,.dot") &&
+          written === "50%"),
       "card note offset": (element, property, value) =>
         element.matches(".card-note") &&
         property === "padding-left" &&
@@ -153,9 +162,9 @@ export async function geometryAndContrast(page) {
       Object.keys(exemptions).map((rule) => [rule, 0]),
     );
     // whether a value outside the scale stands by a rule, which is counted when it does
-    const exemptedBy = (element, property, value) => {
+    const exemptedBy = (element, property, value, written) => {
       const rule = Object.keys(exemptions).find((name) =>
-        exemptions[name](element, property, value),
+        exemptions[name](element, property, value, written),
       );
       if (rule) exempted[rule]++;
       return Boolean(rule);
@@ -298,7 +307,7 @@ export async function geometryAndContrast(page) {
         const size = parseFloat(value);
         if (
           !spaceSteps.includes(Math.abs(size)) &&
-          !exemptedBy(element, property, size)
+          !exemptedBy(element, property, size, value)
         )
           issues.push(
             `spacing ${property} ${value} is not a scale step: ${name}`,
@@ -310,7 +319,7 @@ export async function geometryAndContrast(page) {
         if (
           (value.endsWith("%") ||
             !(radii.includes(size) || size >= fullRadius)) &&
-          !exemptedBy(element, property, size)
+          !exemptedBy(element, property, size, value)
         )
           issues.push(
             `radius ${property} ${value} is not a scale radius: ${name}`,
@@ -442,9 +451,16 @@ export async function geometryAndContrast(page) {
 
 /**
  * the heights of the header and the footer, which together must stay within `bound`; the
- * window is at its default size, with the editor offered and nothing open or focused.
+ * window is at its default size, with the editor offered and nothing open, and focus where the page puts it at load.
  */
 export async function bandHeights(page, bound) {
+  // the bound is about a footer that holds the editor's part and the budget line
+  for (const selector of [".config-footer", ".github-line"])
+    assert.equal(
+      await page.locator(`.footer ${selector}`).count(),
+      1,
+      `the footer has no ${selector} to measure`,
+    );
   const heights = await page.evaluate(() => ({
     header: document.querySelector(".header").getBoundingClientRect().height,
     footer: document.querySelector(".footer").getBoundingClientRect().height,
