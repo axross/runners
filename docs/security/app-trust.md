@@ -223,10 +223,10 @@ Residual risks, accepted:
   of it, as `sign-macos` does. Its offline backup, rotation and recovery are in
   [Updates](../marshal/updates.md#the-update-feed-key).
 - Once `sign-update` is in the release run, the pinned `tauri-cli` and its locked
-  dependencies run beside the key. The committed archive checksum and the binary's
-  hash between the jobs fix what runs, not whether it is trustworthy; the roadmap
+  dependencies run beside the key. The committed archive checksum, signer lockfile
+  patch and binary hash between jobs identify the code that runs. The roadmap
   accepts that, with the network cut during signing and the Environment's
-  approval, which `sign-update` and `sign-macos` each wait for. The advisories in the archive's lockfile that the maintainer accepted are
+  approval, which `sign-update` and `sign-macos` each wait for. The accepted advisories for the patched signer lockfile are
   listed in [`app/tauri-cli.deny.toml`](../../app/tauri-cli.deny.toml); every one is in
   a part of `tauri-cli` that `signer sign` does not use, and a new advisory stops
   `update-tool`.

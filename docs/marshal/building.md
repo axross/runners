@@ -92,11 +92,15 @@ write the version anywhere else. To move it:
    `<sha256>  tauri-cli-<X.Y.Z>.crate`, with the SHA-256 of
    `https://static.crates.io/crates/tauri-cli/tauri-cli-<X.Y.Z>.crate` checked
    against the `cksum` the crates.io index lists for that version, and run
-   `mise run test:update-tools`, which fails while the two versions differ. Revisit
-   [`app/tauri-cli.deny.toml`](../../app/tauri-cli.deny.toml), the advisories the
-   maintainer accepted for the old archive's lockfile: drop those the new lockfile no
-   longer has, and bring each new one to the maintainer.
-4. Check the `tauri` crate's version in `app/Cargo.toml` is one the new tool supports,
+   `mise run test:update-tools`, which fails while the two versions differ.
+4. Inspect the archive's `Cargo.lock`. The [signer patch](../../app/tauri-cli.signer-lock.patch)
+   upgrades its locked `serde_json` to 1.0.157 before the advisory check and locked build.
+   When upstream includes the fix, remove the patch and its application step together.
+   If the patch is still needed, regenerate it against the verified lockfile and record
+   the new preimage hash. Run the advisory check on the resulting signer lockfile,
+   remove obsolete exceptions from [the signer policy](../../app/tauri-cli.deny.toml),
+   and bring each new advisory to the maintainer.
+5. Check the `tauri` crate's version in `app/Cargo.toml` is one the new tool supports,
    and let the Windows job run `cargo tauri build --no-bundle` against it.
 
 Dependabot does not cover the pin, because it is not a crate of the workspace.

@@ -212,9 +212,11 @@ tool's own archive, so they are not checksum-pinned like the tools above. The up
 signer is the exception: W4's `update-tool` job in
 [`release.yaml`](../../.github/workflows/release.yaml) builds it from the archive whose SHA-256
 [`app/tauri-cli.crate.sha256`](../../app/tauri-cli.crate.sha256) commits, refuses any
-other, builds with `--locked`, and runs the pinned `cargo-deny` advisories check on the
-archive's own lockfile with the pinned `jdx/mise-action`, `cache: false` and only
-`cargo-deny` selected. The checksum moves with the pin, and a check in `mise run check`
+other, and applies the [signer lockfile patch](../../app/tauri-cli.signer-lock.patch)
+after checking the upstream lockfile hash. The patch selects `serde_json` 1.0.157
+for the signer. The job audits that lockfile with the pinned `cargo-deny` and builds
+with `--locked`. The pinned `jdx/mise-action` selects only `cargo-deny` with
+`cache: false`. The checksum moves with the pin, and a check in `mise run check`
 fails when their versions differ. The
 `cargo install` goes to `$RUNNER_TEMP`, uses no cache, and so compiles on every run: a cache
 would be a trust boundary for a job that builds code and runs the tool. It runs in
