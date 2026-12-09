@@ -140,7 +140,8 @@ answer of the
 which also says when it is asked and how it is recorded. The answer covers each
 pull request the approved plan delivers; a split change's later parts use it
 under the fresh-session and recording rules there. A yes lets the run subscribe
-once the pull request opens. Otherwise the answer is in one of four states:
+once the pull request opens. Otherwise, or once a yes is withdrawn, the answer
+is in one of four states:
 
 - **Declined.** The subscription and any substitute check-in stay off, and the
   question is not asked again. While a CI or review result is outstanding, the
@@ -154,6 +155,7 @@ once the pull request opens. Otherwise the answer is in one of four states:
   as unanswered.
 - **Withdrawn.** When the human withdraws consent for a watch already running,
   the run unsubscribes at once, in the same turn, and schedules no substitute.
+  It then waits as for a declined watch.
 - **Discarded.** The answer has no effect only when the human declines the plan
   or answers "neither" to the delivery question, because no pull request then
   exists to watch. After a declined plan, the revised plan's prompt asks the

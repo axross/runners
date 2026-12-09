@@ -41,7 +41,8 @@ above derives the list from the lockfile instead, so it stays correct as the set
 changes.
 
 Every command here pins the CLI version of the last refresh, currently 1.9.1;
-bump it together in every command, the inline mention above and
+bump it together in every command, the inline mention above, this paragraph's own
+"currently 1.9.1" and
 [the glossary's Installed Skill entry](../glossary.md), never to
 `latest`. The pin
 fixes the CLI, not the library: the refresh still takes the latest library
@@ -121,7 +122,8 @@ After the removal, check that `.claude/skills/<old-name>` and its entry in
 persists, resolve the path and the owner of whatever still reads it first, as
 Agent Skill Management's
 [Uninstall for one consumer](../../.claude/skills/agent-skill-management/references/uninstall-or-retire.md#uninstall-for-one-consumer)
-says, and report the cleanup incomplete while residue remains. Never edit the
+says, and report the cleanup incomplete only if residue remains after following
+that guidance. Never edit the
 lockfile by hand. The rename is
 not finished at the lockfile: every repository-side reference to the old name,
 such as a task in `mise.toml` that runs a skill's own scripts by path, and any

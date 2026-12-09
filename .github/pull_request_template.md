@@ -51,10 +51,10 @@ it without opening the tracking issue.
 Evidence, not assertion. Where CI does not cover the changed paths, give a
 one-line local-check summary: the command, its result and the tested commit.
 Add the manual checks performed. Name each skipped required check under the
-risks section below, with the risk it leaves. Do not repeat CI results or paste
-transcripts; the checks report those. Claim that CI excludes a path only where
-the CI configuration or a run establishes it, and state a pending or failed
-status as it is. When the linked issue lists acceptance criteria, state each
+risks section below, with the risk it leaves. Do not repeat the results of
+checks CI reports for the same commit, and do not paste transcripts. Claim that
+CI excludes a path only where the CI configuration or a run establishes it, and
+state a pending or failed status as it is. When the linked issue lists acceptance criteria, state each
 criterion's status.
 Required pre-ready evidence is not satisfied by reviewer silence or a pending
 post-merge check. Identify approved post-merge follow-ups separately, with their

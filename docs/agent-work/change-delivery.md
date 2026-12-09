@@ -106,6 +106,10 @@ allows asking again. It waits on a human only for:
 - a product, architecture, or finding-disposition decision that Loop
   Engineering requires the maintainer to make;
 - each review or check result that [Waiting and Watching](./independent-review.md#waiting-and-watching) makes a human wait;
+- a plan-gate question that [Asking again](./host-permissions.md#asking-again)
+  has the run ask again, such as a fresh session's delivery question before it
+  opens the pull request or spawns a post-gate subagent, or an unanswered watch
+  question when it is about to subscribe;
 - on Amp, the plan-gate archive confirmation, when the current session has not
   collected it and no recorded answer declined it.
 

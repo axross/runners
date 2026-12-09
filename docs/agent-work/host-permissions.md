@@ -103,7 +103,8 @@ three-question form. The maintainer's merge of the pull request that closes
 [#260](https://github.com/axross/runners/issues/260) adopts the revised-plan,
 fresh-session and watch-answer rules in [What each answer means](#what-each-answer-means),
 [Asking again](#asking-again) and [Recording](#recording), and the per-run
-consent in [Waiting and Watching](./independent-review.md#waiting-and-watching),
+consent and its four watch states (declined, unanswered, withdrawn, discarded)
+in [Waiting and Watching](./independent-review.md#waiting-and-watching),
 on the decisions recorded in
 [the decision comment](https://github.com/axross/runners/issues/260#issuecomment-7493223307).
 That adoption takes effect on that merge. Every plan-approval exchange collects
@@ -191,6 +192,8 @@ follows the fresh-session rule.
   for the host's condition. Those effects are opening the pull request and
   spawning the subagents after the gate; question 2 asks for them, and the run
   continues other authorized work meanwhile. The same session does not ask again.
+  When approval is already recorded for the current revision, question 2 is
+  asked without its "If you approve this revision" condition.
   - Omit plan approval only when approval is recorded for the current revision.
     At an awaiting-approval boundary the full prompt applies.
 - MUST, in a fresh session, ask the pre-gate subagent question again only for a
