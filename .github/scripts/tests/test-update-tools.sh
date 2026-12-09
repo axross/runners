@@ -225,6 +225,9 @@ scope_case pull_request app/tauri-cli.crate.sha256 true
 scope_case pull_request app/tauri-cli.signer-lock.patch true
 scope_case pull_request app/crates/app/src/updates/macos.rs true
 scope_case pull_request app/crates/app/tests/update_feed.rs true
+scope_case pull_request app/Cargo.toml true
+scope_case pull_request app/crates/updater-parity/Cargo.toml true
+scope_case pull_request app/crates/updater-parity/src/lib.rs true
 scope_case pull_request .github/workflows/merge-checks.yaml true
 scope_case pull_request app/crates/app/src/main.rs false
 scope_case pull_request README.md false

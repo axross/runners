@@ -280,7 +280,7 @@ async fn a_feed_that_answers_with_no_release_logs_the_updaters_own_words() {
     assert_eq!(why, "Could not fetch a valid release JSON from the remote");
 }
 
-#[cfg(not(all(windows, feature = "rehearsal")))]
+#[cfg(target_os = "macos")]
 #[tokio::test]
 async fn an_updater_that_cannot_be_built_is_a_failed_check_with_no_reason() {
     let address = feed_serving(ok(ARCHIVE), SIGNED).await;
@@ -290,7 +290,7 @@ async fn an_updater_that_cannot_be_built_is_a_failed_check_with_no_reason() {
     assert_eq!(reason, None);
 }
 
-#[cfg(all(windows, feature = "rehearsal"))]
+#[cfg(windows)]
 #[tokio::test]
 async fn the_native_handoff_needs_only_the_verified_artifact() {
     let address = feed_serving(ok(ARCHIVE), SIGNED).await;

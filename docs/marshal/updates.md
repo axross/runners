@@ -17,7 +17,7 @@ the rules the update path is reviewed against, and
 [CLI](../marshal-cli/agent-lifecycle.md#the-update-drain) holds the agent's drain.
 
 The maintainer's update-feed public key, minisign key ID `6F39E3131E21E1E4`, is
-committed in `app/crates/feed/application-feed.json`. The Tauri installer carries the same key. A release published before the one that first carries
+committed in `app/crates/feed/application-feed.json`. The macOS Tauri installer carries the same key. A release published before the one that first carries
 the feed has no `latest.json`, so a check finds no feed and changes nothing; an app with no
 committed key, or a development build at `0.0.0-dev`, never reads the feed.
 
@@ -31,8 +31,9 @@ feed's `darwin-aarch64` entry on the Mac) within 10 minutes, and verifies the fi
 must name the feed's version.
 Only then does it hold the update, and it does not check again while it holds one. A
 feed with no entry for the platform gives nothing to take: the app logs that the feed has no release it takes.
-The existing Tauri installer receives the selected entry and verified bytes and
-rechecks the signature at install time.
+Windows passes the verified MSI bytes to the native installer. On macOS the
+Tauri updater receives the selected entry and rechecks the archive signature at
+install time.
 
 **Draining.** Holding a verified update, the app asks its agent for
 `drain_for_update` once the agent is running or stopped, no drain is under way and no
@@ -46,20 +47,27 @@ waiting for <N> runner(s) to finish`. Start All and Build stay unavailable. Stop
 stops every runner and the agent ends for the update with the runners stopped by you;
 Quit installs nothing.
 
-**Installing.** After the agent's `ending` for this app's drain, the app waits up to
-60 s for the agent's process to exit, from the process ID the drain's answer or the
-snapshot gave. It then writes the record below, saying whether `ending` said the
-runners were running, and starts `msiexec.exe /i <msi> /passive /promptrestart
-AUTOLAUNCHAPP=True LAUNCHAPPARGS="<its own arguments>"`; the plugin then ends the app.
-The installer shows Windows Installer's progress window. Starting the new app, which
-starts its agent, depends on the MSI honouring `AUTOLAUNCHAPP` and `LAUNCHAPPARGS`;
-W1's installer pull request tests it in `test-msi-installer.ps1`. If the process has not exited in 60 s, or the installer does not
-start, the app drops the update and the record, handles the agent's end as any other,
-and checks again an hour later. An end for an update another client asked for is
-handled as any other end.
+**Installing on Windows.** The session waits up to 60 seconds for the agent from
+its own drain to exit, using a Windows process handle. It must then write the
+restart record with the runner state before it can hand the verified MSI to the
+native installer. The installer stages the bytes under
+`%LOCALAPPDATA%\Marshal MSI staging\<GUID>.msi` and launches the system
+`msiexec.exe` with `/i <staged path>`, `/passive`, `/promptrestart`,
+`AUTOLAUNCHAPP=True` and `LAUNCHAPPARGS`. It quotes the original GUI arguments
+for both the MSI property and the relaunched process, including empty arguments,
+embedded quotes and trailing backslashes. Windows Installer shows progress, and
+the [per-user WiX package](../marshal-cli/release-artifacts.md#installers) relaunches
+the app from its installed path.
 
-**Installing on the Mac.** The flow is the same up to the record. The agent's process is
-watched through the child the app started, whose end its own wait reports, and
+Once the installer starts, the session ends the old GUI. If the agent's exit
+cannot be confirmed, the record cannot be written, staging fails or the
+installer cannot start, the GUI stays open. The session drops the update,
+removes its restart record, reconnects with the prior runner state and checks
+again in an hour. The [Windows qualification procedure](./windows-update-qualification.md)
+covers both the running and operator-stopped cases.
+
+**Installing on the Mac.** The session also waits for the agent to exit and
+attempts to write the restart record. The agent's process is watched through the child the app started, whose end its own wait reports, and
 otherwise with `/bin/ps`, matched by the process's start time, so a reused process ID is
 not taken for the agent. `ps` runs in UTC and the C locale, so a time zone or daylight
 saving change cannot alter the start time it reports. It answers only by exit 0 with the
@@ -125,7 +133,8 @@ is made, and the build fails without them:
 - `MARSHAL_REHEARSAL_DOWNLOAD_PREFIX`: the address every download must start with, ending
   in `/`, in place of the rule for this repository's release files.
 
-The rehearsal client accepts its local feed over HTTP and requires the throwaway key's
+On Windows, rehearsal uses the production native MSI installer with these test
+feed settings. The rehearsal client accepts its local feed over HTTP and requires the throwaway key's
 signature to name the offered version. On the Mac the installer also uses that key and
 keeps `requireSignedVersion`. A default build
 carries the committed feed, key and download rule and no `dangerous` option, which a test
@@ -203,12 +212,12 @@ that stamps the two differently does not replace the app's own agent again and a
 An older agent that does not list `drain_for_update` is used as it is, logged once,
 and nothing installs while it runs.
 
-**After a failed install on Windows.** Windows Installer rolls back to the installed version,
-but Marshal stays off until it is launched from the Start menu, which starts the
-runners and checks again. Tauri's updater leaves each downloaded MSI in a
-`Marshal-<version>-updater-*` folder under the temporary folder; Windows' storage
-cleanup removes it. The unsigned executable may lose its place in the notification
-area after an update.
+**After Windows Installer starts.** A successful launch confirms only that
+Windows Installer took the handoff. If it rolls back the upgrade and Marshal
+stays closed, open Marshal from the Start menu. The app applies its normal
+launch settings when the restart record names a different version. On startup
+it removes released staging files and retries files still held by an installer.
+The unsigned executable may lose its place in the notification area after an update.
 
 **The feed check.** The `marshal-feed` crate holds the address rule and the same
 signature rules the plugin applies, and builds `marshal-feed-check`, which the release
@@ -262,7 +271,7 @@ The maintainer manages the key as follows:
 - **Generation.** Generate and publish the public key as follows:
   1. Generate the key on your own machine with a password.
   2. Post the public key on [#78](https://github.com/axross/runners/issues/78).
-  3. Set `pubkey` in `app/crates/feed/application-feed.json` and the installer’s
+  3. Set `pubkey` in `app/crates/feed/application-feed.json` and the macOS installer’s
      `plugins.updater.pubkey` in `app/crates/app/tauri.conf.json`. For the initial
      release, commit the approved public key separately in
      `app/crates/feed/release-public-key.txt`.

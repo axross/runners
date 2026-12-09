@@ -4611,6 +4611,7 @@ dependencies = [
  "marshal-modes",
  "marshal-session",
  "marshal-tray",
+ "marshal-updater-parity",
  "marshal-view",
  "muda",
  "objc2 0.6.5",
@@ -4696,6 +4697,13 @@ dependencies = [
  "core-foundation 0.10.1",
  "marshal-view",
  "windows-registry 0.6.1",
+]
+
+[[package]]
+name = "marshal-updater-parity"
+version = "0.0.0-dev"
+dependencies = [
+ "tauri-plugin-updater",
 ]
 
 [[package]]

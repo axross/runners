@@ -20,13 +20,13 @@ use marshal_session::{
     CheckFailureReason, Checked, Children, InstallError, Later, Log, Processes, Updater, Verified,
 };
 use tauri::{AppHandle, Runtime};
-#[cfg(not(all(windows, feature = "rehearsal")))]
+#[cfg(target_os = "macos")]
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::update_client::{Artifact, Client, Error, Selection};
 
 /// the updater plugin, registered in the app mode only.
-#[cfg(not(all(windows, feature = "rehearsal")))]
+#[cfg(target_os = "macos")]
 #[must_use]
 pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R, tauri_plugin_updater::Config> {
     tauri_plugin_updater::Builder::new().build()
@@ -58,7 +58,7 @@ pub fn feed<R: Runtime>(
     executable: std::path::PathBuf,
     in_place: bool,
 ) -> Option<Arc<dyn Updater>> {
-    #[cfg(all(windows, feature = "rehearsal"))]
+    #[cfg(windows)]
     windows::cleanup_staged();
 
     #[cfg(not(feature = "rehearsal"))]
@@ -120,7 +120,11 @@ impl<R: Runtime> Feed<R> {
 
     /// every failure is the `Err`, never a `Checked::Failed`.
     async fn try_fetch(&self) -> Result<Checked<Downloaded>, Error> {
-        let platform = tauri_plugin_updater::target()
+        #[cfg(windows)]
+        let platform = windows::feed_target();
+        #[cfg(target_os = "macos")]
+        let platform = tauri_plugin_updater::target();
+        let platform = platform
             .ok_or_else(|| Error::Other("This platform has no update target.".to_string()))?;
         let installed = self.app.package_info().version.to_string();
         let offer = match self.client.check(&installed, &platform).await? {
@@ -153,7 +157,7 @@ impl<R: Runtime> Feed<R> {
         };
         let artifact = self.client.download(offer).await?;
         Ok(Checked::Verified(Downloaded {
-            #[cfg(not(all(windows, feature = "rehearsal")))]
+            #[cfg(target_os = "macos")]
             update: self.installer(&artifact).map_err(Error::Other)?,
             artifact,
             #[cfg(target_os = "macos")]
@@ -161,7 +165,7 @@ impl<R: Runtime> Feed<R> {
         }))
     }
 
-    #[cfg(not(all(windows, feature = "rehearsal")))]
+    #[cfg(target_os = "macos")]
     fn installer(&self, artifact: &Artifact) -> Result<Update, String> {
         let metadata = serde_json::json!({
             "version": artifact.version(),
@@ -169,10 +173,10 @@ impl<R: Runtime> Feed<R> {
                 (artifact.platform()): { "url": artifact.url().as_str(), "signature": artifact.signature() }
             }
         });
-        let builder = self.app.updater_builder().target(artifact.platform());
-        #[cfg(target_os = "macos")]
-        let builder = builder.executable_path(&self.executable);
-        builder
+        self.app
+            .updater_builder()
+            .target(artifact.platform())
+            .executable_path(&self.executable)
             .build()
             .and_then(|updater| updater.restore_update(metadata))
             .map_err(|error| error.to_string())?
@@ -223,7 +227,7 @@ impl<R: Runtime> Updater for Feed<R> {
 }
 
 struct Downloaded {
-    #[cfg(not(all(windows, feature = "rehearsal")))]
+    #[cfg(target_os = "macos")]
     update: Update,
     artifact: Artifact,
     /// the bundle the update replaces.
@@ -236,16 +240,7 @@ impl Verified for Downloaded {
         self.artifact.version()
     }
 
-    /// verifies the bytes again and starts `msiexec`; the plugin ends this process when
-    /// the installer has started.
-    #[cfg(all(windows, not(feature = "rehearsal")))]
-    fn install(self: Box<Self>) -> Result<(), InstallError> {
-        self.update
-            .install(self.artifact.bytes())
-            .map_err(|error| InstallError::Installer(error.to_string()))
-    }
-
-    #[cfg(all(windows, feature = "rehearsal"))]
+    #[cfg(windows)]
     fn install(self: Box<Self>) -> Result<(), InstallError> {
         windows::install(&self.artifact).map_err(InstallError::Installer)
     }

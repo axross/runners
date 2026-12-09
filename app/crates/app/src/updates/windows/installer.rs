@@ -14,7 +14,6 @@ use winsafe::{self as w, co};
 
 use crate::update_client::Artifact;
 
-#[cfg(feature = "rehearsal")]
 pub(in crate::updates) fn install(artifact: &Artifact) -> Result<(), String> {
     install_in(staging_folder()?, artifact, std::env::args_os().skip(1))
 }
@@ -38,7 +37,6 @@ fn install_in(
     staged.launch(args)
 }
 
-#[cfg(feature = "rehearsal")]
 fn staging_folder() -> Result<PathBuf, String> {
     w::SHGetKnownFolderPath(&co::KNOWNFOLDERID::LocalAppData, co::KF::DEFAULT, None)
         .map(|local| Path::new(&local).join("Marshal MSI staging"))
@@ -229,7 +227,6 @@ fn launch_property(args: impl Iterator<Item = OsString>) -> OsString {
     OsString::from_wide(&property)
 }
 
-#[cfg(feature = "rehearsal")]
 pub(in crate::updates) fn cleanup_staged() {
     let Ok(folder) = staging_folder() else { return };
     recover(folder);

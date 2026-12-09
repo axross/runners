@@ -375,22 +375,17 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   Feed](./app-trust.md#updates-come-only-from-the-signed-feed)), the app checks and downloads through
   `reqwest` pinned to `=0.13.5`, with defaults off and `rustls-no-provider`. It uses
   the CLI’s ring provider and honors HTTP proxy environment variables. The Cargo
-  features exclude OS proxy discovery. The same locked `time` and `url` crates as
-  the updater validate the static manifest’s publication date and platform URLs. Installation still uses `tauri-plugin-updater`, pinned to
-  `=2.14.1`, on Windows and on macOS, with its defaults off and only `rustls-tls` on, so
-  it links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on
-  Windows, the crate the library already uses, to check without `unsafe` code whether the
-  agent's process has exited; the wait itself is the session's own `Process` default,
-  which polls with the `tokio` the session already builds; and `serde_json`, at the
-  version the session builds, which adds no crate. The code `generate_context!` writes for
-  the updater's configuration names it, the update check names it to tell a feed answer that
-  is no JSON from one that broke off, and the rehearsal build rewrites the updater's
-  configuration with it. The
-  `marshal-feed` crate takes `minisign-verify`, `base64`, `semver`, `url` and `sha2`,
-  each at the version the updater plugin or the library already links on Windows, so
-  that its feed check verifies exactly as the plugin does, and `serde` and
-  `serde_json`, at the versions the session builds, to read the feed and the application key; on macOS they add
-  `minisign-verify` to the tree. On macOS the plugin builds in, without a feature, what
+  features exclude OS proxy discovery. The locked `time` and `url` crates validate the
+  manifest's publication date and platform URLs. Windows uses `winsafe` 0.0.29
+  for the agent process handle and Windows APIs used to stage the verified MSI
+  and locate the system installer. The session polls the handle through its
+  `Process` interface. Only macOS installs through `tauri-plugin-updater`,
+  pinned to `=2.14.1` with defaults off and `rustls-tls` enabled. The Windows
+  feed tests use the same pin through the development dependency
+  `marshal-updater-parity` to compare signature and signed-version checks. The
+  `marshal-feed` crate uses `minisign-verify`, `base64`, `semver`, `url` and
+  `sha2` for feed verification and `serde` and `serde_json` to read the feed and
+  application key. On macOS the plugin builds in, without a feature, what
   installs an app bundle: `tar` 0.4 and `flate2`, which unpack the update's `tar.gz`
   archive, and `osakit` 0.3 with `objc2-osa-kit` 0.3.2, which the plugin runs to ask an
   administrator for a password when it cannot exchange the bundle itself. The app keeps

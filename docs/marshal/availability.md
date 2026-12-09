@@ -47,6 +47,10 @@ does not take a build for a host that has run it:
   process tests and the policy and capability files, with the `fake-engine` feature.
   Of what follows, the Windows-only code and the common controls manifest run only on
   Windows.
+- **Pending Windows update qualification.** The maintainer will run the installed
+  native MSI upgrade with runners running and with runners stopped by the operator
+  after implementation is complete. The [qualification procedure](./windows-update-qualification.md)
+  specifies the process, argument, runner-state and staging evidence for both cases.
 - **Run only by the Windows job:** the test executables loading with the common
   controls manifest of
   [The Build Script and the Test Manifest](./building.md#the-build-script-and-the-test-manifest);

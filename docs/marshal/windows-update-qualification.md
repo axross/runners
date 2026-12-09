@@ -1,24 +1,26 @@
 ---
 type: Procedure
 title: Qualify the native Windows MSI update
-description: Exercise a signed upgrade through the installed GUI in a disposable Windows profile and collect the evidence for production cutover.
+description: Exercise a signed upgrade through the installed GUI in a disposable Windows profile and record the native installer handoff.
 ---
 
 # Qualify the native Windows MSI update
 
-Run both cases on a disposable x64 Windows VM from the candidate revision that selects
-the native installer with `--features rehearsal`. The **baseline** is that revision
-stamped 1.2.0. It contains the adapter under test. Its installed GUI must fetch and
-install the signed 1.2.1 MSI. The maintainer can run this qualification when development
-takes place on Linux. Record the revision and results in the delivery PR before changing
-the production installer. [Manual rehearsal trust policy](../security/app-trust.md#updates-come-only-from-the-signed-feed).
+**Qualification pending.** After all implementation is complete, the maintainer
+runs both installed upgrade cases on a disposable x64 Windows VM and records
+the tested revision and observations in the delivery PR. Build the baseline
+(1.2.0) and update (1.2.1) from that same revision. The baseline GUI uses the
+production native MSI adapter. The explicit `rehearsal` feature supplies the
+loopback feed, scoped download prefix and throwaway key for this manual run.
+[Manual rehearsal trust policy](../security/app-trust.md#updates-come-only-from-the-signed-feed).
 
 ## Build the two packages
 
 Use Git Bash, the pinned Rust toolchain, MSVC and Windows SDK, WebView2, .NET for the
 pinned WiX tool, Windows PowerShell and Python 3. Use a fresh directory in the
-disposable user's profile. The packages have the real per-user UpgradeCode. Start with
-a clean VM profile that has no Marshal install, tokens, configuration or running agent.
+disposable user's profile. The packages use the production
+[per-user install path and UpgradeCode](../marshal-cli/release-artifacts.md#installers).
+Start with a clean VM profile that has no Marshal install, tokens, configuration or running agent.
 Fetch build tools and dependencies before disconnecting the VM from external networks.
 
 From the candidate checkout in Git Bash:
@@ -229,15 +231,15 @@ the absence of an installer launch in the trace.
 From `app/` on Windows, run the session and app tests for the candidate.
 The first command covers exit timeout, disconnected and competing drains, Quit,
 failed restart-record write and installer failure. The second includes verification
-refusals and the Windows adapter tests when compiled for their declared features.
+refusals and the native Windows adapter tests with the default features.
 
 ```powershell
 cargo test --locked -p marshal-session --test session
 cargo test --locked -p marshal-app --test app_unit
 ```
 
-Run feature-gated adapter tests with the same three build variables as the rehearsal
-and `cargo test --locked -p marshal-app --features rehearsal --test app_unit`.
+Check the rehearsal build too, using the same three build variables and
+`cargo test --locked -p marshal-app --features rehearsal --test app_unit`.
 Record the named cases and results, including zero launches for tampered bytes or
 a mismatched signed version and removal of the restart record after a failed handoff.
 Use the existing [merge checks](../../.github/workflows/merge-checks.yaml) for
@@ -253,4 +255,4 @@ checks explicitly. Omit private keys, passwords and unrelated VM data. After sav
 evidence, quit the new GUI, stop the server with Ctrl+C and remove Marshal through
 Installed apps. Check that the installed EXE is gone. Revert or discard the
 disposable profile and remove the scratch builds, fake engine, dummy credential
-and signing key. Repeat the affected checks on the production-cutover revision.
+and signing key.

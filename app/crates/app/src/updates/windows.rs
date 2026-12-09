@@ -1,15 +1,23 @@
 //! Windows' part of an update: a process handle tells when the agent has exited, without
 //! unsafe code.
 
-#[cfg(any(feature = "rehearsal", test))]
 mod installer;
-#[cfg(feature = "rehearsal")]
 pub(super) use installer::{cleanup_staged, install};
 
 use std::sync::{Arc, Mutex};
 
 use marshal_session::{Process, Processes};
 use winsafe::{self as w, co, guard::CloseHandleGuard};
+
+pub(super) fn feed_target() -> Option<String> {
+    let arch = match std::env::consts::ARCH {
+        "x86" => "i686",
+        "arm" => "armv7",
+        arch @ ("x86_64" | "aarch64" | "riscv64") => arch,
+        _ => return None,
+    };
+    Some(format!("windows-{arch}"))
+}
 
 /// opens processes by ID with the right to wait on them.
 pub struct Handles;

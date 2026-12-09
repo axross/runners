@@ -1,4 +1,7 @@
-"""Manual Windows MSI qualification, run as the disposable interactive user."""
+"""Qualify the production native MSI handoff with a local rehearsal feed.
+
+Run as the disposable Windows user after implementation is complete.
+"""
 
 import argparse
 import ctypes
@@ -31,7 +34,7 @@ def serve(directory):
                 body, kind = feed, "application/json"
             elif self.path == f"/download/{MSI}":
                 print("MSI requested. Capture baseline PIDs and state first.", flush=True)
-                if input("Type OFFER to send the signed bytes: ") != "OFFER":
+                if input("Type OFFER to send the selected MSI bytes: ") != "OFFER":
                     self.send_error(409)
                     return
                 body, kind = artifact, "application/octet-stream"

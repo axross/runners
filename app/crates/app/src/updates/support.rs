@@ -38,8 +38,7 @@ pub(super) fn machine() -> String {
     format!("{os}-{arch}")
 }
 
-/// the mock app, with the updater plugin set as the app's own configuration is but for the
-/// feed's address, the key and plain HTTP, which only a test allows.
+/// A mock app using the test feed and key. The Mac registers its installer plugin.
 pub(super) fn app(feed: &str) -> tauri::App<MockRuntime> {
     app_trusting(&[feed], KEY)
 }
@@ -57,10 +56,10 @@ pub(super) fn app_trusting(endpoints: &[&str], key: &str) -> tauri::App<MockRunt
             "dangerousInsecureTransportProtocol": true,
         }),
     );
-    mock_builder()
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .build(context)
-        .unwrap()
+    let builder = mock_builder();
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(super::plugin());
+    builder.build(context).unwrap()
 }
 
 pub(super) fn test_feed(

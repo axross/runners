@@ -433,7 +433,7 @@ fn no_default_feature_workflow_or_task_enables_the_rehearsal_build() {
         .collect();
     assert_eq!(
         rehearsal,
-        [r#"rehearsal = ["tauri-shell", "winsafe?/advapi", "winsafe?/shell"]"#],
+        [r#"rehearsal = ["tauri-shell"]"#],
         "no default or other feature turns the rehearsal on"
     );
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
