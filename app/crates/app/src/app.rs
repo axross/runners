@@ -99,7 +99,8 @@ pub fn main_window_shown<R: Runtime>(app: &AppHandle<R>) -> bool {
 }
 
 /// Tauri's opener plugin, which the page cannot reach: its link script is off, and no
-/// capability grants its commands. Only the app's own `open_job` opens a page with it.
+/// capability grants its commands. Only the app's own `open_job` and `open_log_folder` use
+/// it, for a job's page and the host's log folder.
 pub fn opener<R: Runtime>() -> impl tauri::plugin::Plugin<R> {
     tauri_plugin_opener::Builder::new()
         .open_js_links_on_click(false)
