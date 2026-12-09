@@ -82,10 +82,10 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   grants any of the plugin's three commands, which a test shows are refused. The page
   cannot open a folder either. Open Log Folder, the app's `open_log_folder` command,
   takes no argument: the app opens the folder it writes its own log in, which it builds
-  from the host's roots, and only after it has read that folder, with the opener
-  crate's free `open_path` function, which checks that the path exists and then
-  launches Explorer or the Finder. The function is not one of the plugin's commands, so
-  the registered plugin and its three refused commands are not involved. A folder that
+  from the host's roots, and only after it has read that folder, with
+  `tauri_plugin_opener::open_path`, which checks that the path exists and then launches
+  Explorer or the Finder. The function is not one of the plugin's commands, so the
+  registered plugin and its three refused commands are not involved. A folder that
   is missing or cannot be read fails with its own sentence and never reaches the
   opener.
 - **A token passes only through `token_set` or `organization_token_set`.** The window's token field is a password

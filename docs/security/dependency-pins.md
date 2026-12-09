@@ -337,7 +337,7 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   `tauri-plugin-single-instance` 2.5 for the app, `tauri-plugin-opener` 2.7.3 to open a
   running job's page in the default browser, and the host's log folder in Explorer or
   the Finder, from the Rust side (a job's page through the registered plugin and the
-  folder through the crate's free `open_path` function, which checks that the path
+  folder through `tauri_plugin_opener::open_path`, which checks that the path
   exists first; on Windows the `open` crate opens a page with `ShellExecuteExW` and a
   folder with `SHOpenFolderAndSelectItems`, falling back to `ShellExecuteExW`, so
   neither passes through another program's command line; on the Mac it runs
