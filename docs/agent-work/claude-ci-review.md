@@ -130,9 +130,10 @@ The round runs at effort `high`, which `claude_args` sets with `--effort high`.
 Without it the model's own default applies, which is `medium` for the model the
 logs show. The workflow sets no `CLAUDE_CODE_EFFORT_LEVEL` at any level, because
 that variable outranks the flag, and the guard fails if one appears. The logs
-show neither the flag nor the level the CLI resolved, so a round's turns,
-duration and summary are the only evidence of its effect. Whether the level and
-the read procedure below make a round read every changed file is tracked on the
+echo the configured `claude_args`, but not the arguments the action passes on
+to the CLI or the level the CLI resolved, so a round's turns, duration and
+summary are the only evidence of its effect. Whether the level and the read
+procedure below make a round read every changed file is tracked on the
 follow-up issue [#258](https://github.com/axross/runners/issues/258) while it is
 open. An agent run that requests the first qualifying round posts its evidence
 there, as that issue says.
