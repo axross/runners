@@ -14,7 +14,7 @@ and which results are human waits.
 Authorization and recovery state belong to
 [Loop Engineering's grant and run-state reference](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md).
 The [standing delivery grant](./delivery-grant.md#authorizing-delivery-operations) covers neither scheduling nor subscriptions.
-On Claude Code, check the watch answer of the [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) for authorization to watch this pull request; a declined watch leaves the subscription off, and an unanswered one leaves it off until the run is about to subscribe and asks.
+On Claude Code, the human's consent to watch this pull request is the watch answer of the [plan-gate confirmation](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code); [Waiting and Watching](./independent-review.md#waiting-and-watching) states what each of its states allows.
 
 For a Codex-authored pull request, the awaited results are its required GitHub
 checks and the [Codex post-push review](./codex-review.md).

@@ -16,7 +16,7 @@ refresh below takes the latest upstream revision. Nothing updates installed
 skills automatically. This project owns no skill of its
 own; its conventions and operating procedures are the documents under
 [`docs/`](../index.md). Two costs come with that choice. Refreshing needs Node and
-network access, because `npx skills` fetches from the library over the network;
+network access, because `npx --yes skills@1.9.1` fetches from the library over the network;
 reading the installed guidance uses the local Markdown files. Bundled validators may have their own tool dependencies. And the library is not this project's own: a
 rule that turns out wrong, outdated, or silent on a case here cannot be fixed by
 editing the installed copy, because the next install discards the edit while it
@@ -31,7 +31,7 @@ document, is the inventory. The runtime is Claude Code (`--agent claude-code`); 
 
 ```bash
 # refresh exactly the skills this project already manages
-npx skills add axross/skills --agent claude-code --yes --copy \
+npx --yes skills@1.9.1 add axross/skills --agent claude-code --yes --copy \
   $(node -p "Object.keys(require('./skills-lock.json').skills).map(s => '--skill ' + s).join(' ')")
 ```
 
@@ -39,6 +39,14 @@ npx skills add axross/skills --agent claude-code --yes --copy \
 library's _entire_ catalogue, not the subset in `skills-lock.json`. The command
 above derives the list from the lockfile instead, so it stays correct as the set
 changes.
+
+Every command here pins the CLI version of the last refresh, currently 1.9.1;
+bump it together in every command, the inline mention above, this paragraph's own
+"currently 1.9.1" and
+[the glossary's Installed Skill entry](../glossary.md), never to
+`latest`. The pin
+fixes the CLI, not the library: the refresh still takes the latest library
+revision of each selected skill.
 
 Adopting a new skill means naming it explicitly, and `--skill` takes exactly one
 skill per flag: repeat the flag (`--skill a --skill b`) rather than passing a
@@ -102,12 +110,21 @@ instead of refreshing anything. Run the install once by hand in that case, namin
 every surviving skill plus the new name explicitly:
 
 ```bash
-npx skills add axross/skills --agent claude-code --yes --copy \
+npx --yes skills@1.9.1 add axross/skills --agent claude-code --yes --copy \
   --skill <surviving-skill> --skill <surviving-skill> --skill <new-name>
 ```
 
-Remove the stale skill with `npx skills remove <old-name>` rather than deleting
-its directory by hand; the CLI is what rewrites `skills-lock.json`. The rename is
+Remove the stale skill with
+`npx --yes skills@1.9.1 remove <old-name> --agent claude-code --yes` rather than
+deleting its directory by hand; the CLI is what rewrites `skills-lock.json`.
+After the removal, check that `.claude/skills/<old-name>` and its entry in
+`skills-lock.json` are gone, even when the CLI reports success. If either
+persists, resolve the path and the owner of whatever still reads it first, as
+Agent Skill Management's
+[Uninstall for one consumer](../../.claude/skills/agent-skill-management/references/uninstall-or-retire.md#uninstall-for-one-consumer)
+says, and report the cleanup incomplete only if residue remains after following
+that guidance. Never edit the
+lockfile by hand. The rename is
 not finished at the lockfile: every repository-side reference to the old name,
 such as a task in `mise.toml` that runs a skill's own scripts by path, and any
 prose that names it, is carried in the same change.

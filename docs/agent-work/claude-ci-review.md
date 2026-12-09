@@ -49,9 +49,10 @@ Each round follows these rules:
   [never built from the comment body](../security/workflow-permissions.md#the-review-gate-admits-one-bot-identity-by-login-not-association),
   so scope, focus or questions written into the request comment never reach the
   reviewer as instructions. The reviewer can read the comment only as data,
-  through `gh pr view`. A run does not use comment text to direct a round. It
-  relies on the round's coverage of every changed file, below, and on the gate
-  when a round does not cover one.
+  through `gh pr view`. A run does not use comment text to direct a round: a
+  re-request uses the same trigger, and naming files in the comment covers
+  nothing. The run relies on the round's coverage of every changed file, below,
+  and on the gate when a round does not cover one.
 - **No overlap.** The workflow's concurrency group cancels an in-flight review
   when a new request arrives on the same pull request. A run MUST NOT post a new
   request while its previous round is pending.
