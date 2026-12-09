@@ -55,17 +55,42 @@ await mkdir(output, { recursive: true });
 /** builds both profiles' editor metadata from the real Rust view and recorded snapshots. */
 function recordedViews(profile) {
   return Object.fromEntries(
-    ["running", "stopped", "busy", "lost", "settings"].map((state) => {
+    [
+      "running",
+      "stopped",
+      "busy",
+      "lost",
+      "settings",
+      "github",
+      "tokens",
+      "diagnostics",
+      "diagnostics-other",
+    ].map((state) => {
       const fixture =
         {
           stopped: "stopped_by_you",
           busy: "resuming",
           settings: "running_lifecycle",
+          diagnostics: "diagnostics",
+          "diagnostics-other": "diagnostics_other_cases",
         }[state] ?? "running";
       const options =
         {
           lost: ["--connection", "dropped", "--keep-snapshot"],
           settings: ["--agent-offers-editor"],
+          github: [
+            "--github",
+            "crates/view/tests/fixtures/github/running.json",
+          ],
+          // one token form with its error and one removal question, beside a plain row
+          tokens: [
+            "--editing",
+            "owner/docs",
+            "--removing",
+            "owner/app",
+            "--result",
+            "owner/docs=refused:Nope",
+          ],
         }[state] ?? [];
       return [
         state,
@@ -161,10 +186,33 @@ async function open({
     page,
     ["unusable", "missing", "too-large"].includes(scenario)
       ? "read-config"
-      : "edit-pool:0",
+      : scenario === "tokens"
+        ? "tab:tokens"
+        : "edit-pool:0",
   ).waitFor();
   await page.evaluate(() => document.fonts.ready);
   return { page, context, failures };
+}
+
+/** brings a view that the editor scenarios do not enter to the part of it the check measures. */
+async function reach(page, scenario) {
+  if (scenario === "settings") {
+    await enter(page, "edit");
+    await key(page, "tab:settings").click();
+  } else if (scenario === "tokens") {
+    await key(page, "tab:tokens").click();
+    await key(page, "confirm-remove:owner/app").waitFor();
+    assert.equal(await page.locator(".token-row").count(), 3);
+    assert.equal(await key(page, "field:owner/docs").count(), 1);
+    assert.equal(await page.locator(".field-error").count(), 1);
+  } else if (scenario.startsWith("diagnostics")) {
+    assert.ok(await page.locator(".diagnostic .m svg").count());
+    // only the first fixture holds items without a problem, which draw the dot
+    if (scenario === "diagnostics")
+      assert.ok(await page.locator(".diagnostic .dot").count());
+  } else if (scenario === "github") {
+    assert.equal(await page.locator(".run-link").count(), 1);
+  } else await enter(page, scenario);
 }
 
 /** reaches the named state by the page's own controls, not by replacing its DOM. */
@@ -752,6 +800,48 @@ try {
         }
       }
 
+  // views the editor scenarios do not reach: the GitHub topic puts a job, and so the
+  // Open run link, on a runner row; the Tokens tab shows its rows, a form and a question
+  // (hidden unless selected); the diagnostics lists carry the problem icon and the dot
+  for (const [scenario, colours] of [
+    ["github", ["none", "active"]],
+    ["tokens", ["none", "active"]],
+    ["diagnostics", ["none"]],
+    ["diagnostics-other", ["none"]],
+  ])
+    for (const width of [880, 480])
+      for (const theme of ["light", "dark"])
+        for (const forcedColors of colours) {
+          const label = `axpc-${scenario}-${width}-${theme}-${forcedColors}`;
+          const { page, context, failures } = await open({
+            profile: "axpc",
+            width,
+            theme,
+            forcedColors,
+            scenario,
+          });
+          try {
+            await reach(page, scenario);
+            await page.mouse.move(0, 0);
+            const geometry = await geometryAndContrast(page);
+            // the pool headings are on the Pools tab, which this view hides
+            const tree = await accessibility(
+              page,
+              scenario === "tokens" ? [] : undefined,
+            );
+            await page.screenshot({ path: path.join(output, `${label}.png`) });
+            results.push({ label, ...geometry, ...tree });
+            assert.deepEqual(failures, [], `${label}: page or policy failure`);
+          } catch (error) {
+            await page.screenshot({
+              path: path.join(output, `${label}-failure.png`),
+            });
+            throw new Error(label, { cause: error });
+          } finally {
+            await context.close();
+          }
+        }
+
   for (const width of [880, 480])
     for (const scenario of ["saved-unreadable", "saved-token-wait"]) {
       const label = `axpc-${scenario}-${width}-dark-none`;
@@ -897,23 +987,117 @@ try {
     await context.close();
   }
 
-  for (const [mutation, expected] of [
+  for (const [mutation, expected, scenario = "edit", width = 480] of [
     [".config-input { width: 1500px !important; }", /overflow/],
     [
       ".config-input { color: #eee !important; background: #eee !important; }",
       /text contrast/,
     ],
     [null, /label|accessible name/],
+    // a field one step under the control height still clears the target size
+    [".field { min-height: 26px !important; }", /control height/],
+    [
+      ".row { min-height: 0 !important; padding-block: 0 !important; }",
+      /row height/,
+    ],
+    // the checkbox label's padding is what lifts it to the target size
+    [
+      ".config-checkbox { padding-block: 0 !important; margin-block: 0 !important; }",
+      /target height/,
+      "review-tokens",
+      880,
+    ],
+    [
+      ".caption { font-size: 11px !important; line-height: 14px !important; }",
+      /text 11px\/14px/,
+    ],
+    [".caption { line-height: 20px !important; }", /is not a scale pair/],
+    [
+      ".pill { padding: 0 !important; width: 20px !important; }",
+      /target width/,
+    ],
+    // a height that does not grow with a taller line is not a minimum
+    [".button { height: 28px !important; }", /not a minimum/],
+    // the Tokens tab is hidden until selected, so only its own state measures its rows
+    [".token-row { height: 20px !important; }", /row height/, "tokens", 880],
+    // a Settings checkbox's label is lifted to the target size by a padding and a
+    // margin that overlaps the description, so the label has to stay above it
+    [
+      ".set-label { position: static !important; }",
+      /target covered/,
+      "settings",
+      880,
+    ],
+    // a checkbox box beside its label's neighbour needs 4 px clear; the box itself is 16 px
+    [
+      ".set-row { column-gap: 0 !important; }",
+      /px from another target/,
+      "settings",
+      880,
+    ],
+    [
+      ".check { width: 20px !important; height: 20px !important; }",
+      /checkbox 20 x 20/,
+      "settings",
+      880,
+    ],
+    // an Open run link without its padding is under the target size; without the
+    // opposite margin it makes its row taller
+    [
+      ".run-link { padding-block: 0 !important; margin-block: 0 !important; }",
+      /target height/,
+      "github",
+      880,
+    ],
+    [
+      ".run-link { margin-block: 0 !important; }",
+      /grew its row/,
+      "github",
+      880,
+    ],
+    // the opposite margin is also what keeps the checkbox labels' rows as they were
+    [
+      ".set-label { margin-block: 0 !important; }",
+      /grew its row/,
+      "settings",
+      880,
+    ],
+    [
+      ".config-checkbox { margin-block: 0 !important; }",
+      /grew its row/,
+      "review-tokens",
+      880,
+    ],
+    // a neighbour painted over the link's or the review label's padding takes its clicks
+    [
+      ".job-name { position: relative !important; }",
+      /target covered/,
+      "github",
+      880,
+    ],
+    [
+      ".config-actions { position: relative !important; margin-top: -16px !important; }",
+      /target covered/,
+      "review-tokens",
+      880,
+    ],
+    // a diagnostics mark has to fit the 16 px column the text is aligned to
+    [
+      ".diagnostic .m svg { width: 20px !important; height: 20px !important; }",
+      /diagnostic mark 20 px/,
+      "diagnostics",
+      880,
+    ],
   ]) {
     const { page, context } = await open({
       profile: "axpc",
-      width: 480,
+      width,
       theme: "light",
       forcedColors: "none",
-      scenario: "edit",
+      scenario,
       mutation,
     });
-    await enter(page, "edit");
+    await reach(page, scenario);
     if (mutation) await assert.rejects(geometryAndContrast(page), expected);
     else {
       await key(page, "config-field:0:name").evaluate((element) =>
@@ -924,7 +1108,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label and removed-pool heading mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size and text size mutation controls failed as required.`,
   );
 } finally {
   await writeFile(

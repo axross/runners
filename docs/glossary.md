@@ -137,7 +137,7 @@ explains how contributors choose new terms.
 
 **Tracking Issue** — The GitHub issue whose body holds the change plan. The plan gate is the maintainer’s approval of that plan. [Change loop](./agent-work/change-delivery.md#the-change-loop).
 
-**Plan-Gate Delivery Confirmation** — The `AskUserQuestion` call of at most three questions that a Claude Code session makes at each plan-approval exchange, collecting plan approval, delivery of the draft pull request with subagent use, and watching the pull request’s activity. [Claude Code confirmation](./agent-work/host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code).
+**Plan-Gate Delivery Confirmation** — The `AskUserQuestion` call of at most three questions that a Claude Code session makes at each plan-approval exchange, collecting plan approval, delivery of the draft pull request with subagent use, and watching the pull request’s activity. A revised plan and a fresh session ask it again only as the owning page says. [Claude Code confirmation](./agent-work/host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code).
 
 **Amp Review Child Thread** — A fresh Amp thread for one post-push review round. It posts directly on the pull request. Archiving depends on the plan-gate archive confirmation. [Amp review](./agent-work/amp-review.md#amp-review-child-thread-from-amp).
 
@@ -153,4 +153,4 @@ explains how contributors choose new terms.
 
 **Agent Marker** — The `<!-- ai-agent -->` comment marking an issue or comment written by an agent. The retired marker `<!-- agent -->` identifies historical material only. [Agent working agreement](../AGENTS.md).
 
-**Installed Skill** — A directory copied from `axross/skills` into `.claude/skills/`. The `skills-lock.json` lockfile records each installed skill’s source commit and content hash. The refresh command takes the latest upstream when run. Updates are manual, and installed copies are never hand-edited. [Skill installation](./agent-work/skill-installation.md#install-and-refresh).
+**Installed Skill** — A directory copied from `axross/skills` into `.claude/skills/`. The `skills-lock.json` lockfile records each installed skill’s source commit and content hash. The refresh command pins `skills` CLI version 1.9.1 and takes the latest upstream when run. Updates are manual, and installed copies are never hand-edited. [Skill installation](./agent-work/skill-installation.md#install-and-refresh).

@@ -278,6 +278,15 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   the licence notices do. The exceptions match what `cargo deny` reports, and it
   reports an exception that no crate uses. Any other crate under another licence
   returns to the maintainer.
+- **Experimental GPUI shell.** The selectable build uses `gpui-kit` exactly 0.12.0
+  with defaults disabled. Its `gpui-pre` feature supplies Base and engine 0.3.15.
+  The app owns a Tokio 1.54.1 runtime for the session while GPUI handles foreground
+  presentation. `deny:app` checks this graph separately for each native target.
+  Both accept only `arrayref` 0.3.9 (BSD-2-Clause, via tiny-skia) and
+  `slotmap` 1.1.1 (Zlib) as additional runtime licence exceptions.
+  macOS also accepts `cbindgen` 0.28.0 (MPL-2.0) for generating the Metal
+  bindings at build time. The check rejects it in the macOS runtime tree.
+  The Windows check grants no exception for DirectWrite's `dwrote` crate.
 - **Duplicates are reported, not denied.** `deny.toml` sets `multiple-versions` to
   `warn`, because Tauri's tree carries many duplicate versions and each would need a
   skip that the next Tauri release changes. This is the app only: the CLI's
@@ -344,19 +353,24 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   `objc2-core-foundation`, which the tree already has, and `objc2-security`, which
   `smappservice-rs` adds as above, and no procedural macro. Those calls are safe, so the
   app's own code stays without `unsafe`. For updates (see [Updates Come Only From the Signed
-  Feed](./app-trust.md#updates-come-only-from-the-signed-feed)): `tauri-plugin-updater`, pinned to
+  Feed](./app-trust.md#updates-come-only-from-the-signed-feed)), the app checks and downloads through
+  `reqwest` pinned to `=0.13.5`, with defaults off and `rustls-no-provider`. It uses
+  the CLI’s ring provider and honors HTTP proxy environment variables. The Cargo
+  features exclude OS proxy discovery. The same locked `time` and `url` crates as
+  the updater validate the static manifest’s publication date and platform URLs. Installation still uses `tauri-plugin-updater`, pinned to
   `=2.14.1`, on Windows and on macOS, with its defaults off and only `rustls-tls` on, so
   it links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on
   Windows, the crate the library already uses, to check without `unsafe` code whether the
   agent's process has exited; the wait itself is the session's own `Process` default,
-  which polls with the `tokio` the session already builds; and `serde_json`,
-  at the version the session builds, which the code `generate_context!` writes for the
-  updater's configuration needs. The
+  which polls with the `tokio` the session already builds; and `serde_json`, at the
+  version the session builds, which adds no crate. The code `generate_context!` writes for
+  the updater's configuration names it, the update check names it to tell a feed answer that
+  is no JSON from one that broke off, and the rehearsal build rewrites the updater's
+  configuration with it. The
   `marshal-feed` crate takes `minisign-verify`, `base64`, `semver`, `url` and `sha2`,
   each at the version the updater plugin or the library already links on Windows, so
   that its feed check verifies exactly as the plugin does, and `serde` and
-  `serde_json`, at the versions the session builds, to read the feed and the app's
-  configuration; on macOS they add
+  `serde_json`, at the versions the session builds, to read the feed and the application key; on macOS they add
   `minisign-verify` to the tree. On macOS the plugin builds in, without a feature, what
   installs an app bundle: `tar` 0.4 and `flate2`, which unpack the update's `tar.gz`
   archive, and `osakit` 0.3 with `objc2-osa-kit` 0.3.2, which the plugin runs to ask an

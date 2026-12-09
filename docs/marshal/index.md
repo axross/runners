@@ -23,7 +23,7 @@ The desktop app starts a resident agent and presents its pools, configuration an
 
 - [Which capabilities may the web view use, and what authorizes an update?](../security/app-trust.md)
 - [Which commands and events can the bundled web view use?](./webview-commands.md)
-- [What do the window, menu icons, fonts and colours show, what does a click on the icon do, and how does the window meet a larger text size?](./window.md)
+- [What do the window, menu icons, fonts, colours and sizes show, what does a click on the icon do, and how does the window meet a larger text size?](./window.md)
 - [Which build, manifest and tool pin produce the app on each platform?](./building.md)
 - [How are the platform notices produced and verified before packaging?](./notices.md)
 - [Which roadmap child owns a change to a Marshal capability?](./roadmap.md)

@@ -46,9 +46,9 @@ export function describe(wrap, button, reason) {
 /**
  * the button for `spec`, a view `Control`.
  *
- * `shape` is "button" (44 px, with the action's icon) or "pill" (32 px, on a card or a
- * token row); `key` is the element's `data-key`; `name` is an accessible name that
- * puts the repository after the label, when the control has one.
+ * `shape` is "button" (with the action's icon) or "pill" (on a card or a token row); `key`
+ * is the element's `data-key`; `name` is an accessible name that puts the repository
+ * after the label, when the control has one.
  */
 export function controlButton(spec, { shape, key, name, onPress }) {
   const unavailable = !spec.available;

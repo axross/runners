@@ -119,7 +119,6 @@ fn the_default_release_trust_rotates_independently_of_the_app_key() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"));
     let feed = root.join("crates/feed");
     std::fs::create_dir_all(feed.join("src")).unwrap();
-    std::fs::create_dir_all(root.join("crates/app")).unwrap();
     let workspace = std::fs::read_to_string(source.join("../../Cargo.toml")).unwrap();
     let workspace = workspace
         .lines()
@@ -139,12 +138,12 @@ fn the_default_release_trust_rotates_independently_of_the_app_key() {
     for name in ["Cargo.toml", "src/main.rs", "src/lib.rs"] {
         std::fs::copy(source.join(name), feed.join(name)).unwrap();
     }
-    let mut app: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(source.join("../app/tauri.conf.json")).unwrap(),
+    let app_trust = feed.join("application-feed.json");
+    std::fs::write(
+        &app_trust,
+        serde_json::json!({ "pubkey": fixture("rotation-key.pub") }).to_string(),
     )
     .unwrap();
-    app["plugins"]["updater"]["pubkey"] = fixture("rotation-key.pub").into();
-    std::fs::write(root.join("crates/app/tauri.conf.json"), app.to_string()).unwrap();
     let bytes = std::fs::read(source.join("tests/fixtures/release-file.bin")).unwrap();
     std::fs::write(root.join(MSI), &bytes).unwrap();
     std::fs::write(
@@ -232,6 +231,15 @@ fn the_default_release_trust_rotates_independently_of_the_app_key() {
         &address,
         false,
         "the signature does not verify",
+    );
+    std::fs::write(&app_trust, "{}").unwrap();
+    assert_build(root);
+    checked(
+        root,
+        "rotation-1.4.0.sig",
+        &address,
+        true,
+        "with the release-verification key",
     );
     std::fs::write(&trust, fixture("other-key.pub")).unwrap();
     assert_build(root);

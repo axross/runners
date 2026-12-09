@@ -69,8 +69,8 @@ its pull request and review without another prompt. On a host that conditions
 pull request creation or a subagent spawn on the user's explicit request, the
 run MUST obtain that request at the plan gate. [Confirming Delivery at the Plan
 Gate in Claude Code](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code)
-owns when a run asks again; a session past the push does not replay the
-questions. Use the host's plan-gate procedure for Claude Code delivery or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
+owns when a run asks again, for a revised plan and for a fresh session. Use the
+host's plan-gate procedure for Claude Code delivery or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
 When the plan-gate answer declines the push or the pull request, the run stops
 where the answer says, reports the post-push review gate as unmet and the loop as
 not complete, and takes the steps below only as far as the answer allows.
@@ -84,9 +84,9 @@ The run MUST, in order:
    with `Part of #N` under
    [the split-change rules](#a-change-delivered-in-several-pull-requests);
 3. start watching the pull request's activity, where the host offers it and
-   the run holds authorization for it under [Waiting and Watching](./independent-review.md#waiting-and-watching);
-   in Claude Code, that authorization is a yes to the plan-gate confirmation's
-   watch question;
+   the run holds the authorization and consent that
+   [Waiting and Watching](./independent-review.md#waiting-and-watching)
+   requires;
 4. request review from [the provider assigned to the authoring host](./independent-review.md#the-post-push-review), address its findings, and request a fresh review after each fix batch,
    up to the four-round cap;
 5. move the pull request to ready only after review convergence. Merging stays
@@ -106,6 +106,10 @@ allows asking again. It waits on a human only for:
 - a product, architecture, or finding-disposition decision that Loop
   Engineering requires the maintainer to make;
 - each review or check result that [Waiting and Watching](./independent-review.md#waiting-and-watching) makes a human wait;
+- a plan-gate question that [Asking again](./host-permissions.md#asking-again)
+  has the run ask again, such as a fresh session's delivery question before it
+  opens the pull request or spawns a post-gate subagent, or an unanswered watch
+  question when it is about to subscribe;
 - on Amp, the plan-gate archive confirmation, when the current session has not
   collected it and no recorded answer declined it.
 

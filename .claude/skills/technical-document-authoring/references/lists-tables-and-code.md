@@ -151,7 +151,7 @@ Inline formatting maps meaning to typography: monospace for code and literal val
 
 ## Diagrams
 
-Author diagrams in [Mermaid](https://mermaid.ai/open-source/intro/) so they stay diffable, version-controllable, and editable in the same review as the prose; flowcharts, sequence, state, ER, Gantt, and class diagrams all have native syntax. Pick the diagram type that matches the relationship, keep each diagram focused on one idea, and reuse the prose's vocabulary in labels.
+Use a flowchart here because the request path branches when AuthService checks whether a request is valid.
 
 **Example:**
 
@@ -168,8 +168,8 @@ AuthService forwards a valid request from the client to the API and rejects an i
 
 **Guidelines:**
 
-- MUST author diagrams in [Mermaid](https://mermaid.ai/open-source/intro/), embedded in fenced code blocks tagged ` ```mermaid ` so renderers display the rendered figure instead of the source; flowcharts, sequence diagrams, state diagrams, ER diagrams, Gantt charts, and class diagrams all have native Mermaid syntax.
-- SHOULD pick the Mermaid diagram type that matches the relationship being shown — `flowchart` for control / data flow, `sequenceDiagram` for cross-component message order, `stateDiagram-v2` for lifecycle, `erDiagram` for data modeling, `classDiagram` for type hierarchies.
+- MUST author diagrams in [Mermaid](https://mermaid.ai/open-source/intro/) using fenced code blocks that open with ` ```mermaid ` so renderers display the figure and reviewers can edit its source alongside the prose.
+- SHOULD match the diagram type to the task — use `flowchart` for control or data flow, `sequenceDiagram` for message order across components, `stateDiagram-v2` for lifecycle transitions, `erDiagram` for data modeling, `classDiagram` for type hierarchies, and `gantt` for project schedules.
 - SHOULD keep each diagram focused on one idea — a Mermaid diagram with >~15 nodes or crossed edges is unreadable; split into two diagrams or move detail into prose.
 - SHOULD use the same vocabulary in node and edge labels as the surrounding prose; a diagram that names a component `AuthSvc` while the text calls it `auth-service` forces the reader to translate.
 - MUST NOT rely on Mermaid styling (colors, themes) to carry meaning the text does not also state (see [voice-tone-and-maintenance.md](./voice-tone-and-maintenance.md)).

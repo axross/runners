@@ -1,8 +1,8 @@
 name: Merge Checks
 
 # the repository's own CI: the gates behind mise run check, the CLI tests on
-# Linux, Windows, and macOS, the app's build on Windows and its mode dispatch on
-# macOS, the image build and smoke test on amd64 and arm64, the release dry run,
+# Linux, Windows, and macOS, both app shells on Windows and macOS,
+# the image build and smoke test on amd64 and arm64, the release dry run,
 # and the documented install blocks against the dry run's MSI. GitHub-hosted
 # runners only, because this repository is public; see docs/security/workflow-permissions.md.
 
@@ -248,6 +248,43 @@ jobs:
       - name: Run Tests
         run: cargo test --locked --workspace --features marshal-app/fake-engine --no-fail-fast
 
+  gpui:
+    name: Test GPUI App On ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Pinned Rust Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Install Libraries For The Headless Window Test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-x11-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev
+      - name: Exercise Window Close And Reopen Without A Display
+        if: runner.os == 'Linux'
+        run: cargo test --locked -p marshal-app --no-default-features --features gpui-shell --lib
+      - name: Build The GPUI Executable
+        if: runner.os != 'Linux'
+        run: cargo build --locked -p marshal-app --bin marshal-app --no-default-features --features gpui-shell
+      - name: Test The GPUI Bridge And Executable Modes
+        if: runner.os != 'Linux'
+        run: cargo test --locked -p marshal-app --no-default-features --features gpui-shell,fake-engine --lib --test process
+
   # the same reusable workflow release.yaml calls, at a dry-run version; it
   # publishes and attests nothing.
   release-build:
@@ -421,11 +458,8 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # the round trip's last step: the updater plugin's own verification, in the
-  # app's updater test, accepts the feed and the update file (the MSI on Windows,
-  # the app archive on the Mac) and refuses a changed file, another key and another
-  # version. each runs on its own system, because the updater reads only the running
-  # system's entry. skipped when update-feed did not build.
+  # both verifiers read the same signed release fixtures. Each native job exercises
+  # the package selected by the pinned Tauri updater on that operating system.
   update-feed-app:
     name: Update Feed In The App On Windows
     needs: [update-feed-scope, update-feed]

@@ -2,7 +2,7 @@
 //! found, and the failed update that stays until an update installs or a check finds
 //! this version current.
 
-use crate::seam::Checked;
+use crate::seam::{CheckFailureReason, Checked};
 
 /// what the latest check, or the latest install, found.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -14,8 +14,10 @@ pub enum UpdateOutcome {
     Waiting {
         version: String,
     },
-    /// the feed or the download failed, or the download did not verify.
-    CheckFailed,
+    /// the feed or the download failed; `reason` is there where the failure says why.
+    CheckFailed {
+        reason: Option<CheckFailureReason>,
+    },
     /// an update did not install; `UpdateStatus::failed` says which and why.
     UpdateFailed,
     /// the feed has no entry for this platform.
@@ -30,6 +32,8 @@ pub struct FailedUpdate {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UpdateFailureReason {
+    /// the download's signature did not verify, or names no version.
+    SignatureNotVerified,
     InstallerNotStarted,
     /// the agent did not end within 60 s, so its installer was not started.
     AgentNotEnded,
@@ -64,7 +68,14 @@ impl UpdateStatus {
                     version: verified.version().to_string(),
                 };
             }
-            Checked::Failed(_) => self.latest = UpdateOutcome::CheckFailed,
+            Checked::Failed { reason, .. } => {
+                self.latest = UpdateOutcome::CheckFailed {
+                    reason: reason.clone(),
+                };
+            }
+            Checked::NotVerified { version, .. } => {
+                self.update_failed(version, UpdateFailureReason::SignatureNotVerified);
+            }
             Checked::CannotReplace { version, reason } => {
                 self.update_failed(version, UpdateFailureReason::CannotReplace(reason.clone()));
             }

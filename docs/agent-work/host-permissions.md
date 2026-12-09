@@ -99,10 +99,18 @@ which says how its answers are read. The maintainer's merge of the pull request
 for [#244](https://github.com/axross/runners/issues/244) adopted the prompt, and
 the maintainer's merge of the pull request for
 [#249](https://github.com/axross/runners/issues/249) adopted this
-three-question form. Every plan-approval exchange collects the explicit requests
-the rest of the run needs and lacks a standing answer for, in one
-`AskUserQuestion` call of at most three questions. The wording of questions 2 and
-3 says which answer each depends on:
+three-question form. The maintainer's merge of the pull request that closes
+[#260](https://github.com/axross/runners/issues/260) adopts the revised-plan,
+fresh-session and watch-answer rules in [What each answer means](#what-each-answer-means),
+[Asking again](#asking-again) and [Recording](#recording), and the per-run
+consent and its four watch states (declined, unanswered, withdrawn, discarded)
+in [Waiting and Watching](./independent-review.md#waiting-and-watching),
+on the decisions recorded in
+[the decision comment](https://github.com/axross/runners/issues/260#issuecomment-7493223307).
+That adoption takes effect on that merge. Every plan-approval exchange collects
+the explicit requests the rest of the run needs and lacks a standing answer for,
+in one `AskUserQuestion` call of at most three questions. The wording of
+questions 2 and 3 says which answer each depends on:
 
 1. **Plan approval.** "Do you approve this revision of the plan for
    implementation?" It offers approval, revision and decline, including the
@@ -116,8 +124,9 @@ the rest of the run needs and lacks a standing answer for, in one
 3. **Watching the pull request's activity.** "If you request a pull request, may
    I watch its activity until the ready transition or a reported stop?"
 
-The confirmation asks nothing about the post-push review. The Claude CI review is
-an effect the [standing grant](./delivery-grant.md#authorizing-delivery-operations)
+[Asking again](#asking-again) says which of these a revised plan or a fresh
+session asks again. The confirmation asks nothing about the post-push review.
+The Claude CI review is an effect the [standing grant](./delivery-grant.md#authorizing-delivery-operations)
 covers, and [Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code)
 says how a human declines it.
 
@@ -128,12 +137,14 @@ run's pull request and for the subagents the run spawns after the gate. While
 that answer stands in the conversation, the run follows the change loop to ready
 without asking again. The other answers narrow the request:
 
-- **Approval not given (declined or not answered).** Implementation, the push,
+- **Approval not given (declined, revised or not answered).** Implementation, the push,
   the pull request and every subagent spawn after the gate stay pending,
   whatever the later answers say. A declined plan is revised and asked again;
-  nothing is implemented in the meantime. The delivery and watch answers given
-  alongside a plan revision that is not approved do not stand when that plan or a
-  later revision is approved: the run asks them again with that approval.
+  nothing is implemented in the meantime. On "revise" or no answer, the delivery
+  and watch answers given in the same exchange are held and take effect only
+  with approval, and [Asking again](#asking-again) says when the revision asks
+  them again. A "decline" discards them, and the revised plan's prompt asks them
+  afresh.
 - **Delivery unanswered.** Delivery and watching stay pending, even when the
   watch question was answered. The run asks as [Asking again](#asking-again) says. The pre-push
   review needs the delivery request and precedes the push, so the push waits for
@@ -150,46 +161,65 @@ without asking again. The other answers narrow the request:
   Implementation runs single-agent, the pre-push review gate and the post-push
   review gate are reported unmet, and the loop is not complete. The branch stays
   local; pushing it is the human's own act. The watch answer is discarded.
-- **Watching declined.** The subscription and any substitute check-in stay off,
-  and the question is not asked again. While a CI or review result is
-  outstanding, the run finishes independent permitted work, then ends the turn on
-  a human wait and resumes on the human's next message. A subagent's completion
-  notification still resumes the run.
-- **Watching unanswered.** The run follows the watch rule under [Asking again](#asking-again).
+- **The watch answer.** Whether it is declined, unanswered, withdrawn or
+  discarded, and what the run does in each state, is stated in
+  [Waiting and Watching](./independent-review.md#waiting-and-watching).
+  [Asking again](#asking-again) and [Recording](#recording) say when the question
+  is asked and how its answer is kept.
 
 ### Asking again
 
-Apart from the cases below, the run asks nothing again after the plan gate, in the
-same session or a later one. A new session alone does not replay the questions,
-and this holds for each part of a split change too.
+Within the session that collected the confirmation, the run asks nothing again
+after the plan gate, apart from the cases below. A revised plan and a fresh
+session each have a rule of their own. A session that starts the next part of a
+split change with no confirmation in its own conversation is a fresh session and
+follows the fresh-session rule.
 
 **Guidelines:**
 
-- MUST ask for approval of every revised plan, with the delivery and watch
-  questions that lack a standing answer or whose coverage the revision changes.
+- MUST ask for approval of every revised plan, whatever prompted the revision,
+  and MUST list in that prompt the earlier answers that still hold, as
+  [Scoped Operation Grants](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md#scoped-operation-grants)
+  has them carry forward.
+- MUST re-ask the delivery or the watch question for a revised plan only where
+  the revision expands the earlier answer. A revision **expands** an answer when
+  it adds an effect, a pull request, or a scope that the answer did not cover. A
+  revision that expands neither re-asks nothing but plan approval.
+- MUST, in a fresh session, ask once, before the effect, for each effect the
+  host conditions on an explicit request when that request is absent from its
+  own conversation, even when run state records an earlier answer and even when
+  the run is already past the push, because a recorded answer does not stand in
+  for the host's condition. Those effects are opening the pull request and
+  spawning the subagents after the gate; question 2 asks for them, and the run
+  continues other authorized work meanwhile. The same session does not ask again.
+  When approval is already recorded for the current revision, question 2 is
+  asked without its "If you approve this revision" condition.
+  - Omit plan approval only when approval is recorded for the current revision.
+    At an awaiting-approval boundary the full prompt applies.
 - MUST, in a fresh session, ask the pre-gate subagent question again only for a
   pre-gate spawn that is still pending and only when the request is absent from
   its own conversation.
-- MUST, when a pull request creation or post-gate subagent spawn is pending and
-  the request is absent from the current conversation, ask the delivery question
-  (question 2) before that operation, and continue other authorized work
-  meanwhile.
 - MUST, on resume, verify the plan, its grants and the actual delivery state.
 - MUST NOT stop after the push to ask about the pull request. A fresh session
   that finds a pushed branch with no pull request asks question 2 before opening
   it, which is recovery, not such a stop.
 - MUST, when the human left a plan-gate question unanswered, ask it when a later
   step needs its answer. For the watch question that step is the subscription,
-  after the pull request opens: until then the subscription and any check-in stay
-  off, the run requests the Claude CI review and continues other authorized work,
-  and it asks the watch question once, when it is about to subscribe. If the
-  question is left unanswered again, watching stays off and the run waits as for
-  a declined watch.
+  after the pull request opens, as the unanswered state in
+  [Waiting and Watching](./independent-review.md#waiting-and-watching) says.
 
 ### Recording
 
 The run records the confirmation and each answer's disposition in run state,
-recording an unanswered question as unanswered and never as declined.
+recording an unanswered question as unanswered and never as declined. It records
+the watch answer with a locator to the tracking-issue comment that records it.
+A session that relies on a recorded yes, rather than on one given in its own
+conversation, needs that locator: when it is missing, the answer cannot be shown
+to be the human's, and the run asks the watch question again, when it is about
+to subscribe, before it relies on the yes. A recorded decline is not asked
+again even without a locator, as the declined state in
+[Waiting and Watching](./independent-review.md#waiting-and-watching) says. A
+withdrawal is recorded and supersedes an earlier yes.
 
 ### Project rules in Claude Code
 
@@ -207,7 +237,8 @@ recording an unanswered question as unanswered and never as declined.
   subscribe to the run's pull request activity is met by the plan-gate watch.
   When the human declined watching, the run does not subscribe and reports the
   instruction as unmet. When the watch question is unanswered, the run asks it
-  when it is about to subscribe, as [Asking again](#asking-again) says.
+  when it is about to subscribe, as
+  [Waiting and Watching](./independent-review.md#waiting-and-watching) says.
 - **An irreconcilable conflict.** The run stops the affected operation and
   follows the conflict rule in
   [Amp delivery authorization](#amp-delivery-authorization). It also records the

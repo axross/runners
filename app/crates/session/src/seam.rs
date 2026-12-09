@@ -265,14 +265,34 @@ pub trait Updater: Send + Sync + 'static {
     fn check(&self) -> Later<Checked>;
 }
 
+/// why a check failed, where the failure says why; any other failed check has none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckFailureReason {
+    FeedUnreachable,
+    /// the feed was reached, but its answer is not a release.
+    FeedContentsInvalid,
+    DownloadAddressRefused,
+    DownloadFailed {
+        version: String,
+    },
+}
+
 /// what a check of the update feed found; `V` is the update it verified.
 pub enum Checked<V = Box<dyn Verified>> {
     /// the feed offers nothing newer than this app.
     UpToDate,
     Verified(V),
-    /// the feed could not be read, or the download not made or not verified; the text is
-    /// for the log.
-    Failed(String),
+    /// the feed could not be read, or the download not made; the text is for the log, and
+    /// `reason` is there where the failure says why.
+    Failed {
+        why: String,
+        reason: Option<CheckFailureReason>,
+    },
+    /// the download of the update to `version` did not verify; the text is for the log.
+    NotVerified {
+        version: String,
+        why: String,
+    },
     /// the Mac copy cannot replace itself, so the update to `version` is not downloaded.
     CannotReplace {
         version: String,
@@ -287,7 +307,8 @@ impl<V> Checked<V> {
         match self {
             Self::UpToDate => Checked::UpToDate,
             Self::Verified(update) => Checked::Verified(verified(update)),
-            Self::Failed(why) => Checked::Failed(why),
+            Self::Failed { why, reason } => Checked::Failed { why, reason },
+            Self::NotVerified { version, why } => Checked::NotVerified { version, why },
             Self::CannotReplace { version, reason } => Checked::CannotReplace { version, reason },
             Self::NoEntry => Checked::NoEntry,
         }

@@ -135,9 +135,9 @@ impl<D: Dial> Session<D> {
             Checked::UpToDate | Checked::NoEntry | Checked::CannotReplace { .. } => self
                 .log
                 .info("The update feed has no release this app takes."),
-            Checked::Failed(why) => self.log.warn(&format!(
-                "The update check failed: {why}. The next check is in an hour."
-            )),
+            Checked::Failed { why, .. } | Checked::NotVerified { why, .. } => self.log.warn(
+                &format!("The update check failed: {why}. The next check is in an hour."),
+            ),
         }
     }
 

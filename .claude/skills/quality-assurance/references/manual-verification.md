@@ -16,7 +16,11 @@ For each applicable row within [Review Finding Scope](./verification-evidence.md
 | Not-found handling or any routing change                                                                                   | A non-existent identifier was requested and the not-found UI rendered correctly                                                                                                               |
 | Metadata generation, if the project produces any (e.g., page metadata, sitemap, robots, social-share image) _(optional)_   | The metadata response was inspected (e.g., view-source, the generated sitemap/robots endpoint, social-share preview)                                                                          |
 | The content/markup rendering pipeline _(optional)_                                                                         | A record containing the affected construct was rendered end-to-end                                                                                                                            |
-| Error-tracker / instrumentation config _(optional)_                                                                        | The app starts without throwing, and a test exception was confirmed to reach the error tracker (or the author confirmed reporting is intentionally disabled in dev)                           |
+| Instrumentation configuration (error tracking, metrics, or analytics) _(optional)_                                         | The app starts without throwing, and the author accounts for each affected destination as described below                                                                                     |
+
+For each affected destination, check the signal its configuration controls. Observe a recognizable test exception in the affected error tracker, an identifiable metric sample at the configured metrics receiver, or the expected analytics event at its destination.
+
+If delivery is intentionally disabled for a destination, name the environment and show the effective configuration that disables delivery there. If a destination cannot be observed, record a skip naming the signal, destination, environment, reason, and behavior that remains unverified. Report the observations for any other affected destinations.
 
 **Guidelines:**
 

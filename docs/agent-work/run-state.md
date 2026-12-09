@@ -43,7 +43,7 @@ Use the existing `<!-- ai-agent -->` marker and a readable **Run state** heading
 Identify this run by its source-session and work-target locators. Include its
 phase and review round to distinguish checkpoints in that history. Link
 preceding checkpoints when continuing a run from another session.
-Record the host-specific confirmation for [Claude Code delivery](./host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code) or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
+Record the host-specific confirmation for [Claude Code delivery](./host-permissions.md#recording) or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp), as the page for each says.
 
 What each checkpoint preserves follows Loop Engineering's
 [Semantic Run State](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md).

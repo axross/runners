@@ -1,46 +1,28 @@
-//! the app's update seams, on Windows and the Mac: Tauri's updater plugin reads the feed,
-//! downloads the update and verifies its signature, and installs it, the MSI on Windows and
-//! the app bundle on the Mac; a watch on the agent's process tells when it has exited. The
-//! session drives them (see `marshal-session`).
+//! connects a verified update to the session and the platform installer.
 
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(feature = "rehearsal")]
 pub mod rehearsal;
+#[cfg(test)]
+mod support;
 #[cfg(all(test, target_os = "macos"))]
 mod tests;
+#[cfg(test)]
+mod update_failures;
 #[cfg(windows)]
 mod windows;
 
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
-use marshal_session::{Checked, Children, InstallError, Later, Log, Processes, Updater, Verified};
-use tauri::{AppHandle, Runtime, Url};
-use tauri_plugin_updater::{Error, Update, UpdaterExt};
+use marshal_session::{
+    CheckFailureReason, Checked, Children, InstallError, Later, Log, Processes, Updater, Verified,
+};
+use tauri::{AppHandle, Runtime};
+use tauri_plugin_updater::{Update, UpdaterExt};
 
-/// the longest a read of the feed takes.
-const CHECK_WITHIN: Duration = Duration::from_secs(30);
-
-/// the longest the update's download takes.
-const DOWNLOAD_WITHIN: Duration = Duration::from_secs(10 * 60);
-
-/// whether a download address is one this build takes: the committed prefix, or the
-/// rehearsal's own.
-type Allowed = fn(&Url) -> Result<(), String>;
-
-#[cfg(not(feature = "rehearsal"))]
-fn committed_public_key() -> Result<String, String> {
-    marshal_feed::committed_public_key().map_err(|error| error.to_string())
-}
-
-#[cfg(not(feature = "rehearsal"))]
-fn builds_download_allowed(address: &Url) -> Result<(), String> {
-    marshal_feed::download_allowed(address).map_err(|refusal| refusal.to_string())
-}
-
-#[cfg(feature = "rehearsal")]
-use rehearsal::{download_allowed as builds_download_allowed, public_key as committed_public_key};
+use crate::update_client::{Artifact, Client, Error, Selection};
 
 /// the updater plugin, registered in the app mode only.
 #[must_use]
@@ -74,28 +56,21 @@ pub fn feed<R: Runtime>(
     executable: std::path::PathBuf,
     in_place: bool,
 ) -> Option<Arc<dyn Updater>> {
-    if !in_place {
-        return None;
-    }
-    let key = committed_public_key().ok()?;
-    if key.trim().is_empty() {
-        return None;
-    }
-    Some(Arc::new(Feed::new(
-        app.clone(),
-        log,
-        executable,
-        builds_download_allowed,
-    )))
+    #[cfg(not(feature = "rehearsal"))]
+    let client = Client::production;
+    #[cfg(feature = "rehearsal")]
+    let client = rehearsal::client;
+
+    Feed::for_installation(app, log, executable, in_place, client)
+        .map(|feed| Arc::new(feed) as Arc<dyn Updater>)
 }
 
 struct Feed<R: Runtime> {
     app: AppHandle<R>,
     log: Arc<dyn Log>,
-    /// the version whose refusal was last logged, so a refusal is logged once per version
-    /// and not at each hourly check.
-    told: Arc<Mutex<Option<String>>>,
-    allowed: Allowed,
+    /// Versions already reported as unreplaceable during this launch.
+    told: Arc<Mutex<BTreeSet<String>>>,
+    client: Client,
     /// the file this app runs from.
     executable: std::path::PathBuf,
 }
@@ -106,54 +81,48 @@ impl<R: Runtime> Clone for Feed<R> {
             app: self.app.clone(),
             log: Arc::clone(&self.log),
             told: Arc::clone(&self.told),
-            allowed: self.allowed,
+            client: self.client.clone(),
             executable: self.executable.clone(),
         }
     }
 }
 
 impl<R: Runtime> Feed<R> {
-    fn new(
-        app: AppHandle<R>,
+    fn for_installation(
+        app: &AppHandle<R>,
         log: Arc<dyn Log>,
         executable: std::path::PathBuf,
-        allowed: Allowed,
-    ) -> Self {
-        Self {
-            app,
+        in_place: bool,
+        client: impl FnOnce() -> Result<Client, String>,
+    ) -> Option<Self> {
+        if !in_place {
+            return None;
+        }
+        Some(Self {
+            app: app.clone(),
             log,
             told: Arc::default(),
-            allowed,
+            client: client().ok()?,
             executable,
-        }
+        })
     }
 
     /// reads the feed and, for an update this app takes, downloads it, which verifies its
     /// signature and the version it names.
     async fn fetch(&self) -> Checked<Downloaded> {
-        self.try_fetch().await.unwrap_or_else(Checked::Failed)
+        self.try_fetch().await.unwrap_or_else(check_failure)
     }
 
     /// every failure is the `Err`, never a `Checked::Failed`.
-    async fn try_fetch(&self) -> Result<Checked<Downloaded>, String> {
-        let builder = self.app.updater_builder().timeout(CHECK_WITHIN);
-        // on the Mac the bundle an update replaces is the one this executable is in
-        #[cfg(target_os = "macos")]
-        let builder = builder.executable_path(&self.executable);
-        let updater = builder.build().map_err(|error| error.to_string())?;
-        let found = match updater.check().await {
-            Ok(found) => found,
-            // a feed with no entry for this platform is not a failure to log at each hourly
-            // check
-            Err(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => {
-                return Ok(Checked::NoEntry);
-            }
-            Err(error) => return Err(error.to_string()),
+    async fn try_fetch(&self) -> Result<Checked<Downloaded>, Error> {
+        let platform = tauri_plugin_updater::target()
+            .ok_or_else(|| Error::Other("This platform has no update target.".to_string()))?;
+        let installed = self.app.package_info().version.to_string();
+        let offer = match self.client.check(&installed, &platform).await? {
+            Selection::UpToDate => return Ok(Checked::UpToDate),
+            Selection::NoEntry => return Ok(Checked::NoEntry),
+            Selection::Available(offer) => offer,
         };
-        let Some(mut update) = found else {
-            return Ok(Checked::UpToDate);
-        };
-        (self.allowed)(&update.download_url)?;
         // on the Mac the bundle is exchanged in place, so one that cannot be is neither
         // downloaded nor drained for, and the updater's own install, which asks for an
         // administrator's password when the exchange is refused, is never reached
@@ -165,45 +134,75 @@ impl<R: Runtime> Feed<R> {
             Ok(bundle) => bundle,
             Err(why) => {
                 self.tell_once(
-                    &update.version,
+                    offer.version(),
                     &format!(
                         "The update to {} is available, but Marshal cannot replace itself: {why}. Nothing is downloaded or installed until this user can change the app's folder and owns the app, for example in ~/Applications, or until Marshal is installed again from the disk image.",
-                        update.version
+                        offer.version()
                     ),
                 );
                 return Ok(Checked::CannotReplace {
-                    version: update.version,
+                    version: offer.version().to_string(),
                     reason: why,
                 });
             }
         };
-        // the check's timeout does not carry over to the download
-        update.timeout = Some(DOWNLOAD_WITHIN);
-        // `download` verifies the signature, and the version it names, before it returns
-        let bytes = update
-            .download(|_, _| {}, || {})
-            .await
-            .map_err(|error| error.to_string())?;
+        let artifact = self.client.download(offer).await?;
+        let update = self.installer(&artifact).map_err(Error::Other)?;
         Ok(Checked::Verified(Downloaded {
             update,
-            bytes,
+            artifact,
             #[cfg(target_os = "macos")]
             bundle,
         }))
     }
 
-    /// logs `line` unless `version` is the one a line was last logged for.
+    fn installer(&self, artifact: &Artifact) -> Result<Update, String> {
+        let metadata = serde_json::json!({
+            "version": artifact.version(),
+            "platforms": {
+                (artifact.platform()): { "url": artifact.url().as_str(), "signature": artifact.signature() }
+            }
+        });
+        let builder = self.app.updater_builder().target(artifact.platform());
+        #[cfg(target_os = "macos")]
+        let builder = builder.executable_path(&self.executable);
+        builder
+            .build()
+            .and_then(|updater| updater.restore_update(metadata))
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| "The verified update is no longer newer than this app.".to_string())
+    }
+
+    /// Logs the first refusal for each version.
     #[cfg(target_os = "macos")]
     fn tell_once(&self, version: &str, line: &str) {
-        let mut last = self
+        let mut told = self
             .told
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if last.as_deref() != Some(version) {
-            *last = Some(version.to_string());
+        if told.insert(version.to_owned()) {
             self.log.warn(line);
         }
     }
+}
+
+fn check_failure(error: Error) -> Checked<Downloaded> {
+    let (why, reason) = match error {
+        Error::Other(why) => (why, None),
+        Error::Unreachable(why) => (why, Some(CheckFailureReason::FeedUnreachable)),
+        Error::Contents(why) => (why, Some(CheckFailureReason::FeedContentsInvalid)),
+        Error::Address(why) => (why, Some(CheckFailureReason::DownloadAddressRefused)),
+        Error::Download { version, why } => {
+            (why, Some(CheckFailureReason::DownloadFailed { version }))
+        }
+        Error::Verification { version, refusal } => {
+            return Checked::NotVerified {
+                version,
+                why: refusal.to_string(),
+            };
+        }
+    };
+    Checked::Failed { why, reason }
 }
 
 impl<R: Runtime> Updater for Feed<R> {
@@ -219,7 +218,7 @@ impl<R: Runtime> Updater for Feed<R> {
 
 struct Downloaded {
     update: Update,
-    bytes: Vec<u8>,
+    artifact: Artifact,
     /// the bundle the update replaces.
     #[cfg(target_os = "macos")]
     bundle: std::path::PathBuf,
@@ -227,7 +226,7 @@ struct Downloaded {
 
 impl Verified for Downloaded {
     fn version(&self) -> &str {
-        &self.update.version
+        self.artifact.version()
     }
 
     /// verifies the bytes again and starts `msiexec`; the plugin ends this process when
@@ -235,7 +234,7 @@ impl Verified for Downloaded {
     #[cfg(windows)]
     fn install(self: Box<Self>) -> Result<(), InstallError> {
         self.update
-            .install(&self.bytes)
+            .install(self.artifact.bytes())
             .map_err(|error| InstallError::Installer(error.to_string()))
     }
 
@@ -264,36 +263,7 @@ impl Downloaded {
     fn exchange(&self) -> Result<(), String> {
         macos::replaceable(&self.bundle)?;
         self.update
-            .install(&self.bytes)
+            .install(self.artifact.bytes())
             .map_err(|error| macos::install_failure(error, &self.bundle))
-    }
-}
-
-#[cfg(all(test, not(feature = "rehearsal")))]
-#[allow(clippy::unwrap_used)]
-mod default_build {
-    use super::{builds_download_allowed, committed_public_key};
-
-    #[test]
-    fn a_default_build_carries_the_committed_key_and_download_prefix() {
-        let configuration: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
-        assert_eq!(
-            Some(committed_public_key().unwrap()),
-            configuration["plugins"]["updater"]["pubkey"]
-                .as_str()
-                .map(str::to_string)
-        );
-        let release = marshal_feed::release_address("1.4.0", "marshal.app.tar.gz");
-        assert_eq!(
-            builds_download_allowed(&tauri::Url::parse(&release).unwrap()),
-            Ok(())
-        );
-        for refused in [
-            "http://127.0.0.1:8000/marshal.app.tar.gz",
-            "https://example.invalid/axross/runners/releases/download/v1.4.0/m.tar.gz",
-        ] {
-            assert!(builds_download_allowed(&tauri::Url::parse(refused).unwrap()).is_err());
-        }
     }
 }

@@ -59,6 +59,9 @@ Run from the repository root.
 | `mise run check:app-lock`           | Fail when the app's lockfile resolves a crate `marshal-cli` builds with, for Windows, macOS or Linux, to another version than the CLI's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `mise run check`                    | Run every gate above except the writing `format` and the rendering gate, `test:read-head` included, which skips its copy tests where it has no root or passwordless `sudo`; this is what the Check job's `Run Checks` step runs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
+A lint fix can change formatting, so after one, repeat `mise run format` and
+`mise run lint` before relying on either result.
+
 The Linux x64 rendering gate needs one explicit preparation step,
 `mise run prepare:app-render`;
 [Development Setup](../operations/development-setup.md#rendering-gate) says what
@@ -92,11 +95,23 @@ hold `contents: read` and reach no Environment.
 says what each job does. The `sign-update` tests extract the whole job's scripts with
 `.github/scripts/tests/extract-run-scripts.mjs --job`.
 
+The GPUI matrix in `merge-checks.yaml` builds the [experimental shell](../marshal/building.md#select-the-experimental-gpui-build)
+on Windows and macOS. From `app/`, run `cargo test --locked -p marshal-app --no-default-features --features gpui-shell,fake-engine --lib --test process`
+to exercise the presentation bridge and run the agent and exporter from that
+build of the executable. The process suite also invokes both Unix shims on macOS.
+On Linux, the matrix runs the library tests with Pre's display-free backend to
+exercise closing the last window, presenting a view and reopening the window.
+
 The Mac updater's tests, in `app/crates/app/src/updates/tests.rs`, are built for macOS
 only, so `mise run test:app` and a Linux run do not run them; the `app-macos` job of
 `merge-checks.yaml` does, with the app workspace's other tests, and so does
 `cargo test --locked -p marshal-app --features fake-engine` in `app/` on a Mac.
 [Updates](../marshal/updates.md#updates) says what they cover.
+
+The update failure tests in `app/crates/app/src/updates/update_failures.rs` exercise the
+Windows and macOS session bridge. The `app` and `app-macos` jobs in `merge-checks.yaml`
+run them with the other app tests. To run them separately on either platform, run
+`cargo test --locked -p marshal-app --test app_unit updates::update_failures` in `app/`.
 
 The installed copies under `.claude/skills/` are generated and are excluded from
 formatting and linting. [Agent Skills](../agent-work/skill-installation.md) owns

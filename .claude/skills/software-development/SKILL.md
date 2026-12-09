@@ -28,15 +28,16 @@ See [independent-operations.md](./references/independent-operations.md) for:
 
 See [code-quality.md](./references/code-quality.md) for:
 
-- running the format → lint → fix → re-lint loop after any change
+- running format and lint after a change and repeating both checks after a lint fix
 - language compliance and import hygiene
-- what makes text a comment when the carrying format has no comment syntax of its own, and why a field a program reads as data stays out of scope
-- the comment voice — lowercase prose, no all-caps emphasis, and what keeps its real casing
-- the remedy-first rule — naming, types and structure carry the explanation before any comment is written, and a comment carries only what remains
-- the admissibility test a comment must clear, one recoverability rule for public and private declarations alike — nothing recoverable from the implementation or the project's own named definitions — and deletion rather than rewording as the fix
-- doc-comment and explanatory-comment conventions in source files, including when a declaration or a throw condition owes a comment at all, a project rule or lint that mandates one, the rule for a test identified by a title or a function name, whose identifier is its summary and whose failing assertions owe no throws tag, the line-comment form, the ~300-character prose budget on an explanatory comment, and the comment-subject test that keeps either kind describing the code rather than the work that produced it
-- the `TODO(#123):` convention, the unfinished-code test that earns a site the marker, the tracked follow-up it must resolve to, and the standardized forms that may still carry an identifier or a URL
-- where a specification, a domain term, a decision's rationale, or an incompressible file-local "why" goes once a comment may no longer carry it
+
+## Comments
+
+See [comments.md](./references/comments.md) for:
+
+- deciding whether a declaration needs a doc-comment, including project and lint requirements
+- reviewing an explanatory comment in a named test, including what its title or body already explains
+- identifying commentary fields in formats without comment syntax and applying comment voice, admissibility and TODO conventions
 
 ## Change Management
 

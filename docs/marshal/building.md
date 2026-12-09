@@ -22,6 +22,29 @@ file; the Windows job fails if it does, or if it leaves a file that is neither t
 nor ignored. Tauri links the Visual C++ runtime statically and uses the Universal C
 Runtime that Windows 11 includes.
 
+### Select the experimental GPUI build
+
+From `app/` on Windows x64 or Apple silicon, build the same executable with:
+
+```sh
+cargo build --locked -p marshal-app --bin marshal-app --no-default-features --features gpui-shell
+```
+
+The default feature is `tauri-shell`, which the release workflows use. The
+experimental build selects GPUI Kit 0.12.0 with Base and the Pre 0.3.15 engine.
+Both shells dispatch the agent, diagnostic exporter and Unix shims before
+starting a graphical runtime. They share the session, the installation-location
+check and the launcher for child processes.
+
+The GPUI shell owns a Tokio runtime for the session. The foreground event loop
+owns the presentation state. Closing the last window leaves the session running.
+On Windows the experimental shell has no tray or reopen command yet. Use **Quit
+Marshal** while the window is open to end the app and its agent together.
+Native tray activation and packaging are later parts of the
+[migration](https://github.com/axross/runners/issues/252).
+The GPUI merge checks build and exercise the executable on both native hosts.
+Release installers and updates continue to use the Tauri build.
+
 ### The Build Script and the Test Manifest
 
 [`build.rs`](../../app/crates/app/build.rs) declares the commands and has
@@ -36,12 +59,11 @@ runtime, as `tests/ipc.rs` does, stopped at load with `STATUS_ENTRYPOINT_NOT_FOU
 When the target is Windows with the MSVC environment, which the script reads from the
 target's `CARGO_CFG_TARGET_*` variables and not from the host, `build.rs` also compiles
 a manifest holding only that dependency with `embed-resource` and links it with
-`cargo:rustc-link-arg-tests`, which Cargo gives to the integration tests, `ipc.rs`,
-`policy.rs` and `process/`. `marshal-app.exe`, the unit test of its `main.rs` and `fake-docker` keep
-the resource `tauri-build` makes, with its manifest, icon and version, and gain
-nothing. Cargo gives the library's own unit tests neither argument, so a unit test in
-`src/` that linked the Tauri runtime would stop the same way: the tests that link it
-live under `tests/`, and the library has none of its own.
+`cargo:rustc-link-arg-tests`, which Cargo gives to integration test executables. The
+`app_unit` integration target compiles the same module tree as the library, including
+the update tests that use a mock Tauri runtime. Its executable receives the manifest
+alongside the IPC, policy and process integration tests. The app binary and its
+`main.rs` tests keep the manifest, icon and version that `tauri-build` supplies.
 
 The feature stays on, and no test is skipped to avoid the manifest. `tauri-build` 2.7
 has no option to link its resource into every target; when a release has one, it
