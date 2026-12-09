@@ -5,14 +5,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use gpui_kit::{App, QuitMode};
+use gpui_kit::{App, KeyUpEvent, Keystroke, PlatformInput, QuitMode};
 use marshal_cli::{agent::Launch, instance::roots::Roots};
 use marshal_session::{
-    Library, Log, NoUpdates, OwnExecutable, Present, Seams, Session, Shown, WallClock,
+    Act, Library, Log, NoUpdates, OwnExecutable, Present, Seams, Session, Shown, Then, WallClock,
 };
-use marshal_view::{Clock, Connection, Input, build};
+use marshal_view::{Clock, Confirmation, Connection, Input, build};
 
-use super::{Resident, attach, bridge, open};
+use super::{Delivery, Effect, Resident, attach, bridge, open, question::Pending};
 
 struct Silent;
 impl Log for Silent {
@@ -54,14 +54,66 @@ fn exercise(cx: &mut App) {
         words: marshal_view::HOST,
         login_item: None,
     });
-    attach(handle, bridge.clone(), inbox, false, cx).unwrap();
+    attach(handle, bridge.clone(), inbox, true, cx).unwrap();
     let screen = cx.global::<Resident>().screen.clone();
-    let first = screen.read(cx).main.unwrap();
+    assert!(cx.windows().is_empty());
+    let question = |then| {
+        Delivery::Effect(Effect::Question {
+            question: Confirmation {
+                title: "Stop?".into(),
+                body: "A runner is working.".into(),
+                confirm: "Stop".into(),
+                cancel: "Cancel".into(),
+            },
+            then,
+        })
+    };
+    let standalone = screen.update(cx, |screen, cx| {
+        screen.deliver(question(Then::Quit), cx);
+        let pending = screen.question.as_ref().unwrap().window();
+        screen.deliver(question(Then::Act(Act::StopAll)), cx);
+        assert_eq!(screen.question.as_ref().unwrap().window(), pending);
+        pending
+    });
+    assert_eq!(cx.windows(), [standalone]);
+    standalone
+        .update(cx, |_, window, cx| {
+            let keystroke = Keystroke::parse("enter").unwrap();
+            window.dispatch_keystroke(keystroke.clone(), cx);
+            window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
+        })
+        .unwrap();
+    assert!(screen.read(cx).question.is_none());
+    assert!(cx.windows().is_empty());
+    bridge.send(Effect::Show);
     cx.spawn(async move |cx| {
+        let first = loop {
+            if let Some(first) = cx.update(|cx| screen.read(cx).main) {
+                break first;
+            }
+            cx.background_executor()
+                .timer(Duration::from_millis(10))
+                .await;
+        };
+        cx.update(|cx| {
+            // The headless platform reports every window hidden. Deliver the
+            // same visibility change as a desktop window becoming visible.
+            screen.update(cx, |screen, cx| {
+                screen.deliver(Delivery::Effect(Effect::WindowShown), cx);
+                screen.deliver(question(Then::Act(Act::StopAll)), cx);
+                assert!(matches!(screen.question, Some(Pending::InMain(_, _))));
+                screen.deliver(question(Then::Quit), cx);
+                assert!(matches!(screen.question, Some(Pending::InMain(_, _))));
+            });
+            assert_eq!(cx.windows(), [first]);
+        });
         first
             .update(cx, |_, window, _| window.remove_window())
             .unwrap();
-        cx.update(|cx| assert!(screen.read(cx).main.is_none()));
+        cx.update(|cx| {
+            assert!(screen.read(cx).main.is_none());
+            assert!(screen.read(cx).question.is_none());
+        });
         let expected = build(&Input::new(
             Connection::StartingMarshal,
             None,

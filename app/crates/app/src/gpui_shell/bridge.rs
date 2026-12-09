@@ -7,6 +7,8 @@ use tokio::sync::mpsc;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Effect {
+    Show,
+    Menu(String),
     Announce(String),
     Question { question: Confirmation, then: Then },
     ClearSecrets,

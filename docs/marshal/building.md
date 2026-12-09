@@ -38,10 +38,11 @@ check and the launcher for child processes.
 
 The GPUI shell owns a Tokio runtime for the session. The foreground event loop
 owns the presentation state. Closing the last window leaves the session running.
-On Windows the experimental shell has no tray or reopen command yet. Use **Quit
-Marshal** while the window is open to end the app and its agent together.
-Native tray activation and packaging are later parts of the
-[migration](https://github.com/axross/runners/issues/252).
+On Windows, click the notification icon to open Marshal, or right-click for its
+menu. On macOS, use the menu bar icon. Launching the executable again asks the
+resident GUI to show its window. **Quit Marshal** uses the session's runner
+policy from either menu. A sign-in launch keeps the session in the tray until
+a window is requested.
 The GPUI merge checks build and exercise the executable on both native hosts.
 Release installers and updates continue to use the Tauri build.
 
@@ -91,11 +92,15 @@ write the version anywhere else. To move it:
    `<sha256>  tauri-cli-<X.Y.Z>.crate`, with the SHA-256 of
    `https://static.crates.io/crates/tauri-cli/tauri-cli-<X.Y.Z>.crate` checked
    against the `cksum` the crates.io index lists for that version, and run
-   `mise run test:update-tools`, which fails while the two versions differ. Revisit
-   [`app/tauri-cli.deny.toml`](../../app/tauri-cli.deny.toml), the advisories the
-   maintainer accepted for the old archive's lockfile: drop those the new lockfile no
-   longer has, and bring each new one to the maintainer.
-4. Check the `tauri` crate's version in `app/Cargo.toml` is one the new tool supports,
+   `mise run test:update-tools`, which fails while the two versions differ.
+4. Inspect the archive's `Cargo.lock`. The [signer patch](../../app/tauri-cli.signer-lock.patch)
+   upgrades its locked `serde_json` to 1.0.157 before the advisory check and locked build.
+   When upstream includes the fix, remove the patch and its application step together.
+   If the patch is still needed, regenerate it against the verified lockfile and record
+   the new preimage hash. Run the advisory check on the resulting signer lockfile,
+   remove obsolete exceptions from [the signer policy](../../app/tauri-cli.deny.toml),
+   and bring each new advisory to the maintainer.
+5. Check the `tauri` crate's version in `app/Cargo.toml` is one the new tool supports,
    and let the Windows job run `cargo tauri build --no-bundle` against it.
 
 Dependabot does not cover the pin, because it is not a crate of the workspace.
