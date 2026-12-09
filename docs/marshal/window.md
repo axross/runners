@@ -100,7 +100,7 @@ planned in [#239](https://github.com/axross/runners/issues/239).
 From `app/`, `cargo run -p marshal-view --example dump_view -- <fixture.json>` prints a
 recorded snapshot's view as JSON, with options to set the connection, a pending
 action, an open token form, a token result, the settled count, a recorded `github`
-value or an agent without one, the app's version (`--app-version`), whether the agent offers the configuration editor
+value or an agent without one, the app's version (`--app-version`), an update state for the Updates row (`--update`), whether the agent offers the configuration editor
 (`--agent-offers-editor`, which decides the step the window names after a fix to
 `config.toml`), and the host whose words it draws (`--host`) with the Mac's second
 image (`--golden-macos-vm`), which the example's header comment lists, so the pages can be rendered

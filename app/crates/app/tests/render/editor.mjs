@@ -1157,9 +1157,13 @@ try {
         );
       }
 
-  // the Updates row in its longest states: its lines and a wrapped row at 480 px
-  for (const scenario of ["settings-no-entry", "settings-cannot-replace"])
-    for (const profile of ["axpc", "axmc"])
+  // the Updates row in its longest states, the second a Mac state: its lines and a wrapped
+  // row at 480 px, measured at the top of the list and pictured with the row in view
+  for (const [scenario, profiles] of [
+    ["settings-no-entry", ["axpc", "axmc"]],
+    ["settings-cannot-replace", ["axmc"]],
+  ])
+    for (const profile of profiles)
       for (const width of [880, 480])
         for (const theme of ["light", "dark"])
           for (const forcedColors of ["none", "active"]) {
@@ -1173,13 +1177,11 @@ try {
               async ({ page, failures }) => {
                 await reach(page, scenario);
                 await page.mouse.move(0, 0);
-                const lines = page
-                  .locator(".set-fact")
-                  .nth(1)
-                  .locator("dd > span");
+                const fact = page.locator(".set-fact").nth(1);
+                const lines = fact.locator("dd > span");
                 assert.deepEqual(
                   await lines.allInnerTexts(),
-                  [row.value, row.note],
+                  [row.value, row.note, ...row.after],
                   `${label}: the row's lines`,
                 );
                 if (width === 480) {
@@ -1196,6 +1198,7 @@ try {
                   assert.ok(wraps, `${label}: no line wraps at ${width} px`);
                 }
                 const geometry = await geometryAndContrast(page);
+                await fact.scrollIntoViewIfNeeded();
                 await record(page, failures, label, geometry);
               },
             );

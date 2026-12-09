@@ -125,8 +125,8 @@ reason and what Read Again does.
 
 `app/crates/view/tests/view/settings.rs` covers the states, defaults, notes, the chip
 and each unavailable case from recorded snapshots, and the "Marshal" group's rows on both
-hosts, with the agent's version equal, different and absent, `tests/view/update_row.rs` each
-state of the Updates row, and
+hosts, with the agent's version equal, different and absent,
+`app/crates/view/tests/view/update_row.rs` each state of the Updates row, and
 `app/crates/view/tests/view/next_step.rs` that the footer, the tab and the banners
 name the same step in each state. `app/crates/session/tests/session/settings.rs` covers
 the call, the wait, a refusal, the notes an applied Edit or Reload removes and the
@@ -143,8 +143,7 @@ out-of-tree check on axpc. `mise run test:app-render` renders the tab in the
 pinned Chromium while the configuration editor holds unapplied changes and checks
 that each checkbox is disabled, focusable and describes why, and that the "Marshal" group's
 button stays enabled and focusable and calls `open_log_folder` meanwhile and that a
-path wraps only after a separator at 480 px, and the Updates row's longest states at both
-widths in each theme; that is browser evidence, not Narrator or the
+path wraps only after a separator at 480 px; that is browser evidence, not Narrator or the
 contrast theme.
 
 ## The Settings Tab on the Mac

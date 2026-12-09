@@ -51,7 +51,8 @@ Quit installs nothing.
 **What the window shows.** The Settings tab's Updates row says the latest outcome in
 plain text and raises no chip: not checked, up to date, no feed entry, a failed check, a
 verified update held, the drain as the header says it, or a failed update, each with its
-reason and the time of the next check where one applies. A failed update stays recorded,
+reason, the time the last check began and the time of the next check, which reads "tomorrow
+at 00:30" on the next day, where one applies. A failed update stays recorded,
 and the row adds its first line after a later outcome, except for a Mac copy that cannot
 replace itself while an update waits or drains. After a Mac bundle was exchanged but the
 new app did not open, the row asks to quit and open Marshal again; from the code, not a
