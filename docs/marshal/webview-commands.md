@@ -41,9 +41,8 @@ fails with `The log folder <path> does not exist.`; any other failure, whether t
 or the opener, fails with `The log folder <path> did not open: <reason>`, the reason as
 its source wrote it and no full stop added. `<path>` is how the window names the folder
 (`HostWords.log_folder`), not the resolved path.
-The full-window message that names the log folder calls it from its Open Log Folder link.
-A failure there is said in the live region and drawn nowhere, until the region work adds
-the dialog.
+The full-window message that names the log folder calls it from its Open Log Folder link;
+[The Window's Page](./window.md#the-windows-page) says where a failure shows.
 Opening the folder has not been checked on a device yet;
 [#240](https://github.com/axross/runners/issues/240) tracks it.
 

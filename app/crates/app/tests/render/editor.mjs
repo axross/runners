@@ -1379,6 +1379,13 @@ try {
       "no-agent",
       880,
     ],
+    // a button painted over the full window's link takes the clicks its padding answers
+    [
+      ".full-actions .button { position: relative !important; margin-right: -100px !important; }",
+      /target covered/,
+      "no-agent",
+      880,
+    ],
     // the opposite margin is also what keeps the checkbox labels' rows as they were
     [
       ".set-label { margin-block: 0 !important; }",

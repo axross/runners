@@ -107,7 +107,7 @@ export async function geometryAndContrast(page) {
     const lineHeightUnset = "select";
     // text targets lifted to the minimum by a padding that a margin of the opposite sign
     // takes back
-    const padded = [".run-link", ".set-label", ".config-checkbox"];
+    const padded = [".run-link", ".log-link", ".set-label", ".config-checkbox"];
     // padding, margin and gaps take the steps (a margin of the opposite sign counts by its
     // size), corners take the radii or are fully round
     const spaceSteps = [0, 4, 8, 12, 16, 24];

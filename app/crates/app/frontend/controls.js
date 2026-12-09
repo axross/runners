@@ -1,6 +1,7 @@
-// a button for one of the view's controls. An unavailable control keeps the neutral
-// look, stays focusable and is never dimmed: it reports itself disabled, its reason is
-// its accessible description, and the same words open as a balloon (tooltip.js).
+// a button for one of the view's controls, and the text link a message carries. An
+// unavailable control keeps the neutral look, stays focusable and is never dimmed: it
+// reports itself disabled, its reason is its accessible description, and the same words
+// open as a balloon (tooltip.js).
 
 import { h } from "./dom.js";
 import { icon } from "./icons.js";

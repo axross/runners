@@ -36,15 +36,15 @@ pub enum Destination {
     LogFolder,
 }
 
-/// a link in a message, beside the message's one action: its text, and where the app takes
+/// the link a message carries beside its one action: its text, and where the app takes
 /// the reader when it is activated.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Link {
+pub struct MessageLink {
     pub label: String,
     pub opens: Destination,
 }
 
-impl Link {
+impl MessageLink {
     /// the link a message's lines call for: Open Log Folder when a line names the host's log
     /// folder, which is when a message sends the reader there.
     fn for_lines(lines: &[String], words: &HostWords) -> Option<Self> {
@@ -66,7 +66,7 @@ pub struct FullWindow {
     pub action: Option<Control>,
     /// Open Log Folder, when a line names the host's log folder. The announcement does
     /// not carry it.
-    pub link: Option<Link>,
+    pub link: Option<MessageLink>,
     pub announcement: String,
 }
 
@@ -201,7 +201,7 @@ fn full_window(context: &Context<'_>) -> FullWindow {
     FullWindow {
         heading: heading.to_string(),
         announcement: format!("{heading}. {lead}"),
-        link: Link::for_lines(&lines, &context.input.words),
+        link: MessageLink::for_lines(&lines, &context.input.words),
         lines,
         action,
     }

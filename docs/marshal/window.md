@@ -77,10 +77,11 @@ at most one action, such as Try Again. The message that names the host's log fol
 one that says the agent did not start or did not come back, also offers Open Log Folder: a
 link beside its action that a click or Enter activates, and that calls `open_log_folder`
 (see [Webview Commands](./webview-commands.md)). The view decides whether the message has
-the link, and the link adds nothing to the message's announcement. Until the region work
-adds the dialog for its failure, a failure is said in the live region and drawn nowhere,
-since this window has no header to carry a notice; any other failed command shows in the
-header's notice line as well.
+the link, and the link adds nothing to the message's announcement. A command that fails
+in a window with a header is said in the live region and drawn in the header's notice
+line. This window has no header, so a failure of Open Log Folder or of Try Again is only
+said in the live region. A dialog for the Open Log Folder failure is planned in
+[#239](https://github.com/axross/runners/issues/239).
 
 From `app/`, `cargo run -p marshal-view --example dump_view -- <fixture.json>` prints a
 recorded snapshot's view as JSON, with options to set the connection, a pending
