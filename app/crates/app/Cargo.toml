@@ -122,7 +122,7 @@ tauri-plugin-updater = { version = "=2.14.1", optional = true, default-features 
 libc = { version = "0.2.191", optional = true, default-features = false }
 
 [target.'cfg(windows)'.dependencies]
-interprocess = { version = "=2.4.9", optional = true, default-features = false, features = ["tokio"] }
+interprocess = { version = "=2.4.11", optional = true, default-features = false, features = ["tokio"] }
 # The handle the app waits on for the agent process to exit.
 winsafe = { version = "0.0.29", optional = true, default-features = false, features = ["kernel"] }
 
