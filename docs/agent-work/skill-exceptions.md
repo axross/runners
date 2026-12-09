@@ -145,9 +145,9 @@ names it.
   [register entry for that trial](https://github.com/axross/skills/blob/661af6a305457302c44f40e363387d99d9c2b228/docs/operations/agent-skills.md#deviation--claude-app-token-and-the-actions-token-trial)
   reads "Active pending qualification" and says to resolve the exception "after
   both paths and their authors are confirmed on the merged route", meaning the
-  summary and the inline comment (read at `661af6a`, unchanged at the library tip
-  `46d954f` on 2026-12-08 (PST)). The maintainer chose to keep the App token and
-  to change this entry's wording only.
+  summary and the inline comment. The entry reads so at `661af6a` and was
+  unchanged at the library tip `46d954f`, checked on 2026-12-08 (PST). The
+  maintainer chose to keep the App token.
 - **Adoption evidence:** the maintainer's answers of 2026-11-27 (PST) in the run's
   question tool, recorded at
   [#182 comment 7230279897](https://github.com/axross/runners/issues/182#issuecomment-7230279897);
@@ -156,7 +156,7 @@ names it.
   and the revision-5 approval at
   [#182 comment 7230785663](https://github.com/axross/runners/issues/182#issuecomment-7230785663);
   the maintainer's merge of the pull request for #182, which adopted the original
-  entry; and, for this update, the maintainer's decision of 2026-12-05 (PST), at the questions of the run for
+  entry; and, for the #244 update, the maintainer's decision of 2026-12-05 (PST), at the questions of the run for
   [#244](https://github.com/axross/runners/issues/244), to keep this deviation and
   leave the workflow unchanged, recorded at
   [#244 comment 7447508589](https://github.com/axross/runners/issues/244#issuecomment-7447508589),
@@ -166,13 +166,10 @@ names it.
   revision of the grounds, the maintainer's decision and plan approval of
   2026-12-08 (PST), recorded at
   [#261 comment 7536777482](https://github.com/axross/runners/issues/261#issuecomment-7536777482),
-  and adopted by the maintainer's merge of the pull request for #261. The grounds
-  were revised by the change that [#261](https://github.com/axross/runners/issues/261)
-  tracks.
+  and adopted by the maintainer's merge of the pull request for #261.
 - **Scope:** the Claude CI review job.
 - **Reassessment:** when the token, the allowlist, the review plugin's
-  pre-approved tools, or the rule changes, when the installed `code-review`
-  least-privilege section changes, or when the library's entry "Deviation —
+  pre-approved tools, or the rule changes, or when the library's entry "Deviation —
   Claude App token and the Actions token trial" in its
   `docs/operations/agent-skills.md` changes status: resolved, a blocker or an
   App-token fallback recorded, or removed or renamed. At each skills refresh,
