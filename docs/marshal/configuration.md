@@ -235,6 +235,17 @@ a job, the GitHub column and the Open run link; the Tokens tab, which the page h
 unless it is selected, with a token form and its error and a removal question beside a
 plain row; and the diagnostics of two recorded snapshots, with the problem icon and the
 dot. The first two also render with forced colours.
+A running state with no problem, the request budget line shown and the editor offered
+renders on both profiles in the same themes and widths: on Windows from `on_demand.json`
+with the recorded GitHub topic, and on the Mac from `on_demand_mac.json` with the Mac's
+words and its second image line, the golden macOS VM, which `dump_view` builds with
+`--host macos` and `--golden-macos-vm` so that the strings come from the view and not
+from a copy. Every state of the Mac profile opens with a Macintosh user agent, so the page
+marks itself as it does in the Mac's web view. The same run renders the menu's
+confirmation window, in its own 440 × 240 window with the longest Quit question (the
+bridge answers `read_confirmation` from the views it holds), and the main window's
+in-window dialog, which Stop All opens in the page's layer, in light, dark and forced
+colours on both profiles.
 It measures horizontal overflow, the scroll/footer boundary, a balloon cut off by
 the scrolling area, text contrast (4.5:1), field boundaries and keyboard focus
 (3:1), and Chromium's accessibility tree for field names, problem/reason
@@ -247,8 +258,18 @@ checkbox label or link answering a click along its whole height, and a state wit
 testing none failing), the Open run link
 and the checkbox labels leaving their rows' heights unchanged, the diagnostics marks
 filling their 16 px column, and
-text of at least 12/16 in one of the scale's four size and line-height pairs. It reports the
-smallest target and the smallest text with the other measurements.
+text of at least 12/16 in one of the scale's four size and line-height pairs. It measures the
+dialog buttons at 32 px, as a minimum, in both dialogs, and the padding, margin, row gap, column gap
+and corner radii of every rendered element against the scale's steps and radii, outside the exemptions
+[the size scale](./window.md#size-scale) names, each of which some rendered state has to use. A
+dialog has to lie wholly inside its window with nothing scrolling, which the confirmation
+window's does with the longest Quit question; the rects are compared, since the
+document's scroll height does not show a dialog that the window's centring cuts off at both ends.
+At 880 px the header and the footer of the state with no problem stay within
+[the bound for each host](./window.md#size-scale). The footer's buttons sit beside its text
+at 880 px and under it at 480 px, and its budget line keeps "15 s" on one line when the line
+is narrowed to wrap there. It reports the smallest target and the smallest text with the other
+measurements.
 Keyboard checks retain focus through held writes, confirmation refusals, token
 removal retries and failed read-back. They keep uneditable Host Settings inert
 with an explained reason. Pool heading expectations come from fixture names,
@@ -257,7 +278,13 @@ Deliberate overflow, low-contrast, broken-name, missing-heading,
 missing-reason, control-height, minimum-height, row-height, token-row-height,
 target-height, target-width, text-pair, hit-area (on the labels and the Open run
 link), checkbox-size, checkbox-clearance, kept-row (the labels and the Open run
-link), diagnostics-mark-size and text-size mutations must fail those checks. The job retains screenshots and
+link), diagnostics-mark-size, text-size, scale-radius (a radius off the scale, and a pill, tab, tab list or
+chip that is not full), scale-spacing, dialog-button-height (a lowered minimum in the
+confirmation window, a fixed height in the layer), dialog-fit, header-and-footer-height (on
+each host), missing-footer-part (the editor's part, one of its two lines, the budget line or
+an image line removed before the bound is measured, on each host), footer-button-place (the
+buttons forced beside the text at 480 px, and under it at 880 px) and budget-line-break (a plain
+space where the no-break space is) mutations must fail those checks. The job retains screenshots and
 measurements for 14 days. This is browser evidence, not a native Windows or Mac
 app, IPC, contrast-theme or screen-reader run; those stay manual checks on a real
 host.

@@ -4604,13 +4604,18 @@ dependencies = [
  "embed-resource",
  "gpui-kit",
  "interprocess",
+ "libc",
  "marshal-app",
  "marshal-cli",
  "marshal-feed",
  "marshal-modes",
  "marshal-session",
  "marshal-tray",
+ "marshal-updater-parity",
  "marshal-view",
+ "muda",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "reqwest",
  "serde",
@@ -4623,6 +4628,7 @@ dependencies = [
  "tauri-plugin-updater",
  "time",
  "tokio",
+ "tray-icon",
  "url",
  "winsafe",
 ]
@@ -4691,6 +4697,13 @@ dependencies = [
  "core-foundation 0.10.1",
  "marshal-view",
  "windows-registry 0.6.1",
+]
+
+[[package]]
+name = "marshal-updater-parity"
+version = "0.0.0-dev"
+dependencies = [
+ "tauri-plugin-updater",
 ]
 
 [[package]]

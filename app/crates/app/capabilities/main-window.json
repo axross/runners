@@ -20,6 +20,7 @@
     "allow-set-setting",
     "allow-open-login-items",
     "allow-hide-window",
-    "allow-open-job"
+    "allow-open-job",
+    "allow-open-log-folder"
   ]
 }

@@ -1,7 +1,10 @@
 //! The selectable native shell. Its foreground entity outlives every window;
 //! only the session's completion ends the ordinary application loop.
 
+mod activation;
 mod bridge;
+#[cfg(any(windows, target_os = "macos"))]
+mod native;
 mod question;
 
 use std::cell::Cell;
@@ -16,8 +19,8 @@ use gpui_kit::{
     AnyWindowHandle, App, Context, Div, Entity, Global, QuitMode, Role, TitlebarOptions, Window,
     WindowAppearance, WindowOptions, div,
 };
-use marshal_session::{Chosen, Handle, NoUpdates, Present, Then, choose};
-use marshal_view::{Action, View};
+use marshal_session::{Act, Chosen, Confirmable, Handle, NoUpdates, Present, Then, choose};
+use marshal_view::View;
 use tokio::runtime::{Builder, Handle as RuntimeHandle};
 
 use crate::host::Host;
@@ -31,21 +34,27 @@ pub fn run() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let primary = match runtime.block_on(activation::claim()) {
+        Ok(Some(primary)) => primary,
+        Ok(None) => return ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: Marshal cannot establish GUI activation: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let (bridge, inbox) = bridge::channel();
+    let activation = bridge.clone();
+    let listener = runtime.spawn(primary.listen(move || activation.send(Effect::Show)));
     let executor = runtime.handle().clone();
     let status = Rc::new(Cell::new(ExitCode::SUCCESS));
     let result = Rc::clone(&status);
     let app = gpui_kit::application().with_quit_mode(QuitMode::Explicit);
-    app.on_reopen(|cx| {
-        if let Some(entity) = cx
-            .try_global::<Resident>()
-            .map(|resident| resident.screen.clone())
-            && let Err(error) = open(&entity, cx)
-        {
-            eprintln!("error: Marshal cannot reopen its window: {error}");
-        }
-    });
+    #[cfg(any(windows, target_os = "macos"))]
+    let app = app.with_windowing(gpui_kit::WindowingRequest::Headless);
+    let reopen = bridge.clone();
+    app.on_reopen(move |_| reopen.send(Effect::Show));
     app.run(move |cx| {
-        if let Err(error) = start(executor, cx) {
+        if let Err(error) = start(executor, bridge, inbox, cx) {
             eprintln!("error: Marshal cannot start: {error}");
             result.set(ExitCode::FAILURE);
             cx.quit();
@@ -53,6 +62,7 @@ pub fn run() -> ExitCode {
     });
     // A platform-forced exit can return before the session ends. Never wait
     // for a callback on the event loop that has already returned.
+    listener.abort();
     runtime.shutdown_timeout(Duration::from_secs(2));
     status.get()
 }
@@ -63,11 +73,15 @@ struct Resident {
 }
 impl Global for Resident {}
 
-fn start(runtime: RuntimeHandle, cx: &mut App) -> Result<(), Box<dyn std::error::Error>> {
+fn start(
+    runtime: RuntimeHandle,
+    bridge: Arc<Bridge>,
+    inbox: bridge::Inbox,
+    cx: &mut App,
+) -> Result<(), Box<dyn std::error::Error>> {
     let host = Host::resolve()?;
     let at_login = host.at_login;
     gpui_kit::init(cx);
-    let (bridge, inbox) = bridge::channel();
     let (handle, session) = host.session(bridge.clone(), |_, _, _, _| (None, Arc::new(NoUpdates)));
     attach(handle, Arc::clone(&bridge), inbox, at_login, cx)?;
     runtime.spawn(async move {
@@ -84,7 +98,11 @@ fn attach(
     at_login: bool,
     cx: &mut App,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(any(windows, target_os = "macos"))]
+    let tray = native::Tray::new(bridge.clone(), cx)?;
     let screen = cx.new(|_| Screen {
+        #[cfg(any(windows, target_os = "macos"))]
+        tray,
         handle,
         bridge,
         main: None,
@@ -97,23 +115,29 @@ fn attach(
     });
     let observed = screen.clone();
     cx.on_window_closed(move |cx, id| {
-        observed.update(cx, |screen, _| {
+        observed.update(cx, |screen, cx| {
             if screen.main.is_some_and(|window| window.window_id() == id) {
                 screen.main = None;
+                #[cfg(target_os = "macos")]
+                cx.set_activation_policy(gpui_kit::ActivationPolicy::Accessory);
                 screen.handle.window_shown(false);
                 screen.bridge.send(Effect::ClearSecrets);
             }
             if screen
                 .question
-                .is_some_and(|window| window.window_id() == id)
+                .as_ref()
+                .is_some_and(|pending| pending.window().window_id() == id)
             {
                 screen.question = None;
             }
+            cx.notify();
         });
+        #[cfg(windows)]
+        release_unused_gpu(cx);
     })
     .detach();
     if !at_login {
-        open(&screen, cx)?;
+        screen.read(cx).bridge.send(Effect::Show);
     }
     let weak = screen.downgrade();
     let receiver = cx.spawn(async move |cx| {
@@ -121,6 +145,32 @@ fn attach(
             if matches!(delivery, Delivery::Effect(Effect::Shutdown)) {
                 cx.update(|cx| cx.quit());
                 break;
+            }
+            #[cfg(windows)]
+            if matches!(
+                delivery,
+                Delivery::Effect(Effect::Show | Effect::Question { .. })
+            ) && let Some(attach) = cx.update(|cx| {
+                cx.graphical_environment().is_none().then(|| {
+                    cx.request_windowing(gpui_kit::WindowingRequest::Windowed(
+                        gpui_kit::GraphicalEnvironment::detect(),
+                    ))
+                })
+            }) && let Err(error) = attach.await
+            {
+                eprintln!("error: Marshal cannot attach its display: {error}");
+                continue;
+            }
+            if matches!(delivery, Delivery::Effect(Effect::Show)) {
+                cx.update(|cx| {
+                    let screen = cx.global::<Resident>().screen.clone();
+                    if let Err(error) = open(&screen, cx) {
+                        eprintln!("error: Marshal cannot show its window: {error}");
+                        #[cfg(windows)]
+                        release_unused_gpu(cx);
+                    }
+                });
+                continue;
             }
             if weak
                 .update(cx, |screen, cx| screen.deliver(delivery, cx))
@@ -137,8 +187,18 @@ fn attach(
     Ok(())
 }
 
+#[cfg(windows)]
+fn release_unused_gpu(cx: &App) {
+    use gpui_kit::TaskExt as _;
+    if cx.windows().is_empty() && cx.graphical_environment().is_some() {
+        cx.request_windowing(gpui_kit::WindowingRequest::Headless)
+            .detach_and_log_err(cx);
+    }
+}
+
 fn open(screen: &Entity<Screen>, cx: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(main) = screen.read(cx).main {
+        cx.activate(true);
         main.update(cx, |_, window, _| window.activate_window())?;
         return Ok(());
     }
@@ -166,6 +226,9 @@ fn open(screen: &Entity<Screen>, cx: &mut App) -> Result<(), Box<dyn std::error:
             .detach();
         screen.clone()
     })?;
+    #[cfg(target_os = "macos")]
+    cx.set_activation_policy(gpui_kit::ActivationPolicy::Regular);
+    cx.activate(true);
     screen.update(cx, |screen, cx| {
         screen.main = Some(window);
         let handle = screen.handle.clone();
@@ -181,10 +244,12 @@ fn open(screen: &Entity<Screen>, cx: &mut App) -> Result<(), Box<dyn std::error:
 }
 
 struct Screen {
+    #[cfg(any(windows, target_os = "macos"))]
+    tray: native::Tray,
     handle: Handle,
     bridge: Arc<Bridge>,
     main: Option<AnyWindowHandle>,
-    question: Option<AnyWindowHandle>,
+    question: Option<question::Pending>,
     view: Option<Box<View>>,
     visible: bool,
     announcement_id: u64,
@@ -195,7 +260,12 @@ struct Screen {
 impl Screen {
     fn deliver(&mut self, delivery: Delivery, cx: &mut Context<Self>) {
         match delivery {
-            Delivery::Snapshot(view) => self.view = Some(view),
+            Delivery::Snapshot(view) => {
+                #[cfg(any(windows, target_os = "macos"))]
+                self.tray.show(&view, cx);
+                self.view = Some(view);
+            }
+            Delivery::Effect(Effect::Menu(id)) => self.run_menu_item(&id, cx),
             Delivery::Effect(Effect::Announce(message)) => {
                 if self.visible && self.main.is_some() {
                     self.announcements.push(message);
@@ -208,39 +278,57 @@ impl Screen {
                 self.announced.clear();
             }
             Delivery::Effect(Effect::Question { question, then }) => {
-                if let Some(window) = self.question {
-                    let _ = window.update(cx, |_, window, _| window.activate_window());
-                } else {
-                    match question::open(question, then, self.handle.clone(), cx) {
-                        Ok(window) => self.question = Some(window),
-                        Err(error) => eprintln!("error: Marshal cannot show its question: {error}"),
-                    }
+                if let Err(error) = question::ask(self, question, then, cx) {
+                    eprintln!("error: Marshal cannot show its question: {error}");
+                    #[cfg(windows)]
+                    release_unused_gpu(cx);
                 }
             }
-            Delivery::Effect(Effect::Shutdown) => {}
+            Delivery::Effect(Effect::Show | Effect::Shutdown) => {}
         }
         cx.notify();
     }
 
-    fn request_quit(&self) {
+    fn run_menu_item(&self, id: &str, cx: &mut Context<Self>) {
         let Some(item) = self.view.as_ref().and_then(|view| {
             view.menu
                 .items
                 .iter()
-                .find(|item| item.action == Action::Quit)
+                .find(|item| marshal_tray::menu_id(&item.action) == Some(id))
         }) else {
             return;
         };
-        match choose(item, self.main.is_some()) {
+        match choose(item, self.visible && self.main.is_some()) {
+            Chosen::Open => self.bridge.send(Effect::Show),
             Chosen::Quit => self.handle.quit(),
-            Chosen::AskInOwnWindow {
-                question,
-                then: Then::Quit,
-            } => self.bridge.send(Effect::Question {
-                question,
-                then: Then::Quit,
-            }),
-            _ => {}
+            Chosen::AskInMainWindow { question, then } => {
+                let act = match then {
+                    Confirmable::StopAll => Act::StopAll,
+                    Confirmable::StopBuild => Act::StopBuild,
+                };
+                self.bridge.send(Effect::Question {
+                    question,
+                    then: Then::Act(act),
+                });
+            }
+            Chosen::AskInOwnWindow { question, then } => {
+                self.bridge.send(Effect::Question { question, then })
+            }
+            choice @ (Chosen::Run(_) | Chosen::TryAgain) => {
+                let handle = self.handle.clone();
+                cx.spawn(async move |_, _| {
+                    let result = if let Chosen::Run(act) = choice {
+                        handle.act(act).await
+                    } else {
+                        handle.try_again().await
+                    };
+                    if let Err(error) = result {
+                        eprintln!("warning: Marshal menu action failed: {error}");
+                    }
+                })
+                .detach();
+            }
+            Chosen::Nothing => {}
         }
     }
 }
@@ -278,6 +366,9 @@ fn button(id: &'static str, label: String, colors: &ColorTokens) -> Button {
 
 impl Render for Screen {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(question::Pending::InMain(_, question)) = &self.question {
+            return div().size_full().child(question.clone());
+        }
         let summary = self
             .view
             .as_ref()
@@ -299,7 +390,9 @@ impl Render for Screen {
             .child(
                 button("quit", "Quit Marshal".into(), &colors)
                     .disabled(self.view.is_none())
-                    .on_click(cx.listener(|screen, _, _, _| screen.request_quit())),
+                    .on_click(cx.listener(|screen, _, _, _| {
+                        screen.bridge.send(Effect::Menu("quit".into()))
+                    })),
             )
     }
 }

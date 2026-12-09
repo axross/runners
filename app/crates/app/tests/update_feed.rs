@@ -13,6 +13,8 @@ use std::path::PathBuf;
 
 use marshal_app::update_client::{Client, Selection};
 use marshal_feed::Refusal;
+#[cfg(windows)]
+use marshal_updater_parity::updater as tauri_plugin_updater;
 use serde_json::Value;
 use tauri::test::{mock_builder, mock_context, noop_assets};
 use tauri_plugin_updater::{Error, UpdaterExt};

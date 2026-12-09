@@ -82,6 +82,12 @@ impl Host {
         })
     }
 
+    /// the folder the app writes its own log in.
+    #[cfg(feature = "tauri-shell")]
+    pub(crate) fn log_folder(&self) -> PathBuf {
+        self.roots.log_directory().to_path_buf()
+    }
+
     pub(crate) fn session(
         self,
         present: Arc<dyn Present>,

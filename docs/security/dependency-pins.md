@@ -212,9 +212,11 @@ tool's own archive, so they are not checksum-pinned like the tools above. The up
 signer is the exception: W4's `update-tool` job in
 [`release.yaml`](../../.github/workflows/release.yaml) builds it from the archive whose SHA-256
 [`app/tauri-cli.crate.sha256`](../../app/tauri-cli.crate.sha256) commits, refuses any
-other, builds with `--locked`, and runs the pinned `cargo-deny` advisories check on the
-archive's own lockfile with the pinned `jdx/mise-action`, `cache: false` and only
-`cargo-deny` selected. The checksum moves with the pin, and a check in `mise run check`
+other, and applies the [signer lockfile patch](../../app/tauri-cli.signer-lock.patch)
+after checking the upstream lockfile hash. The patch selects `serde_json` 1.0.157
+for the signer. The job audits that lockfile with the pinned `cargo-deny` and builds
+with `--locked`. The pinned `jdx/mise-action` selects only `cargo-deny` with
+`cache: false`. The checksum moves with the pin, and a check in `mise run check`
 fails when their versions differ. The
 `cargo install` goes to `$RUNNER_TEMP`, uses no cache, and so compiles on every run: a cache
 would be a trust boundary for a job that builds code and runs the tool. It runs in
@@ -287,6 +289,23 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   macOS also accepts `cbindgen` 0.28.0 (MPL-2.0) for generating the Metal
   bindings at build time. The check rejects it in the macOS runtime tree.
   The Windows check grants no exception for DirectWrite's `dwrote` crate.
+- **GPUI tray and activation.** The `gpui-shell` feature enables these optional
+  runtime dependencies on their respective targets. All versions below were
+  already in the app lockfile before the app used them directly.
+  - On Windows and macOS, `tray-icon` 0.25.1 displays the icon and tooltip and
+    delivers clicks. `muda` 0.20.0 builds the tray menu and delivers selections.
+    Both use exact pins with default features disabled.
+  - On Windows, `interprocess` is pinned to 2.4.9 with defaults disabled and
+    the `tokio` feature enabled. It serves the per-user GUI named pipe and lets
+    the client identify the server process. GPUI also enables `user` alongside
+    `kernel` on `winsafe` 0.0.29 for taskbar DPI and overlapped pipe I/O.
+  - On Unix, `libc` 0.2.191 with defaults disabled supplies `O_NOFOLLOW` and
+    `O_NONBLOCK` when opening the GUI election lock.
+  - On macOS, `objc2` is pinned to 0.6.5 with its default features so the
+    shell can obtain a main-thread marker for AppKit calls. `objc2-app-kit`
+    is pinned to 0.3.2 to read the primary screen scale and open the About
+    panel. Its defaults are disabled and its requested features are `std`,
+    `NSApplication`, `NSResponder`, `NSScreen` and `objc2-core-foundation`.
 - **Duplicates are reported, not denied.** `deny.toml` sets `multiple-versions` to
   `warn`, because Tauri's tree carries many duplicate versions and each would need a
   skip that the next Tauri release changes. This is the app only: the CLI's
@@ -315,10 +334,15 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   means no capability can be added while the app runs. A new feature, or one of
   those four, is a change to this list.
 - **Direct dependencies.** `tauri` 2.12, `tauri-build` 2.7 and
-  `tauri-plugin-single-instance` 2.5 for the app, `tauri-plugin-opener` 2.7.2 to open a
-  running job's page in the default browser from the Rust side (on Windows through the
-  `open` crate's `ShellExecuteExW`, so the address never passes through another
-  program's command line; it adds `open`, its build helper `tauri-plugin`, and on Linux
+  `tauri-plugin-single-instance` 2.5 for the app, `tauri-plugin-opener` 2.7.2, locked at 2.7.3, to open a
+  running job's page in the default browser, and the host's log folder in Explorer or
+  the Finder, from the Rust side (a job's page through the registered plugin and the
+  folder through `tauri_plugin_opener::open_path`, which checks that the path
+  exists first; on Windows the `open` crate opens a page with `ShellExecuteExW` and a
+  folder with `SHOpenFolderAndSelectItems`, falling back to `ShellExecuteExW`, so
+  neither passes through another program's command line; on the Mac it runs
+  `/usr/bin/open -- <target>`, so there the job page's address or the folder's path
+  does; it adds `open`, its build helper `tauri-plugin`, and on Linux
   `is-wsl` and `is-docker`, and needs no licence exception), and `embed-resource` 3.0 to build
   it, the resource compiler `tauri-build` already builds with, which `build.rs` calls
   to link the common controls manifest into the integration tests, so it adds no crate
@@ -331,9 +355,9 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   default features, which asks Windows not to idle-sleep while the agent's runners run
   and which the library's policy does not admit, so the executable gives the request to
   the agent. Its `derive_builder` macros bring a second version of the `darling`
-  crates beside the one the tree already has. Its development-only dependencies are
-  Tauri's `test` feature, and on Windows `interprocess`, which a test uses to squat on
-  the agent's channel. On macOS, `smappservice-rs` 0.1.3 (MIT), which registers
+  crates beside the one the tree already has. Tests enable Tauri's `test` feature.
+  Windows tests also use `interprocess` to hold the agent's channel while testing
+  a competing launch. On macOS, `smappservice-rs` 0.1.3 (MIT), which registers
   the app's own bundle as its login item through Apple's `SMAppService` main-app item
   (M4, [#90](https://github.com/axross/runners/issues/90)); it wraps
   `objc2-service-management` 0.3, whose calls are `unsafe`, behind a safe interface,
@@ -356,22 +380,17 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   Feed](./app-trust.md#updates-come-only-from-the-signed-feed)), the app checks and downloads through
   `reqwest` pinned to `=0.13.5`, with defaults off and `rustls-no-provider`. It uses
   the CLI’s ring provider and honors HTTP proxy environment variables. The Cargo
-  features exclude OS proxy discovery. The same locked `time` and `url` crates as
-  the updater validate the static manifest’s publication date and platform URLs. Installation still uses `tauri-plugin-updater`, pinned to
-  `=2.14.1`, on Windows and on macOS, with its defaults off and only `rustls-tls` on, so
-  it links no zip reader and reads no system proxy; `winsafe` 0.0.29's `kernel` feature on
-  Windows, the crate the library already uses, to check without `unsafe` code whether the
-  agent's process has exited; the wait itself is the session's own `Process` default,
-  which polls with the `tokio` the session already builds; and `serde_json`, at the
-  version the session builds, which adds no crate. The code `generate_context!` writes for
-  the updater's configuration names it, the update check names it to tell a feed answer that
-  is no JSON from one that broke off, and the rehearsal build rewrites the updater's
-  configuration with it. The
-  `marshal-feed` crate takes `minisign-verify`, `base64`, `semver`, `url` and `sha2`,
-  each at the version the updater plugin or the library already links on Windows, so
-  that its feed check verifies exactly as the plugin does, and `serde` and
-  `serde_json`, at the versions the session builds, to read the feed and the application key; on macOS they add
-  `minisign-verify` to the tree. On macOS the plugin builds in, without a feature, what
+  features exclude OS proxy discovery. The locked `time` and `url` crates validate the
+  manifest's publication date and platform URLs. Windows uses `winsafe` 0.0.29
+  for the agent process handle and Windows APIs used to stage the verified MSI
+  and locate the system installer. The session polls the handle through its
+  `Process` interface. Only macOS installs through `tauri-plugin-updater`,
+  pinned to `=2.14.1` with defaults off and `rustls-tls` enabled. The Windows
+  feed tests use the same pin through the development dependency
+  `marshal-updater-parity` to compare signature and signed-version checks. The
+  `marshal-feed` crate uses `minisign-verify`, `base64`, `semver`, `url` and
+  `sha2` for feed verification and `serde` and `serde_json` to read the feed and
+  application key. On macOS the plugin builds in, without a feature, what
   installs an app bundle: `tar` 0.4 and `flate2`, which unpack the update's `tar.gz`
   archive, and `osakit` 0.3 with `objc2-osa-kit` 0.3.2, which the plugin runs to ask an
   administrator for a password when it cannot exchange the bundle itself. The app keeps

@@ -23,6 +23,13 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   and only when the executable is started in its agent mode; the app's session
   reaches the agent through the library's client alone. A review checks that no
   other app crate takes the lock, opens the store or starts `docker`.
+- **A second GPUI launch can show the resident window.** On Windows the GUI
+  owns a local named pipe scoped to the user's SID and the client checks the
+  server process's SID. On macOS the GUI holds a separate lock alongside its
+  socket in the user's private channel directory. Both ends check the peer's
+  UID. The secondary sends Show after checking the server's identity. The
+  resident GUI queues the request and acknowledges it. Running a
+  session command requires the agent's separate control channel.
 - **The web view loads only bundled content.** Its pages, styles, scripts and fonts
   are the files the app embeds. It never navigates away from them, never opens a
   window from page content, and the release build has no developer tools. The policy
@@ -47,7 +54,7 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   again, set a repository's token, remove a repository's token, set an
   organisation's token, remove an organisation's token, set a setting, open the Login
   Items settings (which does nothing outside macOS), hide the window, open a runner's
-  job and forward configuration requests. `configuration`
+  job, open the host's log folder and forward configuration requests. `configuration`
   accepts a typed request for read, edit, reload or a separately chosen
   repository-token removal.
   The three configuration methods keep all file access with the agent; the page
@@ -65,14 +72,22 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   checked in, so a change to them shows in a diff, and Tauri's `dynamic-acl` feature
   is off, so no capability can be added while the app runs. Quit has no command: it
   runs from the menu, on the Rust side.
-- **The page cannot open an address.** Open run names a pool and a runner, never an
-  address. The app's `open_job` command looks the runner up in the agent's snapshot and
+- **The page cannot open an address or a folder.** Open run names a pool and a
+  runner, never an address. The app's `open_job` command looks the runner up in the agent's snapshot and
   the `github` topic, refuses a pool the agent does not list, and builds
   `https://github.com/<owner>/<repo>/actions/runs/<run_id>/job/<job_id>` itself from
   the pool's configured repository and the two numbers GitHub gave, then opens it in
   the default browser from the Rust side with Tauri's opener plugin. The plugin's
   page script, which sends link clicks to its own command, is off, and no capability
-  grants any of the plugin's three commands, which a test shows are refused.
+  grants any of the plugin's three commands, which a test shows are refused. The page
+  cannot name a folder either. The app's `open_log_folder` command, which the page
+  does not call yet, takes no argument: the app opens the folder it writes its own log in, which it builds
+  from the host's roots, and only after it has read that folder, with
+  `tauri_plugin_opener::open_path`, which checks that the path exists and then launches
+  Explorer or the Finder. The function is not one of the plugin's commands, so the
+  registered plugin and its three refused commands are not involved. A folder that
+  is missing or cannot be read fails with its own sentence and never reaches the
+  opener.
 - **A token passes only through `token_set` or `organization_token_set`.** The window's token field is a password
   input without autocomplete or spell checking. The page clears it when the token is
   submitted, whatever the outcome, and keeps the token in no variable once it has
@@ -143,16 +158,15 @@ The app, on Windows and on the Mac, installs a new release by itself, so whoever
 a file in front of it could run code as the user. [App](../marshal/updates.md#updates) owns how an update
 runs; these are the rules it is reviewed against.
 
-- **Only the app mode updates.** Only the app mode registers Tauri's updater plugin, on
-  Windows and on the Mac; the agent, exporter and shim modes never do. The flow runs in Rust, and no
-  capability grants the web view an updater command, which a test of the capability
-  files shows.
+- **Only the app mode updates.** The GUI runs the update flow in Rust. Windows uses the
+  native MSI installer, and only the macOS GUI registers Tauri's updater plugin.
+  No web-view capability grants an updater command.
 - **One feed, one key.** The feed is
   `https://github.com/axross/runners/releases/latest/download/latest.json`, the production
   endpoint in `marshal-feed`. The update client verifies the MSI or Mac app archive
   against the public key in `app/crates/feed/application-feed.json`. Its signature's
-  trusted comment must name the selected version. During coexistence a configuration
-  test checks that the Tauri installer carries the same application key and endpoint. A build with no committed key, or a
+  trusted comment must name the selected version. A configuration
+  test checks that the macOS Tauri installer carries the same application key and endpoint. A build with no committed key, or a
   development build at `0.0.0-dev`, never checks.
 - **Separate release trust.** The publication check MUST use the hash-checked feed
   check with the public key embedded from `app/crates/feed/release-public-key.txt`,
@@ -184,6 +198,13 @@ runs; these are the rules it is reviewed against.
   bundle on the Mac, only after the agent it asked to drain has ended and its process
   has exited, so the agent's Job Object cannot end the installer, and nothing installs
   from another client's drain.
+- **Windows Installer reads the verified bytes.** The native adapter creates a
+  fresh GUID-named MSI in the user's Local AppData staging directory. It rejects
+  reparse points for the directory and staged file, then compares the staged
+  bytes with the verified artifact under a read handle that denies writes and
+  deletion. The system `msiexec.exe` inherits handles to both file and directory
+  so the staged path stays protected across GUI exit. Cleanup targets released
+  GUID-named MSI files and skips files another attempt still holds.
 - **The Mac's exchange is kept off the password prompt in the expected case.** Tauri's updater, when it cannot
   exchange the bundle, asks an administrator for a password through an AppleScript
   prompt. The app downloads and installs only when it can make an entry in its bundle's
@@ -199,11 +220,14 @@ runs; these are the rules it is reviewed against.
   [The Mac Update Archive](../marshal-cli/release-artifacts.md#the-mac-update-archive)
   lists. The updater drops the first path component of each entry unchecked and
   unpacks the rest of the path, which is why `..`, AppleDouble and link entries are refused.
-- **The rehearsal build is not a release.** The `rehearsal` feature replaces the feed,
-  the key and the download prefix and allows plain HTTP, for a local rehearsal on a Mac
-  only. It is off by default, no workflow or mise task enables it, and a test fails if
-  one does; a default build carries the committed feed, key and download rule and no
-  `dangerous` option, which tests also show.
+- **Manual update rehearsals.** A maintainer may build with the explicit `rehearsal`
+  feature for a local Mac rehearsal or a [disposable Windows installation](../marshal/windows-update-qualification.md).
+  On Windows, bind the feed to loopback, scope downloads to its local path prefix and
+  compile in a throwaway public key. The client verifies the signature and signed
+  version before the session can hand the MSI to the installer. Keep the private
+  key outside the served files and discard the test packages and key after use.
+  Default builds use the committed feed, key and address rules. The feed crate tests
+  the prohibition on enabling rehearsal in default features, workflows and mise tasks.
 - **The record across an update holds no secret.** It is a version and a time in
   Marshal's local data folder, applies for 30 minutes to that version only, and every
   launch removes it.
@@ -216,15 +240,13 @@ Residual risks, accepted:
   of it, as `sign-macos` does. Its offline backup, rotation and recovery are in
   [Updates](../marshal/updates.md#the-update-feed-key).
 - Once `sign-update` is in the release run, the pinned `tauri-cli` and its locked
-  dependencies run beside the key. The committed archive checksum and the binary's
-  hash between the jobs fix what runs, not whether it is trustworthy; the roadmap
+  dependencies run beside the key. The committed archive checksum, signer lockfile
+  patch and binary hash between jobs identify the code that runs. The roadmap
   accepts that, with the network cut during signing and the Environment's
-  approval, which `sign-update` and `sign-macos` each wait for. The advisories in the archive's lockfile that the maintainer accepted are
+  approval, which `sign-update` and `sign-macos` each wait for. The accepted advisories for the patched signer lockfile are
   listed in [`app/tauri-cli.deny.toml`](../../app/tauri-cli.deny.toml); every one is in
   a part of `tauri-cli` that `signer sign` does not use, and a new advisory stops
   `update-tool`.
-- Tauri's updater keeps each downloaded MSI in the temporary folder
-  (tauri-apps/plugins-workspace#2389); Windows' storage cleanup removes it.
 - It is inferred, not verified, that an app the updater installs carries no
   quarantine attribute, so Gatekeeper does not assess it at launch. A follow-up on a
   real Mac checks it.

@@ -433,7 +433,8 @@ systems:
 The first job runs on a push to main and on
 pull requests that change any of these: the workflows `release.yaml`, `release-build.yaml`
 and `merge-checks.yaml` in `.github/workflows/`; anything under
-`.github/scripts/` or `app/crates/feed/`; the `app/tauri-cli.*` files; `app/Cargo.lock`; or,
+`.github/scripts/` or either crate `app/crates/feed/` or `app/crates/updater-parity/`; the
+`app/tauri-cli.*` files; `app/Cargo.toml` or `app/Cargo.lock`; or,
 in `app/crates/app/`, `Cargo.toml`, `tauri.conf.json`, `src/updates.rs`, anything
 under `src/updates/`, and `tests/update_feed.rs`. On others the other four jobs are
 skipped, so no required check waits. None reaches an Environment or holds a secret. Each
@@ -454,9 +455,10 @@ recorded hash, another key's signatures, signatures for another version, and the
 throwaway signatures against the release-verification key; the job's output is
 searched for the key and its password. The
 `update-tool` and `assemble-signed` text is not extracted: the round trip runs
-the scripts those steps call. The two app jobs run `tests/update_feed.rs`, which gives
-the feed and the system's update file, the MSI on Windows and the archive on macOS, to
-the shared update client and the Tauri updater plugin with the same throwaway keys.
+the scripts those steps call. The two app jobs run `tests/update_feed.rs` to compare
+the shared update client with the pinned Tauri verifier on the signed MSI or Mac
+archive. Windows supplies the verifier through the test dependency
+`marshal-updater-parity`. The production Windows GUI uses the native MSI installer.
 Both verifiers must accept the intact file with the matching key and signed version.
 The tests also cover tampering, key rotation, a different signed version and a valid
 signature whose trusted comment omits the version.

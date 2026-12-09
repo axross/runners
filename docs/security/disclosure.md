@@ -26,7 +26,7 @@ designated requirement, which a documentation change records in the CLI document
 after the first signed release as the contract text for later work. The team ID is
 public in every signed file, so recording it discloses nothing; it is not an account
 credential. Another is the maintainer's update-feed public key, committed in
-`app/crates/feed/application-feed.json` and the coexisting installer's
+`app/crates/feed/application-feed.json` and the macOS Tauri installer's
 `app/crates/app/tauri.conf.json`, and the separate release-verification public key in
 `app/crates/feed/release-public-key.txt`, with the tests that pin each. The app and
 the publication check need these public values in their builds, and a public key lets

@@ -445,7 +445,8 @@ pub fn footer_lines(context: &Context<'_>) -> Vec<String> {
                 format!("resets {}", clock.when(budget.resets_at)),
             ];
             match budget.level.as_str() {
-                "normal" => parts.push("checked every 15 s".to_string()),
+                // the no-break space keeps the interval from wrapping between its number and unit
+                "normal" => parts.push("checked every 15\u{a0}s".to_string()),
                 "slowed" => {
                     parts.push("checks slowed to once a minute to save the budget".to_string());
                 }

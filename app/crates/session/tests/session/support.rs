@@ -17,7 +17,7 @@ use marshal_session::{
     LoginItemError, LoginItemRecord, LoginItemService, LoginStatus, Method, Present, Process,
     Processes, Pushed, Record, Seams, Session, Shown, TimeSource, Updater, Verified,
 };
-use marshal_view::{Clock, MACOS, View, WINDOWS};
+use marshal_view::{Clock, HostWords, MACOS, View, WINDOWS};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -554,6 +554,7 @@ struct UpdatesState {
     /// IDs of processes that cannot be opened for watching
     unwatchable: Vec<u32>,
     record: Vec<RecordEvent>,
+    record_error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -624,6 +625,10 @@ impl Updates {
 
     pub fn refuse_install(&self, why: &str) {
         locked(&self.0).install_error = Some(InstallError::Installer(why.to_string()));
+    }
+
+    pub fn refuse_record(&self, why: &str) {
+        locked(&self.0).record_error = Some(why.to_string());
     }
 
     pub fn refuse_exchange(&self, why: &str) {
@@ -752,12 +757,16 @@ impl Processes for Updates {
 
 impl Record for Updates {
     fn write(&self, version: &str, _at_ms: u64, stopped: bool) -> Result<(), String> {
+        let mut state = locked(&self.0);
+        if let Some(error) = &state.record_error {
+            return Err(error.clone());
+        }
         let event = if stopped {
             RecordEvent::Written(version.to_string())
         } else {
             RecordEvent::WrittenRunning(version.to_string())
         };
-        locked(&self.0).record.push(event);
+        state.record.push(event);
         Ok(())
     }
 
@@ -934,11 +943,24 @@ pub const PID: u32 = 4242;
 /// `updates.process(PID)` for one that runs, or `updates.unwatchable(PID)` for one that
 /// cannot be watched.
 pub async fn connected_with(updates: Updates) -> (Agent, Running) {
+    connected_on(updates, WINDOWS).await
+}
+
+pub async fn connected_on(updates: Updates, words: HostWords) -> (Agent, Running) {
     let (agent, connected) = Agent::new();
     agent.answer_pid(PID);
     let world = World::default();
     world.then(Answer::Agent(connected));
-    let session = start_as(world, updates, "1.3.0", Launch::Running);
+    let session = start_session(
+        world,
+        Start {
+            updates,
+            version: "1.3.0",
+            agent_version: "1.3.0",
+            words,
+            ..Start::default()
+        },
+    );
     agent.push(fixture("running"));
     session.settle().await;
     (agent, session)
@@ -950,6 +972,7 @@ pub fn start_with_login_item(world: World, login_item: LoginItem) -> Running {
         world,
         Start {
             login_item: Some(login_item),
+            words: MACOS,
             ..Start::default()
         },
     )
@@ -983,6 +1006,7 @@ pub fn start_outside_applications(world: World) -> Running {
 /// starts.
 struct Start<'a> {
     updates: Updates,
+    words: HostWords,
     version: &'a str,
     agent_version: &'a str,
     launch: Launch,
@@ -996,6 +1020,7 @@ impl Default for Start<'_> {
     fn default() -> Self {
         Self {
             updates: Updates::default(),
+            words: WINDOWS,
             version: "0.0.0-dev",
             agent_version: "0.0.0-dev",
             launch: Launch::Running,
@@ -1009,6 +1034,7 @@ impl Default for Start<'_> {
 fn start_session(world: World, start: Start) -> Running {
     let Start {
         updates,
+        words,
         version,
         agent_version,
         launch,
@@ -1019,8 +1045,6 @@ fn start_session(world: World, start: Start) -> Running {
     let screen = Arc::new(Screen::default());
     let log = Arc::new(MemoryLog::default());
     let started_at = Instant::now();
-    // only the Mac app keeps a login item, so a session that does is drawn in the Mac's words
-    let words = if login_item.is_some() { MACOS } else { WINDOWS };
     let (session, handle) = Session::new(Seams {
         dial: world.clone(),
         launcher: Arc::new(world.clone()),

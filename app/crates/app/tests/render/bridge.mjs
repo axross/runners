@@ -14,6 +14,7 @@ export function bridge({ views, scenario }) {
         "tokens",
         "diagnostics",
         "diagnostics-other",
+        "calm",
       ].includes(scenario)
         ? scenario
         : "running"
@@ -100,6 +101,10 @@ export function bridge({ views, scenario }) {
           state.emit("running");
           return;
         }
+        // the confirmation window's question: the Quit one that needs the most room
+        if (command === "read_confirmation")
+          return views.lost.menu.items.find((item) => item.action === "quit")
+            .confirmation;
         if (command !== "configuration") return;
         const { request } = args;
         if (request.kind === "read") {

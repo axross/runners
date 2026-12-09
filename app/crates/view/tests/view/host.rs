@@ -38,21 +38,30 @@ fn with_golden_macos_vm(runner_version: &str, warnings: Value) -> Snapshot {
         runners[1]["state"] = json!("waiting_for_vm_deletion");
         runners[1]["workload"] = json!("marshal-mac-2-20261104030000000");
         runners[1]["workload_kind"] = json!("vm");
-        value["images"].as_array_mut().unwrap().push(json!({
-            "name": "golden macOS VM",
-            "lines": [
-                {"name": "name", "value": format!("marshal-golden-macos-g1-r{runner_version}-20261101000000")},
-                {"name": "golden-vm-version", "value": "1"},
-                {"name": "runner-version", "value": runner_version},
-                {"name": "base-published", "value": "2026-09-20"}
-            ],
-            "warnings": warnings
-        }));
+        // the image `dump_view` adds, with this runner's version and these warnings
+        let mut image = load_json("images/golden_macos_vm");
+        set_image_line(
+            &mut image,
+            "name",
+            &format!("marshal-golden-macos-g1-r{runner_version}-20261101000000"),
+        );
+        set_image_line(&mut image, "runner-version", runner_version);
+        image["warnings"] = warnings;
+        value["images"].as_array_mut().unwrap().push(image);
         value["leftovers"] = json!([
             {"kind": "container", "name": "app-1-20261104020000000"},
             {"kind": "vm_unconfigured_pool", "name": "old-1-20261103020000000"}
         ]);
     })
+}
+
+/// sets the value of the image's line called `name`, which the fixture has to hold.
+fn set_image_line(image: &mut Value, name: &str, value: &str) {
+    let line = image["lines"]
+        .as_array_mut()
+        .and_then(|lines| lines.iter_mut().find(|line| line["name"] == name))
+        .unwrap_or_else(|| panic!("the image has no {name} line"));
+    line["value"] = json!(value);
 }
 
 fn footer_warnings(snapshot: &Snapshot) -> String {

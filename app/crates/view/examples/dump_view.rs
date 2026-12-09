@@ -16,6 +16,10 @@
 //!   room for the subscription.
 //! - `--ended <pool>`: the pool whose Open run found its job ended.
 //! - `--editor-profile <axpc|axmc>`: include the editor fields of that profile.
+//! - `--host <windows|macos>`: the words the window draws, those of a Windows or a Mac
+//!   host (default `windows`).
+//! - `--golden-macos-vm`: add the golden macOS VM to the snapshot's images, the second
+//!   image line a Mac shows.
 //! - `--agent-offers-editor`: the agent serves the configuration methods, so the
 //!   footer, the Settings tab and the banners name Reload config.toml as the step
 //!   while the runners run, as the window does; without it they name Stop All and
@@ -27,9 +31,10 @@ use std::error::Error;
 use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::github_status::GithubStatus;
 use marshal_view::{
-    Cause, Clock, Connection, GithubFeed, Input, NotSaved, Pending, PendingKind, TokenResult,
-    TokenUi, build,
+    Cause, Clock, Connection, GithubFeed, Input, MACOS, NotSaved, Pending, PendingKind,
+    TokenResult, TokenUi, WINDOWS, build,
 };
+use serde_json::Value;
 
 /// 2026-11-04 03:52 UTC, the moment the fixtures' times are written against.
 const NOW_MS: u64 = 1_793_750_400_000 + (3 * 60 + 52) * 60_000;
@@ -98,10 +103,24 @@ fn result(spec: &str) -> Result<(String, TokenResult), Failure> {
     Ok((repository.to_string(), result))
 }
 
+/// the image the Mac builds for macOS pools, `tests/fixtures/images/golden_macos_vm.json`,
+/// which the view's tests read too: the line a Mac shows after its Linux image's.
+fn add_golden_macos_vm(snapshot: &mut Value) -> Result<(), Failure> {
+    let image = serde_json::from_str(include_str!(
+        "../tests/fixtures/images/golden_macos_vm.json"
+    ))?;
+    snapshot
+        .get_mut("images")
+        .and_then(Value::as_array_mut)
+        .ok_or("the snapshot lists no images")?
+        .push(image);
+    Ok(())
+}
+
 fn main() -> Result<(), Failure> {
     let mut arguments = std::env::args().skip(1);
     let path = arguments.next().ok_or("name a fixture file")?;
-    let snapshot: Snapshot = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+    let mut snapshot: Value = serde_json::from_str(&std::fs::read_to_string(path)?)?;
 
     let mut connected = Connection::Connected;
     let mut pending_action = None;
@@ -114,6 +133,7 @@ fn main() -> Result<(), Failure> {
     let mut feed_word: Option<String> = None;
     let mut ended = BTreeMap::new();
     let mut editor_profile = None;
+    let mut words = WINDOWS;
     while let Some(flag) = arguments.next() {
         if flag == "--keep-snapshot" {
             keep_snapshot = true;
@@ -121,6 +141,10 @@ fn main() -> Result<(), Failure> {
         }
         if flag == "--agent-offers-editor" {
             agent_offers_editor = true;
+            continue;
+        }
+        if flag == "--golden-macos-vm" {
+            add_golden_macos_vm(&mut snapshot)?;
             continue;
         }
         let value = arguments.next().ok_or(format!("{flag} needs a value"))?;
@@ -144,6 +168,13 @@ fn main() -> Result<(), Failure> {
             "--ended" => {
                 ended.insert(value, NOW_MS);
             }
+            "--host" => {
+                words = match value.as_str() {
+                    "windows" => WINDOWS,
+                    "macos" => MACOS,
+                    other => return Err(format!("unknown host {other}").into()),
+                };
+            }
             "--editor-profile" => {
                 editor_profile = Some(match value.as_str() {
                     "axpc" => marshal_cli::profile::Profile::Axpc,
@@ -155,6 +186,7 @@ fn main() -> Result<(), Failure> {
         }
     }
     tokens.results = results;
+    let snapshot: Snapshot = serde_json::from_value(snapshot)?;
 
     let holds_list = matches!(
         connected,
@@ -163,6 +195,7 @@ fn main() -> Result<(), Failure> {
     let shown = (holds_list || keep_snapshot).then_some(&snapshot);
     let mut input = Input::new(connected, shown, Clock::new(NOW_MS, 0))
         .pending(pending_action)
+        .words(words)
         .editor(agent_offers_editor)
         .tokens(&tokens)
         .ended_jobs(&ended);

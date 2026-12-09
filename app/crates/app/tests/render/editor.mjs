@@ -10,6 +10,9 @@ import { chromium } from "playwright-core";
 import { bridge } from "./bridge.mjs";
 import {
   accessibility,
+  bandHeights,
+  budgetLineKeepsItsInterval,
+  footerButtonsPlace,
   geometryAndContrast,
   settingsAccessibility,
 } from "./checks.mjs";
@@ -49,6 +52,30 @@ const scenarios = [
 ];
 const editingReason =
   "Settings cannot be changed while the configuration is open for editing. Apply, discard or close your changes first.";
+// the header and the footer together, at the default size, on each host
+const bandBounds = { axpc: 212, axmc: 248 };
+// the image lines the calm state's footer draws: the Mac adds the golden macOS VM's
+const calmImageLines = { axpc: 1, axmc: 2 };
+// what the Mac's web view reports, so that the page marks itself as it does there
+const macUserAgent =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
+// the confirmation window's own size, which the app fixes: read from WIDTH and HEIGHT in
+// app/crates/app/src/confirmation.rs, so that the fit check follows a change there
+const confirmationSource = await readFile(
+  path.join(root, "app/crates/app/src/confirmation.rs"),
+  "utf8",
+);
+const confirmationConstant = (name) => {
+  const found = confirmationSource.match(
+    new RegExp(`^const ${name}: f64 = (\\d+(?:\\.\\d+)?);`, "m"),
+  );
+  assert.ok(found, `confirmation.rs has no \`const ${name}: f64\` to read`);
+  return Number(found[1]);
+};
+const confirmationSize = {
+  width: confirmationConstant("WIDTH"),
+  height: confirmationConstant("HEIGHT"),
+};
 const results = [];
 await mkdir(output, { recursive: true });
 
@@ -65,9 +92,12 @@ function recordedViews(profile) {
       "tokens",
       "diagnostics",
       "diagnostics-other",
+      "calm",
     ].map((state) => {
+      const mac = profile === "axmc";
       const fixture =
         {
+          calm: mac ? "on_demand_mac" : "on_demand",
           stopped: "stopped_by_you",
           busy: "resuming",
           settings: "running_lifecycle",
@@ -81,6 +111,13 @@ function recordedViews(profile) {
           github: [
             "--github",
             "crates/view/tests/fixtures/github/running.json",
+          ],
+          // running with no problem and the budget line; the Mac draws its own words and
+          // its second image line, the golden macOS VM
+          calm: [
+            "--github",
+            "crates/view/tests/fixtures/github/running.json",
+            ...(mac ? ["--host", "macos", "--golden-macos-vm"] : []),
           ],
           // one token form with its error and one removal question, beside a plain row
           tokens: [
@@ -138,10 +175,12 @@ async function open({
   scenario,
   mutation = null,
 }) {
+  const confirmation = scenario === "confirmation";
   const context = await browser.newContext({
-    viewport: { width, height: 680 },
+    viewport: confirmation ? confirmationSize : { width, height: 680 },
     colorScheme: theme,
     forcedColors,
+    userAgent: profile === "axmc" ? macUserAgent : undefined,
   });
   const page = await context.newPage();
   const failures = [];
@@ -175,23 +214,58 @@ async function open({
     await route.fulfill({
       body,
       contentType: type,
-      headers: file.endsWith("index.html")
+      headers: file.endsWith(".html")
         ? { "Content-Security-Policy": policy }
         : {},
     });
   });
   await page.addInitScript(bridge, { views: views[profile], scenario });
-  await page.goto("http://marshal-render.invalid/");
-  await key(
-    page,
-    ["unusable", "missing", "too-large"].includes(scenario)
-      ? "read-config"
-      : scenario === "tokens"
-        ? "tab:tokens"
-        : "edit-pool:0",
+  await page.goto(
+    `http://marshal-render.invalid/${confirmation ? "confirmation.html" : ""}`,
+  );
+  await (
+    confirmation
+      ? page.locator(".dialog")
+      : key(
+          page,
+          ["unusable", "missing", "too-large"].includes(scenario)
+            ? "read-config"
+            : scenario === "tokens"
+              ? "tab:tokens"
+              : "edit-pool:0",
+        )
   ).waitFor();
   await page.evaluate(() => document.fonts.ready);
+  // the page marks the root on the Mac's web view only, which the user agent stands in for
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.platform),
+    profile === "axmc" ? "macos" : undefined,
+    `${profile}: the root's data-platform is not the host's`,
+  );
   return { page, context, failures };
+}
+
+/**
+ * opens a state and runs `steps` on it; a failure names the state by `label`, with a
+ * screenshot of the page as it failed, and the context closes either way.
+ */
+async function inState(label, options, steps) {
+  const { page, context, failures } = await open(options);
+  try {
+    await steps({ page, failures });
+  } catch (error) {
+    await page.screenshot({ path: path.join(output, `${label}-failure.png`) });
+    throw new Error(label, { cause: error });
+  } finally {
+    await context.close();
+  }
+}
+
+/** screenshots the state, files its measurements under `label` and checks the page raised nothing. */
+async function record(page, failures, label, measured) {
+  await page.screenshot({ path: path.join(output, `${label}.png`) });
+  results.push({ label, ...measured });
+  assert.deepEqual(failures, [], `${label}: page or policy failure`);
 }
 
 /** brings a view that the editor scenarios do not enter to the part of it the check measures. */
@@ -212,7 +286,15 @@ async function reach(page, scenario) {
       assert.ok(await page.locator(".diagnostic .dot").count());
   } else if (scenario === "github") {
     assert.equal(await page.locator(".run-link").count(), 1);
-  } else await enter(page, scenario);
+  } else if (scenario === "stop-dialog") {
+    // the question the window puts in its own layer, over the page, opened from the keyboard
+    // so that the focus it moves to Cancel is a focus the page draws
+    await key(page, "stop_all").focus();
+    await page.keyboard.press("Enter");
+    await page.locator("#layer .dialog").waitFor();
+    assert.equal(await page.locator("#app .dialog").count(), 0);
+  } else if (!["calm", "confirmation"].includes(scenario))
+    await enter(page, scenario);
 }
 
 /** reaches the named state by the page's own controls, not by replacing its DOM. */
@@ -662,103 +744,103 @@ try {
         for (const forcedColors of ["none", "active"])
           for (const scenario of scenarios) {
             const label = `${profile}-${scenario}-${width}-${theme}-${forcedColors}`;
-            const { page, context, failures } = await open({
-              profile,
-              width,
-              theme,
-              forcedColors,
-              scenario,
-            });
-            try {
-              await enter(page, scenario);
-              await page.mouse.move(0, 0);
-              if (["missing", "unusable", "too-large"].includes(scenario)) {
-                const explanation = await page
-                  .locator(".config-notice p.config-error")
-                  .first()
-                  .innerText();
-                assert.equal(
-                  await page
-                    .locator(".scroller p")
-                    .filter({ hasText: explanation })
-                    .count(),
-                  1,
-                );
-                const host = key(page, "host-settings");
-                assert.equal(await host.getAttribute("aria-disabled"), "true");
-                await page.keyboard.press("Tab");
-                await host.focus();
-                const reason = await page.getByRole("tooltip").innerText();
-                assert.match(reason, /text editor/);
-                const description = await host.getAttribute("aria-describedby");
-                assert.equal(
-                  await page
-                    .locator(`[id=${JSON.stringify(description)}]`)
-                    .innerText(),
-                  reason,
-                );
-                await page.keyboard.press("Enter");
-                await page.keyboard.press("Space");
-                assert.equal(await host.innerText(), "Edit Host Settings");
-                assert.equal(
-                  await page
-                    .getByRole("region", { name: "Host settings" })
-                    .count(),
-                  0,
-                );
-                await page.keyboard.press("Escape");
-                assert.equal(await page.getByRole("tooltip").count(), 0);
-              }
-              if (scenario === "review") await lockedTooltips(page, label);
-              const geometry = await geometryAndContrast(page);
-              const tree = await accessibility(page);
-              assert.deepEqual(
-                failures,
-                [],
-                `${label}: page or policy failure`,
-              );
-              await page.screenshot({
-                path: path.join(output, `${label}.png`),
-              });
-              results.push({ label, ...geometry, ...tree });
-              if (
-                scenario === "removing" &&
-                profile === "axpc" &&
-                width === 480 &&
-                theme === "light" &&
-                forcedColors === "none"
-              ) {
-                await page
-                  .locator(".config-removed h2")
-                  .evaluate((element) =>
-                    element.setAttribute("role", "presentation"),
+            await inState(
+              label,
+              {
+                profile,
+                width,
+                theme,
+                forcedColors,
+                scenario,
+              },
+              async ({ page, failures }) => {
+                await enter(page, scenario);
+                await page.mouse.move(0, 0);
+                if (["missing", "unusable", "too-large"].includes(scenario)) {
+                  const explanation = await page
+                    .locator(".config-notice p.config-error")
+                    .first()
+                    .innerText();
+                  assert.equal(
+                    await page
+                      .locator(".scroller p")
+                      .filter({ hasText: explanation })
+                      .count(),
+                    1,
                   );
-                await assert.rejects(
-                  accessibility(page),
-                  /pool missing its heading role: site/,
-                );
-              }
-              if (scenario === "applied") {
-                await page.keyboard.press("Enter");
-                assert.equal(await active(page), "heading");
-                assert.equal(await key(page, "confirm-config").count(), 0);
-              }
-              if (scenario === "review-tokens") {
-                results.push(await waitingTokenChoice(page, label));
+                  const host = key(page, "host-settings");
+                  assert.equal(
+                    await host.getAttribute("aria-disabled"),
+                    "true",
+                  );
+                  await page.keyboard.press("Tab");
+                  await host.focus();
+                  const reason = await page.getByRole("tooltip").innerText();
+                  assert.match(reason, /text editor/);
+                  const description =
+                    await host.getAttribute("aria-describedby");
+                  assert.equal(
+                    await page
+                      .locator(`[id=${JSON.stringify(description)}]`)
+                      .innerText(),
+                    reason,
+                  );
+                  await page.keyboard.press("Enter");
+                  await page.keyboard.press("Space");
+                  assert.equal(await host.innerText(), "Edit Host Settings");
+                  assert.equal(
+                    await page
+                      .getByRole("region", { name: "Host settings" })
+                      .count(),
+                    0,
+                  );
+                  await page.keyboard.press("Escape");
+                  assert.equal(await page.getByRole("tooltip").count(), 0);
+                }
+                if (scenario === "review") await lockedTooltips(page, label);
+                const geometry = await geometryAndContrast(page);
+                const tree = await accessibility(page);
                 assert.deepEqual(
                   failures,
                   [],
-                  `${label}: pending review failure`,
+                  `${label}: page or policy failure`,
                 );
-              }
-            } catch (error) {
-              await page.screenshot({
-                path: path.join(output, `${label}-failure.png`),
-              });
-              throw new Error(label, { cause: error });
-            } finally {
-              await context.close();
-            }
+                await page.screenshot({
+                  path: path.join(output, `${label}.png`),
+                });
+                results.push({ label, ...geometry, ...tree });
+                if (
+                  scenario === "removing" &&
+                  profile === "axpc" &&
+                  width === 480 &&
+                  theme === "light" &&
+                  forcedColors === "none"
+                ) {
+                  await page
+                    .locator(".config-removed h2")
+                    .evaluate((element) =>
+                      element.setAttribute("role", "presentation"),
+                    );
+                  await assert.rejects(
+                    accessibility(page),
+                    /pool missing its heading role: site/,
+                  );
+                }
+                if (scenario === "applied") {
+                  await page.keyboard.press("Enter");
+                  assert.equal(await active(page), "heading");
+                  assert.equal(await key(page, "confirm-config").count(), 0);
+                }
+                if (scenario === "review-tokens") {
+                  results.push(await waitingTokenChoice(page, label));
+                  assert.deepEqual(
+                    failures,
+                    [],
+                    `${label}: pending review failure`,
+                  );
+                }
+              },
+            );
           }
 
   // the recorded Settings view is the Windows one, so only that profile renders it
@@ -770,34 +852,30 @@ try {
     for (const theme of ["light", "dark"])
       for (const forcedColors of ["none", "active"]) {
         const label = `axpc-settings-held-${width}-${theme}-${forcedColors}`;
-        const { page, context, failures } = await open({
-          profile: "axpc",
-          width,
-          theme,
-          forcedColors,
-          scenario: "settings",
-        });
-        try {
-          results.push(await settingsWhileEditing(page, label, settingsRows));
-          assert.deepEqual(failures, [], `${label}: page or policy failure`);
-          if (width === 480 && theme === "light" && forcedColors === "none") {
-            // a checkbox whose description lost the reason must fail the check
-            await key(page, `setting:${settingsRows[0].key}`).evaluate(
-              (element) => element.removeAttribute("aria-describedby"),
-            );
-            await assert.rejects(
-              settingsAccessibility(page, settingsRows, editingReason),
-              /lost its reason/,
-            );
-          }
-        } catch (error) {
-          await page.screenshot({
-            path: path.join(output, `${label}-failure.png`),
-          });
-          throw new Error(label, { cause: error });
-        } finally {
-          await context.close();
-        }
+        await inState(
+          label,
+          {
+            profile: "axpc",
+            width,
+            theme,
+            forcedColors,
+            scenario: "settings",
+          },
+          async ({ page, failures }) => {
+            results.push(await settingsWhileEditing(page, label, settingsRows));
+            assert.deepEqual(failures, [], `${label}: page or policy failure`);
+            if (width === 480 && theme === "light" && forcedColors === "none") {
+              // a checkbox whose description lost the reason must fail the check
+              await key(page, `setting:${settingsRows[0].key}`).evaluate(
+                (element) => element.removeAttribute("aria-describedby"),
+              );
+              await assert.rejects(
+                settingsAccessibility(page, settingsRows, editingReason),
+                /lost its reason/,
+              );
+            }
+          },
+        );
       }
 
   // views the editor scenarios do not reach: the GitHub topic puts a job, and so the
@@ -813,34 +891,137 @@ try {
       for (const theme of ["light", "dark"])
         for (const forcedColors of colours) {
           const label = `axpc-${scenario}-${width}-${theme}-${forcedColors}`;
-          const { page, context, failures } = await open({
-            profile: "axpc",
-            width,
-            theme,
-            forcedColors,
-            scenario,
-          });
-          try {
-            await reach(page, scenario);
-            await page.mouse.move(0, 0);
-            const geometry = await geometryAndContrast(page);
-            // the pool headings are on the Pools tab, which this view hides
-            const tree = await accessibility(
-              page,
-              scenario === "tokens" ? [] : undefined,
-            );
-            await page.screenshot({ path: path.join(output, `${label}.png`) });
-            results.push({ label, ...geometry, ...tree });
-            assert.deepEqual(failures, [], `${label}: page or policy failure`);
-          } catch (error) {
-            await page.screenshot({
-              path: path.join(output, `${label}-failure.png`),
-            });
-            throw new Error(label, { cause: error });
-          } finally {
-            await context.close();
-          }
+          await inState(
+            label,
+            {
+              profile: "axpc",
+              width,
+              theme,
+              forcedColors,
+              scenario,
+            },
+            async ({ page, failures }) => {
+              await reach(page, scenario);
+              await page.mouse.move(0, 0);
+              const geometry = await geometryAndContrast(page);
+              // the pool headings are on the Pools tab, which this view hides
+              const tree = await accessibility(
+                page,
+                scenario === "tokens" ? [] : undefined,
+              );
+              await record(page, failures, label, { ...geometry, ...tree });
+            },
+          );
         }
+
+  // a running state with no problem, the budget line shown and the editor offered, on each
+  // host: the header and the footer together stay within the host's bound at the default size.
+  // the page lists the bridge's editor document's pools first, a draft card for each one the
+  // snapshot lacks, and then the snapshot's pools the document lacks; this state is for the
+  // header, the footer and the scale, not for its pool list
+  for (const profile of ["axpc", "axmc"]) {
+    const { footer } = views[profile].calm.window;
+    assert.deepEqual(
+      footer.warnings,
+      [],
+      `${profile}: the calm state has a warning`,
+    );
+    assert.equal(footer.github.length, 1);
+    assert.equal(footer.image_lines.length, calmImageLines[profile]);
+    for (const width of [880, 480])
+      for (const theme of ["light", "dark"])
+        for (const forcedColors of ["none", "active"]) {
+          const label = `${profile}-calm-${width}-${theme}-${forcedColors}`;
+          await inState(
+            label,
+            {
+              profile,
+              width,
+              theme,
+              forcedColors,
+              scenario: "calm",
+            },
+            async ({ page, failures }) => {
+              await page.mouse.move(0, 0);
+              assert.equal(await page.locator(".banner").count(), 0);
+              const geometry = await geometryAndContrast(page);
+              await budgetLineKeepsItsInterval(page);
+              await footerButtonsPlace(page, width === 480);
+              const bands =
+                width === 880
+                  ? await bandHeights(
+                      page,
+                      bandBounds[profile],
+                      calmImageLines[profile],
+                    )
+                  : null;
+              await record(page, failures, label, { ...geometry, bands });
+            },
+          );
+        }
+  }
+
+  // the menu's confirmation window with the longest Quit question, in its own 440 x 240
+  // window, and the main window's dialog in its layer, which hold the same buttons
+  const quitQuestions = (profile) =>
+    Object.values(views[profile])
+      .flatMap((view) => view.menu.items)
+      .filter((item) => item.action === "quit")
+      .map((item) => item.confirmation);
+  for (const profile of ["axpc", "axmc"]) {
+    const longest = Math.max(
+      ...quitQuestions(profile).map((question) => question.body.length),
+    );
+    const question = views[profile].lost.menu.items.find(
+      (item) => item.action === "quit",
+    ).confirmation;
+    assert.equal(
+      question.body.length,
+      longest,
+      "the bridge's Quit question is not the longest one",
+    );
+    for (const [scenario, widths] of [
+      ["confirmation", [confirmationSize.width]],
+      ["stop-dialog", [880, 480]],
+    ])
+      for (const width of widths)
+        for (const [theme, forcedColors] of [
+          ["light", "none"],
+          ["dark", "none"],
+          ["light", "active"],
+        ]) {
+          const label = `${profile}-${scenario}-${width}-${theme}-${forcedColors}`;
+          await inState(
+            label,
+            {
+              profile,
+              width,
+              theme,
+              forcedColors,
+              scenario,
+            },
+            async ({ page, failures }) => {
+              await reach(page, scenario);
+              if (scenario === "confirmation") {
+                assert.equal(
+                  await page.locator(".dialog-text p").innerText(),
+                  question.body,
+                );
+                assert.equal(await page.locator(".dialog-button").count(), 2);
+              }
+              await page.mouse.move(0, 0);
+              const geometry = await geometryAndContrast(page);
+              // the dialog holds the focus, which is drawn and measured
+              assert.notEqual(
+                geometry.focusContrast,
+                null,
+                `${label}: no focus was measured`,
+              );
+              await record(page, failures, label, geometry);
+            },
+          );
+        }
+  }
 
   for (const width of [880, 480])
     for (const scenario of ["saved-unreadable", "saved-token-wait"]) {
@@ -987,7 +1168,21 @@ try {
     await context.close();
   }
 
-  for (const [mutation, expected, scenario = "edit", width = 480] of [
+  // a state that uses each of the scale's named exemptions has to exist, so that none is dead
+  for (const rule of Object.keys(results[0].exempted))
+    assert.ok(
+      results.some((result) => result.exempted?.[rule] > 0),
+      `no rendered state uses the ${rule} exemption`,
+    );
+
+  for (const [
+    mutation,
+    expected,
+    scenario = "edit",
+    width = 480,
+    measure = "geometry",
+    profile = "axpc",
+  ] of [
     [".config-input { width: 1500px !important; }", /overflow/],
     [
       ".config-input { color: #eee !important; background: #eee !important; }",
@@ -1088,9 +1283,102 @@ try {
       "diagnostics",
       880,
     ],
+    // a corner and a spacing value that the scale does not have
+    [
+      ".card { border-radius: 5px !important; }",
+      /radius border-top-left-radius 5px is not a scale radius/,
+    ],
+    // pills and tabs are fully round, so a radius that is on the scale but not full fails
+    [
+      ".pill { border-radius: 6px !important; }",
+      /radius border-top-left-radius 6px is not full/,
+    ],
+    [
+      ".tab { border-radius: 6px !important; }",
+      /radius border-top-left-radius 6px is not full: tab:/,
+    ],
+    [
+      ".tabs { border-radius: 6px !important; }",
+      /radius border-top-left-radius 6px is not full: tabs/,
+    ],
+    // the Tokens tab's chip is in the running view, and a pool's chip on a changed pool that
+    // another pool's editing leaves
+    [
+      ".chip { border-radius: 6px !important; }",
+      /radius border-top-left-radius 6px is not full: chip/,
+    ],
+    [
+      ".config-chip { border-radius: 6px !important; }",
+      /radius border-top-left-radius 6px is not full: caption config-chip/,
+      "removing",
+    ],
+    // an elliptical corner has a second radius, which is the scale's too
+    [
+      ".card { border-radius: 8px / 5px !important; }",
+      /radius border-top-left-radius 8px 5px is not a scale radius/,
+    ],
+    [
+      ".footer { padding: 6px 24px !important; }",
+      /spacing padding-top 6px is not a scale step/,
+    ],
+    // the dialog buttons are 32 px, as a minimum, in the window and in its layer
+    [
+      ".dialog-button { min-height: 28px !important; }",
+      /control height 28px min, [\d.]+ laid out, 32 required/,
+      "confirmation",
+      confirmationSize.width,
+    ],
+    [
+      ".dialog-button { height: 32px !important; }",
+      /not a minimum/,
+      "stop-dialog",
+      880,
+    ],
+    // a Quit question that needs more room than the window has cuts the dialog off at both ends
+    [
+      ".dialog-text { min-height: 200px !important; }",
+      /dialog does not fit the window/,
+      "confirmation",
+      confirmationSize.width,
+    ],
+    // the footer's buttons beside the text at the narrow width, and under it at the wide one
+    [
+      ".config-actions { flex-wrap: nowrap !important; }",
+      /so they are beside it/,
+      "calm",
+      480,
+      "place",
+    ],
+    [
+      ".config-actions { flex-direction: column !important; align-items: stretch !important; }",
+      /so they are under it/,
+      "calm",
+      880,
+      "place",
+    ],
+    // the header and the footer together take more than the host's bound
+    [
+      ".footer { padding-block: 24px !important; }",
+      new RegExp(
+        `header and footer take [\\d.]+ px .*, at most ${bandBounds.axpc} allowed`,
+      ),
+      "calm",
+      880,
+      "bands",
+    ],
+    [
+      ".footer { padding-block: 24px !important; }",
+      new RegExp(
+        `header and footer take [\\d.]+ px .*, at most ${bandBounds.axmc} allowed`,
+      ),
+      "calm",
+      880,
+      "bands",
+      "axmc",
+    ],
   ]) {
     const { page, context } = await open({
-      profile: "axpc",
+      profile,
       width,
       theme: "light",
       forcedColors: "none",
@@ -1098,7 +1386,15 @@ try {
       mutation,
     });
     await reach(page, scenario);
-    if (mutation) await assert.rejects(geometryAndContrast(page), expected);
+    if (measure === "place")
+      await assert.rejects(footerButtonsPlace(page, width === 480), expected);
+    else if (measure === "bands")
+      await assert.rejects(
+        bandHeights(page, bandBounds[profile], calmImageLines[profile]),
+        expected,
+      );
+    else if (mutation)
+      await assert.rejects(geometryAndContrast(page), expected);
     else {
       await key(page, "config-field:0:name").evaluate((element) =>
         element.setAttribute("aria-label", "broken name"),
@@ -1107,8 +1403,62 @@ try {
     }
     await context.close();
   }
+
+  // a footer without the editor's part, either of its two lines, the budget line or an image
+  // line is not the page the bound is about
+  for (const profile of ["axpc", "axmc"])
+    for (const [selector, part] of [
+      [".config-footer", ".footer .config-footer"],
+      [".config-texts > p:last-child", ".footer .config-texts > p"],
+      [".github-line", ".footer .github-line"],
+      [
+        ".footer > .caption.low:not(.wrap)",
+        ".footer > .caption.low:not(.wrap)",
+      ],
+    ]) {
+      const { page, context } = await open({
+        profile,
+        width: 880,
+        theme: "light",
+        forcedColors: "none",
+        scenario: "calm",
+      });
+      const imageLines = calmImageLines[profile];
+      await bandHeights(page, bandBounds[profile], imageLines);
+      await page
+        .locator(selector)
+        .first()
+        .evaluate((element) => element.remove());
+      await assert.rejects(
+        bandHeights(page, bandBounds[profile], imageLines),
+        new RegExp(
+          `the footer has \\d+ of ${part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, \\d+ expected`,
+        ),
+      );
+      await context.close();
+    }
+
+  // a budget line whose "15 s" has a plain space breaks between them where it wraps there
+  {
+    const { page, context } = await open({
+      profile: "axpc",
+      width: 880,
+      theme: "light",
+      forcedColors: "none",
+      scenario: "calm",
+    });
+    await budgetLineKeepsItsInterval(page);
+    await page.locator(".github-line").evaluate((element) => {
+      element.firstChild.data = element.firstChild.data.replace("\u00a0", " ");
+    });
+    await assert.rejects(
+      budgetLineKeepsItsInterval(page),
+      /breaks between 15 and s/,
+    );
+    await context.close();
+  }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size and text size mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place and budget line break mutation controls failed as required.`,
   );
 } finally {
   await writeFile(

@@ -218,7 +218,7 @@ fn a_check_from_before_the_window_opened_reads_as_checking() {
     );
     assert_eq!(
         view.window.footer.github[0],
-        "GitHub requests: 4,210 of 5,000 left this hour · resets 04:05 · checked every 15 s · as of 03:51"
+        "GitHub requests: 4,210 of 5,000 left this hour · resets 04:05 · checked every 15\u{a0}s · as of 03:51"
     );
 }
 
@@ -408,7 +408,7 @@ fn the_budget_is_the_footers_first_line_and_its_words_follow_the_level() {
     let normal = view_with(&github_of(|_| {}));
     assert_eq!(
         normal.window.footer.github,
-        ["GitHub requests: 4,210 of 5,000 left this hour · resets 04:05 · checked every 15 s"]
+        ["GitHub requests: 4,210 of 5,000 left this hour · resets 04:05 · checked every 15\u{a0}s"]
     );
 
     let slowed = view_with(&github_of(|value| {

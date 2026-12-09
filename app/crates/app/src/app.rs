@@ -99,7 +99,9 @@ pub fn main_window_shown<R: Runtime>(app: &AppHandle<R>) -> bool {
 }
 
 /// Tauri's opener plugin, which the page cannot reach: its link script is off, and no
-/// capability grants its commands. Only the app's own `open_job` opens a page with it.
+/// capability grants its commands. only the app's own `open_job` opens a page with it.
+/// `open_log_folder` calls the function `open_path` that `tauri-plugin-opener` exports,
+/// which does not use the registered plugin.
 pub fn opener<R: Runtime>() -> impl tauri::plugin::Plugin<R> {
     tauri_plugin_opener::Builder::new()
         .open_js_links_on_click(false)
@@ -139,6 +141,7 @@ fn start(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let host = Host::resolve()?;
     let log = Arc::clone(&host.log);
     let at_login = host.at_login;
+    let log_folder = host.log_folder();
     let watch = Arc::new(Mutex::new(Watch::new()));
     let latest = Arc::new(Latest::default());
     let screen = Screen::new(
@@ -150,7 +153,7 @@ fn start(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let (handle, session) = host.session(Arc::new(screen), |log, exe, children, in_place| {
         update_seams(app, log, exe, children, in_place)
     });
-    app.manage(AppState::new(handle, latest, Arc::clone(&log)));
+    app.manage(AppState::new(handle, latest, Arc::clone(&log), log_folder));
     // the window starts hidden, and a start from the sign-in item or the login item leaves
     // it so
     if at_login {
@@ -195,13 +198,12 @@ pub fn run() -> ExitCode {
         ))
         .plugin(opener())
         .setup(|app| start(app.handle()));
-    // only the app mode runs this, so only it registers the updater
-    #[cfg(any(windows, target_os = "macos"))]
-    let built = built.plugin(crate::updates::plugin());
     #[cfg(target_os = "macos")]
-    let built = built.on_menu_event(|app, event| crate::app_menu::on_menu_event(app, &event));
+    let built = built
+        .plugin(crate::updates::plugin())
+        .on_menu_event(|app, event| crate::app_menu::on_menu_event(app, &event));
     let context = tauri::generate_context!();
-    #[cfg(feature = "rehearsal")]
+    #[cfg(all(target_os = "macos", feature = "rehearsal"))]
     let context = crate::updates::rehearsal::configured(context);
     let built = built
         .on_window_event(on_window_event)

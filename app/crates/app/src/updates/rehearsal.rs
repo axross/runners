@@ -3,8 +3,11 @@
 //! build is made, replace the committed ones, and the feed may be read over plain HTTP. No
 //! workflow or task enables it; see docs/marshal/updates.md.
 
+#[cfg(target_os = "macos")]
 use serde_json::{Value, json};
-use tauri::{Context, Runtime, Url};
+#[cfg(target_os = "macos")]
+use tauri::{Context, Runtime};
+use url::Url;
 
 use crate::update_client::Client;
 
@@ -14,6 +17,7 @@ const DOWNLOAD_PREFIX: &str = env!("MARSHAL_REHEARSAL_DOWNLOAD_PREFIX");
 
 /// points the updater plugin's configuration at the test feed and its key, and allows the
 /// feed's plain HTTP; given the context before the app is built, so the plugin reads it.
+#[cfg(target_os = "macos")]
 pub fn configured<R: Runtime>(mut context: Context<R>) -> Context<R> {
     if let Some(updater) = context
         .config_mut()
