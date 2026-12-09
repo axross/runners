@@ -1443,7 +1443,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part and budget line break mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place and budget line break mutation controls failed as required.`,
   );
 } finally {
   await writeFile(
