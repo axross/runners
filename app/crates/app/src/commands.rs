@@ -199,10 +199,8 @@ pub async fn open_job<R: Runtime>(
 }
 
 /// opens the log folder `folder` with `open` once the app has read it, so the failure
-/// sentences never depend on the opener: a folder that is missing fails with "does not
-/// exist", and one that cannot be read, or that `open` refuses, with "did not open" and
-/// the reason as its source wrote it. `named` is how the window names the folder, never
-/// its resolved path.
+/// sentences never depend on the opener. `named` is how the window names the folder,
+/// never its resolved path.
 pub fn open_log_folder_with<E: Display>(
     folder: &Path,
     named: &str,
