@@ -72,16 +72,17 @@ A session that meets a question none of these answers takes it to the maintainer
 rather than inventing a convention. **Upstream status:** not filed. The
 maintainer has not yet given the go-ahead for an issue on `axross/skills`; the
 completion report of any change that touches one of these surfaces names the gap
-as pending.
+as pending. The library at `661af6a` lists no skill for any of them (checked
+2026-12-07 PST).
 
 ### Gap - github-operation names no rewrite by the hosted write path
 
 The project installation of `github-operation`, whose computed hash in
 `skills-lock.json` is
-`52488ce63ff4276138139c35e12d4f1bf29e5603bb215cbe53bca698233f0d1b`, reports `OK`
+`9176f6686676246940caba27389fd94a7648a16e79c7e5c1e0bcf49ca8a91b84`, reports `OK`
 from `check-installed-copies.mjs` against `axross/skills` at commit
-`c786fa25fd9ca72de714d62ca95748cba4687b0b`, the upstream commit the lockfile
-records for the refresh in #244. The check ran on 2026-12-05 (PST). The
+`661af6a305457302c44f40e363387d99d9c2b228`, the upstream commit the lockfile
+records for the refresh in #260. The check ran on 2026-12-07 (PST). The
 installed skill holds six files: `SKILL.md`, `references/body-integrity.md`,
 `references/channel-selection.md`, `references/identity-and-targets.md`,
 `references/publication-and-recovery.md`, and `scripts/decode-sanitized-read.mjs`.
@@ -90,7 +91,7 @@ The skill requires reading back each write, comparing the exact stored fields
 with the intended text, and reporting an unverified result when they cannot be
 shown to match. The only write-side changes it names are `--attach`'s intended
 ones, the rewrite of relative references and the appended attachments, which
-Body Integrity still accepts after such a write at `c786fa2`; it names none made
+Body Integrity still accepts after such a write at `661af6a`; it names none made
 by the hosted write path. In Claude Code cloud sessions, the hosted write path was observed
 wrapping long URLs in code spans, appending the comment footer, replacing a pull
 request's attribution with that footer, and removing U+200B, so a write can be
@@ -108,103 +109,6 @@ the recovery limits that section states. The installed skill is left as it is.
 for an issue on `axross/skills`, so the gap is pending and a completion report
 names it.
 
-### Gap - no skill says a comment-triggered review request carries only the trigger
-
-When a hosted reviewer is started by a pull request comment, only the trigger
-phrase reaches it as an instruction. The Claude CI workflow builds its prompt
-from the pull request number and repository, never from the comment body, so
-scope, focus or questions written into the request comment arrive only as data
-the reviewer may read. No installed skill says so, and Code Review's scoping
-assumes that the request that started a review reaches the reviewer as
-instructions. The installed files concerned are:
-
-- `.claude/skills/code-review/references/scoping.md`, in Reading Surrounding
-  Context, which treats as data the comments "other than the request that started
-  the review", in Default Scope, which
-  keeps a review to the changed code "unless the request explicitly asks for a
-  broader audit", and in When the Diff Is Empty or Unclear, which has the
-  reviewer ask for a target when "no explicit target was supplied";
-- `.claude/skills/loop-engineering/references/review-workflow.md`, in Post-Push
-  Review Route, whose Claude Code override example has the driver post a
-  dedicated comment with the trigger phrase and says nothing about what else
-  such a comment can carry;
-- `.claude/skills/loop-engineering/references/post-push-review.md`, in Start and
-  Rounds and in Review Completion Evidence, which have the driver request and
-  re-request rounds without saying whether the request can narrow or direct one.
-
-`skills-lock.json` records both skills at `axross/skills` commit
-`c786fa25fd9ca72de714d62ca95748cba4687b0b`: `code-review` with computed hash
-`dbba60802dab11212eff369614788fa6d7c4c9de8bf9194aa6d23909b8294026` and
-`loop-engineering` with computed hash
-`af022cf10d980fce9cc21aef88230c5f83b06a7b466e11aa3486c86d383c916d`.
-
-On 2026-12-05 (PST) `check-installed-copies.mjs` reported `OK` for both skills
-against that commit, and the passages cited above were still in place and still
-said nothing about what a request comment can carry.
-
-This project handles the case in the Request rule of
-[Request and verify the Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code).
-Only the trigger phrase acts on a round, and a run does not use comment text to
-direct one. It relies on the reviewer's instructions to cover every changed file,
-which [What a Claude CI round reads](./claude-ci-review.md#what-a-claude-ci-round-reads)
-describes, and on the review gate when a round does not. The installed skills are
-left as they are.
-
-**Upstream status:** filed as
-[axross/skills#787](https://github.com/axross/skills/issues/787) on 2026-11-29
-(PST), after the maintainer approved its text; no existing issue covered it.
-
-<a id="deviation---reviewer-instances-that-cannot-be-closed-or-checked"></a>
-
-### Deviation - reviewer instances are recorded without the agent id
-
-- **Status:** Active.
-- **Installed rule:** `loop-engineering` › Selecting Review Workflows › Review
-  Session and Thread Cleanup, checked at `c786fa2`, the guideline that the run
-  records each created child's checkable identity and distinguishes a durable
-  identity from a transient worker handle.
-- **Counterexample:** a reviewer subagent's durable handle on Claude Code is its
-  agent id, and the host marks that id as not for user-facing text. Recording it in
-  run state and quoting it in a report to the human would use it as the identity
-  the host says is not for that use. A plan-review or pre-push reviewer posts
-  nothing, so no posted-result locator can stand for it either.
-- **What this project does instead:** [`CLAUDE.md`](../../CLAUDE.md#reviewer-instances)
-  identifies a reviewer instance by the role and round that its spawn description
-  names. It records neither the agent id nor the transient task id, and quotes
-  neither to the human. The guideline's other fields, the publication outcome and
-  the cleanup outcome, stay as the skill states them, and the reviewed material
-  revision and the end come from
-  [Semantic Run State](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md#semantic-run-state)
-  rather than from that guideline.
-- **Why:** the marking is observed in the cloud host's Agent tool results. The
-  Claude Code sub-agents documentation does not state it, and presents the id as
-  available to the user. The maintainer chose on 2026-12-05 (PST) to keep the
-  departure for this one limb.
-- **Scope:** the checkable-identity limb for reviewer subagents on Claude Code.
-  Every other limb of the section applies as written, including the verified
-  publication, the cleanup outcome and the rule that a finished instance with no
-  documented close operation is never messaged or resumed and is not claimed
-  closed. The once-per-run check of the sub-agents documentation for a close
-  operation is this project's addition in
-  [`CLAUDE.md`](../../CLAUDE.md#reviewer-instances), not a rule of the skill's
-  section.
-- **Adoption evidence:** the maintainer's decision of 2026-12-05 (PST), at the
-  questions of the run for [#244](https://github.com/axross/runners/issues/244),
-  recorded at
-  [#244 comment 7447508589](https://github.com/axross/runners/issues/244#issuecomment-7447508589);
-  the plan approval, recorded at
-  [#244 comment 7447690801](https://github.com/axross/runners/issues/244#issuecomment-7447690801);
-  the maintainer's merge of the pull request for #244, which adopts the entry;
-  the approval of the plan of [#249](https://github.com/axross/runners/issues/249),
-  recorded at
-  [#249 comment 7476138061](https://github.com/axross/runners/issues/249#issuecomment-7476138061);
-  and the maintainer's merge of the pull request for #249, which adopts the
-  amended entry.
-- **Reassess when:** the host stops marking the agent id as not for user-facing
-  text, or documents a checkable identity for a reviewer instance that the run may
-  quote, or the installed section changes.
-- **Upstream status:** no skill defect is claimed.
-
 ### Deviation - the Claude CI review token is not bounded to read access
 
 - **Status:** Active.
@@ -212,8 +116,8 @@ left as they are.
   `references/posted-review-policy.md`, the guideline on scoping the reviewer's
   credentials to the least privilege it needs and never granting write access to
   repository contents. This is the installed copy at `axross/skills` commit
-  `c786fa25fd9ca72de714d62ca95748cba4687b0b`, where the guideline is unchanged
-  and `check-installed-copies.mjs` reported `OK` on 2026-12-05 (PST).
+  `661af6a305457302c44f40e363387d99d9c2b228`, where the guideline is unchanged
+  and `check-installed-copies.mjs` reported `OK` on 2026-12-07 (PST).
 - **Counterexample:** the review job does not bound the token its `gh` uses. The
   action takes the installed Claude GitHub App's grant through an OpenID Connect
   exchange, so the job's `permissions:` block does not limit it, and that grant
@@ -225,8 +129,29 @@ left as they are.
   read-only command, as the
   [Security](../security/workflow-permissions.md#the-review-job-reads-head-files-only-through-a-fixed-command)
   page records.
-- **Rationale:** the posting identity and the review gate's admission depend on
-  the App's bot, and switching the token is a separate decision.
+- **Rationale:** the App token posts the Claude CI review summaries as
+  `claude[bot]`, as the
+  [first](https://github.com/axross/runners/pull/262#issuecomment-7494098080) and
+  the [second](https://github.com/axross/runners/pull/262#issuecomment-7494241992)
+  review summary on PR #262 show, and
+  [REVIEW.md](../../REVIEW.md#reporting) describes the workflow's loop guard for
+  that identity: it admits the reviewer's own `claude[bot]` comments unless they
+  carry a Markdown heading, so a summary that quotes the trigger phrase can
+  start another review. A different token changes the posting identity: the
+  library's review documentation expects `github-actions[bot]` with the Actions
+  token
+  ([`docs/operations/code-review.md` at `661af6a`](https://github.com/axross/skills/blob/661af6a305457302c44f40e363387d99d9c2b228/docs/operations/code-review.md#L74-L75)),
+  so switching it is a separate decision. `axross/skills` moved its own review
+  workflow to the Actions job token, with `contents: read` kept and
+  `pull-requests: write` in place of `id-token: write`, as a least-privilege
+  hardening trial
+  ([`a10c315`](https://github.com/axross/skills/commit/a10c315f8db70b6c051bef7d4ee5754e7065d759),
+  axross/skills#840), an ancestor of the installed `661af6a`. Its
+  [register entry for that trial](https://github.com/axross/skills/blob/661af6a305457302c44f40e363387d99d9c2b228/docs/operations/agent-skills.md#deviation--claude-app-token-and-the-actions-token-trial)
+  reads "Active pending qualification" and says to resolve the exception "after
+  both paths and their authors are confirmed on the merged route", meaning the
+  summary and the inline comment. The library's entry reads so at `661af6a`
+  and was unchanged at the library tip `46d954f`, checked on 2026-12-08 (PST).
 - **Adoption evidence:** the maintainer's answers of 2026-11-27 (PST) in the run's
   question tool, recorded at
   [#182 comment 7230279897](https://github.com/axross/runners/issues/182#issuecomment-7230279897);
@@ -235,25 +160,44 @@ left as they are.
   and the revision-5 approval at
   [#182 comment 7230785663](https://github.com/axross/runners/issues/182#issuecomment-7230785663);
   the maintainer's merge of the pull request for #182, which adopted the original
-  entry; and, for this update, the maintainer's decision of 2026-12-05 (PST), at the questions of the run for
+  entry; and, for the #244 update, the maintainer's decision of 2026-12-05 (PST), at the questions of the run for
   [#244](https://github.com/axross/runners/issues/244), to keep this deviation and
   leave the workflow unchanged, recorded at
   [#244 comment 7447508589](https://github.com/axross/runners/issues/244#issuecomment-7447508589),
   with the plan approval recorded at
   [#244 comment 7447690801](https://github.com/axross/runners/issues/244#issuecomment-7447690801),
-  and adopted by the maintainer's merge of the pull request for #244.
+  and adopted by the maintainer's merge of the pull request for #244; and, for the
+  revision of the grounds, the maintainer's decision and plan approval of
+  2026-12-08 (PST), to keep the App token and revise this entry's wording only,
+  recorded at
+  [#261 comment 7536777482](https://github.com/axross/runners/issues/261#issuecomment-7536777482),
+  and adopted by the maintainer's merge of the pull request for #261.
 - **Scope:** the Claude CI review job.
 - **Reassessment:** when the token, the allowlist, the review plugin's
-  pre-approved tools, or the rule changes, or when the library's job-token trial
-  qualifies or [axross/skills#773](https://github.com/axross/skills/issues/773)
-  resolves.
+  pre-approved tools, or the rule changes, or when the library's entry "Deviation —
+  Claude App token and the Actions token trial" in its
+  `docs/operations/agent-skills.md` changes status: resolved, a blocker or an
+  App-token fallback recorded, in the entry or where the entry says to record
+  it, or removed or renamed. At each skills refresh, read that entry at the
+  refresh's target commit, not at the pinned link in the Rationale, and read
+  where it says to record a blocker.
+  - Switching to the job token (`github_token`, with `pull-requests: write` in
+    place of `id-token: write`, as the trial does) would touch the job
+    permissions and the action's `github_token` input in
+    [`claude-review.yaml`](../../.github/workflows/claude-review.yaml); the
+    allowed inputs of its guard,
+    [`check-review-workflow.mjs`](../../.github/scripts/check-review-workflow.mjs),
+    and its head-reader test,
+    [`test-read-head.sh`](../../.github/scripts/tests/test-read-head.sh); the
+    [Security](../security/workflow-permissions.md) page on workflow permissions;
+    the [Claude CI review runbook](./claude-ci-review.md) and the pages that name
+    `claude[bot]` as the reviewer, such as
+    [Independent Review](./independent-review.md); the effect list of the
+    [standing delivery grant](./delivery-grant.md#authorizing-delivery-operations);
+    and a re-read of the loop guard in [REVIEW.md](../../REVIEW.md).
 - **Upstream status:** no skill defect is claimed. The library's own register
-  records its move to the job token for that repository's review workflow as a
-  trial, active pending qualification, with axross/skills#773 held open until the
-  trial is confirmed, in
-  [its register](https://github.com/axross/skills/blob/c786fa25fd9ca72de714d62ca95748cba4687b0b/docs/operations/agent-skills.md).
-  The issue itself was not read for this refresh, because the session's GitHub
-  access returns HTTP 403 for `axross/skills`.
+  records its move to the job token as a trial in the entry linked in the
+  Rationale, which is the source for the trial's status.
 
 ### Deviation - a breaking change releases a minor version, not a major
 
@@ -262,8 +206,8 @@ left as they are.
   (`references/body-and-footers.md`), Breaking Changes section, the guideline
   that either breaking marker, the header `!` or the `BREAKING CHANGE:` footer,
   MUST be treated as MAJOR for every type. Checked at the installed revision
-  `c786fa2` that `skills-lock.json` records for `conventional-commits`, where
-  `check-installed-copies.mjs` reported `OK` on 2026-12-05 (PST).
+  `661af6a` that `skills-lock.json` records for `conventional-commits`, where
+  `check-installed-copies.mjs` reported `OK` on 2026-12-07 (PST).
 - **Counterexample:** `feat(image)!: add the GitHub CLI at a pinned release`
   (#213) carries the marker the skill treats as MAJOR. Under the project's release
   configuration it releases a minor. As of `1c380a7`, five commits since `v0.1.0`

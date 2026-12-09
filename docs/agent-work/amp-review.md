@@ -15,11 +15,11 @@ The Amp route follows
 with this project's choices. Each round runs in a new Amp thread that the run
 starts and owns.
 
-1. Start the child with the neutral assignment that
-   [Loop Engineering's review workflow](../../.claude/skills/loop-engineering/references/review-workflow.md#post-push-review-route)
-   describes. Beyond what that workflow excludes, carry none of the author's
-   claimed verdicts. Tell
-   the child to read the actual change and surrounding code, not to edit, push,
+1. Start the child with the neutral assignment that the
+   [Routes That Create a Review Child](../../.claude/skills/loop-engineering/references/review-workflow.md#routes-that-create-a-review-child)
+   section of Loop Engineering's review workflow describes. Beyond what that
+   workflow excludes, carry none of the author's claimed verdicts. Tell the
+   child to read the actual change and surrounding code, not to edit, push,
    or delegate, to post its review itself, and to report the review's URL, the
    reviewed commit, which of those limits its host enforced, and any
    limitations.
@@ -51,5 +51,7 @@ the thread's URL, the reason it remains, and the steps: open it on ampcode.com
 and choose **Archive** in its More Actions menu, or run `amp threads archive`
 with its thread ID. Loop Engineering's
 [Review Session and Thread Cleanup](../../.claude/skills/loop-engineering/references/review-workflow.md#review-session-and-thread-cleanup)
-states what a child left unarchived does to a verified review, what to report
-about the remaining thread, and what to check on resume.
+states what the handoff for a thread left unarchived carries, that the change may
+finish with the failed cleanup reported once that handoff and every other gate are
+complete, and what to check on the pull request and the child's state after a
+lost response or interruption.

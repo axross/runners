@@ -40,12 +40,6 @@ description: Find the installation procedure or the adopted decision that govern
 
 [Gap - github-operation names no rewrite by the hosted write path](../agent-work/skill-exceptions.md#gap---github-operation-names-no-rewrite-by-the-hosted-write-path)
 
-<a id="deviation---reviewer-instances-that-cannot-be-closed-or-checked"></a>
-
-### Deviation - reviewer instances are recorded without the agent id
-
-[Deviation - reviewer instances are recorded without the agent id](../agent-work/skill-exceptions.md#deviation---reviewer-instances-are-recorded-without-the-agent-id)
-
 ### Deviation - a breaking change releases a minor version, not a major
 
 [Deviation - a breaking change releases a minor version, not a major](../agent-work/skill-exceptions.md#deviation---a-breaking-change-releases-a-minor-version-not-a-major)

@@ -12,7 +12,16 @@ Keep [checkpoint qualifications](./subagent-delegation.md#checkpoint-qualificati
 
 For research, plan, or design deliverables, [plan-review.md](./plan-review.md) integrates plan-review identity, consumed rounds, and latest reviewed revision into this existing state; its conduct owner defines the retained review evidence and completion boundary.
 
-Record the selected review route and its instruction grounds. For each review child, retain its identity, round, publication outcome and result locator if posted. Record the cleanup evidence under [Review Session and Thread Cleanup](./review-workflow.md#review-session-and-thread-cleanup), including any permission request or human handoff. When the host documents no close operation, retain the observed completion or stop and the documentation locator so a resumed driver leaves the child unused.
+Record the selected review route and its instruction grounds. Keep the following evidence for each review attempt.
+
+- The review round
+- The evidence linking the reviewer’s return or post to the assignment and reviewed material
+- The review’s coverage and limitations
+- The outcome of any required publication check
+
+Keep a permitted public result locator with the result and a permitted durable private child handle only on the approved private surface. If no durable identifier is permissible, retain the permitted observations and identify what a resumed driver can still verify.
+
+Record the child’s observed lifecycle outcome separately under [Review Session and Thread Cleanup](./review-workflow.md#review-session-and-thread-cleanup), including any pending operation, permission request or human handoff. For a documented absence of a close operation, retain the observed completion or stop and the documentation locator so recovery leaves the child unused. After an interruption, reconcile actual effects before retrying. Repeated role, round, revision or status cannot identify an instance or prove closure. Carry verified results forward while a required post, exact-child operation or handoff is pending. A verified private return and documented lifecycle outcome can complete pre-push review once its other gates are met.
 
 For example, a human-dismissed post-push finding can have a verified disposition reply but failed conversation closure. Preserve the actual human decision and its rationale separately from the verified reply and pending closure; resume only the pending effect under its valid grant. Finding disposition is not delivery completion. Pending, failed, and outcome-unknown reply/closure effects retain their own evidence without requiring a new storage schema or result vocabulary.
 
@@ -20,7 +29,7 @@ For example, a human-dismissed post-push finding can have a verified disposition
 
 - MUST persist only through a currently permitted project mechanism and preserve append-only history.
 - MUST NOT require an HTML status block, a particular service, a local path, or a byte-extraction command in the portable core.
-- MUST keep evidence locators and revision identities sufficient to detect stale state.
+- MUST retain enough permitted evidence to detect stale state, including material revision identities and available, disclosable locators.
 - MUST preserve each checkpoint's qualification and review coverage as described above, including how its arrangement was settled: what the determination rested on, quoted where it rests on a stated condition and recorded as an observation where it rests on none, and whether a question was ever put to the human. A record naming no grounds is incomplete, and recording a decline the human never gave claims an answer nobody made. A recorded limitation that names an unchecked item carries its class under [Review Completion Evidence](./post-push-review.md#review-completion-evidence) and, for an excluded item, the route exclusion's default-branch locator.
 - MUST preserve the substantive self-review outcome, unresolved findings, and limitations in permitted internal handoffs. When a persistence surface prohibits requirement-derived text, project only code or process observations and requirement locators onto that surface; the projection replaces neither the plan nor fresh review input.
 - MUST record each created resource by the checkable identity described above at the project's existing persistence points rather than at every creation, persisting session-scoped processes and port forwards only where the project's mechanism permits; a resumed or later driver releases only what that record names and only while it still verifies.

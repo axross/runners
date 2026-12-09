@@ -1,66 +1,115 @@
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyWindowHandle, App, Bounds, Context, FocusHandle, TitlebarOptions, Window, WindowBounds,
-    WindowOptions, px, size,
+    AnyWindowHandle, Bounds, Context, Entity, FocusHandle, TitlebarOptions, WeakEntity, Window,
+    WindowBounds, WindowKind, WindowOptions, px, size,
 };
-use marshal_session::{Handle, Then};
+use marshal_session::{Act, Handle, Then};
 use marshal_view::Confirmation;
-use tokio::sync::oneshot;
 
-struct Question {
-    words: Confirmation,
-    cancel: FocusHandle,
-    answer: Option<oneshot::Sender<bool>>,
+use super::Screen;
+
+pub(super) enum Pending {
+    InMain(AnyWindowHandle, Entity<Question>),
+    Separate(AnyWindowHandle),
 }
 
-pub(super) fn open(
+impl Pending {
+    pub(super) fn window(&self) -> AnyWindowHandle {
+        match self {
+            Self::InMain(window, _) | Self::Separate(window) => *window,
+        }
+    }
+}
+
+pub(super) struct Question {
+    words: Confirmation,
+    cancel: FocusHandle,
+    then: Option<Then>,
+    handle: Handle,
+    main: Option<WeakEntity<Screen>>,
+}
+
+pub(super) fn ask(
+    screen: &mut Screen,
     words: Confirmation,
     then: Then,
-    handle: Handle,
-    cx: &mut App,
-) -> Result<AnyWindowHandle, Box<dyn std::error::Error>> {
-    let (answer, answered) = oneshot::channel();
-    let options = WindowOptions {
-        titlebar: Some(TitlebarOptions {
-            title: Some("Marshal".into()),
-            ..Default::default()
-        }),
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-            None,
-            size(px(440.), px(240.)),
-            cx,
-        ))),
-        ..Default::default()
+    cx: &mut Context<Screen>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(pending) = &screen.question {
+        pending
+            .window()
+            .update(cx, |_, window, _| window.activate_window())?;
+        cx.activate(true);
+        return Ok(());
+    }
+    let cancel = cx.focus_handle();
+    let mut question = Question {
+        words,
+        cancel: cancel.clone(),
+        then: Some(then),
+        handle: screen.handle.clone(),
+        main: None,
     };
-    let (window, _) = gpui_kit::open_window(options, cx, |window, cx| {
-        let cancel = cx.focus_handle();
-        cancel.focus(window, cx);
-        cx.new(|_| Question {
-            words,
-            cancel,
-            answer: Some(answer),
-        })
-    })?;
-    cx.spawn(async move |_| {
-        if answered.await == Ok(true) {
-            match then {
-                Then::Quit => handle.quit(),
-                Then::Act(act) => {
-                    let _ = handle.act(act).await;
-                }
-            }
-        }
-    })
-    .detach();
-    Ok(window)
+    if matches!(then, Then::Act(Act::StopAll | Act::StopBuild))
+        && screen.visible
+        && let Some(main) = screen.main
+    {
+        question.main = Some(cx.weak_entity());
+        let question = cx.new(|_| question);
+        main.update(cx, |_, window, cx| {
+            window.activate_window();
+            cancel.focus(window, cx);
+        })?;
+        screen.question = Some(Pending::InMain(main, question));
+    } else {
+        let options = WindowOptions {
+            titlebar: Some(TitlebarOptions {
+                title: Some("Marshal".into()),
+                ..Default::default()
+            }),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                None,
+                size(px(440.), px(240.)),
+                cx,
+            ))),
+            kind: WindowKind::Floating,
+            is_resizable: false,
+            is_minimizable: false,
+            ..Default::default()
+        };
+        let (window, _) = gpui_kit::open_window(options, cx, |window, cx| {
+            cancel.focus(window, cx);
+            cx.new(|_| question)
+        })?;
+        screen.question = Some(Pending::Separate(window));
+    }
+    cx.activate(true);
+    Ok(())
 }
 
 impl Question {
-    fn answer(&mut self, yes: bool, window: &mut Window) {
-        if let Some(answer) = self.answer.take() {
-            let _ = answer.send(yes);
+    fn answer(&mut self, yes: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(then) = self.then.take() else { return };
+        if let Some(main) = &self.main {
+            let _ = main.update(cx, |screen, cx| {
+                screen.question = None;
+                cx.notify();
+            });
+        } else {
+            window.remove_window();
         }
-        window.remove_window();
+        if yes {
+            match then {
+                Then::Quit => self.handle.quit(),
+                Then::Act(act) => {
+                    let handle = self.handle.clone();
+                    cx.spawn(async move |_, _| {
+                        let _ = handle.act(act).await;
+                    })
+                    .detach();
+                }
+            }
+        }
     }
 }
 
@@ -69,9 +118,9 @@ impl Render for Question {
         let (panel, colors) = super::panel(window);
         panel
             .on_key_down(
-                cx.listener(|question, key: &gpui_kit::KeyDownEvent, window, _| {
+                cx.listener(|question, key: &gpui_kit::KeyDownEvent, window, cx| {
                     if key.keystroke.key == "escape" {
-                        question.answer(false, window);
+                        question.answer(false, window, cx);
                     }
                 }),
             )
@@ -80,11 +129,14 @@ impl Render for Question {
             .child(
                 super::button("cancel", self.words.cancel.clone(), &colors)
                     .track_focus(&self.cancel)
-                    .on_click(cx.listener(|question, _, window, _| question.answer(false, window))),
+                    .on_click(
+                        cx.listener(|question, _, window, cx| question.answer(false, window, cx)),
+                    ),
             )
             .child(
-                super::button("confirm", self.words.confirm.clone(), &colors)
-                    .on_click(cx.listener(|question, _, window, _| question.answer(true, window))),
+                super::button("confirm", self.words.confirm.clone(), &colors).on_click(
+                    cx.listener(|question, _, window, cx| question.answer(true, window, cx)),
+                ),
             )
     }
 }

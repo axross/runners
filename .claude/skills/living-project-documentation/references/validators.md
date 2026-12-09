@@ -13,14 +13,24 @@ skill directory. For example:
 
 ```bash
 skill_dir="$PWD/.agents/skills/living-project-documentation"
+scripts_dir="$skill_dir/scripts"
 ```
 
-Node can run focused checks on an untyped pre-OKF manual directly. For OKF
-content or a whole-root check, install the parser dependencies once:
+For focused checks on an untyped pre-OKF manual, use this directory directly.
+For OKF content or a whole-root check, copy the scripts and their pinned npm
+manifests into a temporary directory outside both the skill source and the
+installed copy. Install the parsers beside the scripts that load them.
+Run these commands from the project root and keep using the same shell.
 
 ```bash
-npm ci --prefix "$skill_dir/scripts" --ignore-scripts
+validator_tmp=$(mktemp -d /tmp/living-project-documentation.XXXXXXXX) &&
+  cp -R "$skill_dir/scripts" "$validator_tmp/" &&
+  scripts_dir="$validator_tmp/scripts" &&
+  npm ci --prefix "$scripts_dir" --ignore-scripts
 ```
+
+Keep the temporary directory through the last checkout or export check.
+Afterward, remove it with `rm -rf "$validator_tmp"`.
 
 ## Check the whole documentation root
 
@@ -53,7 +63,7 @@ The following checks `docs/` and resolves links to neighboring source files
 within the repository.
 
 ```bash
-node "$skill_dir/scripts/check-docs.mjs" --validator "$validator" --source-root . docs
+node "$scripts_dir/check-docs.mjs" --validator "$validator" --source-root . docs
 ```
 
 For checkout-only documentation, record the checkout, revision and results.
@@ -77,7 +87,7 @@ supported distribution and compare its bytes with the original. Omit that file f
 `--evidence` arguments.
 
 ```bash
-node "$skill_dir/scripts/check-docs.mjs" --validator "$validator" --source-root . \
+node "$scripts_dir/check-docs.mjs" --validator "$validator" --source-root . \
   --evidence evidence/accepted.md --evidence evidence/incident.md docs
 ```
 
@@ -95,10 +105,10 @@ In a pre-OKF manual, the reference check verifies file paths. Open each
 affected fragment from its caller to verify the heading and its answer.
 
 For a checkout reference check, run
-`node "$skill_dir/scripts/check-references.mjs" --source-root . docs` from
+`node "$scripts_dir/check-references.mjs" --source-root . docs` from
 the repository root. For a standalone manual, set `export_dir` to the delivered
 documentation root outside the checkout and run
-`node "$skill_dir/scripts/check-references.mjs" "$export_dir"`.
+`node "$scripts_dir/check-references.mjs" "$export_dir"`.
 
 | Command                | Question                                                                                                                                           |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -114,7 +124,7 @@ set `export_dir` to the delivered documentation root outside the checkout.
 Supply the same bundle-relative evidence arguments used for the checkout, if any.
 
 ```bash
-node "$skill_dir/scripts/check-docs.mjs" --validator "$validator" "$export_dir"
+node "$scripts_dir/check-docs.mjs" --validator "$validator" "$export_dir"
 ```
 
 For each link reported as leaving the bundle, repair the

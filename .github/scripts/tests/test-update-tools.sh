@@ -84,20 +84,42 @@ cp -- "${scripts}/build-update-tools.sh" "${scripts}/tauri-cli-crate.sh" "${scri
   "${fake}/.github/scripts/"
 printf '9.9.9\n' >"${fake}/app/tauri-cli.version"
 : >"${work}/crate/tauri-cli-9.9.9/Cargo.toml"
-: >"${work}/crate/tauri-cli-9.9.9/Cargo.lock"
+printf 'upstream lock\n' >"${work}/crate/tauri-cli-9.9.9/Cargo.lock"
+line="$(sha256sum "${work}/crate/tauri-cli-9.9.9/Cargo.lock")"
+cat >"${fake}/app/tauri-cli.signer-lock.patch" <<PATCH
+Base-SHA256: ${line%% *}
+--- Cargo.lock
++++ Cargo.lock
+@@ -1 +1 @@
+-upstream lock
++reviewed lock
+PATCH
 tar --create --gzip --file "${work}/stand-in.crate" --directory "${work}/crate" tauri-cli-9.9.9
 line="$(sha256sum "${work}/stand-in.crate")"
 printf '%s  tauri-cli-9.9.9.crate\n' "${line%% *}" >"${fake}/app/tauri-cli.crate.sha256"
 cat >"${work}/stubs/cargo" <<'SH'
 #!/usr/bin/env bash
-[[ "$1" == deny ]] && exit 0
+set -eu
+command="$1"
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --manifest-path) manifest="$2" ;;
+    --locked) locked=1 ;;
     --target-dir) target="$2" ;;
     --bin) bin="$2" ;;
   esac
   shift
 done
+[[ "${locked:-}" == 1 ]]
+if [[ "$command" == deny || "${bin:-}" == cargo-tauri ]]; then
+  source_dir="$(dirname "$manifest")"
+  [[ "$(cat "${source_dir}/Cargo.lock")" == "reviewed lock" ]]
+  if [[ "$command" == deny ]]; then
+    touch "${source_dir}/audited"
+    exit 0
+  fi
+  [[ -f "${source_dir}/audited" ]]
+fi
 mkdir -p "${target}/release"
 : >"${target}/release/${bin}"
 SH
@@ -113,6 +135,16 @@ elif [[ -e "${fake}/app/tools" ]]; then
   echo "FAIL the relative directory landed under app/" >&2
   failures=$((failures + 1))
 fi
+
+sed 's/^-upstream lock$/-different lock/' "${fake}/app/tauri-cli.signer-lock.patch" >"${work}/inapplicable.patch"
+mv -- "${work}/inapplicable.patch" "${fake}/app/tauri-cli.signer-lock.patch"
+expect "a signer patch whose hunk does not apply" 1 "the signer lockfile patch did not apply" \
+  env PATH="${work}/stubs:${PATH}" bash "${fake}/.github/scripts/build-update-tools.sh" \
+  "${work}/refused-tools" --archive "${work}/stand-in.crate"
+printf 'Base-SHA256: different-lockfile\n' >"${fake}/app/tauri-cli.signer-lock.patch"
+expect "a signer patch for another upstream lockfile" 1 "does not match the signer patch base" \
+  env PATH="${work}/stubs:${PATH}" bash "${fake}/.github/scripts/build-update-tools.sh" \
+  "${work}/refused-tools" --archive "${work}/stand-in.crate"
 
 echo "-- write-update-feed.sh --"
 version=1.2.3
@@ -190,6 +222,7 @@ scope_case pull_request app/crates/feed/release-public-key.txt true
 scope_case pull_request .github/workflows/release.yaml true
 scope_case pull_request .github/scripts/write-update-feed.sh true
 scope_case pull_request app/tauri-cli.crate.sha256 true
+scope_case pull_request app/tauri-cli.signer-lock.patch true
 scope_case pull_request app/crates/app/src/updates/macos.rs true
 scope_case pull_request app/crates/app/tests/update_feed.rs true
 scope_case pull_request .github/workflows/merge-checks.yaml true

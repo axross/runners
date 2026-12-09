@@ -23,6 +23,13 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   and only when the executable is started in its agent mode; the app's session
   reaches the agent through the library's client alone. A review checks that no
   other app crate takes the lock, opens the store or starts `docker`.
+- **A second GPUI launch can show the resident window.** On Windows the GUI
+  owns a local named pipe scoped to the user's SID and the client checks the
+  server process's SID. On macOS the GUI holds a separate lock alongside its
+  socket in the user's private channel directory. Both ends check the peer's
+  UID. The secondary sends Show after checking the server's identity. The
+  resident GUI queues the request and acknowledges it. Running a
+  session command requires the agent's separate control channel.
 - **The web view loads only bundled content.** Its pages, styles, scripts and fonts
   are the files the app embeds. It never navigates away from them, never opens a
   window from page content, and the release build has no developer tools. The policy
@@ -219,10 +226,10 @@ Residual risks, accepted:
   of it, as `sign-macos` does. Its offline backup, rotation and recovery are in
   [Updates](../marshal/updates.md#the-update-feed-key).
 - Once `sign-update` is in the release run, the pinned `tauri-cli` and its locked
-  dependencies run beside the key. The committed archive checksum and the binary's
-  hash between the jobs fix what runs, not whether it is trustworthy; the roadmap
+  dependencies run beside the key. The committed archive checksum, signer lockfile
+  patch and binary hash between jobs identify the code that runs. The roadmap
   accepts that, with the network cut during signing and the Environment's
-  approval, which `sign-update` and `sign-macos` each wait for. The advisories in the archive's lockfile that the maintainer accepted are
+  approval, which `sign-update` and `sign-macos` each wait for. The accepted advisories for the patched signer lockfile are
   listed in [`app/tauri-cli.deny.toml`](../../app/tauri-cli.deny.toml); every one is in
   a part of `tauri-cli` that `signer sign` does not use, and a new advisory stops
   `update-tool`.

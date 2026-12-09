@@ -39,6 +39,7 @@ See [documentation-structure.md](./references/documentation-structure.md) for:
 
 - choosing or reviewing a concept's type and OKF metadata
 - deciding what a subject index or glossary should lead readers to
+- [placing a diagram or repairing a figure missing from an offline bundle](./references/documentation-structure.md#diagrams)
 
 See [conventions-and-operations.md](./references/conventions-and-operations.md) for:
 

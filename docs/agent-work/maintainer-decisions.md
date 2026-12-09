@@ -37,21 +37,27 @@ which owns when a run asks again.
   session was started. The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route)
   section states what applies when no mechanism is eligible.
 - MUST begin a wait for a maintainer decision with the question, and handle each
-  of its three outcomes as the Choosing the Route section of the practice
-  states: answered by the maintainer; accepted and still awaiting a reply; or
-  closed, cancelled, errored, reported missing, or ended without an answer. For
-  the last outcome, MUST NOT end the turn with the dependent work blocked before
-  that section's turn-output fallback has been used.
+  of its three outcomes as the practice states: an answer from the maintainer,
+  under [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route);
+  a question accepted and still awaiting a reply, under
+  [Awaiting a Reply](../../.claude/skills/professional-behavior/references/asking-the-human.md#awaiting-a-reply); and a
+  question closed, cancelled, errored, reported missing, or ended without an
+  answer, under
+  [Recovering an Unanswered Question](../../.claude/skills/professional-behavior/references/asking-the-human.md#recovering-an-unanswered-question).
+  For the last outcome, MUST NOT end the turn with the dependent work blocked
+  before the turn-output fallback in that last section has been used.
 - MUST NOT ask a question for a wait on review or check results. Those waits are
   governed by [Waiting and Watching](./independent-review.md#waiting-and-watching).
 
 ### Judge eligibility from the session
 
-The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route) section states that
-eligibility is judged from the actual tool contract, whose usage conditions
-govern, not from the host's name or the tool's presence alone, and that a submission's acceptance, the maintainer's
-report of seeing or missing a question, and an answer matched to that question
-are distinct.
+The practice's [Choosing the Route](../../.claude/skills/professional-behavior/references/asking-the-human.md#choosing-the-route) section has the run
+check the mechanism's purpose and usage conditions in the current session. This
+project judges eligibility from the actual tool contract and those conditions,
+not from the host's name or the tool's presence alone. The practice's
+[Awaiting a Reply](../../.claude/skills/professional-behavior/references/asking-the-human.md#awaiting-a-reply) section states that a submission's
+acceptance, the maintainer's report of seeing or missing a question, and an
+answer matched to that question are distinct.
 
 **Guidelines:**
 

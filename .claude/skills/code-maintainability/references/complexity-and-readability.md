@@ -4,12 +4,17 @@ Use the project's configured budgets to check complexity. For code that needs an
 
 ## Complexity Budget
 
-A codebase's linter usually enforces complexity, length, and (in a statically-typed language) typing budgets. Those thresholds are project configuration, not constants to memorize — read the project's actual linter config rather than assuming a number. A function that breaches a configured threshold is a blocking concern, because the lint gate fails on it; a length breach that only warns is still a signal the function should be split.
+Read the project's configured thresholds and the lint command's warning policy to determine which violations block a merge.
+
+**Example:**
+
+> A complexity error that fails lint requires reducing the function's complexity before merge. A length warning in a passing run makes splitting the function a recommendation. If the gate allows zero warnings, the same length warning requires shortening the function before merge.
 
 **Guidelines:**
 
-- MUST keep a changed function within the project's configured complexity and length thresholds; a function that breaches them and would fail (or warn in) the lint gate is the finding — never silence the linter to slip it through.
-- SHOULD split a function whose length breaches the configured budget even when the linter only warns, rather than leaving one oversized function.
+- MUST bring a changed function within its configured complexity or length budget before merge when that violation would cause the lint gate to fail.
+- MUST NOT suppress a complexity or length diagnostic to bypass the budget.
+- SHOULD split a changed function that exceeds its length budget when the lint gate permits that warning.
 - MUST keep an untyped escape hatch (e.g., `any` in a statically-typed language) out of changed code where the project's linter or typing convention forbids it; this is conditional on the project defining such a rule.
 
 ## Magic Values

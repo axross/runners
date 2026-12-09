@@ -5,8 +5,8 @@
 # workspace. release.yaml's update-tool job and merge-checks.yaml's update-feed job
 # run it, on ubuntu-latest, with the repository's pinned toolchain and no
 # cache. it refuses an archive whose SHA-256 differs from the committed one,
-# builds with --locked, so Cargo checks every dependency against the archive's
-# own lockfile, and stops on any advisory cargo-deny reports for that lockfile
+# applies the reviewed signer lockfile patch to its exact upstream base, builds
+# with --locked, and stops on any advisory cargo-deny reports for that lockfile
 # that app/tauri-cli.deny.toml does not list as accepted.
 # --archive takes the crate archive from a file instead of crates.io, for the
 # script's test. see docs/marshal/building.md and docs/security/dependency-pins.md.
@@ -54,6 +54,14 @@ tar --extract --gzip --file "${work}/${crate}" --directory "${work}/source" --no
 source="${work}/source/tauri-cli-${version}"
 [[ -f "${source}/Cargo.toml" && -f "${source}/Cargo.lock" ]] \
   || refuse "${crate} holds no tauri-cli-${version}/Cargo.toml and Cargo.lock"
+
+lock_patch="${repository}/app/tauri-cli.signer-lock.patch"
+read -r base < "$lock_patch"
+line="$(sha256sum "${source}/Cargo.lock")"
+[[ "$base" == "Base-SHA256: ${line%% *}" ]] \
+  || refuse "the archive's Cargo.lock does not match the signer patch base"
+patch --batch --forward --fuzz=0 "${source}/Cargo.lock" "$lock_patch" \
+  || refuse "the signer lockfile patch did not apply"
 
 # rustup picks the toolchain from the directory a command runs in, so both builds
 # run from app/, whose rust-toolchain.toml names the repository's channel.

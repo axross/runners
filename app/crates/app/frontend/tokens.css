@@ -1,6 +1,6 @@
 /*
  * Marshal's colour tokens, in the roles and under the names of the Juicio design
- * system, which the design record chose.
+ * system, which the design record chose, and then the tokens of the size scale.
  *
  * The values are copied from Radix Colors, @radix-ui/colors 3.0.0, licensed MIT
  * (colors-LICENSE.txt beside this file is the package's notice, kept as the licence
@@ -120,20 +120,31 @@
   }
 }
 
-/* Juicio's spacing, radii and control sizes */
+/* the desktop size scale: text, spacing, radii and control sizes; heights are minimums */
 :root {
+  --font-size-body: 13px;
+  --line-height-body: 18px;
+  --font-size-small: 12px;
+  --line-height-small: 16px;
+  --font-size-title: 14px;
+  --line-height-title: 20px;
+  --font-size-heading: 17px;
+  --line-height-heading: 22px;
   --space-x4: 4px;
   --space-x8: 8px;
   --space-x12: 12px;
   --space-x16: 16px;
   --space-x24: 24px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
   --radius-full: 9999px;
-  --control-height: 44px;
-  --button-height: 52px;
-  --pill-action-height: 32px;
+  --control-height: 28px;
+  --button-height: 32px;
+  --pill-action-height: 24px;
+  --target-min: 24px;
+  --row-height: 32px;
+  --checkbox-size: 16px;
+  --icon-size: 16px;
   --dialog-max-width: 360px;
 }
