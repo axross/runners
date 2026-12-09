@@ -2,7 +2,7 @@
 // footer, or the one message that stands in place of the list while Marshal does not
 // control the runners.
 
-import { controlButton, keyOf, textLink } from "./controls.js";
+import { controlButton, keyOf } from "./controls.js";
 import { h } from "./dom.js";
 import {
   editorBar,
@@ -12,7 +12,7 @@ import {
 } from "./editor.js";
 import { icon } from "./icons.js";
 import { DRAG_REGION } from "./platform.js";
-import { banners, footer, poolsPanel } from "./pools.js";
+import { banners, footer, messageActions, poolsPanel } from "./pools.js";
 import { settingsPanel } from "./settings.js";
 import { tokensPanel } from "./tokens.js";
 
@@ -159,27 +159,11 @@ function fullWindow(full, ctx) {
         h("p", { class: "description low wrap", text: line }),
       ),
     ),
-    full.action || full.link
-      ? h(
-          "div",
-          { class: "full-actions" },
-          full.action
-            ? controlButton(full.action, {
-                shape: "button",
-                key: keyOf(full.action.action),
-                onPress: (button) => ctx.press(full.action, button),
-              })
-            : null,
-          full.link
-            ? textLink({
-                className: "log-link caption",
-                key: `link:${full.link.opens}`,
-                text: full.link.label,
-                onActivate: () => ctx.openLink(full.link.opens),
-              })
-            : null,
-        )
-      : null,
+    messageActions(full, ctx, {
+      className: "full-actions",
+      actionKey: keyOf,
+      linkKey: (link) => `link:${link.opens}`,
+    }),
   );
 }
 

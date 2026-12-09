@@ -76,28 +76,45 @@ function bannerBody(banner, ctx) {
         )
       : null,
     plain.map((line) => h("p", { class: "description low wrap", text: line })),
-    banner.action || banner.link
-      ? h(
-          "div",
-          { class: "banner-actions" },
-          banner.action
-            ? controlButton(banner.action, {
-                shape: "button",
-                key: `banner:${keyOf(banner.action.action)}`,
-                onPress: (button) => ctx.press(banner.action, button),
-              })
-            : null,
-          banner.link
-            ? textLink({
-                className: "log-link caption",
-                key: `banner-link:${banner.kind}:${banner.link.opens}`,
-                text: banner.link.label,
-                onActivate: () => ctx.openLink(banner.link.opens),
-              })
-            : null,
-        )
-      : null,
+    messageActions(banner, ctx, {
+      className: "banner-actions",
+      actionKey: (action) => `banner:${keyOf(action)}`,
+      linkKey: (link) => `banner-link:${banner.kind}:${link.opens}`,
+    }),
   );
+}
+
+/**
+ * a message's one action with its link beside it, or either alone; null when it has
+ * neither. `actionKey` and `linkKey` give each its key in the window.
+ */
+export function messageActions(
+  message,
+  ctx,
+  { className, actionKey, linkKey },
+) {
+  const { action, link } = message;
+  return action || link
+    ? h(
+        "div",
+        { class: className },
+        action
+          ? controlButton(action, {
+              shape: "button",
+              key: actionKey(action.action),
+              onPress: (button) => ctx.press(action, button),
+            })
+          : null,
+        link
+          ? textLink({
+              className: "log-link caption",
+              key: linkKey(link),
+              text: link.label,
+              onActivate: () => ctx.openLink(link.opens),
+            })
+          : null,
+      )
+    : null;
 }
 
 /** the banners that lead the scrolling list, over every tab. */

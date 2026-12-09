@@ -1442,14 +1442,15 @@ try {
       "no-agent",
       880,
     ],
-    // the same over a banner's link, which a banner with no action leaves alone in its
-    // row, so that the padding's opposite margin is what keeps the row's height
+    // a button painted over a banner's link takes its clicks
     [
       ".banner-actions .button { position: relative !important; margin-right: -100px !important; }",
       /target covered/,
       "build-failed",
       880,
     ],
+    // the link alone in a banner's row keeps the row's height through the padding's
+    // opposite margin
     [
       ".log-link { margin-block: 0 !important; }",
       /grew its row/,

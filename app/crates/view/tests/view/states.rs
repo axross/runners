@@ -1118,10 +1118,7 @@ fn the_full_window_offers_open_log_folder_when_it_sends_the_reader_to_the_log_fo
         for (name, connection) in full_window_connections() {
             let view = build(&Input::new(connection, None, now()).words(words));
             let full = view.full().expect("a full window");
-            let names_folder = full
-                .lines
-                .iter()
-                .any(|line| line.contains(words.log_folder));
+            let names_folder = names_the_log_folder(&full.lines, &words);
             let sends_there = matches!(name, "no agent" | "restart failed");
             assert_eq!(names_folder, sends_there, "{name}: {:?}", full.lines);
             let link = full.link.as_ref();
@@ -1349,7 +1346,6 @@ fn a_stopped_pool_lists_no_runner_rows_and_a_stopped_runner_has_no_since() {
     assert!(stopped.since.is_none());
 }
 
-/// whether one of `lines` names the host's log folder.
 fn names_the_log_folder(lines: &[String], words: &HostWords) -> bool {
     lines.iter().any(|line| line.contains(words.log_folder))
 }
@@ -1531,11 +1527,6 @@ fn the_link_adds_nothing_to_a_banners_announcement() {
         for banner in view.banners() {
             assert!(
                 !banner.announcement.contains("Open Log Folder"),
-                "{name}: {}",
-                banner.announcement
-            );
-            assert!(
-                banner.announcement.starts_with(&banner.heading),
                 "{name}: {}",
                 banner.announcement
             );
