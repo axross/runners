@@ -420,7 +420,7 @@ description = "Check the release gate that semantic-release runs before it tags 
 run = "bash .github/scripts/tests/test-verify-release.sh"
 
 [tasks."test:read-head"]
-description = "Check the Claude CI review workflow's head-reading boundary and review behaviour, including its effort level high set by --effort and its one head-reader call per changed path, and the command and copy step behind it; the tests that need a root-owned directory run as root or with passwordless sudo, skip with a note elsewhere, and fail on GitHub Actions"
+description = "Check the Claude CI review workflow's head-reading boundary and review behaviour, including its effort level high set by --effort, its one head-reader call per changed path, and its rejection of a # in claude_args outside a double-quoted argument, and the command and copy step behind it; the tests that need a root-owned directory run as root or with passwordless sudo, skip with a note elsewhere, and fail on GitHub Actions"
 run = "bash .github/scripts/tests/test-read-head.sh"
 
 [tasks."test:installer-version"]
