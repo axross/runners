@@ -36,7 +36,7 @@ use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::github_status::GithubStatus;
 use marshal_view::{
     Cause, Clock, Connection, FailedUpdate, GithubFeed, Input, MACOS, NotSaved, Pending,
-    PendingKind, TokenResult, TokenUi, UpdateFailureReason, UpdateInfo, UpdateOutcome, WINDOWS,
+    PendingKind, TokenResult, TokenUi, UpdateFailureReason, UpdateOutcome, UpdateState, WINDOWS,
     build,
 };
 use serde_json::Value;
@@ -109,28 +109,33 @@ fn result(spec: &str) -> Result<(String, TokenResult), Failure> {
 }
 
 /// the update state `name` says, for an update to 0.4.1.
-fn update(name: &str) -> Result<UpdateInfo, Failure> {
+fn update(name: &str) -> Result<UpdateState, Failure> {
+    let failure = |reason| FailedUpdate {
+        version: "0.4.1".to_string(),
+        reason,
+    };
     let (latest, failed) = match name {
-        "no-entry" => (UpdateOutcome::NoEntry, None),
+        // the longest row: a feed with no entry, after an update that did not install
+        "no-entry" => (
+            UpdateOutcome::NoEntry,
+            Some(failure(UpdateFailureReason::InstallerNotStarted)),
+        ),
         "failed-cannot-replace" => (
             UpdateOutcome::UpdateFailed,
-            Some(FailedUpdate {
-                version: "0.4.1".to_string(),
-                reason: UpdateFailureReason::CannotReplace(
-                    "/Applications/Marshal.app belongs to another user, so it cannot be replaced \
-                     without a password."
-                        .to_string(),
-                ),
-            }),
+            Some(failure(UpdateFailureReason::CannotReplace(
+                "/Applications/Marshal.app belongs to another user, so it cannot be replaced \
+                 without a password."
+                    .to_string(),
+            ))),
         ),
         other => return Err(format!("unknown update state {other}").into()),
     };
-    Ok(UpdateInfo {
+    Ok(UpdateState {
         latest,
         failed,
         checked_ms: Some(NOW_MS - 37 * 60_000),
         next_check_ms: Some(NOW_MS + 23 * 60_000),
-        agent_cannot_drain: false,
+        cannot_drain: None,
     })
 }
 

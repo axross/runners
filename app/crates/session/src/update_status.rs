@@ -2,22 +2,10 @@
 //! found, and the failed update that stays until an update installs or a check finds
 //! this version current.
 
-use marshal_view::UpdateInfo;
+use marshal_view::UpdateState;
 pub use marshal_view::{FailedUpdate, UpdateFailureReason, UpdateOutcome};
 
 use crate::seam::Checked;
-
-/// when the feed was read and when it is read next, in milliseconds since the Unix epoch,
-/// which the window words; the session's own schedule runs on a clock no time of day is
-/// read from.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct CheckTimes {
-    /// when the check under way began.
-    pub began: Option<u64>,
-    /// when the latest check that finished began.
-    pub last: Option<u64>,
-    pub next: Option<u64>,
-}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpdateStatus {
@@ -62,13 +50,21 @@ impl UpdateStatus {
         });
     }
 
-    pub(crate) fn for_view(&self, times: CheckTimes, agent_cannot_drain: bool) -> UpdateInfo {
-        UpdateInfo {
+    /// the status as the view takes it: `checked_ms` is when the latest check that finished
+    /// began, `next_check_ms` when the next is due, and `cannot_drain` the connected agent's
+    /// version when it does not drain.
+    pub(crate) fn for_view(
+        &self,
+        checked_ms: Option<u64>,
+        next_check_ms: Option<u64>,
+        cannot_drain: Option<String>,
+    ) -> UpdateState {
+        UpdateState {
             latest: self.latest.clone(),
             failed: self.failed.clone(),
-            checked_ms: times.last,
-            next_check_ms: times.next,
-            agent_cannot_drain,
+            checked_ms,
+            next_check_ms,
+            cannot_drain,
         }
     }
 }

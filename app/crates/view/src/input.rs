@@ -8,7 +8,7 @@ use marshal_cli::github_status::GithubStatus;
 
 use crate::clock::Clock;
 use crate::host::{HostWords, WINDOWS};
-use crate::update_row::UpdateInfo;
+use crate::update_row::UpdateState;
 
 /// why the app lost contact with a running agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -195,7 +195,7 @@ pub struct Input<'a> {
     pub notices_path: Option<&'a str>,
     /// what the app knows of its own update; without it the Settings tab says "Not
     /// checked yet."
-    pub updates: Option<&'a UpdateInfo>,
+    pub updates: Option<&'a UpdateState>,
 }
 
 impl<'a> Input<'a> {
@@ -237,7 +237,7 @@ impl<'a> Input<'a> {
 
     /// the app's own update state, which the Settings tab shows.
     #[must_use]
-    pub fn updates(mut self, updates: &'a UpdateInfo) -> Self {
+    pub fn updates(mut self, updates: &'a UpdateState) -> Self {
         self.updates = Some(updates);
         self
     }

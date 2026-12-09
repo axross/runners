@@ -10,7 +10,7 @@ use marshal_session::{
 };
 
 use crate::support::{
-    Agent, Answer, PID, Running, Updates, World, connected_with, fixture, patched, secs, start_as,
+    Agent, Answer, PID, Running, Updates, World, connected_with, fixture, secs, start_as,
 };
 
 const CANNOT_REPLACE: &str = "/Applications cannot be changed: Permission denied (os error 13)";
@@ -592,7 +592,7 @@ async fn the_window_shows_a_failed_update_with_the_wait_the_session_used() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_window_names_an_agent_that_cannot_drain_by_the_version_the_snapshot_gives() {
+async fn the_window_names_an_agent_that_cannot_drain_by_the_version_it_said_at_the_handshake() {
     let (agent, connected) = Agent::reporting(AgentInfo {
         version: "0.3.2".into(),
         drains: false,
@@ -603,9 +603,8 @@ async fn the_window_names_an_agent_that_cannot_drain_by_the_version_the_snapshot
     let updates = Updates::default();
     updates.offer("1.4.0");
     let session = start_as(world, updates, "1.3.0", Launch::Running);
-    agent.push(patched("running", |value| {
-        value["agent"]["version"] = serde_json::json!("0.3.2");
-    }));
+    // the snapshot's agent runs another version than the one it said in its handshake
+    agent.push(fixture("running"));
     session.settle().await;
     assert_eq!(
         updates_row(&session),

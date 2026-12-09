@@ -112,8 +112,8 @@ impl<D: Dial> Session<D> {
             return;
         };
         self.checking = true;
-        self.check_times.began = Some(self.now_ms());
-        self.schedule_check();
+        self.check_began_ms = Some(self.now_ms());
+        self.next_check = Some(Instant::now() + CHECK_EVERY);
         let report = self.report.clone();
         tokio::spawn(async move {
             let outcome = updater.check().await;
@@ -121,16 +121,9 @@ impl<D: Dial> Session<D> {
         });
     }
 
-    /// the next check is in an hour.
-    fn schedule_check(&mut self) {
-        self.next_check = Some(Instant::now() + CHECK_EVERY);
-        let every = u64::try_from(CHECK_EVERY.as_millis()).unwrap_or(u64::MAX);
-        self.check_times.next = Some(self.now_ms().saturating_add(every));
-    }
-
     pub(super) fn checked(&mut self, checked: Checked) {
         self.checking = false;
-        self.check_times.last = self.check_times.began;
+        self.checked_ms = self.check_began_ms;
         self.update_status.checked(&checked);
         match checked {
             Checked::Verified(verified) => {
@@ -475,7 +468,7 @@ impl<D: Dial> Session<D> {
     fn drop_update(&mut self) {
         self.verified = None;
         self.update_record.remove();
-        self.schedule_check();
+        self.next_check = Some(Instant::now() + CHECK_EVERY);
     }
 
     /// the connection dropped during this app's drain: when the agent's process has

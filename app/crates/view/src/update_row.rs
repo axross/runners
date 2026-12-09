@@ -22,7 +22,7 @@ pub enum UpdateOutcome {
     CheckFailed {
         reason: Option<CheckFailureReason>,
     },
-    /// an update did not install; [`UpdateInfo::failed`] says which and why.
+    /// an update did not install; [`UpdateState::failed`] says which and why.
     UpdateFailed,
     /// the feed has no entry for this platform.
     NoEntry,
@@ -66,7 +66,7 @@ pub enum UpdateFailureReason {
 
 /// what the app knows of its own update, as the row shows it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct UpdateInfo {
+pub struct UpdateState {
     pub latest: UpdateOutcome,
     /// the update that did not install, kept until an update installs or a check finds
     /// this version current, whatever the latest outcome is.
@@ -75,8 +75,8 @@ pub struct UpdateInfo {
     pub checked_ms: Option<u64>,
     /// when the next check is due, in the same unit.
     pub next_check_ms: Option<u64>,
-    /// the connected agent does not drain for an update.
-    pub agent_cannot_drain: bool,
+    /// the version the connected agent said it runs, when it does not drain for an update.
+    pub cannot_drain: Option<String>,
 }
 
 const PUBLISHING_ERROR: &str =
@@ -179,20 +179,13 @@ fn check_failed(reason: Option<&CheckFailureReason>, when: &str, again: Option<S
     Lines::new(with_full_stop(first), [publishing, again])
 }
 
-/// the lines of a verified update: the drain once the agent has begun it, else that it
-/// is held, with why nothing installs yet.
-fn waiting(context: &Context<'_>, info: &UpdateInfo, version: &str) -> Lines {
-    if let Some(drain) = updating(context) {
-        return Lines::new(with_full_stop(capitalised(&drain)), []);
-    }
-    let agent = context
-        .snapshot
-        .map(|snapshot| plain(&snapshot.agent.version))
-        .filter(|version| info.agent_cannot_drain && !version.is_empty());
-    let why = match agent {
+/// the lines of a verified update that waits: why nothing installs yet.
+fn waiting(state: &UpdateState, version: &str) -> Lines {
+    let why = match &state.cannot_drain {
         Some(agent) => format!(
-            "The agent, version {agent}, cannot wait for its runners to finish, so nothing \
-             installs while it runs."
+            "The agent, version {}, cannot wait for its runners to finish, so nothing installs \
+             while it runs.",
+            plain(agent)
         ),
         None => "It installs once the running jobs have finished.".to_string(),
     };
@@ -202,12 +195,14 @@ fn waiting(context: &Context<'_>, info: &UpdateInfo, version: &str) -> Lines {
     )
 }
 
-/// the row: the latest outcome's lines, then the first line of the update that did not
-/// install when the latest outcome is another one. A Mac copy that cannot replace itself
-/// is not named while an update waits, because that check found the copy replaceable.
+/// the row: the drain, whenever the header shows it, else the latest outcome's lines; then
+/// the first line of the update that did not install when the latest outcome is another
+/// one. A Mac copy that cannot replace itself is not named while an update waits or
+/// drains, because that check found the copy replaceable.
 pub(crate) fn row(context: &Context<'_>) -> MarshalRow {
-    let default = UpdateInfo::default();
+    let default = UpdateState::default();
     let info = context.input.updates.unwrap_or(&default);
+    let draining = updating(context);
     let clock = &context.input.clock;
     let checked = info.checked_ms.map(|at| clock.when_with_day(at));
     let when = checked
@@ -217,23 +212,26 @@ pub(crate) fn row(context: &Context<'_>) -> MarshalRow {
     let again = info
         .next_check_ms
         .map(|at| format!("Marshal checks again {}.", clock.when_ahead(at)));
-    let lines = match (&info.latest, &info.failed) {
-        (UpdateOutcome::UpdateFailed, Some(failed)) => failure(failed, again),
+    let lines = match (&draining, &info.latest, &info.failed) {
+        (Some(drain), ..) => Lines::new(with_full_stop(capitalised(drain)), []),
+        (None, UpdateOutcome::UpdateFailed, Some(failed)) => failure(failed, again),
         // a failed update always records which; with none there is nothing to say
-        (UpdateOutcome::NotChecked | UpdateOutcome::UpdateFailed, _) => {
+        (None, UpdateOutcome::NotChecked | UpdateOutcome::UpdateFailed, _) => {
             Lines::new("Not checked yet.".to_string(), [])
         }
-        (UpdateOutcome::UpToDate, _) => Lines::new("Up to date.".to_string(), [last_checked]),
-        (UpdateOutcome::NoEntry, _) => Lines::new(
+        (None, UpdateOutcome::UpToDate, _) => Lines::new("Up to date.".to_string(), [last_checked]),
+        (None, UpdateOutcome::NoEntry, _) => Lines::new(
             "The update feed has no entry for this computer, so Marshal cannot update itself."
                 .to_string(),
             [Some(PUBLISHING_ERROR.to_string()), last_checked],
         ),
-        (UpdateOutcome::CheckFailed { reason }, _) => check_failed(reason.as_ref(), &when, again),
-        (UpdateOutcome::Waiting { version }, _) => waiting(context, info, version),
+        (None, UpdateOutcome::CheckFailed { reason }, _) => {
+            check_failed(reason.as_ref(), &when, again)
+        }
+        (None, UpdateOutcome::Waiting { version }, _) => waiting(info, version),
     };
-    let held = matches!(info.latest, UpdateOutcome::Waiting { .. });
-    let latest_failed = matches!(info.latest, UpdateOutcome::UpdateFailed);
+    let held = draining.is_some() || matches!(info.latest, UpdateOutcome::Waiting { .. });
+    let latest_failed = draining.is_none() && matches!(info.latest, UpdateOutcome::UpdateFailed);
     let recorded = info.failed.as_ref().filter(|failed| {
         !latest_failed && !(held && matches!(failed.reason, UpdateFailureReason::CannotReplace(_)))
     });

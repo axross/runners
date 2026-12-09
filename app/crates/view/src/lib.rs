@@ -59,7 +59,7 @@ pub use tokens::{
 };
 pub use tracker::{Tracker, Update};
 pub use update_row::{
-    CheckFailureReason, FailedUpdate, UpdateFailureReason, UpdateInfo, UpdateOutcome,
+    CheckFailureReason, FailedUpdate, UpdateFailureReason, UpdateOutcome, UpdateState,
 };
 pub use view::{
     Attention, Body, FullWindow, Header, ListWindow, Tab, View, Window, build, icon_state, tooltip,

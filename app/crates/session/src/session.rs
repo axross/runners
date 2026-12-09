@@ -45,7 +45,7 @@ use crate::seam::{
     AgentInfo, Checked, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Failure, Launcher,
     Link, Log, Method, Present, Processes, Pushed, Record, Shown, TimeSource, Updater, Verified,
 };
-use crate::update_status::{CheckTimes, UpdateStatus};
+use crate::update_status::UpdateStatus;
 use update::Drain;
 
 /// how often the view is computed again with no news, so a build's elapsed time and the
@@ -538,7 +538,10 @@ pub struct Session<D: Dial> {
     /// the update downloaded and verified, until it installs or is dropped.
     verified: Option<Box<dyn Verified>>,
     update_status: UpdateStatus,
-    check_times: CheckTimes,
+    /// when the check under way began, and when the latest check that finished did, in
+    /// milliseconds since the Unix epoch, for the window.
+    check_began_ms: Option<u64>,
+    checked_ms: Option<u64>,
     /// the drain this app asked for.
     drain: Option<Drain>,
     /// when a drain the agent did not take is asked for again.
@@ -632,7 +635,8 @@ impl<D: Dial> Session<D> {
             checking: false,
             verified: None,
             update_status: UpdateStatus::default(),
-            check_times: CheckTimes::default(),
+            check_began_ms: None,
+            checked_ms: None,
             drain: None,
             drain_again_at: None,
             told_no_drain: false,
@@ -726,10 +730,19 @@ impl<D: Dial> Session<D> {
             },
         };
         let login_item = self.login_item.as_ref().and_then(LoginItem::state);
-        let updates = self.update_status.for_view(
-            self.check_times,
-            self.link().is_some() && !self.agent.drains,
-        );
+        // the schedule is monotonic, which a sleep does not advance, so the wall-clock time
+        // of the next check is worked out from what is left of it
+        let next_check_ms = self.next_check.map(|at| {
+            let left = at.saturating_duration_since(Instant::now());
+            clock
+                .now_ms
+                .saturating_add(u64::try_from(left.as_millis()).unwrap_or(u64::MAX))
+        });
+        let cannot_drain =
+            (self.link().is_some() && !self.agent.drains).then(|| self.agent.version.clone());
+        let updates = self
+            .update_status
+            .for_view(self.checked_ms, next_check_ms, cannot_drain);
         let input = Input::new(self.connection, self.snapshot.as_ref(), clock)
             .words(self.words)
             .login_item(login_item)
@@ -1696,14 +1709,8 @@ impl<D: Dial> Session<D> {
                 self.checked(outcome);
                 self.refresh();
             }
-            Internal::DrainAnswered(outcome) => {
-                self.drain_answered(outcome);
-                self.refresh();
-            }
-            Internal::AgentGone(gone) => {
-                self.agent_gone(gone);
-                self.refresh();
-            }
+            Internal::DrainAnswered(outcome) => self.drain_answered(outcome),
+            Internal::AgentGone(gone) => self.agent_gone(gone),
             Internal::GithubAttempted { generation, found } => {
                 if generation == self.github.generation {
                     self.github.attempt = None;
