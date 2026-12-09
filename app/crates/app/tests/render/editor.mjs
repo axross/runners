@@ -1301,7 +1301,8 @@ try {
       ".tabs { border-radius: 6px !important; }",
       /radius border-top-left-radius 6px is not full: tabs/,
     ],
-    // the Tokens tab's chip is in the running view, and a pool's chip in one with a problem
+    // the Tokens tab's chip is in the running view, and a pool's chip on a changed pool that
+    // another pool's editing leaves
     [
       ".chip { border-radius: 6px !important; }",
       /radius border-top-left-radius 6px is not full: chip/,
@@ -1309,7 +1310,7 @@ try {
     [
       ".config-chip { border-radius: 6px !important; }",
       /radius border-top-left-radius 6px is not full: caption config-chip/,
-      "invalid",
+      "removing",
     ],
     // an elliptical corner has a second radius, which is the scale's too
     [
