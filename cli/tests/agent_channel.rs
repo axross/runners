@@ -10,9 +10,7 @@
 mod support;
 
 use std::fs;
-use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -25,7 +23,7 @@ use marshal_cli::instance::lock::InstanceLock;
 use marshal_cli::instance::roots::Roots;
 use marshal_cli::private::current_uid;
 use support::TempDir;
-use support::agent::{ONE_POOL, Rig};
+use support::agent::{ONE_POOL, Raw, Rig};
 use tokio::sync::{mpsc, watch};
 
 fn mode(path: &std::path::Path) -> u32 {
@@ -64,6 +62,14 @@ async fn the_socket_is_mode_0600_in_a_directory_created_0700_and_goes_with_the_a
 
 #[tokio::test(flavor = "current_thread")]
 async fn a_peer_of_another_user_is_dropped_without_an_answer() {
+    // a handshake limit within the bound would let the agent close a peer it accepted
+    // for sending no hello, and the test would pass without the access rule dropping
+    // anything
+    const CLOSE_BOUND: Duration = Duration::from_secs(10);
+    let limits = Limits {
+        handshake: CLOSE_BOUND * 2,
+        ..Limits::default()
+    };
     let root = TempDir::new();
     let roots = Roots::for_tests(root.path());
     let lock = InstanceLock::acquire(&roots).unwrap();
@@ -71,22 +77,15 @@ async fn a_peer_of_another_user_is_dropped_without_an_answer() {
     let (_sender, snapshots) = watch::channel(Arc::new(Snapshot::default()));
     let other = current_uid().unwrap().wrapping_add(1);
     let _channel =
-        AgentChannel::open_for_peer(&lock, &roots, calls, snapshots, Limits::default(), other)
-            .unwrap();
-    let socket = roots.socket_path();
-    let answer = tokio::task::spawn_blocking(move || {
-        let mut stream = UnixStream::connect(socket).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
-            .unwrap();
-        let _ = stream.write_all(b"{\"type\":\"hello\",\"versions\":[2]}\n");
-        let mut answer = String::new();
-        let _ = stream.read_to_string(&mut answer);
-        answer
-    })
-    .await
-    .unwrap();
-    assert_eq!(answer, "");
+        AgentChannel::open_for_peer(&lock, &roots, calls, snapshots, limits, other).unwrap();
+
+    // a read is the one thing done after connecting: unlike setting a socket option
+    // on macOS, it succeeds whether the agent has already closed the connection or not
+    let mut peer = Raw::open(&roots).await;
+    let closed = peer.closed_within(CLOSE_BOUND).await;
+
+    assert!(closed, "the agent kept the connection of another user open");
+    assert_eq!(peer.heard, "");
     assert!(requests.try_recv().is_err());
 }
 
