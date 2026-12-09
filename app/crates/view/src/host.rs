@@ -24,6 +24,11 @@ pub struct HostWords {
     pub log_folder: &'static str,
     /// where the configuration is when the agent does not say.
     pub default_configuration: &'static str,
+    /// where the licence notices are: the installer's own path on Windows, and on the
+    /// Mac the one in Applications, which the app replaces with its own bundle's.
+    pub notices: &'static str,
+    /// how to read the notices where the path alone does not get there.
+    pub notices_note: Option<&'static str>,
     /// the main window's footer note on closing it.
     pub close_note: &'static str,
     /// why another Marshal may hold the lock, and how to find it.
@@ -54,6 +59,8 @@ pub const WINDOWS: HostWords = HostWords {
     store: "Windows Credential Manager",
     log_folder: "%LOCALAPPDATA%\\marshal\\logs\\",
     default_configuration: "%LOCALAPPDATA%\\marshal\\config.toml",
+    notices: "%LOCALAPPDATA%\\Programs\\marshal\\THIRD-PARTY-NOTICES.txt",
+    notices_note: None,
     close_note: "Closing this window keeps Marshal running in the notification area.",
     lock_held: "Another Marshal process holds the runner lock, and Marshal cannot tell which: one that is starting or ending, an older version, or another Windows user's. Marshal checks again every 5 s. If it stays, look in Task Manager for marshal.exe or marshal-app.exe, or sign the other user out.",
     end_stuck_agent: "End marshal-app.exe in Task Manager, then open Marshal again; the next start removes the containers it left.",
@@ -79,6 +86,8 @@ pub const MACOS: HostWords = HostWords {
     store: "the login keychain",
     log_folder: "~/Library/Logs/marshal/",
     default_configuration: "~/Library/Application Support/marshal/config.toml",
+    notices: "/Applications/Marshal.app/Contents/Resources/THIRD-PARTY-NOTICES.txt",
+    notices_note: Some("In Finder, Control-click Marshal and choose Show Package Contents."),
     close_note: "Closing this window keeps Marshal running in the menu bar.",
     lock_held: "Another Marshal process holds the runner lock, and Marshal cannot tell which: one that is starting or ending, an older version such as the marshal command, or another user's. Marshal checks again every 5 s. If it stays, look in Activity Monitor for marshal or Marshal, or log the other user out.",
     end_stuck_agent: "Force quit Marshal's agent in Activity Monitor, then open Marshal again; the next start deletes the VMs it left.",
@@ -132,6 +141,8 @@ mod tests {
             MACOS.store,
             MACOS.log_folder,
             MACOS.default_configuration,
+            MACOS.notices,
+            MACOS.notices_note.unwrap_or_default(),
             MACOS.close_note,
             MACOS.lock_held,
             MACOS.end_stuck_agent,

@@ -20,6 +20,8 @@
 //!   host (default `windows`).
 //! - `--golden-macos-vm`: add the golden macOS VM to the snapshot's images, the second
 //!   image line a Mac shows.
+//! - `--app-version <version>`: the app's own version, which the Settings tab names; the
+//!   agent of a fixture runs the version its snapshot says.
 //! - `--agent-offers-editor`: the agent serves the configuration methods, so the
 //!   footer, the Settings tab and the banners name Reload config.toml as the step
 //!   while the runners run, as the window does; without it they name Stop All and
@@ -134,6 +136,7 @@ fn main() -> Result<(), Failure> {
     let mut ended = BTreeMap::new();
     let mut editor_profile = None;
     let mut words = WINDOWS;
+    let mut app_version = String::new();
     while let Some(flag) = arguments.next() {
         if flag == "--keep-snapshot" {
             keep_snapshot = true;
@@ -149,6 +152,7 @@ fn main() -> Result<(), Failure> {
         }
         let value = arguments.next().ok_or(format!("{flag} needs a value"))?;
         match flag.as_str() {
+            "--app-version" => app_version = value,
             "--connection" => connected = connection(&value)?,
             "--pending" => pending_action = Some(pending(&value)?),
             "--editing" => tokens.editing = Some(value),
@@ -197,6 +201,7 @@ fn main() -> Result<(), Failure> {
         .pending(pending_action)
         .words(words)
         .editor(agent_offers_editor)
+        .app_version(&app_version)
         .tokens(&tokens)
         .ended_jobs(&ended);
     input = match (feed_word.as_deref(), &github) {

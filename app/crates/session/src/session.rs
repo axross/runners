@@ -551,6 +551,8 @@ pub struct Session<D: Dial> {
     ended_jobs: BTreeMap<String, u64>,
     /// whether this launch follows an agent that ended because Marshal was moved.
     after_moved: bool,
+    /// where the licence notices are, when this copy knows its own bundle's.
+    notices: Option<String>,
     words: HostWords,
     login_item: Option<LoginItem>,
 }
@@ -570,6 +572,14 @@ impl<D: Dial> Session<D> {
     #[must_use]
     pub fn after_moved(mut self) -> Self {
         self.after_moved = true;
+        self
+    }
+
+    /// a session whose window names `path` as where the licence notices are, in place
+    /// of the host's.
+    #[must_use]
+    pub fn notices_at(mut self, path: Option<String>) -> Self {
+        self.notices = path;
         self
     }
 
@@ -628,6 +638,7 @@ impl<D: Dial> Session<D> {
             github: Github::new(),
             ended_jobs: BTreeMap::new(),
             after_moved: false,
+            notices: None,
             words: seams.words,
             login_item: seams.login_item,
         };
@@ -722,7 +733,9 @@ impl<D: Dial> Session<D> {
             .github(feed)
             .ended_jobs(&self.ended_jobs)
             .editor(self.agent.edits)
-            .after_moved(self.after_moved);
+            .after_moved(self.after_moved)
+            .app_version(&self.version)
+            .notices_path(self.notices.as_deref());
         let Update { view, announced } = self.tracker.update(input);
         self.recheck = announced
             .recheck_at_ms

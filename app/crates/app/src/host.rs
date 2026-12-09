@@ -10,7 +10,7 @@ use marshal_modes::{Overrides, is_sign_in};
 use marshal_session::{
     AppLog, Children, Ended, Handle, Library, Log, LoginItem, MAX_FILE_BYTES, MOVED_FILE,
     MarkerFile, OwnExecutable, Present, Processes, RECORD_FILE, RecordFile, Seams, Session,
-    TimeSource, Updater, WallClock, may_control_agent,
+    TimeSource, Updater, WallClock, may_control_agent, notices_path,
 };
 use marshal_tray::utc_offset_minutes;
 
@@ -155,6 +155,7 @@ impl Host {
             words: marshal_view::HOST,
             login_item,
         });
+        let session = session.notices_at(notices_path(&executable, home.as_deref()));
         let session = if !in_place {
             session.outside_applications()
         } else if after_moved {

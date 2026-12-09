@@ -15,6 +15,7 @@ use crate::input::{LoginItemState, SettingResult};
 use crate::next_step::NextStep;
 use crate::state::{Context, Resident, Stop};
 use crate::text::{capitalised, plain};
+use crate::view::MessageLink;
 
 fn intro(step: NextStep) -> String {
     format!(
@@ -244,6 +245,27 @@ pub struct SettingGroup {
     pub rows: Vec<SettingRow>,
 }
 
+/// one fact of the "Marshal" group, a term with its value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MarshalRow {
+    pub term: String,
+    pub value: String,
+    /// whether the value is a path, which the page lets wrap only after a `\` or a `/`.
+    pub path: bool,
+    /// a line under the value.
+    pub note: Option<String>,
+    /// the button beside the value.
+    pub button: Option<MessageLink>,
+}
+
+/// the "Marshal" group: facts about the app, in rows, and the button that opens the log
+/// folder. It changes no setting, so it is the same whatever `unavailable` says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MarshalGroup {
+    pub title: String,
+    pub rows: Vec<MarshalRow>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SettingsTab {
     pub intro: String,
@@ -254,6 +276,8 @@ pub struct SettingsTab {
     /// at it and adds no paragraph of its own.
     pub reason_in_intro: bool,
     pub groups: Vec<SettingGroup>,
+    /// the group after the settings; it never sets `chip`.
+    pub marshal: MarshalGroup,
     /// [`NEEDS_ATTENTION`] while something on the tab needs the user.
     pub chip: Option<String>,
 }
@@ -578,6 +602,45 @@ fn row(
     (row, refused || startup_off || login_attention)
 }
 
+fn marshal_group(context: &Context<'_>) -> MarshalGroup {
+    let input = context.input;
+    let words = &input.words;
+    // the agent's own word, when it gave one and it is not the app's
+    let agent = context
+        .snapshot
+        .map(|snapshot| snapshot.agent.version.as_str())
+        .filter(|version| !version.is_empty() && *version != input.app_version)
+        .map(|version| format!("The agent runs version {}.", plain(version)));
+    let row = |term: &str, value: &str, path: bool| MarshalRow {
+        term: term.to_string(),
+        value: value.to_string(),
+        path,
+        note: None,
+        button: None,
+    };
+    MarshalGroup {
+        title: "Marshal".to_string(),
+        rows: vec![
+            MarshalRow {
+                note: agent,
+                ..row("Version", input.app_version, false)
+            },
+            MarshalRow {
+                note: words.notices_note.map(str::to_string),
+                ..row(
+                    "Licence notices",
+                    input.notices_path.unwrap_or(words.notices),
+                    true,
+                )
+            },
+            MarshalRow {
+                button: Some(MessageLink::log_folder()),
+                ..row("Logs", words.log_folder, true)
+            },
+        ],
+    }
+}
+
 pub fn tab(context: &Context<'_>) -> SettingsTab {
     let lifecycle = lifecycle(context);
     let step = NextStep::of(context);
@@ -602,6 +665,7 @@ pub fn tab(context: &Context<'_>) -> SettingsTab {
         reason_in_intro: unavailable.as_ref().is_some_and(|reason| reason.in_intro),
         unavailable: unavailable.map(|reason| reason.words),
         groups,
+        marshal: marshal_group(context),
         chip: attention.then(|| NEEDS_ATTENTION.to_string()),
     }
 }

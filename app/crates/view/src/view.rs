@@ -43,16 +43,21 @@ pub struct MessageLink {
 }
 
 impl MessageLink {
+    /// Open Log Folder.
+    pub(crate) fn log_folder() -> Self {
+        Self {
+            label: "Open Log Folder".to_string(),
+            opens: Destination::LogFolder,
+        }
+    }
+
     /// the link a message's lines call for: Open Log Folder when a line names the host's log
     /// folder, which is when a message sends the reader there.
     pub(crate) fn for_lines(lines: &[String], words: &HostWords) -> Option<Self> {
         lines
             .iter()
             .any(|line| line.contains(words.log_folder))
-            .then(|| Self {
-                label: "Open Log Folder".to_string(),
-                opens: Destination::LogFolder,
-            })
+            .then(Self::log_folder)
     }
 }
 

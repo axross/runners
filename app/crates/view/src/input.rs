@@ -188,6 +188,11 @@ pub struct Input<'a> {
     pub login_item: Option<LoginItemState>,
     /// the agent lists all three configuration methods.
     pub editor: bool,
+    /// the app's own version, which the Settings tab names; empty until the app gives it.
+    pub app_version: &'a str,
+    /// where the licence notices are when the app knows better than the host's words:
+    /// on the Mac, the running bundle's own.
+    pub notices_path: Option<&'a str>,
 }
 
 impl<'a> Input<'a> {
@@ -207,7 +212,23 @@ impl<'a> Input<'a> {
             after_moved: false,
             login_item: None,
             editor: false,
+            app_version: "",
+            notices_path: None,
         }
+    }
+
+    /// the app's own version, which the Settings tab shows.
+    #[must_use]
+    pub fn app_version(mut self, version: &'a str) -> Self {
+        self.app_version = version;
+        self
+    }
+
+    /// where the licence notices are, in place of [`HostWords::notices`].
+    #[must_use]
+    pub fn notices_path(mut self, path: Option<&'a str>) -> Self {
+        self.notices_path = path;
+        self
     }
 
     /// the login item's state as last learned, which only the Mac window shows.
