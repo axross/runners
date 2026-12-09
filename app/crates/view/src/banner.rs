@@ -62,8 +62,6 @@ pub struct Banner {
     pub lines: Vec<String>,
     /// the one action that resolves it, solid.
     pub action: Option<Control>,
-    /// Open Log Folder, when a line names the host's log folder; the announcement does
-    /// not carry it.
     pub link: Option<MessageLink>,
     /// what the window's live region says when the banner appears.
     pub announcement: String,
@@ -97,11 +95,6 @@ fn spoken(heading: &str, lead: &str) -> String {
 
 fn with_action(mut banner: Banner, action: Option<Control>) -> Banner {
     banner.action = action;
-    banner
-}
-
-fn with_link(mut banner: Banner, words: &HostWords) -> Banner {
-    banner.link = MessageLink::for_lines(&banner.lines, words);
     banner
 }
 
@@ -851,6 +844,9 @@ pub fn banners(context: &Context<'_>) -> Vec<Banner> {
         .chain(no_tokens(context))
         .chain(truncated(context))
         .chain(crate::github::paused_banner(context))
-        .map(|banner| with_link(banner, &context.input.words))
+        .map(|mut banner| {
+            banner.link = MessageLink::for_lines(&banner.lines, &context.input.words);
+            banner
+        })
         .collect()
 }
