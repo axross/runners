@@ -92,13 +92,9 @@ url = { version = "2.5.8", default-features = false, features = ["serde", "std"]
 # app runs), and `x11` and `dbus`, which are Linux only.
 tauri = { version = "2.12", optional = true, default-features = false, features = ["wry", "common-controls-v6", "tray-icon"] }
 tauri-plugin-single-instance = { version = "2.5", optional = true }
-# opens a running job's page on github.com in the default browser, with an address the app
-# builds itself, and the host's log folder in Explorer or the Finder, with
-# `tauri_plugin_opener::open_path`, from the Rust side. on Windows the `open` crate opens a
-# page with ShellExecuteExW and a folder with SHOpenFolderAndSelectItems, falling back to
-# ShellExecuteExW, so neither passes through another program's command line; on the Mac it
-# runs `/usr/bin/open -- <target>`, so there the address or the path does. the plugin's
-# page script is turned off where it is built, and no capability grants any of its commands.
+# opens a running job's page on github.com and the host's log folder, both from the Rust
+# side; docs/security/dependency-pins.md says how on each platform. its page script is turned
+# off where the plugin is built, and no capability grants any of its commands.
 tauri-plugin-opener = { version = "2.7.2", optional = true }
 serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
 # the code `generate_context!` writes for the configuration's `plugins` section names
