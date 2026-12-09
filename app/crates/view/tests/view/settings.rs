@@ -735,7 +735,7 @@ fn fact<'a>(group: &'a MarshalGroup, term: &str) -> &'a MarshalRow {
 }
 
 #[test]
-fn the_marshal_group_has_its_three_rows_in_order_on_both_hosts() {
+fn the_marshal_group_has_its_four_rows_in_order_on_both_hosts() {
     let snapshot = with_lifecycle(|value| value["agent"]["version"] = json!("0.4.0"));
     for (words, notices, note, logs) in [
         (
@@ -749,7 +749,7 @@ fn the_marshal_group_has_its_three_rows_in_order_on_both_hosts() {
         let group = group_of(&snapshot, "0.4.0", words);
         assert_eq!(group.title, "Marshal");
         let terms: Vec<&str> = group.rows.iter().map(|row| row.term.as_str()).collect();
-        assert_eq!(terms, ["Version", "Licence notices", "Logs"]);
+        assert_eq!(terms, ["Version", "Updates", "Licence notices", "Logs"]);
         let version = fact(&group, "Version");
         assert_eq!((version.value.as_str(), version.path), ("0.4.0", false));
         let licence = fact(&group, "Licence notices");

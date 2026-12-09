@@ -23,3 +23,4 @@ mod support;
 mod time;
 mod tokens;
 mod update;
+mod update_row;

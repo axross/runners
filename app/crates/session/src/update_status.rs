@@ -2,50 +2,21 @@
 //! found, and the failed update that stays until an update installs or a check finds
 //! this version current.
 
-use crate::seam::{CheckFailureReason, Checked};
+use marshal_view::UpdateInfo;
+pub use marshal_view::{FailedUpdate, UpdateFailureReason, UpdateOutcome};
 
-/// what the latest check, or the latest install, found.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub enum UpdateOutcome {
-    #[default]
-    NotChecked,
-    UpToDate,
-    /// a verified update is held, until it installs or is dropped.
-    Waiting {
-        version: String,
-    },
-    /// the feed or the download failed; `reason` is there where the failure says why.
-    CheckFailed {
-        reason: Option<CheckFailureReason>,
-    },
-    /// an update did not install; `UpdateStatus::failed` says which and why.
-    UpdateFailed,
-    /// the feed has no entry for this platform.
-    NoEntry,
-}
+use crate::seam::Checked;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FailedUpdate {
-    pub version: String,
-    pub reason: UpdateFailureReason,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum UpdateFailureReason {
-    /// the download's signature did not verify, or names no version.
-    SignatureNotVerified,
-    InstallerNotStarted,
-    /// the agent did not end within 60 s, so its installer was not started.
-    AgentNotEnded,
-    /// the agent's end could not be watched, so its installer was not started.
-    AgentNotWatched,
-    /// the Mac app cannot replace itself, so nothing is downloaded: `replaceable`'s reason.
-    CannotReplace(String),
-    /// the Mac's bundle was not exchanged after the drain: the updater's own reason.
-    BundleNotExchanged(String),
-    /// the Mac's bundle was exchanged after the drain, but the new app could not be
-    /// started: the reason, kept as written.
-    NewAppNotStarted(String),
+/// when the feed was read and when it is read next, in milliseconds since the Unix epoch,
+/// which the window words; the session's own schedule runs on a clock no time of day is
+/// read from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct CheckTimes {
+    /// when the check under way began.
+    pub began: Option<u64>,
+    /// when the latest check that finished began.
+    pub last: Option<u64>,
+    pub next: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -89,5 +60,17 @@ impl UpdateStatus {
             version: version.to_string(),
             reason,
         });
+    }
+}
+
+impl UpdateStatus {
+    pub(crate) fn for_view(&self, times: CheckTimes, agent_cannot_drain: bool) -> UpdateInfo {
+        UpdateInfo {
+            latest: self.latest.clone(),
+            failed: self.failed.clone(),
+            checked_ms: times.last,
+            next_check_ms: times.next,
+            agent_cannot_drain,
+        }
     }
 }

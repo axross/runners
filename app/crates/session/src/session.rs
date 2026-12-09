@@ -45,7 +45,7 @@ use crate::seam::{
     AgentInfo, Checked, ConfigAnswer, ConfigRequest, Connected, Dial, DialError, Failure, Launcher,
     Link, Log, Method, Present, Processes, Pushed, Record, Shown, TimeSource, Updater, Verified,
 };
-use crate::update_status::UpdateStatus;
+use crate::update_status::{CheckTimes, UpdateStatus};
 use update::Drain;
 
 /// how often the view is computed again with no news, so a build's elapsed time and the
@@ -538,6 +538,7 @@ pub struct Session<D: Dial> {
     /// the update downloaded and verified, until it installs or is dropped.
     verified: Option<Box<dyn Verified>>,
     update_status: UpdateStatus,
+    check_times: CheckTimes,
     /// the drain this app asked for.
     drain: Option<Drain>,
     /// when a drain the agent did not take is asked for again.
@@ -631,6 +632,7 @@ impl<D: Dial> Session<D> {
             checking: false,
             verified: None,
             update_status: UpdateStatus::default(),
+            check_times: CheckTimes::default(),
             drain: None,
             drain_again_at: None,
             told_no_drain: false,
@@ -724,6 +726,10 @@ impl<D: Dial> Session<D> {
             },
         };
         let login_item = self.login_item.as_ref().and_then(LoginItem::state);
+        let updates = self.update_status.for_view(
+            self.check_times,
+            self.link().is_some() && !self.agent.drains,
+        );
         let input = Input::new(self.connection, self.snapshot.as_ref(), clock)
             .words(self.words)
             .login_item(login_item)
@@ -735,7 +741,8 @@ impl<D: Dial> Session<D> {
             .editor(self.agent.edits)
             .after_moved(self.after_moved)
             .app_version(&self.version)
-            .notices_path(self.notices.as_deref());
+            .notices_path(self.notices.as_deref())
+            .updates(&updates);
         let Update { view, announced } = self.tracker.update(input);
         self.recheck = announced
             .recheck_at_ms
@@ -1685,9 +1692,18 @@ impl<D: Dial> Session<D> {
             }
             Internal::ConfigWritten => self.config_written(),
             Internal::QuitAnswered(outcome) => self.quit_answered(outcome),
-            Internal::Checked(outcome) => self.checked(outcome),
-            Internal::DrainAnswered(outcome) => self.drain_answered(outcome),
-            Internal::AgentGone(gone) => self.agent_gone(gone),
+            Internal::Checked(outcome) => {
+                self.checked(outcome);
+                self.refresh();
+            }
+            Internal::DrainAnswered(outcome) => {
+                self.drain_answered(outcome);
+                self.refresh();
+            }
+            Internal::AgentGone(gone) => {
+                self.agent_gone(gone);
+                self.refresh();
+            }
             Internal::GithubAttempted { generation, found } => {
                 if generation == self.github.generation {
                     self.github.attempt = None;
