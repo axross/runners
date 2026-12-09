@@ -13,7 +13,61 @@ const HEADING = "Marshal cannot reach its agent";
 const REFUSED =
   "The log folder %LOCALAPPDATA%\\marshal\\logs\\ did not open: Access is denied. (os error 5)";
 
+const NOT_STARTED = "The agent did not answer.";
+
 let revision = 0;
+
+/** a list view with a Start All button in its header and no pools. */
+function listShown() {
+  revision += 1;
+  return {
+    revision,
+    announce: [],
+    view: {
+      window: {
+        body: {
+          kind: "list",
+          header: {
+            heading: "Stopped",
+            line: "Stopped since today 03:45",
+            controls: [
+              {
+                action: "start_all",
+                label: "Start All",
+                look: "solid",
+                available: true,
+                reason: null,
+                confirmation: null,
+              },
+            ],
+            tokens_chip: null,
+            settings_chip: null,
+            opens_on: "pools",
+          },
+          banners: [],
+          pools: [],
+          pools_note: null,
+          stale: false,
+          tokens: { intro: "Tokens.", rows: [] },
+          settings: {
+            intro: "Settings.",
+            unavailable: null,
+            reason_in_intro: false,
+            groups: [],
+            chip: null,
+          },
+        },
+        footer: {
+          github: [],
+          image_lines: ["Runner image: not checked"],
+          warnings: [],
+          configuration: "Configuration: config.json",
+          note: "A note.",
+        },
+      },
+    },
+  };
+}
 
 /** a full-window view; `link` is the message's Open Log Folder link, or none. */
 function shown({ link, action = true }) {
@@ -62,6 +116,7 @@ const { app, live } = Object.fromEntries(
 const calls = [];
 const handlers = new Map();
 let refuse = false;
+let refuseStart = false;
 
 globalThis.window = {
   __TAURI__: {
@@ -71,8 +126,11 @@ globalThis.window = {
         if (command === "read_view") {
           return Promise.resolve(shown({ link: true }));
         }
-        return command === "open_log_folder" && refuse
-          ? Promise.reject(REFUSED)
+        if (command === "open_log_folder" && refuse) {
+          return Promise.reject(REFUSED);
+        }
+        return command === "start_all" && refuseStart
+          ? Promise.reject(NOT_STARTED)
           : Promise.resolve(null);
       },
     },
@@ -195,4 +253,34 @@ test("a link alone, with no action, still draws", async () => {
   await settle();
   assert.equal(links().length, 1);
   assert.equal(links()[0].textContent, "Open Log Folder");
+});
+
+function notices() {
+  return elements().filter((element) => element.classList.contains("notice"));
+}
+
+test("a failure on the full window leaves no notice for the list that replaces it", async () => {
+  handlers.get("marshal:view")({ payload: shown({ link: true }) });
+  await settle();
+  refuse = true;
+  links()[0].dispatchEvent({ type: "click" });
+  await settle();
+  refuse = false;
+  handlers.get("marshal:view")({ payload: listShown() });
+  await settle();
+  assert.equal(notices().length, 0);
+  assert.doesNotMatch(text(app), /did not open/);
+  assert.match(text(live), /did not open: Access is denied\. \(os error 5\)/);
+});
+
+test("a failure in the list window is drawn in its header and said in the live region", async () => {
+  refuseStart = true;
+  const [start] = elements().filter(
+    (element) => element.getAttribute("data-key") === "start_all",
+  );
+  start.dispatchEvent({ type: "click" });
+  await settle();
+  refuseStart = false;
+  assert.deepEqual(notices().map(text), [NOT_STARTED]);
+  assert.match(text(live), /The agent did not answer\./);
 });

@@ -188,9 +188,15 @@ function redraw() {
 
 // ---- calling the app
 
+/**
+ * says a failure in the live region and, in a window that has a header, shows it in the
+ * header's notice line. The full window draws no notice, so it keeps none: a list that
+ * replaces it would show the sentence with no context.
+ */
 function fail(error) {
-  state.notice = String(error);
-  say([state.notice]);
+  const sentence = String(error);
+  state.notice = state.view?.window.body.kind === "full" ? null : sentence;
+  say([sentence]);
   redraw();
 }
 
@@ -351,10 +357,8 @@ function openRun(pool, runner) {
   run("open_job", { pool, runner });
 }
 
-/** the command that opens what a message's link goes to. */
 const COMMAND_OF_LINK = { log_folder: "open_log_folder" };
 
-/** opens what a message's link goes to; a failure is said in the live region. */
 function openLink(opens) {
   run(COMMAND_OF_LINK[opens]);
 }

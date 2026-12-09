@@ -309,7 +309,7 @@ async function reach(page, scenario) {
     await page.keyboard.press("Enter");
     await page.locator("#layer .dialog").waitFor();
     assert.equal(await page.locator("#app .dialog").count(), 0);
-  } else if (!["calm", "confirmation", "no-agent"].includes(scenario))
+  } else if (!["calm", "confirmation"].includes(scenario))
     await enter(page, scenario);
 }
 

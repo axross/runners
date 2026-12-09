@@ -83,8 +83,8 @@ export function controlButton(spec, { shape, key, name, onPress }) {
 
 /**
  * a link that runs `onActivate` on a click and on Enter. The page sets no `href`, so it is
- * a `span` with the link role and a Tab stop; `name` is its accessible name when that is
- * more than its text, and `key` its `data-key`.
+ * a `span` with the link role and a Tab stop. `name` is given only when the accessible
+ * name is more than the text.
  */
 export function textLink({ className, key, text, name, onActivate }) {
   return h("span", {

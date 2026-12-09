@@ -80,7 +80,8 @@ link beside its action that a click or Enter activates, and that calls `open_log
 the link, and the link adds nothing to the message's announcement. A command that fails
 in a window with a header is said in the live region and drawn in the header's notice
 line. This window has no header, so a failure of Open Log Folder or of Try Again is only
-said in the live region. A dialog for the Open Log Folder failure is planned in
+said in the live region, and the page keeps no notice for it, so a list that replaces
+this window shows none. A dialog for the Open Log Folder failure is planned in
 [#239](https://github.com/axross/runners/issues/239).
 
 From `app/`, `cargo run -p marshal-view --example dump_view -- <fixture.json>` prints a

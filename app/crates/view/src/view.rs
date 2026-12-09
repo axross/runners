@@ -28,11 +28,9 @@ pub enum Tab {
     Tokens,
 }
 
-/// where a link takes the reader.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Destination {
-    /// the host's own log folder.
     LogFolder,
 }
 
