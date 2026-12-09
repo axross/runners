@@ -1,7 +1,9 @@
 use gpui_kit::base::input::{Input, InputAccessibility, InputState};
 use gpui_kit::base::{Dialog, DialogBackdrop, DialogPopup};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Div, Entity, FocusHandle, Role, Window, div};
+use gpui_kit::{
+    App, Context, Div, Entity, FocusHandle, KeyDownEvent, Role, ScrollHandle, Window, div, px,
+};
 use marshal_cli::agent::config::ConfigChange;
 use marshal_session::{ConfigAnswer, ConfigRequest, Failure};
 use marshal_view::EditorAccess;
@@ -18,6 +20,7 @@ pub(super) struct Routing {
     review: Option<ConfigChange>,
     opener: Option<FocusHandle>,
     cancel: Option<FocusHandle>,
+    effects_scroll: ScrollHandle,
     busy: bool,
     needs_read: bool,
     generation: u64,
@@ -229,18 +232,41 @@ fn confirmation(
     let editor = &mut screen.routing;
     let change = editor.review.as_ref()?;
     let cancel = editor.cancel.get_or_insert_with(|| {
+        editor.effects_scroll = ScrollHandle::new();
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         focus
     });
     let (_, colors) = panel(window);
-    let mut popup = DialogPopup::new()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .p_4()
-        .bg(colors.background)
-        .child("Apply routing label change?")
+    let scroll = editor.effects_scroll.clone();
+    let mut details = div()
+        .id("routing-effects")
+        .focusable()
+        .tab_stop(true)
+        .role(Role::Group)
+        .aria_label("Configuration changes")
+        .min_h_0()
+        .overflow_y_scroll()
+        .track_scroll(&scroll)
+        .focus_visible(|style| style.border_1().border_color(colors.ring))
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            let height = scroll.bounds().size.height;
+            let mut offset = scroll.offset();
+            let bottom = -scroll.max_offset().y;
+            offset.y = match event.keystroke.key.as_str() {
+                "up" => offset.y + px(24.),
+                "down" => offset.y - px(24.),
+                "pageup" => offset.y + height,
+                "pagedown" => offset.y - height,
+                "home" => px(0.),
+                "end" => bottom,
+                _ => return,
+            }
+            .clamp(bottom, px(0.));
+            scroll.set_offset(offset);
+            window.refresh();
+            cx.stop_propagation();
+        })
         .child(format!("Routing label: {}", editor.draft))
         .child(if change.applies {
             "Applies now."
@@ -253,7 +279,7 @@ fn confirmation(
         } else {
             ""
         };
-        popup = popup.child(format!(
+        details = details.child(format!(
             "{}: {} ({} → {} runners).{}",
             marshal_view::plain(&effect.pool),
             marshal_view::plain(&effect.change),
@@ -268,7 +294,11 @@ fn confirmation(
         .read(cx)
         .clone();
     let weak = cx.weak_entity();
-    let popup = popup
+    let actions = div()
+        .flex()
+        .flex_wrap()
+        .flex_shrink_0()
+        .gap_2()
         .child(
             button("cancel-routing", "Cancel".into(), &colors)
                 .track_focus(&cancel)
@@ -279,6 +309,19 @@ fn confirmation(
                 .track_focus(&apply)
                 .on_click(cx.listener(|screen, _, _, cx| review(screen, true, cx))),
         );
+    let viewport = window.viewport_size();
+    let popup = DialogPopup::new()
+        .w(px(540.).min(viewport.width * 0.95))
+        .max_h(viewport.height * 0.95)
+        .flex()
+        .flex_col()
+        .gap_2()
+        .p_3()
+        .overflow_hidden()
+        .bg(colors.background)
+        .child(div().flex_shrink_0().child("Apply routing label change?"))
+        .child(details)
+        .child(actions);
     Some(
         Dialog::new(cx)
             .accessibility_label("Apply routing label change?")
@@ -367,6 +410,49 @@ pub(super) fn controls(screen: &mut Screen, window: &mut Window, cx: &mut Contex
             .track_focus(opener)
             .on_click(cx.listener(|screen, _, _, cx| review(screen, false, cx))),
     )
+}
+
+#[cfg(all(test, debug_assertions, target_os = "linux"))]
+#[allow(clippy::unwrap_used)]
+pub(super) fn exercise_review_bounds(screen: &Entity<Screen>, cx: &mut App) {
+    use gpui_kit::{Bounds, Keystroke, WindowBounds, WindowOptions, size};
+
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(300.), px(240.)),
+            cx,
+        ))),
+        ..Default::default()
+    };
+    let (probe, _) = gpui_kit::open_window(options, cx, |_, _| screen.clone()).unwrap();
+    screen.update(cx, |screen, cx| {
+        screen.routing.review = Some(serde_json::from_value(json!({
+            "revision": "checked",
+            "effects": (0..50).map(|n| json!({"pool": format!("worker-{n}"), "change": "restarted"})).collect::<Vec<_>>(),
+        })).unwrap());
+        cx.notify();
+    });
+    probe
+        .update(cx, |_, window, cx| {
+            window.draw(cx).clear(cx);
+            let scroll = screen.read(cx).routing.effects_scroll.clone();
+            let bounds = scroll.bounds();
+            assert!(bounds.size.height > px(0.) && scroll.max_offset().y > bounds.size.height);
+            assert!(bounds.origin.x >= px(0.) && bounds.right() <= window.viewport_size().width);
+            assert!(
+                bounds.origin.y >= px(0.)
+                    && bounds.bottom() + px(24.) <= window.viewport_size().height
+            );
+            window.focus_prev(cx);
+            window.dispatch_keystroke(Keystroke::parse("end").unwrap(), cx);
+            assert_eq!(scroll.offset().y, -scroll.max_offset().y);
+            window.focus_next(cx);
+            window.dispatch_keystroke(Keystroke::parse("escape").unwrap(), cx);
+            assert!(screen.read(cx).routing.review.is_none());
+            window.remove_window();
+        })
+        .unwrap();
 }
 
 #[cfg(test)]
