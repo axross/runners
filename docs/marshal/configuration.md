@@ -204,8 +204,9 @@ discard confirmation, optional token removal and retry, labelled problems,
 draft persistence across views and hides, and Cancel/Esc focus. They also exercise
 the Settings checkboxes' reasons and their precedence, the editor's lock while a
 setting is being saved, and the read before a form after a setting change
-(`tests/frontend/settings-editor-page.test.mjs`), and the Open Log Folder link of the full-window message and of the banners, and its failure
-(`tests/frontend/full-window-page.test.mjs`). These Node tests
+(`tests/frontend/settings-editor-page.test.mjs`), and the Open Log Folder link of the
+full-window message and of the banners, and its failure
+(`tests/frontend/message-link-page.test.mjs`). These Node tests
 use a document stand-in: they establish neither rendered layout nor native web
 view or screen-reader behaviour.
 

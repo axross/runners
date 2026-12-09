@@ -2,7 +2,7 @@
 // `mise run test:app-frontend`: it draws beside the message's one action, or alone, a click
 // and Enter each ask the app to open the log folder with no arguments, and a failure is
 // said in the live region, drawn in the header's notice line where the window has a header
-// and nowhere on the full window, which has none. The page is loaded as it is, over a
+// and nowhere on the full window, which has none; the page is loaded as it is, over a
 // stand-in for the document and for the app's `invoke` and `listen`.
 
 import assert from "node:assert/strict";

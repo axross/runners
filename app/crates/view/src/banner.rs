@@ -62,7 +62,7 @@ pub struct Banner {
     pub lines: Vec<String>,
     /// the one action that resolves it, solid.
     pub action: Option<Control>,
-    /// Open Log Folder, when a line names the host's log folder. The announcement does
+    /// Open Log Folder, when a line names the host's log folder; the announcement does
     /// not carry it.
     pub link: Option<MessageLink>,
     /// what the window's live region says when the banner appears.

@@ -1349,6 +1349,11 @@ fn a_stopped_pool_lists_no_runner_rows_and_a_stopped_runner_has_no_since() {
     assert!(stopped.since.is_none());
 }
 
+/// whether one of `lines` names the host's log folder.
+fn names_the_log_folder(lines: &[String], words: &HostWords) -> bool {
+    lines.iter().any(|line| line.contains(words.log_folder))
+}
+
 /// one case of [`banner_link_cases`]: the banners its view shows, with whether each has the link.
 struct LinkCase {
     name: &'static str,
@@ -1357,7 +1362,7 @@ struct LinkCase {
 }
 
 /// the banners each case shows on `words`' host, and which of them carry Open Log Folder:
-/// banners that name the log folder, and banners beside them that do not. A case is a
+/// banners that name the log folder, and banners beside them that do not; a case is a
 /// recorded snapshot, or one changed in code, in a connection.
 fn banner_link_cases(words: HostWords) -> Vec<LinkCase> {
     use BannerKind::*;
@@ -1476,10 +1481,7 @@ fn a_banner_offers_open_log_folder_when_it_sends_the_reader_to_the_log_folder() 
                 .collect();
             assert_eq!(shown, expected, "{name} on {}", words.log_folder);
             for banner in view.banners() {
-                let names_folder = banner
-                    .lines
-                    .iter()
-                    .any(|line| line.contains(words.log_folder));
+                let names_folder = names_the_log_folder(&banner.lines, &words);
                 assert_eq!(banner.link.is_some(), names_folder, "{name}: {banner:?}");
                 if let Some(link) = &banner.link {
                     assert_eq!(link.label, "Open Log Folder", "{name}");
@@ -1507,10 +1509,7 @@ fn every_recorded_banner_that_names_the_log_folder_has_the_link_and_no_other_has
             let view =
                 build(&Input::new(Connection::Connected, Some(&snapshot), now()).words(words));
             for banner in view.banners() {
-                let names_folder = banner
-                    .lines
-                    .iter()
-                    .any(|line| line.contains(words.log_folder));
+                let names_folder = names_the_log_folder(&banner.lines, &words);
                 assert_eq!(banner.link.is_some(), names_folder, "{name}: {banner:?}");
                 with_link += usize::from(names_folder);
             }

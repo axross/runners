@@ -565,10 +565,6 @@ svg {
   margin-top: 1px;
 }
 
-.banner-actions {
-  margin-top: 4px;
-}
-
 .details {
   display: flex;
   flex-direction: column;
@@ -1092,6 +1088,10 @@ svg {
 
 .full-actions {
   justify-content: center;
+}
+
+.banner-actions {
+  margin-top: 4px;
 }
 
 .full-text {
