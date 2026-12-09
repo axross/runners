@@ -654,22 +654,18 @@ export async function settingsAccessibility(page, rows, reason) {
 }
 
 /**
- * checks Chromium's tree for the full-window message's link: it is the one link, and it
- * is named by its visible text.
+ * checks Chromium's tree for the link of a message that names the log folder: the page
+ * has the one link, under `linkKey`, and it is named by its visible text.
  */
-export async function fullWindowLink(page, text) {
+export async function messageLink(page, linkKey, text) {
   const session = await page.context().newCDPSession(page);
   try {
     const { root } = await session.send("DOM.getDocument");
     const { nodeIds } = await session.send("DOM.querySelectorAll", {
       nodeId: root.nodeId,
-      selector: "[data-key='link:log_folder']",
+      selector: `[data-key=${JSON.stringify(linkKey)}]`,
     });
-    assert.equal(
-      nodeIds.length,
-      1,
-      "the full window has no Open Log Folder link",
-    );
+    assert.equal(nodeIds.length, 1, "the page has no Open Log Folder link");
     const { node } = await session.send("DOM.describeNode", {
       nodeId: nodeIds[0],
     });
@@ -681,7 +677,7 @@ export async function fullWindowLink(page, text) {
       (entry) => entry.backendDOMNodeId === node.backendNodeId,
     );
     assert.ok(accessible, "the Open Log Folder link is not a link in the tree");
-    assert.equal(links.length, 1, "the full window has another link");
+    assert.equal(links.length, 1, "the page has another link");
     assert.equal(accessible.name?.value, text, "the link's accessible name");
     return { link: accessible.name.value };
   } finally {

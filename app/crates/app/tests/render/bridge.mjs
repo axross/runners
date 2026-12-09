@@ -16,6 +16,8 @@ export function bridge({ views, scenario }) {
         "diagnostics-other",
         "calm",
         "no-agent",
+        "build-failed",
+        "restart-limit",
       ].includes(scenario)
         ? scenario
         : "running"

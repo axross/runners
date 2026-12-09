@@ -13,8 +13,8 @@ import {
   bandHeights,
   budgetLineKeepsItsInterval,
   footerButtonsPlace,
-  fullWindowLink,
   geometryAndContrast,
+  messageLink,
   settingsAccessibility,
 } from "./checks.mjs";
 
@@ -30,6 +30,30 @@ const policy = JSON.parse(
 const key = (page, name) => page.locator(`[data-key=${JSON.stringify(name)}]`);
 const active = (page) =>
   page.evaluate(() => document.activeElement?.dataset.key);
+// the states whose message names the log folder, each with the link the page draws on it,
+// where it says so, and whether its window has a header to carry a failure's notice
+const logFolderStates = {
+  "no-agent": {
+    link: "link:log_folder",
+    region: ".full-text",
+    says: (folder) => `The log in ${folder} says why.`,
+    header: false,
+  },
+  "build-failed": {
+    banner: "build_failed",
+    link: "banner-link:build_failed:log_folder",
+    region: ".banner",
+    says: (folder) => `output is in the log in ${folder}.`,
+    header: true,
+  },
+  "restart-limit": {
+    banner: "restart_limit",
+    link: "banner-link:restart_limit:log_folder",
+    region: ".banner",
+    says: (folder) => `The log in ${folder} says why.`,
+    header: true,
+  },
+};
 const scenarios = [
   "default",
   "edit",
@@ -95,6 +119,8 @@ function recordedViews(profile) {
       "diagnostics-other",
       "calm",
       "no-agent",
+      "build-failed",
+      "restart-limit",
     ].map((state) => {
       const mac = profile === "axmc";
       const fixture =
@@ -105,6 +131,8 @@ function recordedViews(profile) {
           settings: "running_lifecycle",
           diagnostics: "diagnostics",
           "diagnostics-other": "diagnostics_other_cases",
+          "build-failed": "build_failed",
+          "restart-limit": "stopped_restart_limit",
         }[state] ?? "running";
       const options =
         {
@@ -127,6 +155,9 @@ function recordedViews(profile) {
             "no-agent",
             ...(mac ? ["--host", "macos"] : []),
           ],
+          // a banner whose link sits beside its action, and one whose link stands alone
+          "build-failed": mac ? ["--host", "macos"] : [],
+          "restart-limit": mac ? ["--host", "macos"] : [],
           // one token form with its error and one removal question, beside a plain row
           tokens: [
             "--editing",
@@ -240,8 +271,8 @@ async function open({
             ? "read-config"
             : scenario === "tokens"
               ? "tab:tokens"
-              : scenario === "no-agent"
-                ? "link:log_folder"
+              : logFolderStates[scenario]
+                ? logFolderStates[scenario].link
                 : "edit-pool:0",
         )
   ).waitFor();
@@ -302,6 +333,13 @@ async function reach(page, scenario) {
     assert.equal(await page.locator(".scroller").count(), 0);
     assert.equal(await page.locator(".full-actions .button").count(), 1);
     assert.equal(await page.locator(".full-actions .log-link").count(), 1);
+  } else if (logFolderStates[scenario]?.banner) {
+    assert.equal(await page.locator(".banner").count(), 1);
+    assert.equal(await page.locator(".banner-actions .log-link").count(), 1);
+    assert.equal(
+      await page.locator(".banner-actions .button").count(),
+      scenario === "build-failed" ? 1 : 0,
+    );
   } else if (scenario === "stop-dialog") {
     // the question the window puts in its own layer, over the page, opened from the keyboard
     // so that the focus it moves to Cancel is a focus the page draws
@@ -930,111 +968,128 @@ try {
           );
         }
 
-  // the full window that sends the reader to the log folder, on each host: its link is
-  // drawn and measured with the rest of the page, and Enter on it fails as the app's command
-  // can, which the live region says while focus stays on the link
-  for (const profile of ["axpc", "axmc"]) {
-    const { link } = views[profile]["no-agent"].window.body;
-    assert.equal(link?.label, "Open Log Folder", `${profile}: the view's link`);
-    // each host's words name its own folder, in the message and in the failure
-    const folder = {
-      axpc: "%LOCALAPPDATA%\\marshal\\logs\\",
-      axmc: "~/Library/Logs/marshal/",
-    }[profile];
-    const refusal = `The log folder ${folder} did not open: ${profile === "axpc" ? "Access is denied. (os error 5)" : "Permission denied (os error 13)"}`;
-    for (const width of [880, 480])
-      for (const theme of ["light", "dark"])
-        for (const forcedColors of ["none", "active"]) {
-          const label = `${profile}-no-agent-${width}-${theme}-${forcedColors}`;
-          await inState(
-            label,
-            {
-              profile,
-              width,
-              theme,
-              forcedColors,
-              scenario: "no-agent",
-            },
-            async ({ page, failures }) => {
-              await reach(page, "no-agent");
-              assert.ok(
-                (await page.locator(".full-text").innerText()).includes(
-                  `The log in ${folder} says why.`,
-                ),
-                `${label}: the message does not name the host's log folder`,
-              );
-              await page.mouse.move(0, 0);
-              const geometry = await geometryAndContrast(page);
-              const tree = await accessibility(page, []);
-              const named = await fullWindowLink(page, "Open Log Folder");
-              // a keyboard user reaches the link and presses Enter on it; the sentence
-              // reaches the live region, and nothing but the page's own words is drawn
-              await page.keyboard.press("Tab");
-              await key(page, "link:log_folder").focus();
-              await page.evaluate((sentence) => {
-                window.__fixture.openLogFolderError = sentence;
-              }, refusal);
-              await page.keyboard.press("Enter");
-              await page.waitForFunction(
-                (sentence) =>
-                  document
-                    .getElementById("live")
-                    .textContent.includes(sentence),
-                refusal,
-              );
-              assert.equal(await active(page), "link:log_folder");
-              assert.equal(await page.locator(".notice").count(), 0);
-              assert.equal(
-                await page.locator("#app").getByText(refusal).count(),
-                0,
-              );
-              assert.deepEqual(
-                await page.evaluate(() =>
-                  window.__fixture.calls.filter(
-                    (call) => call.command === "open_log_folder",
+  // each message that names the log folder, on each host: its link is drawn and measured
+  // with the rest of the page, and Enter on it fails as the app's command can, which the
+  // live region says while focus stays on the link; a window with a header draws the
+  // sentence in its notice line, the full window draws it nowhere
+  for (const [scenario, spec] of Object.entries(logFolderStates))
+    for (const profile of ["axpc", "axmc"]) {
+      const body = views[profile][scenario].window.body;
+      const links = (body.banners ?? [body])
+        .filter((message) => !spec.banner || message.kind === spec.banner)
+        .map((message) => message.link);
+      assert.deepEqual(
+        links.map((link) => link?.label),
+        ["Open Log Folder"],
+        `${profile} ${scenario}: the view's link`,
+      );
+      // each host's words name its own folder, in the message and in the failure
+      const folder = {
+        axpc: "%LOCALAPPDATA%\\marshal\\logs\\",
+        axmc: "~/Library/Logs/marshal/",
+      }[profile];
+      const refusal = `The log folder ${folder} did not open: ${profile === "axpc" ? "Access is denied. (os error 5)" : "Permission denied (os error 13)"}`;
+      for (const width of [880, 480])
+        for (const theme of ["light", "dark"])
+          for (const forcedColors of ["none", "active"]) {
+            const label = `${profile}-${scenario}-${width}-${theme}-${forcedColors}`;
+            await inState(
+              label,
+              { profile, width, theme, forcedColors, scenario },
+              async ({ page, failures }) => {
+                await reach(page, scenario);
+                assert.ok(
+                  (await page.locator(spec.region).innerText()).includes(
+                    spec.says(folder),
                   ),
-                ),
-                [{ command: "open_log_folder" }],
-              );
-              // the focus the link keeps is drawn, and measured
-              const focused = await geometryAndContrast(page);
-              assert.notEqual(
-                focused.focusContrast,
-                null,
-                `${label}: no focus was measured`,
-              );
-              await record(page, failures, label, {
-                ...geometry,
-                ...tree,
-                ...named,
-                focusContrast: focused.focusContrast,
-              });
-              if (
-                width === 480 &&
-                theme === "light" &&
-                forcedColors === "none"
-              ) {
-                // a link that lost its role, or its text's name, must fail the check
-                await key(page, "link:log_folder").evaluate((element) =>
-                  element.removeAttribute("role"),
+                  `${label}: the message does not name the host's log folder`,
                 );
-                await assert.rejects(
-                  fullWindowLink(page, "Open Log Folder"),
-                  /not a link in the tree/,
+                await page.mouse.move(0, 0);
+                const geometry = await geometryAndContrast(page);
+                const tree = await accessibility(
+                  page,
+                  spec.header ? undefined : [],
                 );
-                await key(page, "link:log_folder").evaluate((element) => {
-                  element.setAttribute("role", "link");
-                  element.setAttribute("aria-label", "Open it");
+                const named = await messageLink(
+                  page,
+                  spec.link,
+                  "Open Log Folder",
+                );
+                // a keyboard user reaches the link and presses Enter on it; the sentence
+                // reaches the live region
+                await page.keyboard.press("Tab");
+                await key(page, spec.link).focus();
+                await page.evaluate((sentence) => {
+                  window.__fixture.openLogFolderError = sentence;
+                }, refusal);
+                await page.keyboard.press("Enter");
+                await page.waitForFunction(
+                  (sentence) =>
+                    document
+                      .getElementById("live")
+                      .textContent.includes(sentence),
+                  refusal,
+                );
+                assert.equal(await active(page), spec.link);
+                if (spec.header) {
+                  assert.deepEqual(
+                    await page.locator(".notice").allInnerTexts(),
+                    [refusal],
+                  );
+                } else {
+                  assert.equal(await page.locator(".notice").count(), 0);
+                  assert.equal(
+                    await page.locator("#app").getByText(refusal).count(),
+                    0,
+                  );
+                }
+                assert.deepEqual(
+                  await page.evaluate(() =>
+                    window.__fixture.calls.filter(
+                      (call) => call.command === "open_log_folder",
+                    ),
+                  ),
+                  [{ command: "open_log_folder" }],
+                );
+                // the focus the link keeps is drawn, and measured
+                const focused = await geometryAndContrast(page);
+                assert.notEqual(
+                  focused.focusContrast,
+                  null,
+                  `${label}: no focus was measured`,
+                );
+                await record(page, failures, label, {
+                  ...geometry,
+                  ...tree,
+                  ...named,
+                  focusContrast: focused.focusContrast,
                 });
-                await assert.rejects(
-                  fullWindowLink(page, "Open Log Folder"),
-                  /accessible name/,
-                );
-              }
-            },
-          );
-        }
-  }
+                if (
+                  width === 480 &&
+                  theme === "light" &&
+                  forcedColors === "none"
+                ) {
+                  // a link that lost its role, or its text's name, must fail the check
+                  await key(page, spec.link).evaluate((element) =>
+                    element.removeAttribute("role"),
+                  );
+                  await assert.rejects(
+                    messageLink(page, spec.link, "Open Log Folder"),
+                    /not a link in the tree/,
+                  );
+                  await key(page, spec.link).evaluate((element) => {
+                    element.setAttribute("role", "link");
+                    element.setAttribute("aria-label", "Open it");
+                  });
+                  await assert.rejects(
+                    messageLink(page, spec.link, "Open Log Folder"),
+                    /accessible name/,
+                  );
+                }
+              },
+            );
+          }
+    }
 
   // a running state with no problem, the budget line shown and the editor offered, on each
   // host: the header and the footer together stay within the host's bound at the default size.
@@ -1384,6 +1439,21 @@ try {
       ".full-actions .button { position: relative !important; margin-right: -100px !important; }",
       /target covered/,
       "no-agent",
+      880,
+    ],
+    // a button painted over a banner's link takes its clicks
+    [
+      ".banner-actions .button { position: relative !important; margin-right: -100px !important; }",
+      /target covered/,
+      "build-failed",
+      880,
+    ],
+    // the link alone in a banner's row keeps the row's height through the padding's
+    // opposite margin
+    [
+      ".log-link { margin-block: 0 !important; }",
+      /grew its row/,
+      "restart-limit",
       880,
     ],
     // the opposite margin is also what keeps the checkbox labels' rows as they were

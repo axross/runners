@@ -1,8 +1,9 @@
-// the full-window message's Open Log Folder link, run with `mise run test:app-frontend`:
-// it draws beside the message's one action, a click and Enter each ask the app to open
-// the log folder with no arguments, and a failure is said in the live region and drawn
-// nowhere, since the full window has no header to carry a notice. The page is loaded as it
-// is, over a stand-in for the document and for the app's `invoke` and `listen`.
+// the Open Log Folder link of the full-window message and of the list's banners, run with
+// `mise run test:app-frontend`: it draws beside the message's one action, or alone, a click
+// and Enter each ask the app to open the log folder with no arguments, and a failure is
+// said in the live region, drawn in the header's notice line where the window has a header
+// and nowhere on the full window, which has none; the page is loaded as it is, over a
+// stand-in for the document and for the app's `invoke` and `listen`.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -17,8 +18,7 @@ const NOT_STARTED = "The agent did not answer.";
 
 let revision = 0;
 
-/** a list view with a Start All button in its header and no pools. */
-function listShown() {
+function listShown(banners = []) {
   revision += 1;
   return {
     revision,
@@ -44,7 +44,7 @@ function listShown() {
             settings_chip: null,
             opens_on: "pools",
           },
-          banners: [],
+          banners,
           pools: [],
           pools_note: null,
           stale: false,
@@ -282,4 +282,109 @@ test("a failure in the list window is drawn in its header and said in the live r
   refuseStart = false;
   assert.deepEqual(notices().map(text), [NOT_STARTED]);
   assert.match(text(live), /The agent did not answer\./);
+});
+
+function banner(kind, { action = null, link }) {
+  return {
+    kind,
+    tone: "error",
+    heading: `Banner ${kind}`,
+    lines: ["One line.", "The log in the log folder says why."],
+    action: action
+      ? {
+          action: "build_image",
+          label: action,
+          look: "solid",
+          available: true,
+          reason: null,
+          confirmation: null,
+        }
+      : null,
+    link: link ? { label: "Open Log Folder", opens: "log_folder" } : null,
+    announcement: `Banner ${kind}. One line.`,
+  };
+}
+
+const BUILD_FAILED_LINK = "banner-link:build_failed:log_folder";
+const RESTART_LIMIT_LINK = "banner-link:restart_limit:log_folder";
+
+function link(key) {
+  return links().find((element) => element.getAttribute("data-key") === key);
+}
+
+async function showBanners(...banners) {
+  handlers.get("marshal:view")({ payload: listShown(banners) });
+  await settle();
+}
+
+const WITH_BOTH = [
+  banner("build_failed", { action: "Build Again", link: true }),
+  banner("restart_limit", { link: true }),
+];
+
+test("a banner's link draws beside its action, or alone, each under a key of its own", async () => {
+  await showBanners(...WITH_BOTH);
+  assert.deepEqual(
+    links().map((element) => element.getAttribute("data-key")),
+    [BUILD_FAILED_LINK, RESTART_LIMIT_LINK],
+  );
+  for (const element of links()) {
+    assert.equal(element.textContent, "Open Log Folder");
+    assert.equal(element.getAttribute("tabindex"), "0");
+    assert.equal(element.getAttribute("aria-label"), null);
+  }
+  const names = (key) =>
+    elements()
+      .find((element) => element.children.includes(link(key)))
+      .children.map(text);
+  assert.deepEqual(names(BUILD_FAILED_LINK), [
+    "Build Again",
+    "Open Log Folder",
+  ]);
+  assert.deepEqual(names(RESTART_LIMIT_LINK), ["Open Log Folder"]);
+});
+
+test("a click or Enter on a banner's link asks the app to open the log folder, with no arguments", async () => {
+  for (const key of [BUILD_FAILED_LINK, RESTART_LIMIT_LINK]) {
+    calls.length = 0;
+    link(key).dispatchEvent({ type: "click" });
+    await settle();
+    assert.deepEqual(calls, [{ command: "open_log_folder", args: {} }]);
+    calls.length = 0;
+    link(key).dispatchEvent({
+      type: "keydown",
+      key: "Enter",
+      preventDefault() {},
+    });
+    await settle();
+    assert.deepEqual(calls, [{ command: "open_log_folder", args: {} }]);
+  }
+});
+
+test("a failure on a banner's link is drawn in the header's notice, said, and keeps focus on the link", async () => {
+  for (const key of [BUILD_FAILED_LINK, RESTART_LIMIT_LINK]) {
+    await showBanners(...WITH_BOTH);
+    refuse = true;
+    link(key).focus();
+    link(key).dispatchEvent({ type: "click" });
+    await settle();
+    refuse = false;
+    assert.deepEqual(notices().map(text), [REFUSED]);
+    assert.match(text(live), /did not open: Access is denied\. \(os error 5\)/);
+    assert.equal(
+      document.activeElement.getAttribute("data-key"),
+      key,
+      "focus returns to the pressed link after the redraw",
+    );
+    assert.equal(document.activeElement, link(key));
+  }
+});
+
+test("a banner without the link draws none", async () => {
+  await showBanners(
+    banner("build_failed", { action: "Build Again", link: false }),
+    banner("restart_limit", { link: false }),
+  );
+  assert.equal(links().length, 0);
+  assert.match(text(app), /Build Again/);
 });
