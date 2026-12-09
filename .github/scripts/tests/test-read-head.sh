@@ -3,9 +3,14 @@
 # three parts. the guard part needs nothing but Node and always runs: it reads the
 # workflow through workflow-reader.mjs, and expects an altered copy that adds an
 # allowlist entry, drops the git deny rule, lets the copy path, allowlist and prompt
-# disagree, or drops the prompt's coverage or failure-report sentence to fail. the
-# extractor part, which also always runs, checks that the helper that reads the copy
-# step out of the workflow fails clearly when it cannot find what it is asked for.
+# disagree, drops the prompt's coverage, per-path read or failure-report sentence,
+# drops, changes, repeats or respells the effort flag, sets the effort variable that
+# would outrank it at the workflow, job or step level, gives an env as an expression
+# the guard cannot read, or puts a # in claude_args outside a double-quoted argument, as
+# a commented-out flag, a note before a flag or a # inside a word, to fail, and a #
+# inside the double-quoted prompt to pass. the extractor part, which also always runs, checks
+# that the helper that reads the copy step out of the workflow fails clearly when it
+# cannot find what it is asked for.
 #
 # the copy part runs the workflow's own copy step, read from the workflow, as root with
 # the destination moved under a fresh root-owned directory directly under / and a stand-in
@@ -90,6 +95,22 @@ alter() {
   fi
   reject "$name" "${workflow_text/"$old"/"$new"}" "$want"
 }
+# accept <name> <old text> <new text>: the guard must pass on a copy of the workflow
+# with the old text, which occurs once, replaced.
+accept() {
+  local name="$1" old="$2" new="$3" output status=0
+  if [[ $workflow_text != *"$old"* ]]; then
+    flunk "${name}: the workflow does not contain '${old}'"
+    return
+  fi
+  printf '%s\n' "${workflow_text/"$old"/"$new"}" >"${work}/altered.yaml"
+  output="$(node "$guard" "${work}/altered.yaml" 2>&1)" || status=$?
+  if [[ $status -eq 0 ]]; then
+    pass "$name"
+  else
+    flunk "${name}: the guard failed: ${output}"
+  fi
+}
 
 copy_path="/usr/local/libexec/claude-review/read-head"
 alter "an added allowlist entry fails the guard" \
@@ -116,6 +137,50 @@ alter "a prompt without the coverage obligation fails the guard" \
   "review every file the pull request changes" "review the files you choose" "the prompt must keep the sentence: review every file"
 alter "a prompt without the failure-report statement fails the guard" \
   "that is a failure of this review, not a limit of it" "that is a limit of this review" "the prompt must keep the sentence: that is a failure"
+
+alter "a prompt without the per-path read procedure fails the guard" \
+  "run the head reader once, with the head commit SHA and that path as one quoted argument, before you write any finding about the change" "read the files you choose" "the prompt must keep the sentence: run the head reader once"
+
+alter "a dropped effort flag fails the guard" \
+  "
+            --effort high" "" "--effort must appear exactly once in claude_args, found 0"
+alter "a different effort level fails the guard" \
+  "--effort high" "--effort max" "--effort must have the value high, found max"
+alter "a repeated effort flag fails the guard" \
+  "--effort high" "--effort high --effort high" "--effort must appear exactly once in claude_args, found 2"
+alter "an equals-form effort flag fails the guard" \
+  "--effort high" "--effort=high" "claude_args must write the effort flag as --effort high"
+alter "an effort variable at the workflow level fails the guard" \
+  "jobs:
+  review:" "env:
+  CLAUDE_CODE_EFFORT_LEVEL: high
+
+jobs:
+  review:" "the workflow env must not set CLAUDE_CODE_EFFORT_LEVEL"
+alter "an effort variable at the job level fails the guard" \
+  "      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: \"1\"" "      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: \"1\"
+      CLAUDE_CODE_EFFORT_LEVEL: high" "the review job env must not set CLAUDE_CODE_EFFORT_LEVEL"
+alter "an effort variable at the step level fails the guard" \
+  "      - name: Claude Review
+" "      - name: Claude Review
+        env:
+          CLAUDE_CODE_EFFORT_LEVEL: high
+" "the Claude Review step env must not set CLAUDE_CODE_EFFORT_LEVEL"
+alter "an env given as an expression string fails the guard" \
+  "      - name: Claude Review
+" "      - name: Claude Review
+        env: \${{ fromJSON(vars.REVIEW_ENV) }}
+" "the Claude Review step env must be a mapping the guard can read, so it cannot show CLAUDE_CODE_EFFORT_LEVEL is absent"
+
+comment_message="claude_args holds a # outside a double-quoted argument, which the action's parser reads as a comment and drops everything after"
+alter "a commented-out effort flag fails the guard" \
+  "--effort high" "# --effort high" "$comment_message"
+alter "a note before the deny list fails the guard" \
+  "--disallowedTools \"WebFetch" "# deny list --disallowedTools \"WebFetch" "$comment_message"
+alter "a # inside a word fails the guard" \
+  "--max-turns 200" "--max-turns 200#" "$comment_message"
+accept "a # inside the double-quoted prompt passes the guard" \
+  "This reviewer is advisory and does not gate merges" "This reviewer is advisory # and does not gate merges"
 
 alter "a different tool search path fails the guard" \
   "READ_HEAD_TOOL_PATH: /usr/bin:/bin" "READ_HEAD_TOOL_PATH: /usr/local/bin:/usr/bin:/bin" "must declare READ_HEAD_TOOL_PATH as /usr/bin:/bin"

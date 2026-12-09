@@ -16,6 +16,10 @@ description: Find the installation procedure or the adopted decision that govern
 
 [Checking for Drift](../agent-work/skill-installation.md#checking-for-drift)
 
+### Delivering a Skill Refresh
+
+[Delivering a Skill Refresh](../agent-work/skill-installation.md#delivering-a-skill-refresh)
+
 ### When Upstream Renames a Skill
 
 [When Upstream Renames a Skill](../agent-work/skill-installation.md#when-upstream-renames-a-skill)

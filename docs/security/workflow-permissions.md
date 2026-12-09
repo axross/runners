@@ -250,10 +250,19 @@ executed.
   name the same path, the copy step's repository is this one, the copy step comes
   after the checkout and before the action and sets no condition and no
   continue-on-error, so that it runs every time and a failure fails the job, and
-  the prompt keeps its two prohibitions and the two sentences that make the
-  reviewer cover every changed file and report an unread one as a failure of the
-  review. Like the other guards here, it catches a
-  mistake and is no control against a hostile edit.
+  the prompt keeps its two prohibitions and the three sentences that make the
+  reviewer cover every changed file, read each one at the head with one
+  head-reader call per path, and report an unread one as a failure of the
+  review. It also fails unless `claude_args` holds `--effort` once, in its
+  space-separated form, with the value `high`, the effort level the round runs
+  at, and fails when the workflow, the job or a step sets
+  `CLAUDE_CODE_EFFORT_LEVEL`, which would outrank the flag, or gives an `env`
+  as an expression it cannot read. It also fails when `claude_args` holds a `#`
+  outside a double-quoted argument, inside a word as well as at its start: the
+  action's parser reads an unquoted `#` as a comment and drops everything after
+  it, so a flag the guard reads in the text, the deny list included, may never
+  reach the CLI. Like the other guards here, it catches a mistake and is no
+  control against a hostile edit.
   [Check Commands](../conventions/testing.md#check-commands) says where the tests
   that run the copy step run, skip, and fail.
 

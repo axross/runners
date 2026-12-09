@@ -126,14 +126,31 @@ There is no head-wide search, so a question across the whole head stays a long
 scan of single reads or an unchecked item. The workflow runs from the default
 branch, so a pull request that changes it does not change its own round.
 
+The round runs at effort `high`, which `claude_args` sets with `--effort high`.
+Without it the model's own default applies, which is `medium` for the model the
+logs show. The workflow sets no `CLAUDE_CODE_EFFORT_LEVEL` at any level, because
+that variable outranks the flag, and the guard fails if one appears. The logs
+echo the configured `claude_args`, but not the arguments the action passes on
+to the CLI or the level the CLI resolved, so a round's turns, duration and
+summary are the only evidence of its effect. Whether the level and the read
+procedure below make a round read every changed file is tracked on the
+follow-up issue [#258](https://github.com/axross/runners/issues/258) while it is
+open. An agent run that requests the first qualifying round posts its evidence
+there, as that issue says.
+
 The reviewer's instructions require it to cover the whole change before it posts.
-It lists the changed files with `gh pr diff <number> --name-only` and reads each
-one in full through the head reader, passing the path as one quoted argument. A
-file the diff shows as deleted has no head content, so its removed lines in the
-diff are its coverage. The exception is a file the diff marks as binary, a
-lockfile named `Cargo.lock`, `package-lock.json`, `aube-lock.yaml` or
-`mise.lock`, and the generated `app/notices/THIRD-PARTY-NOTICES-*.txt` files: the
-file's hunks in the diff are enough. Such a file is covered, not unchecked.
+It lists the changed files with `gh pr diff <number> --name-only`. For each
+listed path that exists at the head, it runs the head reader once, with the head
+commit SHA and that path as one quoted argument, before it writes a finding
+about the change. It may issue several such reads in the same step, each call
+taking one path, with no loop or chained command; these reads are not the
+background work the prompt forbids. It never takes such a file's content from
+`gh pr diff` alone. A file the diff shows as deleted has no head content, so its
+removed lines in the diff are its coverage. The exception is a file the diff
+marks as binary, a lockfile named `Cargo.lock`, `package-lock.json`,
+`aube-lock.yaml` or `mise.lock`, and the generated
+`app/notices/THIRD-PARTY-NOTICES-*.txt` files: the file's hunks in the diff are
+enough. Such a file is covered, not unchecked.
 `check:notices` checks the notices against `app/Cargo.lock`, and `check:app-lock`
 checks that `app/Cargo.lock` and `cli/Cargo.lock` agree; for the other lockfiles
 the hunks carry the whole change.
