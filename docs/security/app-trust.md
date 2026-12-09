@@ -54,7 +54,7 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   again, set a repository's token, remove a repository's token, set an
   organisation's token, remove an organisation's token, set a setting, open the Login
   Items settings (which does nothing outside macOS), hide the window, open a runner's
-  job and forward configuration requests. `configuration`
+  job, open the host's log folder and forward configuration requests. `configuration`
   accepts a typed request for read, edit, reload or a separately chosen
   repository-token removal.
   The three configuration methods keep all file access with the agent; the page
@@ -79,7 +79,12 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   the pool's configured repository and the two numbers GitHub gave, then opens it in
   the default browser from the Rust side with Tauri's opener plugin. The plugin's
   page script, which sends link clicks to its own command, is off, and no capability
-  grants any of the plugin's three commands, which a test shows are refused.
+  grants any of the plugin's three commands, which a test shows are refused. The page
+  cannot open a folder either. Open Log Folder, the app's `open_log_folder` command,
+  takes no argument: the app opens the folder it writes its own log in, which it builds
+  from the host's roots, and only after it has read that folder, with the opener's
+  `open_path`. A folder that is missing or cannot be read fails with its own sentence
+  and never reaches the opener.
 - **A token passes only through `token_set` or `organization_token_set`.** The window's token field is a password
   input without autocomplete or spell checking. The page clears it when the token is
   submitted, whatever the outcome, and keeps the token in no variable once it has
