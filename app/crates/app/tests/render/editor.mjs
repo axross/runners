@@ -573,9 +573,8 @@ async function pathBreaks(page, indices) {
  * the "Marshal" group while the editor holds a draft: its rows are the view's, its button
  * is enabled, focusable and calls `open_log_folder` though every checkbox is held, a
  * failure shows in the header's notice with focus and the draft kept, and a path wraps only
- * after a separator. The page is measured at the top of the list, with the button focused,
- * before the failure and again with its notice, so that the settings' labels, which the
- * hit-area check needs in view, are in view whatever the notice's height does to the scroll.
+ * after a separator. It measures at the top of the list, before the failure and with its
+ * notice, so the hit-area check always has the settings' labels in view.
  */
 async function marshalWhileEditing(page, label, group, width, profile) {
   const rows = page.locator(".set-fact");
@@ -625,6 +624,7 @@ async function marshalWhileEditing(page, label, group, width, profile) {
   assert.deepEqual(await opened(), [{ command: "open_log_folder" }]);
   assert.equal(await page.locator(".notice").count(), 0);
   const measure = async (name) => {
+    await page.screenshot({ path: path.join(output, `${label}-${name}.png`) });
     await key(page, "scroller").evaluate((element) => {
       element.scrollTop = 0;
     });
@@ -635,7 +635,6 @@ async function marshalWhileEditing(page, label, group, width, profile) {
       null,
       `${label}: no focus measured`,
     );
-    await page.screenshot({ path: path.join(output, `${label}-${name}.png`) });
     return measured;
   };
   const geometry = await measure("marshal");
@@ -1129,15 +1128,18 @@ try {
                 /lost its reason/,
               );
               // a path flattened to plain text breaks at a hyphen where it wraps
+              const notices = marshalGroup.rows.findIndex(
+                (row) => row.term === "Licence notices",
+              );
               await page
                 .locator(".set-fact")
-                .nth(1)
+                .nth(notices)
                 .locator(".set-value > span")
                 .evaluate((element) => {
                   element.textContent = element.textContent;
                 });
               await assert.rejects(
-                pathBreaks(page, [1]),
+                pathBreaks(page, [notices]),
                 /not after a separator/,
               );
             }

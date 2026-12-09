@@ -37,15 +37,11 @@ pub fn in_applications(executable: &Path, home: Option<&Path>) -> bool {
 }
 
 /// where the licence notices are in the bundle that the executable at `executable` runs
-/// from, as the window writes it: the full path for a copy in `/Applications` and one
-/// starting `~/` for a copy in `home`'s `Applications`. `None` for any other place, where
-/// the window names the notices of a copy in `/Applications`.
+/// from, as the window writes it: the full path in `/Applications`, or one starting `~/`
+/// in `home`'s `Applications`. `None` elsewhere, where the window names `/Applications`.
 #[must_use]
 pub fn notices_path(executable: &Path, home: Option<&Path>) -> Option<String> {
-    if !in_applications(executable, home) {
-        return None;
-    }
-    let bundle = bundle_of(executable)?;
+    let bundle = bundle_of(executable).filter(|_| in_applications(executable, home))?;
     Some(match home.and_then(|home| bundle.strip_prefix(home).ok()) {
         Some(inside) => format!("~/{}/{NOTICES}", inside.display()),
         None => format!("{}/{NOTICES}", bundle.display()),
@@ -186,7 +182,6 @@ mod tests {
                 Some(shown)
             );
         }
-        // the system folder needs no home, and a user folder needs one
         assert!(
             notices_path(
                 Path::new("/Applications/Marshal.app/Contents/MacOS/m"),

@@ -221,19 +221,19 @@ or Puppeteer, and writes its screenshots and measurements under
 The renderer uses `dump_view --editor-profile axpc|axmc` over recorded running,
 stopped, transition and lost-contact snapshots, and a fake Tauri command bridge
 with shaped protocol replies, not captured native command executions.
-For the Settings tab it uses `dump_view --editor-profile axpc --agent-offers-editor`
-over `running_lifecycle.json`, the one recorded snapshot with a `lifecycle` part.
+For the Settings tab it uses `dump_view --editor-profile axpc|axmc --agent-offers-editor`
+(with `--host macos` on the Mac profile) over `running_lifecycle.json`, the one recorded
+snapshot with a `lifecycle` part.
 The bridge retains pool membership edits in memory for read-back, not on disk;
 it does not reproduce other field writes or live runner effects.
 It covers the editor states in both themes, with and without forced colours, at
-880 and 480 px. It also renders the Settings tab on the axpc profile, in the same
+880 and 480 px. It also renders the Settings tab on both profiles, in the same
 themes and widths, while the editor holds unapplied changes: each setting's
 checkbox stays focusable, does not toggle, is reported disabled in Chromium's
 accessibility tree, and carries the editing reason in its accessible description
 and balloon, and the "Marshal" group below them keeps its Open Log Folder button
 enabled (`--app-version 0.4.0` makes the recorded agent's version differ, so its line
-shows), with the notices path wrapping only after a separator. The Mac profile renders the
-same state with `--host macos`, whose notices path is longer and has the Finder note.
+shows), with the notices path wrapping only after a separator.
 It also renders four more views of the main window on the axpc profile, in the same
 themes and widths: the recorded GitHub topic (`--github`), so that a runner row carries
 a job, the GitHub column and the Open run link; the Tokens tab, which the page hides

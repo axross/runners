@@ -109,7 +109,8 @@ function settingRow(row, off, ctx) {
  * line wraps only after a separator and not at a hyphen, as in THIRD-PARTY-NOTICES.txt.
  */
 function pathParts(path) {
-  return (path.match(/[^\\/]*[\\/]?/g) ?? [])
+  return path
+    .match(/[^\\/]*[\\/]?/g)
     .filter(Boolean)
     .flatMap((part, index) => [
       index > 0 ? h("wbr") : null,

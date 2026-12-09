@@ -82,7 +82,7 @@ settings have no field there.
   it draws the same whatever makes the checkboxes unavailable, including the open
   editor, and never sets the chip. Its facts are rows of a term and a value, like
   the settings' rows: Version, the app's own version on both hosts, with "The agent runs
-  version <x>." under it only when the snapshot's agent version is not empty and
+  version `<x>`." under it only when the snapshot's agent version is not empty and
   differs; Licence notices, the path of `THIRD-PARTY-NOTICES.txt`, which on Windows is
   `%LOCALAPPDATA%\Programs\marshal\THIRD-PARTY-NOTICES.txt`, where the installer puts it;
   and Logs, the host's log folder (`HostWords.log_folder`) with an Open Log Folder
@@ -179,13 +179,11 @@ state is none until the app has learned it. Windows is unchanged.
   The mark is confirmed on a real Mac at the overhaul's final verification; until
   then the behaviour is unverified, and
   [the session](./session.md#the-agent-and-the-apps-session) says how the app reads it.
-- **The "Marshal" group on the Mac** gives the licence notices of the running bundle: the
-  app builds the path from its executable
-  (`marshal_session::notices_path`), `/Applications/Marshal.app/Contents/Resources/THIRD-PARTY-NOTICES.txt`
-  for a copy in Applications and `~/Applications/Marshal.app/…` for a copy in the user's
-  Applications, and a development run outside a bundle names the first. "In Finder,
-  Control-click Marshal and choose Show Package Contents." follows the path. The Logs row
-  names `~/Library/Logs/marshal/`.
+- **The "Marshal" group on the Mac** names the running bundle's notices: the app builds the
+  path from its executable (`marshal_session::notices_path`), as
+  `/Applications/Marshal.app/Contents/Resources/THIRD-PARTY-NOTICES.txt` or with
+  `~/Applications/` for a copy there, and a development run outside a bundle names the first.
+  "In Finder, Control-click Marshal and choose Show Package Contents." follows it.
 - **Increase Contrast** (`prefers-contrast: more`, under `data-platform="macos"`)
   gives tabs and buttons a text-colour border, dividers and lists the text colour, and
   the selected tab a 2 px accent-text border.

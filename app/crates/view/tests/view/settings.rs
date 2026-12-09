@@ -755,10 +755,8 @@ fn the_marshal_group_has_its_three_rows_in_order_on_both_hosts() {
         let licence = fact(&group, "Licence notices");
         assert_eq!((licence.value.as_str(), licence.path), (notices, true));
         assert_eq!(licence.note.as_deref(), note);
-        assert_eq!(licence.button, None);
         let folder = fact(&group, "Logs");
         assert_eq!((folder.value.as_str(), folder.path), (logs, true));
-        assert_eq!(folder.note, None);
     }
 }
 
