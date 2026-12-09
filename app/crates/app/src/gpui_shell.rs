@@ -418,8 +418,15 @@ impl Render for Screen {
         } else {
             None
         };
-        let quit = if self.view.is_some() {
-            button("quit", "Quit Marshal".into(), &colors)
+        let quit_item = self.view.as_ref().and_then(|view| {
+            view.menu
+                .items
+                .iter()
+                .find(|item| item.action == marshal_view::Action::Quit)
+        });
+        let quit_label = quit_item.map_or("Quit Marshal", |item| item.label.as_str());
+        let quit = if quit_item.is_some_and(|item| item.available) {
+            button("quit", quit_label.into(), &colors)
                 .on_click(
                     cx.listener(|screen, _, _, _| screen.bridge.send(Effect::Menu("quit".into()))),
                 )
@@ -427,8 +434,10 @@ impl Render for Screen {
         } else {
             token::unavailable(
                 "quit",
-                "Quit Marshal",
-                "Waiting for the agent's state.",
+                quit_label,
+                quit_item
+                    .and_then(|item| item.reason.as_deref())
+                    .unwrap_or("Waiting for the agent's state."),
                 &colors,
                 window,
                 cx,
