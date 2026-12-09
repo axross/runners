@@ -113,6 +113,8 @@ export async function geometryAndContrast(page) {
     const spaceSteps = [0, 4, 8, 12, 16, 24];
     const radii = [0, 4, 6, 8];
     const fullRadius = 100;
+    // the shapes the scale draws fully round: every radius of each is one
+    const fullShapes = ".pill,.tabs,.tab,.chip,.config-chip";
     const spaceProperties = [
       ...["top", "right", "bottom", "left"].flatMap((side) => [
         `padding-${side}`,
@@ -316,16 +318,20 @@ export async function geometryAndContrast(page) {
       for (const property of radiusProperties) {
         const value = style.getPropertyValue(property);
         // an elliptical corner is written as two radii, and each has to be on the scale
-        const outside = value.split(" ").some((part) => {
-          const size = parseFloat(part);
-          return (
-            part.endsWith("%") || !(radii.includes(size) || size >= fullRadius)
-          );
-        });
+        const parts = value.split(" ");
+        const isFull = (part) =>
+          !part.endsWith("%") && parseFloat(part) >= fullRadius;
+        const outside = parts.some(
+          (part) =>
+            part.endsWith("%") ||
+            !(radii.includes(parseFloat(part)) || isFull(part)),
+        );
         if (outside && !exemptedBy(element, property, parseFloat(value), value))
           issues.push(
             `radius ${property} ${value} is not a scale radius: ${name}`,
           );
+        if (element.matches(fullShapes) && !parts.every(isFull))
+          issues.push(`radius ${property} ${value} is not full: ${name}`);
       }
       if (element.matches(".diagnostic .m > *")) {
         const { marginLeft, marginRight } = style;
@@ -482,6 +488,30 @@ export async function bandHeights(page, bound, imageLines) {
     `header and footer take ${total} px (${heights.header} and ${heights.footer}), at most ${bound} allowed`,
   );
   return { ...heights, total };
+}
+
+/**
+ * the footer's buttons sit under its two lines of text when `under` is true, as they do in a
+ * narrow window, and beside them otherwise.
+ */
+export async function footerButtonsPlace(page, under) {
+  const { texts, buttons } = await page.evaluate(() => {
+    const box = (selector) =>
+      document.querySelector(`.footer ${selector}`)?.getBoundingClientRect();
+    return {
+      texts: box(".config-texts")?.bottom,
+      buttons: box(".config-buttons")?.top,
+    };
+  });
+  assert.ok(
+    texts !== undefined && buttons !== undefined,
+    "the footer has no text and buttons to place",
+  );
+  assert.equal(
+    buttons >= texts,
+    under,
+    `the footer's buttons start at ${buttons} and its text ends at ${texts}, so they are ${under ? "beside" : "under"} it`,
+  );
 }
 
 /**

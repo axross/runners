@@ -12,6 +12,7 @@ import {
   accessibility,
   bandHeights,
   budgetLineKeepsItsInterval,
+  footerButtonsPlace,
   geometryAndContrast,
   settingsAccessibility,
 } from "./checks.mjs";
@@ -901,7 +902,10 @@ try {
         }
 
   // a running state with no problem, the budget line shown and the editor offered, on each
-  // host: the header and the footer together stay within the host's bound at the default size
+  // host: the header and the footer together stay within the host's bound at the default size.
+  // the bridge's editor document lists its own pools, which the snapshot's do not match, so
+  // the page also draws draft cards for them; this state is for the header, the footer and
+  // the scale, not for its pool list
   for (const profile of ["axpc", "axmc"]) {
     const { footer } = views[profile].calm.window;
     assert.deepEqual(
@@ -927,6 +931,7 @@ try {
             assert.equal(await page.locator(".banner").count(), 0);
             const geometry = await geometryAndContrast(page);
             await budgetLineKeepsItsInterval(page);
+            await footerButtonsPlace(page, width === 480);
             const bands =
               width === 880
                 ? await bandHeights(
@@ -1282,6 +1287,15 @@ try {
       ".card { border-radius: 5px !important; }",
       /radius border-top-left-radius 5px is not a scale radius/,
     ],
+    // pills and tabs are fully round, so a radius that is on the scale but not full fails
+    [
+      ".pill { border-radius: 6px !important; }",
+      /radius border-top-left-radius 6px is not full/,
+    ],
+    [
+      ".tab { border-radius: 6px !important; }",
+      /radius border-top-left-radius 6px is not full: tab:/,
+    ],
     // an elliptical corner has a second radius, which is the scale's too
     [
       ".card { border-radius: 8px / 5px !important; }",
@@ -1310,6 +1324,21 @@ try {
       /dialog does not fit the window/,
       "confirmation",
       confirmationSize.width,
+    ],
+    // the footer's buttons beside the text at the narrow width, and under it at the wide one
+    [
+      ".config-actions { flex-wrap: nowrap !important; }",
+      /so they are beside it/,
+      "calm",
+      480,
+      "place",
+    ],
+    [
+      ".config-actions { flex-direction: column !important; align-items: stretch !important; }",
+      /so they are under it/,
+      "calm",
+      880,
+      "place",
     ],
     // the header and the footer together take more than the host's bound
     [
@@ -1341,7 +1370,9 @@ try {
       mutation,
     });
     await reach(page, scenario);
-    if (measure === "bands")
+    if (measure === "place")
+      await assert.rejects(footerButtonsPlace(page, width === 480), expected);
+    else if (measure === "bands")
       await assert.rejects(
         bandHeights(page, bandBounds[profile], calmImageLines[profile]),
         expected,
