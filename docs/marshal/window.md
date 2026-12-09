@@ -142,13 +142,14 @@ Chromium computes `normal` for it, and its size is still one of the four.
 - **The header and the footer.** The footer's editor part is one row: the two lines of
   text, the configuration path and then the host-wide settings, with the Reload
   config.toml and Edit Host Settings buttons beside them. At 480 px the buttons wrap under
-  the text. It sits below the request budget line, the image lines and the warnings, and
+  the text; at 880 px they stay beside it. It sits below the request budget line, the image lines and the warnings, and
   above the note. The request budget line keeps its "15 s" together with a no-break space,
   so that it never breaks between the number and the unit; the announcement of the same
   words keeps a plain space. With the editor offered, the budget line shown, no warning
   and nothing open, with focus where the page puts it at load, the header and the footer
-  together take at most 212 px on Windows and 248 px on the Mac, where a second image
-  line, the golden macOS VM, is shown, at the default 880 × 680.
+  together take at most 212 px on Windows and 248 px on the Mac, at the default 880 × 680.
+  The Mac's 36 px more are its second image line, the golden macOS VM, and its host
+  settings line, which lists more settings and wraps to two lines at that width.
 - **Targets.** A button, tab, pill, text field, link or checkbox label is at least
   24 × 24 px, which meets
   [WCAG 2.2 success criterion 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
@@ -176,9 +177,9 @@ The tests read the padding, the margin, the row gap and the column gap of every 
 element in the page's content (`html`, `body` and the window's wrapper are left out, and hold
 none of these) as steps of 0, 4, 8, 12, 16 and 24 px, a margin of the opposite sign by its size,
 and read all four corner radii, both radii of an elliptical corner included, as 0, 4, 6 or 8 px
-or fully round (100 px or more). A value outside those that none of the rules above covers
-fails the state. Visually hidden `.vh` text and elements without a box are skipped by these
-tests.
+or fully round (100 px or more), where pills, tabs and chips have to be fully round. A value
+outside those that none of the rules above covers fails the state. Visually hidden `.vh`
+text and elements without a box are skipped by these tests.
 
 The main window's tests of these sizes are described under
 [the configuration editor](./configuration.md#the-configuration-editor). The same tests

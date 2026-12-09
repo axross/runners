@@ -265,9 +265,10 @@ and corner radii of every rendered element against the scale's steps and radii, 
 dialog has to lie wholly inside its window with nothing scrolling, which the confirmation
 window's does with the longest Quit question; the rects are compared, since the
 document's scroll height does not show a dialog that the window's centring cuts off at both ends.
-At 880 px the header and the footer of the state with no problem take at most 212 px on
-Windows and 248 px on the Mac, and its budget line keeps "15 s" on one line when the line is
-narrowed to wrap there. It reports the smallest target and the smallest text with the other
+At 880 px the header and the footer of the state with no problem stay within
+[the bound for each host](./window.md#size-scale). The footer's buttons sit beside its text
+at 880 px and under it at 480 px, and its budget line keeps "15 s" on one line when the line
+is narrowed to wrap there. It reports the smallest target and the smallest text with the other
 measurements.
 Keyboard checks retain focus through held writes, confirmation refusals, token
 removal retries and failed read-back. They keep uneditable Host Settings inert
@@ -277,12 +278,13 @@ Deliberate overflow, low-contrast, broken-name, missing-heading,
 missing-reason, control-height, minimum-height, row-height, token-row-height,
 target-height, target-width, text-pair, hit-area (on the labels and the Open run
 link), checkbox-size, checkbox-clearance, kept-row (the labels and the Open run
-link), diagnostics-mark-size, text-size, scale-radius, scale-spacing, dialog-button-height (a
-lowered minimum in the confirmation window, a fixed height in the layer), dialog-fit,
-header-and-footer-height (on each host), missing-footer-part (the editor's part, one of its
-two lines, the budget line or an image line removed before the bound is measured, on each
-host) and budget-line-break (a plain space where the no-break
-space is) mutations must fail those checks. The job retains screenshots and
+link), diagnostics-mark-size, text-size, scale-radius (a radius off the scale, and a pill or
+tab that is not full), scale-spacing, dialog-button-height (a lowered minimum in the
+confirmation window, a fixed height in the layer), dialog-fit, header-and-footer-height (on
+each host), missing-footer-part (the editor's part, one of its two lines, the budget line or
+an image line removed before the bound is measured, on each host), footer-button-place (the
+buttons beside the text at 480 px and under it at 880 px) and budget-line-break (a plain
+space where the no-break space is) mutations must fail those checks. The job retains screenshots and
 measurements for 14 days. This is browser evidence, not a native Windows or Mac
 app, IPC, contrast-theme or screen-reader run; those stay manual checks on a real
 host.
