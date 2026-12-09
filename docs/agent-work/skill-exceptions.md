@@ -129,8 +129,25 @@ names it.
   read-only command, as the
   [Security](../security/workflow-permissions.md#the-review-job-reads-head-files-only-through-a-fixed-command)
   page records.
-- **Rationale:** the posting identity and the review gate's admission depend on
-  the App's bot, and switching the token is a separate decision.
+- **Rationale:** the App token posts the Claude CI review summaries as
+  `claude[bot]`, as the
+  [first](https://github.com/axross/runners/pull/262#issuecomment-7494098080) and
+  the [second](https://github.com/axross/runners/pull/262#issuecomment-7494241992)
+  review summary on PR #262 show, and [REVIEW.md](../../REVIEW.md) describes the workflow's loop guard for
+  that identity: it admits the reviewer's own `claude[bot]` comments unless they
+  carry a Markdown heading. A different token changes the posting identity, so
+  switching it is a separate decision. `axross/skills` moved its own review
+  workflow to the Actions job token, with `contents: read` and
+  `pull-requests: write` in place of `id-token: write`, as a least-privilege
+  hardening trial
+  ([`a10c315`](https://github.com/axross/skills/commit/a10c315f8db70b6c051bef7d4ee5754e7065d759),
+  axross/skills#840), an ancestor of the installed `661af6a`. Its
+  [register entry for that trial](https://github.com/axross/skills/blob/661af6a305457302c44f40e363387d99d9c2b228/docs/operations/agent-skills.md#deviation--claude-app-token-and-the-actions-token-trial)
+  reads "Active pending qualification" and says to resolve the exception "after
+  both paths and their authors are confirmed on the merged route", meaning the
+  summary and the inline comment (read at `661af6a`, unchanged at the library tip
+  `46d954f` on 2026-12-08 (PST)). The maintainer chose to keep the App token and
+  to change this entry's wording only.
 - **Adoption evidence:** the maintainer's answers of 2026-11-27 (PST) in the run's
   question tool, recorded at
   [#182 comment 7230279897](https://github.com/axross/runners/issues/182#issuecomment-7230279897);
@@ -145,22 +162,39 @@ names it.
   [#244 comment 7447508589](https://github.com/axross/runners/issues/244#issuecomment-7447508589),
   with the plan approval recorded at
   [#244 comment 7447690801](https://github.com/axross/runners/issues/244#issuecomment-7447690801),
-  and adopted by the maintainer's merge of the pull request for #244.
+  and adopted by the maintainer's merge of the pull request for #244; and, for the
+  revision of the grounds, the maintainer's decision and plan approval of
+  2026-12-08 (PST), recorded at
+  [#261 comment 7536777482](https://github.com/axross/runners/issues/261#issuecomment-7536777482),
+  and adopted by the maintainer's merge of the pull request for #261. The grounds
+  were revised by the change that [#261](https://github.com/axross/runners/issues/261)
+  tracks.
 - **Scope:** the Claude CI review job.
 - **Reassessment:** when the token, the allowlist, the review plugin's
-  pre-approved tools, or the rule changes, or when the library's job-token trial
-  qualifies or [axross/skills#773](https://github.com/axross/skills/issues/773)
-  resolves.
-- **Upstream status:** no skill defect is claimed. The library's own register at
-  `661af6a` records its move to the job token for that repository's review
-  workflow as a trial, active pending qualification, with axross/skills#773 held
-  open until the trial is confirmed, in
-  [its register](https://github.com/axross/skills/blob/661af6a305457302c44f40e363387d99d9c2b228/docs/operations/agent-skills.md).
-  The issue itself was not read through the session's GitHub access, which
-  returns HTTP 403 for `axross/skills`. A model-summarized read of its public
-  page on 2026-12-07 (PST) reported it closed as completed, which is
-  unconfirmed. The maintainer chose to reassess this deviation in
-  [#261](https://github.com/axross/runners/issues/261).
+  pre-approved tools, or the rule changes, when the installed `code-review`
+  least-privilege section changes, or when the library's entry "Deviation —
+  Claude App token and the Actions token trial" in its
+  `docs/operations/agent-skills.md` changes status: resolved, a blocker or an
+  App-token fallback recorded, or removed or renamed. At each skills refresh,
+  read that entry at the refresh's target commit, not at the pinned link in the
+  Rationale.
+  - Switching to the job token (`github_token`, with `pull-requests: write` in
+    place of `id-token: write`, as the trial does) would touch the job
+    permissions and the action's `github_token` input in
+    [`claude-review.yaml`](../../.github/workflows/claude-review.yaml); the
+    allowed inputs of its guard,
+    [`check-review-workflow.mjs`](../../.github/scripts/check-review-workflow.mjs),
+    and its head-reader test,
+    [`test-read-head.sh`](../../.github/scripts/tests/test-read-head.sh); the
+    [Security](../security/workflow-permissions.md) page on workflow permissions;
+    the [Claude CI review runbook](./claude-ci-review.md) and the pages that name
+    `claude[bot]` as the reviewer, such as
+    [Independent Review](./independent-review.md); the effect list of the
+    [standing delivery grant](./delivery-grant.md#authorizing-delivery-operations);
+    and a re-read of the loop guard in [REVIEW.md](../../REVIEW.md).
+- **Upstream status:** no skill defect is claimed. The library's own register
+  records its move to the job token as a trial in the entry linked in the
+  Rationale, which is the source for the trial's status.
 
 ### Deviation - a breaking change releases a minor version, not a major
 
