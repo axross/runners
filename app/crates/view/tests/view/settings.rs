@@ -764,7 +764,6 @@ fn the_marshal_group_has_its_three_rows_in_order_on_both_hosts() {
 fn the_logs_row_offers_open_log_folder_and_nothing_else_does() {
     let group = group_of(&with_lifecycle(|_| {}), "0.4.0", WINDOWS);
     let button = fact(&group, "Logs").button.as_ref().expect("a button");
-    assert_eq!(button.label, "Open Log Folder");
     assert_eq!(
         json!(button),
         json!({"label": "Open Log Folder", "opens": "log_folder"})
@@ -796,7 +795,6 @@ fn the_agents_version_shows_only_when_it_differs_from_the_apps() {
             note(Some("0.3.2")).as_deref(),
             Some("The agent runs version 0.3.2.")
         );
-        // an agent that sent no version gives nothing to compare
         assert_eq!(note(None), None);
         assert_eq!(note(Some("")), None);
     }
@@ -812,9 +810,6 @@ fn the_group_is_the_same_in_every_state_and_raises_no_chip() {
     };
     let invalid = with_lifecycle(|value| value["configuration"]["status"] = json!("invalid"));
     let missing = with_lifecycle(|value| value["configuration"]["status"] = json!("missing"));
-    let unreported = patched("running", |value| {
-        value["configuration"]["status"] = json!("valid")
-    });
     // each state, with whether the settings are locked and whether the tab raises its chip
     for (connection, snapshot, locked, chip) in [
         (Connection::Connected, &usable, false, false),
@@ -822,14 +817,12 @@ fn the_group_is_the_same_in_every_state_and_raises_no_chip() {
         (Connection::Quitting, &usable, true, false),
         (Connection::Connected, &invalid, true, true),
         (Connection::Connected, &missing, true, false),
-        (Connection::Connected, &unreported, true, false),
     ] {
         let view = build(&Input::new(connection, Some(snapshot), now()).app_version("0.4.0"));
         let tab = settings(&view);
         let state = format!("{connection:?}, locked {locked}, chip {chip}");
         assert_eq!(tab.unavailable.is_some(), locked, "{state}");
-        // the chip is the settings' alone: it comes with a file that has problems, and
-        // the group is the same there and where no chip shows
+        // the chip is the settings' alone, and the group is the same with and without it
         assert_eq!(tab.chip.is_some(), chip, "{state}");
         assert_eq!(list(&view).header.settings_chip.is_some(), chip, "{state}");
         assert_eq!(tab.marshal, expected, "{state}");

@@ -991,8 +991,7 @@ pub fn start_fresh(world: World) -> Running {
     )
 }
 
-/// starts a session of an app at `version` that names a bundle in the user's Applications as
-/// where its licence notices are.
+/// starts a session of an app at `version` whose notices are in a bundle in `~/Applications`.
 pub fn start_with_notices(world: World, version: &str) -> Running {
     start_session(
         world,

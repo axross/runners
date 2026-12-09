@@ -8,8 +8,8 @@
 // on macOS the first setting also shows its login item's state, with a button to Login
 // Items while the state differs from the setting.
 //
-// the "Marshal" group after them changes no setting, so neither the view's reason nor the
-// open editor locks it: its Open Log Folder button is an ordinary button, never disabled.
+// the "Marshal" group after them changes no setting, so nothing locks it: its Open Log
+// Folder button is an ordinary button, never disabled.
 
 import { nextId } from "./controls.js";
 import { h } from "./dom.js";

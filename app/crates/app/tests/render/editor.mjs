@@ -30,6 +30,24 @@ const policy = JSON.parse(
 const key = (page, name) => page.locator(`[data-key=${JSON.stringify(name)}]`);
 const active = (page) =>
   page.evaluate(() => document.activeElement?.dataset.key);
+// the sentence the app's command rejects with when the folder does not open
+const logFolderRefusal = (profile, folder) =>
+  `The log folder ${folder} did not open: ${profile === "axpc" ? "Access is denied. (os error 5)" : "Permission denied (os error 13)"}`;
+const openLogFolderCalls = (page) =>
+  page.evaluate(() =>
+    window.__fixture.calls.filter((call) => call.command === "open_log_folder"),
+  );
+// fails the command with `sentence`, presses Enter and waits for the live region to say it
+async function pressWhileFailing(page, sentence) {
+  await page.evaluate((text) => {
+    window.__fixture.openLogFolderError = text;
+  }, sentence);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    (text) => document.getElementById("live").textContent.includes(text),
+    sentence,
+  );
+}
 // the states whose message names the log folder, each with the link the page draws on it,
 // where it says so, and whether its window has a header to carry a failure's notice
 const logFolderStates = {
@@ -524,9 +542,8 @@ async function waitingTokenChoice(page, label) {
 }
 
 /**
- * where each of the "Marshal" group's paths (`indices` are their rows) breaks across lines:
- * every character that starts a line after another has to follow a `\` or a `/`, so that a
- * path never breaks at a hyphen. Returns the breaks and how many lines each path takes.
+ * where the "Marshal" group's paths (the rows `indices`) break: a line may start only after
+ * a `\` or a `/`, never at a hyphen. Returns how many lines each path takes.
  */
 async function pathBreaks(page, indices) {
   const found = await page.evaluate((indices) => {
@@ -571,10 +588,9 @@ async function pathBreaks(page, indices) {
 
 /**
  * the "Marshal" group while the editor holds a draft: its rows are the view's, its button
- * is enabled, focusable and calls `open_log_folder` though every checkbox is held, a
- * failure shows in the header's notice with focus and the draft kept, and a path wraps only
- * after a separator. It measures at the top of the list, before the failure and with its
- * notice, so the hit-area check always has the settings' labels in view.
+ * stays enabled and calls `open_log_folder`, a failure shows in the header's notice with focus
+ * and the draft kept, and a path wraps only after a separator. It measures at the top of the
+ * list, so the hit-area check always has the settings' labels in view.
  */
 async function marshalWhileEditing(page, label, group, width, profile) {
   const rows = page.locator(".set-fact");
@@ -614,14 +630,10 @@ async function marshalWhileEditing(page, label, group, width, profile) {
     await control.evaluate((element) => element.matches(":focus-visible")),
     true,
   );
-  const opened = () =>
-    page.evaluate(() =>
-      window.__fixture.calls.filter(
-        (call) => call.command === "open_log_folder",
-      ),
-    );
   await page.keyboard.press("Enter");
-  assert.deepEqual(await opened(), [{ command: "open_log_folder" }]);
+  assert.deepEqual(await openLogFolderCalls(page), [
+    { command: "open_log_folder" },
+  ]);
   assert.equal(await page.locator(".notice").count(), 0);
   const measure = async (name) => {
     await page.screenshot({ path: path.join(output, `${label}-${name}.png`) });
@@ -638,21 +650,11 @@ async function marshalWhileEditing(page, label, group, width, profile) {
     return measured;
   };
   const geometry = await measure("marshal");
-  const folder = group.rows.find((row) => row.button).value;
-  const reason =
-    profile === "axpc"
-      ? "Access is denied. (os error 5)"
-      : "Permission denied (os error 13)";
-  const refusal = `The log folder ${folder} did not open: ${reason}`;
-  await page.evaluate((sentence) => {
-    window.__fixture.openLogFolderError = sentence;
-  }, refusal);
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(
-    (sentence) =>
-      document.getElementById("live").textContent.includes(sentence),
-    refusal,
+  const refusal = logFolderRefusal(
+    profile,
+    group.rows.find((row) => row.button).value,
   );
+  await pressWhileFailing(page, refusal);
   assert.deepEqual(await page.locator(".notice").allInnerTexts(), [refusal]);
   assert.equal(await active(page), `marshal:${button.opens}`);
   assert.equal(
@@ -660,7 +662,7 @@ async function marshalWhileEditing(page, label, group, width, profile) {
     "linux\nx64\nchanged",
     `${label}: the draft was lost`,
   );
-  assert.equal((await opened()).length, 2);
+  assert.equal((await openLogFolderCalls(page)).length, 2);
   await measure("marshal-failed");
   return { marshalFocusContrast: geometry.focusContrast };
 }
@@ -721,8 +723,8 @@ async function settingsWhileEditing(
   const geometry = await geometryAndContrast(page);
   const tree = await settingsAccessibility(page, rows, editingReason);
   await page.screenshot({ path: path.join(output, `${label}.png`) });
-  const group = await marshalWhileEditing(page, label, marshal, width, profile);
-  return { label, ...geometry, ...tree, ...group };
+  const focus = await marshalWhileEditing(page, label, marshal, width, profile);
+  return { label, ...geometry, ...tree, ...focus };
 }
 
 try {
@@ -1069,11 +1071,6 @@ try {
         settingsRows.length > 0,
         `${profile}: the view lists no settings`,
       );
-      assert.deepEqual(
-        settings.marshal.rows.map((row) => row.term),
-        ["Version", "Licence notices", "Logs"],
-        `${profile}: the recorded view's Marshal group`,
-      );
       // the recorded agent runs another version than the app the view was drawn for
       assert.ok(
         settings.marshal.rows[0].note,
@@ -1203,7 +1200,7 @@ try {
         axpc: "%LOCALAPPDATA%\\marshal\\logs\\",
         axmc: "~/Library/Logs/marshal/",
       }[profile];
-      const refusal = `The log folder ${folder} did not open: ${profile === "axpc" ? "Access is denied. (os error 5)" : "Permission denied (os error 13)"}`;
+      const refusal = logFolderRefusal(profile, folder);
       for (const width of [880, 480])
         for (const theme of ["light", "dark"])
           for (const forcedColors of ["none", "active"]) {
@@ -1234,17 +1231,7 @@ try {
                 // reaches the live region
                 await page.keyboard.press("Tab");
                 await key(page, spec.link).focus();
-                await page.evaluate((sentence) => {
-                  window.__fixture.openLogFolderError = sentence;
-                }, refusal);
-                await page.keyboard.press("Enter");
-                await page.waitForFunction(
-                  (sentence) =>
-                    document
-                      .getElementById("live")
-                      .textContent.includes(sentence),
-                  refusal,
-                );
+                await pressWhileFailing(page, refusal);
                 assert.equal(await active(page), spec.link);
                 if (spec.header) {
                   assert.deepEqual(
@@ -1258,14 +1245,9 @@ try {
                     0,
                   );
                 }
-                assert.deepEqual(
-                  await page.evaluate(() =>
-                    window.__fixture.calls.filter(
-                      (call) => call.command === "open_log_folder",
-                    ),
-                  ),
-                  [{ command: "open_log_folder" }],
-                );
+                assert.deepEqual(await openLogFolderCalls(page), [
+                  { command: "open_log_folder" },
+                ]);
                 // the focus the link keeps is drawn, and measured
                 const focused = await geometryAndContrast(page);
                 assert.notEqual(

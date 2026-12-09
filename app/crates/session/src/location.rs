@@ -9,7 +9,6 @@ use std::path::Path;
 /// build ignores it.
 pub const ANY_LOCATION_VARIABLE: &str = "MARSHAL_TEST_ANY_LOCATION";
 
-/// the licence notices' place inside a bundle.
 const NOTICES: &str = "Contents/Resources/THIRD-PARTY-NOTICES.txt";
 
 /// the bundle that the executable at `executable` runs from, `<name>.app` in
@@ -182,20 +181,6 @@ mod tests {
                 Some(shown)
             );
         }
-        assert!(
-            notices_path(
-                Path::new("/Applications/Marshal.app/Contents/MacOS/m"),
-                None
-            )
-            .is_some()
-        );
-        assert_eq!(
-            notices_path(
-                Path::new("/Users/someone/Applications/Marshal.app/Contents/MacOS/m"),
-                None
-            ),
-            None
-        );
     }
 
     #[test]

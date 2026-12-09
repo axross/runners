@@ -34,8 +34,8 @@ pub enum Destination {
     LogFolder,
 }
 
-/// the link a message carries beside its one action: its text, and where the app takes
-/// the reader when it is activated.
+/// an action that takes the reader somewhere, as a message's link beside its one action or
+/// the "Marshal" group's button: its text, and where the app takes them when it is activated.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MessageLink {
     pub label: String,

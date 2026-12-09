@@ -441,7 +441,6 @@ test("the Marshal group's Open Log Folder stays usable under every reason the ch
   assert.equal(button.getAttribute("aria-describedby"), null);
   await page.press(LOG_BUTTON);
   assert.deepEqual(page.agent.calls.slice(-1), ["open_log_folder"]);
-  // the view's own reason locks the checkboxes as well, and the button still acts
   await page.send({ settingsReason: VIEW_REASON });
   await page.settled();
   assert.ok(page.descriptions("setting:keep_awake").includes(VIEW_REASON));
@@ -451,7 +450,6 @@ test("the Marshal group's Open Log Folder stays usable under every reason the ch
     page.agent.calls.filter((call) => call === "open_log_folder").length,
     2,
   );
-  // a failure is said, drawn in the header's notice, and leaves focus on the button
   const refusal =
     "The log folder %LOCALAPPDATA%\\marshal\\logs\\ does not exist.";
   page.agent.openLogFolderError = refusal;

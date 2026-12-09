@@ -190,8 +190,7 @@ pub struct Input<'a> {
     pub editor: bool,
     /// the app's own version, which the Settings tab names; empty until the app gives it.
     pub app_version: &'a str,
-    /// where the licence notices are when the app knows better than the host's words:
-    /// on the Mac, the running bundle's own.
+    /// the running bundle's notices path on the Mac, in place of the host's.
     pub notices_path: Option<&'a str>,
 }
 
