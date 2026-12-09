@@ -234,34 +234,43 @@ pub(super) fn unavailable(
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .items_start()
+        .gap_1()
+        .child(unavailable_button(id, label, reason, colors, window, cx))
+        .child(reason.to_owned())
+}
+
+pub(super) fn unavailable_button(
+    id: &'static str,
+    label: &str,
+    reason: &str,
+    colors: &ColorTokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl gpui_kit::Element + use<> {
     let focus = window
         .use_keyed_state(id, cx, |_, cx| cx.focus_handle())
         .read(cx)
         .clone();
     let popup = reason.to_owned();
     div()
-        .flex()
-        .flex_col()
-        .items_start()
-        .gap_1()
-        .child(
-            div()
-                .id(id)
-                .role(Role::Button)
-                .aria_label(label.to_owned())
-                .aria_description(reason.to_owned())
-                .track_focus(&focus.tab_stop(true))
-                .px_3()
-                .py_1()
-                .rounded_md()
-                .border_1()
-                .border_color(colors.border)
-                .focus_visible(|style| style.border_color(colors.ring))
-                .tooltip(move |_, cx| cx.new(|_| Reason(popup.clone())).into())
-                .child(label.to_owned())
-                .a11y_disabled(true),
-        )
-        .child(reason.to_owned())
+        .id(id)
+        .role(Role::Button)
+        .aria_label(label.to_owned())
+        .aria_description(reason.to_owned())
+        .track_focus(&focus.tab_stop(true))
+        .px_3()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .border_color(colors.border)
+        .focus_visible(|style| style.border_color(colors.ring))
+        .tooltip(move |_, cx| cx.new(|_| Reason(popup.clone())).into())
+        .child(label.to_owned())
+        .a11y_disabled(true)
 }
 
 struct Reason(String);
