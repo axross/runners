@@ -142,7 +142,7 @@ names it.
   token
   ([`docs/operations/code-review.md` at `661af6a`](https://github.com/axross/skills/blob/661af6a305457302c44f40e363387d99d9c2b228/docs/operations/code-review.md#L74-L75)),
   so switching it is a separate decision. `axross/skills` moved its own review
-  workflow to the Actions job token, keeping `contents: read` and with
+  workflow to the Actions job token, with `contents: read` kept and
   `pull-requests: write` in place of `id-token: write`, as a least-privilege
   hardening trial
   ([`a10c315`](https://github.com/axross/skills/commit/a10c315f8db70b6c051bef7d4ee5754e7065d759),
@@ -150,9 +150,8 @@ names it.
   [register entry for that trial](https://github.com/axross/skills/blob/661af6a305457302c44f40e363387d99d9c2b228/docs/operations/agent-skills.md#deviation--claude-app-token-and-the-actions-token-trial)
   reads "Active pending qualification" and says to resolve the exception "after
   both paths and their authors are confirmed on the merged route", meaning the
-  summary and the inline comment. The entry reads so at `661af6a` and was
-  unchanged at the library tip `46d954f`, checked on 2026-12-08 (PST). The
-  maintainer chose to keep the App token.
+  summary and the inline comment. The library's entry reads so at `661af6a`
+  and was unchanged at the library tip `46d954f`, checked on 2026-12-08 (PST).
 - **Adoption evidence:** the maintainer's answers of 2026-11-27 (PST) in the run's
   question tool, recorded at
   [#182 comment 7230279897](https://github.com/axross/runners/issues/182#issuecomment-7230279897);
@@ -179,9 +178,9 @@ names it.
   Claude App token and the Actions token trial" in its
   `docs/operations/agent-skills.md` changes status: resolved, a blocker or an
   App-token fallback recorded, in the entry or where the entry says to record
-  it, or removed or renamed. At each skills refresh,
-  read that entry at the refresh's target commit, not at the pinned link in the
-  Rationale.
+  it, or removed or renamed. At each skills refresh, read that entry at the
+  refresh's target commit, not at the pinned link in the Rationale, and read
+  where it says to record a blocker.
   - Switching to the job token (`github_token`, with `pull-requests: write` in
     place of `id-token: write`, as the trial does) would touch the job
     permissions and the action's `github_token` input in
