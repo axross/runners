@@ -334,7 +334,6 @@ async function reach(page, scenario) {
     assert.equal(await page.locator(".full-actions .button").count(), 1);
     assert.equal(await page.locator(".full-actions .log-link").count(), 1);
   } else if (logFolderStates[scenario]?.banner) {
-    // the one banner, with its link beside its action or alone
     assert.equal(await page.locator(".banner").count(), 1);
     assert.equal(await page.locator(".banner-actions .log-link").count(), 1);
     assert.equal(

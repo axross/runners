@@ -18,7 +18,6 @@ const NOT_STARTED = "The agent did not answer.";
 
 let revision = 0;
 
-/** a list view with a Start All button in its header, the given banners and no pools. */
 function listShown(banners = []) {
   revision += 1;
   return {
@@ -285,7 +284,6 @@ test("a failure in the list window is drawn in its header and said in the live r
   assert.match(text(live), /The agent did not answer\./);
 });
 
-/** a banner as the view sends it; `action` is a button's label, `link` whether it has the link. */
 function banner(kind, { action = null, link }) {
   return {
     kind,

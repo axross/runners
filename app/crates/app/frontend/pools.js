@@ -84,10 +84,6 @@ function bannerBody(banner, ctx) {
   );
 }
 
-/**
- * a message's one action with its link beside it, or either alone; null when it has
- * neither. `actionKey` and `linkKey` give each its key in the window.
- */
 export function messageActions(
   message,
   ctx,

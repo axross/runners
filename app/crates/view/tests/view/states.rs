@@ -1350,16 +1350,12 @@ fn names_the_log_folder(lines: &[String], words: &HostWords) -> bool {
     lines.iter().any(|line| line.contains(words.log_folder))
 }
 
-/// one case of [`banner_link_cases`]: the banners its view shows, with whether each has the link.
 struct LinkCase {
     name: &'static str,
     view: View,
     expected: Vec<(BannerKind, bool)>,
 }
 
-/// the banners each case shows on `words`' host, and which of them carry Open Log Folder:
-/// banners that name the log folder, and banners beside them that do not; a case is a
-/// recorded snapshot, or one changed in code, in a connection.
 fn banner_link_cases(words: HostWords) -> Vec<LinkCase> {
     use BannerKind::*;
     let on = |name: &str, connection, pending| {

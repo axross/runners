@@ -1076,8 +1076,6 @@ svg {
   color: var(--text-neutral-high);
 }
 
-/* a message's one action, with its link beside it where there is one; the full window
-   centres them */
 .full-actions,
 .banner-actions {
   display: flex;
