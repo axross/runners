@@ -198,11 +198,12 @@ pub async fn open_job<R: Runtime>(
         .map_err(|error| format!("The job's page did not open: {error}"))
 }
 
-/// opens `folder` with `open` once the app has read it, so the failure sentences never
-/// depend on the opener: a folder that is missing fails with "does not exist", and one
-/// that cannot be read, or that `open` refuses, with "did not open" and the reason as its
-/// source wrote it. `named` is how the window names the folder, never its resolved path.
-pub fn open_folder<E: Display>(
+/// opens the log folder `folder` with `open` once the app has read it, so the failure
+/// sentences never depend on the opener: a folder that is missing fails with "does not
+/// exist", and one that cannot be read, or that `open` refuses, with "did not open" and
+/// the reason as its source wrote it. `named` is how the window names the folder, never
+/// its resolved path.
+pub fn open_log_folder_with<E: Display>(
     folder: &Path,
     named: &str,
     open: impl FnOnce(&Path) -> Result<(), E>,
@@ -217,23 +218,22 @@ pub fn open_folder<E: Display>(
     open(folder).map_err(|error| format!("The log folder {named} did not open: {error}"))
 }
 
+/// the step that opens a folder: the opener plugin's own `open_path` function, not the
+/// registered plugin's method. It reads the path's metadata first and then launches
+/// Explorer or the Finder detached, and its failure reads as the io error that caused it.
+pub fn open_with_opener(folder: &Path) -> Result<(), tauri_plugin_opener::Error> {
+    tauri_plugin_opener::open_path(folder, None::<&str>)
+}
+
 /// opens the host's own log folder in Explorer or the Finder. The page passes nothing:
 /// the path is the one the app writes its own log in, built from the host's roots.
 #[tauri::command]
-pub fn open_log_folder<R: Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-) -> Result<(), String> {
-    open_folder(&state.log_folder, marshal_view::HOST.log_folder, |folder| {
-        // the opener takes text, so a path that is not valid Unicode fails rather than
-        // opening a lossy copy of the folder that was read
-        let text = folder
-            .to_str()
-            .ok_or_else(|| "its path is not valid Unicode".to_string())?;
-        app.opener()
-            .open_path(text, None::<&str>)
-            .map_err(|error| error.to_string())
-    })
+pub fn open_log_folder(state: State<'_, AppState>) -> Result<(), String> {
+    open_log_folder_with(
+        &state.log_folder,
+        marshal_view::HOST.log_folder,
+        open_with_opener,
+    )
 }
 
 /// the question the confirmation window shows.

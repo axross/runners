@@ -7,7 +7,6 @@
     clippy::indexing_slicing
 )]
 
-use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -460,31 +459,50 @@ fn a_log_folder_that_cannot_be_read_gives_the_reason_the_read_gave_and_opens_not
     // a file, so reading it as a folder fails on every host, and not as a missing path
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
     let reason = std::fs::read_dir(&file).map(drop).unwrap_err();
-    let opened = Cell::new(false);
-    let result = commands::open_folder(&file, "the logs", |_| {
-        opened.set(true);
+    let mut opened = false;
+    let result = commands::open_log_folder_with(&file, "the logs", |_| {
+        opened = true;
         Ok::<(), String>(())
     });
     assert_eq!(
         result,
         Err(format!("The log folder the logs did not open: {reason}"))
     );
-    assert!(!opened.get());
+    assert!(!opened);
 }
 
 #[test]
 fn a_log_folder_the_opener_refuses_gives_the_openers_reason_for_the_folder_that_was_read() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let given = Mutex::new(None);
-    let result = commands::open_folder(folder, "the logs", |path| {
-        *given.lock().unwrap() = Some(path.to_path_buf());
+    let mut given = None;
+    let result = commands::open_log_folder_with(folder, "the logs", |path| {
+        given = Some(path.to_path_buf());
         Err("Launcher failed with ExitStatus(1)".to_string())
     });
     assert_eq!(
         result,
         Err("The log folder the logs did not open: Launcher failed with ExitStatus(1)".to_string())
     );
-    assert_eq!(given.into_inner().unwrap().as_deref(), Some(folder));
+    assert_eq!(given.as_deref(), Some(folder));
+}
+
+#[test]
+fn the_step_that_opens_a_folder_fails_with_the_reason_the_system_gave_before_it_launches_anything()
+{
+    let missing = missing_folder();
+    let reason = std::fs::metadata(&missing).unwrap_err().to_string();
+    // the step checks the path first, so a path that does not exist launches nothing
+    let error = commands::open_with_opener(&missing).unwrap_err();
+    assert_eq!(error.to_string(), reason);
+    // read from a folder that exists, the sentence carries that reason unchanged
+    let result =
+        commands::open_log_folder_with(Path::new(env!("CARGO_MANIFEST_DIR")), "the logs", |_| {
+            commands::open_with_opener(&missing)
+        });
+    assert_eq!(
+        result,
+        Err(format!("The log folder the logs did not open: {reason}"))
+    );
 }
 
 #[test]
