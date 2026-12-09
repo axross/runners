@@ -146,9 +146,9 @@ Chromium computes `normal` for it, and its size is still one of the four.
   above the note. The request budget line keeps its "15 s" together with a no-break space,
   so that it never breaks between the number and the unit; the announcement of the same
   words keeps a plain space. With the editor offered, the budget line shown, no warning
-  and nothing open, with focus where the page puts it at load, the header and the footer together take at most 212 px on
-  Windows and 248 px on the Mac, where a second image line, the golden macOS VM, is shown,
-  at the default 880 × 680.
+  and nothing open, with focus where the page puts it at load, the header and the footer
+  together take at most 212 px on Windows and 248 px on the Mac, where a second image
+  line, the golden macOS VM, is shown, at the default 880 × 680.
 - **Targets.** A button, tab, pill, text field, link or checkbox label is at least
   24 × 24 px, which meets
   [WCAG 2.2 success criterion 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
@@ -175,15 +175,16 @@ which the tests allow and nothing else:
 The tests read the padding, the margin, the row gap and the column gap of every rendered
 element in the page's content (`html`, `body` and the window's wrapper are left out, and hold
 none of these) as steps of 0, 4, 8, 12, 16 and 24 px, a margin of the opposite sign by its size,
-and read all four corner radii, as 0, 4, 6 or 8 px or fully round (100 px or more). A value outside
-those that none of the rules above covers fails the state.
+and read all four corner radii, both radii of an elliptical corner included, as 0, 4, 6 or 8 px
+or fully round (100 px or more). A value outside those that none of the rules above covers
+fails the state. Visually hidden `.vh` text and elements without a box are skipped by these
+tests.
 
 The main window's tests of these sizes are described under
 [the configuration editor](./configuration.md#the-configuration-editor). The same tests
 render the confirmation window, in its own 440 × 240 window with the longest Quit
 question, and the in-window dialog in the main window's layer, on both hosts. The
-confirmation window's dialog has to lie wholly inside its window, with nothing scrolling,
-which the longest Quit question could not meet before the scale.
+confirmation window's dialog has to lie wholly inside its window, with nothing scrolling.
 
 ## The Icons
 
