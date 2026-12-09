@@ -5,8 +5,10 @@
 # allowlist entry, drops the git deny rule, lets the copy path, allowlist and prompt
 # disagree, drops the prompt's coverage, per-path read or failure-report sentence,
 # drops, changes, repeats or respells the effort flag, sets the effort variable that
-# would outrank it at the workflow, job or step level, or gives an env as an expression
-# the guard cannot read to fail. the extractor part, which also always runs, checks
+# would outrank it at the workflow, job or step level, gives an env as an expression
+# the guard cannot read, or puts a # in claude_args outside a double-quoted argument, as
+# a commented-out flag, a note before a flag or a # inside a word, to fail, and a #
+# inside the double-quoted prompt to pass. the extractor part, which also always runs, checks
 # that the helper that reads the copy step out of the workflow fails clearly when it
 # cannot find what it is asked for.
 #
@@ -93,6 +95,22 @@ alter() {
   fi
   reject "$name" "${workflow_text/"$old"/"$new"}" "$want"
 }
+# accept <name> <old text> <new text>: the guard must pass on a copy of the workflow
+# with the old text, which occurs once, replaced.
+accept() {
+  local name="$1" old="$2" new="$3" output status=0
+  if [[ $workflow_text != *"$old"* ]]; then
+    flunk "${name}: the workflow does not contain '${old}'"
+    return
+  fi
+  printf '%s\n' "${workflow_text/"$old"/"$new"}" >"${work}/altered.yaml"
+  output="$(node "$guard" "${work}/altered.yaml" 2>&1)" || status=$?
+  if [[ $status -eq 0 ]]; then
+    pass "$name"
+  else
+    flunk "${name}: the guard failed: ${output}"
+  fi
+}
 
 copy_path="/usr/local/libexec/claude-review/read-head"
 alter "an added allowlist entry fails the guard" \
@@ -153,6 +171,16 @@ alter "an env given as an expression string fails the guard" \
 " "      - name: Claude Review
         env: \${{ fromJSON(vars.REVIEW_ENV) }}
 " "the Claude Review step env must be a mapping the guard can read, so it cannot show CLAUDE_CODE_EFFORT_LEVEL is absent"
+
+comment_message="claude_args holds a # outside a double-quoted argument, which the action's parser reads as a comment and drops everything after"
+alter "a commented-out effort flag fails the guard" \
+  "--effort high" "# --effort high" "$comment_message"
+alter "a note before the deny list fails the guard" \
+  "--disallowedTools \"WebFetch" "# deny list --disallowedTools \"WebFetch" "$comment_message"
+alter "a # inside a word fails the guard" \
+  "--max-turns 200" "--max-turns 200#" "$comment_message"
+accept "a # inside the double-quoted prompt passes the guard" \
+  "This reviewer is advisory and does not gate merges" "This reviewer is advisory # and does not gate merges"
 
 alter "a different tool search path fails the guard" \
   "READ_HEAD_TOOL_PATH: /usr/bin:/bin" "READ_HEAD_TOOL_PATH: /usr/local/bin:/usr/bin:/bin" "must declare READ_HEAD_TOOL_PATH as /usr/bin:/bin"

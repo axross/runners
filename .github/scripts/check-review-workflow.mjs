@@ -8,7 +8,9 @@
 // file as a failure of the review. it checks that the reviewer runs at the effort level
 // the workflow pins: claude_args holds --effort once, in its space-separated form, with
 // the value high, and no workflow, job or step env sets CLAUDE_CODE_EFFORT_LEVEL, which
-// would outrank the flag.
+// would outrank the flag. it also fails when claude_args holds a # outside a
+// double-quoted argument, which the action's argument parser reads as a comment and
+// drops everything after, the tool allowlist and the deny list included.
 //
 //   node .github/scripts/check-review-workflow.mjs [workflow file]
 //
@@ -102,6 +104,18 @@ function effortProblems(unquotedArgs) {
   return [];
 }
 
+// the action's argument parser reads an unquoted # as the start of a comment, inside a
+// word as well as at its start, and drops the rest of the input; a # inside a
+// double-quoted argument is literal. the check reads quoting as the flag scan does, so a
+// single quote or a backslash does not shelter a #
+function commentProblems(unquotedArgs) {
+  return unquotedArgs.includes("#")
+    ? [
+        "claude_args holds a # outside a double-quoted argument, which the action's parser reads as a comment and drops everything after it",
+      ]
+    : [];
+}
+
 // the effort variable outranks --effort, so no env that reaches the review may set it
 function effortEnvProblems(workflow, steps) {
   const scopes = [
@@ -185,6 +199,7 @@ function checkWorkflow(workflow) {
   }
 
   problems.push(
+    ...commentProblems(unquoted),
     ...effortProblems(unquoted),
     ...effortEnvProblems(workflow, steps),
   );
