@@ -916,9 +916,9 @@ try {
 
   // a running state with no problem, the budget line shown and the editor offered, on each
   // host: the header and the footer together stay within the host's bound at the default size.
-  // the bridge's editor document lists its own pools, which the snapshot's do not match, so
-  // the page also draws draft cards for them; this state is for the header, the footer and
-  // the scale, not for its pool list
+  // the page draws the bridge's editor document's pools in place of the snapshot's, which
+  // the names do not match; this state is for the header, the footer and the scale, not for
+  // its pool list
   for (const profile of ["axpc", "axmc"]) {
     const { footer } = views[profile].calm.window;
     assert.deepEqual(
@@ -1296,6 +1296,20 @@ try {
     [
       ".tab { border-radius: 6px !important; }",
       /radius border-top-left-radius 6px is not full: tab:/,
+    ],
+    [
+      ".tabs { border-radius: 6px !important; }",
+      /radius border-top-left-radius 6px is not full: tabs/,
+    ],
+    // the Tokens tab's chip is in the running view, and a pool's chip in one with a problem
+    [
+      ".chip { border-radius: 6px !important; }",
+      /radius border-top-left-radius 6px is not full: chip/,
+    ],
+    [
+      ".config-chip { border-radius: 6px !important; }",
+      /radius border-top-left-radius 6px is not full: caption config-chip/,
+      "invalid",
     ],
     // an elliptical corner has a second radius, which is the scale's too
     [
