@@ -916,9 +916,9 @@ try {
 
   // a running state with no problem, the budget line shown and the editor offered, on each
   // host: the header and the footer together stay within the host's bound at the default size.
-  // the page draws the bridge's editor document's pools in place of the snapshot's, which
-  // the names do not match; this state is for the header, the footer and the scale, not for
-  // its pool list
+  // the page lists the bridge's editor document's pools first, a draft card for each one the
+  // snapshot lacks, and then the snapshot's pools the document lacks; this state is for the
+  // header, the footer and the scale, not for its pool list
   for (const profile of ["axpc", "axmc"]) {
     const { footer } = views[profile].calm.window;
     assert.deepEqual(
