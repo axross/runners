@@ -31,7 +31,8 @@ feed's `darwin-aarch64` entry on the Mac) within 10 minutes, and verifies the fi
 must name the feed's version.
 Only then does it hold the update, and it does not check again while it holds one. A
 feed with no entry for the platform gives nothing to take: the app logs that the feed has no release it takes.
-Windows passes the verified MSI bytes to the native installer. On macOS the
+Windows checks the signed bytes for the MSI compound-file header before draining.
+It passes the verified MSI bytes to the native installer. On macOS the
 Tauri updater receives the selected entry and rechecks the archive signature at
 install time.
 

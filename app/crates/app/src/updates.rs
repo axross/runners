@@ -156,6 +156,12 @@ impl<R: Runtime> Feed<R> {
             }
         };
         let artifact = self.client.download(offer).await?;
+        #[cfg(windows)]
+        if !artifact.bytes().starts_with(&windows::COMPOUND_FILE_HEADER) {
+            return Err(Error::Contents(
+                "The signed Windows update is missing the MSI file header.".into(),
+            ));
+        }
         Ok(Checked::Verified(Downloaded {
             #[cfg(target_os = "macos")]
             update: self.installer(&artifact).map_err(Error::Other)?,

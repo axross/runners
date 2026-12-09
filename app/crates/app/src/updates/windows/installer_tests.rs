@@ -2,21 +2,19 @@ use std::time::Instant;
 
 use super::*;
 use crate::update_client::{Client, Selection};
-use crate::updates::support::{anywhere, feed_text, listen, ok, respond};
-
-const MSI: &[u8] = include_bytes!("../../../../feed/tests/fixtures/release-file.bin");
-const KEY: &str = include_str!("../../../../feed/tests/fixtures/key.pub");
-const SIGNATURE: &str = include_str!("../../../../feed/tests/fixtures/signed-1.4.0.sig");
+use crate::updates::support::{
+    MSI, MSI_KEY, MSI_SIGNATURE, anywhere, feed_text, listen, ok, respond,
+};
 
 async fn artifact() -> Artifact {
     let (listener, base) = listen().await;
     respond(listener, |_| ok(MSI));
-    let client = Client::local(base.parse().unwrap(), KEY.to_owned(), anywhere).unwrap();
+    let client = Client::local(base.parse().unwrap(), MSI_KEY.to_owned(), anywhere).unwrap();
     let feed = feed_text(
         "1.4.0",
         "windows-x86_64",
         &format!("{base}/package.msi"),
-        SIGNATURE,
+        MSI_SIGNATURE,
     );
     let Selection::Available(offer) = client.select(&feed, "1.0.0", "windows-x86_64").unwrap()
     else {

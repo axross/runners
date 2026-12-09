@@ -23,6 +23,15 @@ pub(super) const SIGNED_FOR_OLDER: &str =
 pub(super) const OTHER_KEYS: &str =
     include_str!("../../tests/fixtures/mac-update/unrelated-1.4.0.sig");
 
+// An empty Windows Installer database signed for 1.4.0 with a throwaway key.
+#[cfg(windows)]
+pub(super) const MSI: &[u8] = include_bytes!("../../tests/fixtures/windows-update/empty.msi");
+#[cfg(windows)]
+pub(super) const MSI_KEY: &str = include_str!("../../tests/fixtures/windows-update/key.pub");
+#[cfg(windows)]
+pub(super) const MSI_SIGNATURE: &str =
+    include_str!("../../tests/fixtures/windows-update/empty.msi.sig");
+
 /// the version the mock app says it is.
 pub(super) const INSTALLED: &str = "1.0.0";
 pub(super) const INSTALLED_EXECUTABLE: &str = "#!/bin/sh\necho the installed Marshal\n";

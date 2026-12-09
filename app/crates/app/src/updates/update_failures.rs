@@ -106,6 +106,7 @@ async fn feed_serving(archive: impl Into<Vec<u8>>, signature: &str) -> String {
     feed_offering(&format!("{base}/{ARCHIVE_NAME}"), signature).await
 }
 
+#[cfg(target_os = "macos")]
 #[tokio::test]
 async fn a_signed_update_for_this_machine_is_taken() {
     let address = feed_serving(ok(ARCHIVE), SIGNED).await;
@@ -293,13 +294,29 @@ async fn an_updater_that_cannot_be_built_is_a_failed_check_with_no_reason() {
 #[cfg(windows)]
 #[tokio::test]
 async fn the_native_handoff_needs_only_the_verified_artifact() {
-    let address = feed_serving(ok(ARCHIVE), SIGNED).await;
-    let checked = check_using(&app_trusting(&[], KEY), &address, "native", anywhere).await;
+    use super::support::{MSI, MSI_KEY, MSI_SIGNATURE};
+
+    let base = answering(ok(MSI)).await;
+    let address = feed_offering(&format!("{base}/marshal.msi"), MSI_SIGNATURE).await;
+    let checked = check_using(&app_trusting(&[], MSI_KEY), &address, "native", anywhere).await;
     let Checked::Verified(downloaded) = checked else {
-        panic!("the signed feed entry must reach the native installer handoff");
+        panic!("the signed MSI must reach the native installer handoff");
     };
     assert_eq!(downloaded.version(), "1.4.0");
-    assert_eq!(downloaded.artifact.bytes(), ARCHIVE);
+    assert_eq!(downloaded.artifact.bytes(), MSI);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn a_signed_mac_archive_in_the_windows_entry_is_rejected_before_drain() {
+    let base = answering(ok(ARCHIVE)).await;
+    let address = feed_offering(&format!("{base}/marshal.msi"), SIGNED).await;
+    let (why, reason) = failed(check(&address, "wrong-package", anywhere).await);
+    assert_eq!(
+        why,
+        "The signed Windows update is missing the MSI file header."
+    );
+    assert_eq!(reason, Some(CheckFailureReason::FeedContentsInvalid));
 }
 
 #[tokio::test]

@@ -9,6 +9,9 @@ use std::sync::{Arc, Mutex};
 use marshal_session::{Process, Processes};
 use winsafe::{self as w, co, guard::CloseHandleGuard};
 
+// MSI packages use the Compound File Binary Format.
+pub(super) const COMPOUND_FILE_HEADER: [u8; 8] = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+
 pub(super) fn feed_target() -> Option<String> {
     let arch = match std::env::consts::ARCH {
         "x86" => "i686",
