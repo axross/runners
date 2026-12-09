@@ -47,8 +47,8 @@ pub use menu::{Menu, MenuItem};
 pub use next_step::{NextStep, next_step};
 pub use pools::{Mark, PoolCard, RunnerRow};
 pub use settings::{
-    NEEDS_ATTENTION, NoteTone, OPEN_LOGIN_ITEMS, SettingGroup, SettingNote, SettingRow,
-    SettingsTab, label as setting_label,
+    MarshalGroup, MarshalRow, NEEDS_ATTENTION, NoteTone, OPEN_LOGIN_ITEMS, SettingGroup,
+    SettingNote, SettingRow, SettingsTab, label as setting_label,
 };
 pub use settled::{FALL_DELAY_MS, Settled};
 pub use summary::Summary;

@@ -3,8 +3,9 @@
 //! setting can be changed.
 
 use marshal_view::{
-    Cause, Connection, Input, LoginItemState, MACOS, NEEDS_ATTENTION, NoteTone, OPEN_LOGIN_ITEMS,
-    Platform, SettingResult, SettingRow, SettingsTab, SettingsUi, build, setting_label,
+    Cause, Connection, HostWords, Input, LoginItemState, MACOS, MarshalGroup, MarshalRow,
+    NEEDS_ATTENTION, NoteTone, OPEN_LOGIN_ITEMS, Platform, SettingResult, SettingRow, SettingsTab,
+    SettingsUi, WINDOWS, build, setting_label,
 };
 use serde_json::{Value, json};
 
@@ -704,4 +705,126 @@ fn on_the_mac_the_windows_startup_apps_note_is_not_shown() {
     let tab = settings(&view);
     assert_eq!(row(tab, "start_at_login").note, None);
     assert_eq!(tab.chip, None);
+}
+
+const WINDOWS_NOTICES: &str = "%LOCALAPPDATA%\\Programs\\marshal\\THIRD-PARTY-NOTICES.txt";
+const MAC_NOTICES: &str = "/Applications/Marshal.app/Contents/Resources/THIRD-PARTY-NOTICES.txt";
+const FINDER: &str = "In Finder, Control-click Marshal and choose Show Package Contents.";
+
+/// the "Marshal" group of the running Settings tab, for an app of version `app` on `words`.
+fn group_of(
+    snapshot: &marshal_cli::agent::snapshot::Snapshot,
+    app: &str,
+    words: HostWords,
+) -> MarshalGroup {
+    let view = build(
+        &Input::new(Connection::Connected, Some(snapshot), now())
+            .words(words)
+            .app_version(app),
+    );
+    settings(&view).marshal.clone()
+}
+
+/// the row of the group called `term`.
+fn fact<'a>(group: &'a MarshalGroup, term: &str) -> &'a MarshalRow {
+    group
+        .rows
+        .iter()
+        .find(|row| row.term == term)
+        .unwrap_or_else(|| panic!("no {term} row"))
+}
+
+#[test]
+fn the_marshal_group_has_its_three_rows_in_order_on_both_hosts() {
+    let snapshot = with_lifecycle(|value| value["agent"]["version"] = json!("0.4.0"));
+    for (words, notices, note, logs) in [
+        (
+            WINDOWS,
+            WINDOWS_NOTICES,
+            None,
+            "%LOCALAPPDATA%\\marshal\\logs\\",
+        ),
+        (MACOS, MAC_NOTICES, Some(FINDER), "~/Library/Logs/marshal/"),
+    ] {
+        let group = group_of(&snapshot, "0.4.0", words);
+        assert_eq!(group.title, "Marshal");
+        let terms: Vec<&str> = group.rows.iter().map(|row| row.term.as_str()).collect();
+        assert_eq!(terms, ["Version", "Licence notices", "Logs"]);
+        let version = fact(&group, "Version");
+        assert_eq!((version.value.as_str(), version.path), ("0.4.0", false));
+        let licence = fact(&group, "Licence notices");
+        assert_eq!((licence.value.as_str(), licence.path), (notices, true));
+        assert_eq!(licence.note.as_deref(), note);
+        let folder = fact(&group, "Logs");
+        assert_eq!((folder.value.as_str(), folder.path), (logs, true));
+    }
+}
+
+#[test]
+fn the_logs_row_offers_open_log_folder_and_nothing_else_does() {
+    let group = group_of(&with_lifecycle(|_| {}), "0.4.0", WINDOWS);
+    let button = fact(&group, "Logs").button.as_ref().expect("a button");
+    assert_eq!(
+        json!(button),
+        json!({"label": "Open Log Folder", "opens": "log_folder"})
+    );
+    assert_eq!(
+        group.rows.iter().filter(|row| row.button.is_some()).count(),
+        1
+    );
+}
+
+#[test]
+fn the_agents_version_shows_only_when_it_differs_from_the_apps() {
+    let running = |agent: Option<&str>| {
+        with_lifecycle(|value| match agent {
+            Some(version) => value["agent"]["version"] = json!(version),
+            None => {
+                value["agent"].as_object_mut().unwrap().remove("version");
+            }
+        })
+    };
+    for words in [WINDOWS, MACOS] {
+        let note = |agent: Option<&str>| {
+            fact(&group_of(&running(agent), "0.4.0", words), "Version")
+                .note
+                .clone()
+        };
+        assert_eq!(note(Some("0.4.0")), None);
+        assert_eq!(
+            note(Some("0.3.2")).as_deref(),
+            Some("The agent runs version 0.3.2.")
+        );
+        assert_eq!(note(None), None);
+        assert_eq!(note(Some("")), None);
+    }
+}
+
+#[test]
+fn the_group_is_the_same_in_every_state_and_raises_no_chip() {
+    let usable = with_lifecycle(|_| {});
+    let expected = group_of(&usable, "0.4.0", WINDOWS);
+    let lost = Connection::LostContact {
+        last_heard_ms: now().now_ms,
+        cause: Cause::Dropped,
+    };
+    let invalid = with_lifecycle(|value| value["configuration"]["status"] = json!("invalid"));
+    let missing = with_lifecycle(|value| value["configuration"]["status"] = json!("missing"));
+    // each state, with whether the settings are locked and whether the tab raises its chip
+    for (connection, snapshot, locked, chip) in [
+        (Connection::Connected, &usable, false, false),
+        (lost, &usable, true, false),
+        (Connection::Quitting, &usable, true, false),
+        (Connection::Connected, &invalid, true, true),
+        (Connection::Connected, &missing, true, false),
+    ] {
+        let view = build(&Input::new(connection, Some(snapshot), now()).app_version("0.4.0"));
+        let tab = settings(&view);
+        let state = format!("{connection:?}, locked {locked}, chip {chip}");
+        assert_eq!(tab.unavailable.is_some(), locked, "{state}");
+        // the chip is the settings' alone, and the group is the same with and without it
+        assert_eq!(tab.chip.is_some(), chip, "{state}");
+        assert_eq!(list(&view).header.settings_chip.is_some(), chip, "{state}");
+        assert_eq!(tab.marshal, expected, "{state}");
+    }
 }

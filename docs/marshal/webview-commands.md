@@ -42,7 +42,8 @@ or the opener, fails with `The log folder <path> did not open: <reason>`, the re
 its source wrote it and no full stop added. `<path>` is how the window names the folder
 (`HostWords.log_folder`), not the resolved path.
 Each message that names the log folder, the full-window message and the banners that say so,
-calls it from its Open Log Folder link; [The Window's Page](./window.md#the-windows-page)
+calls it from its Open Log Folder link, and the "Marshal" group of the Settings tab from its
+Open Log Folder button; [The Window's Page](./window.md#the-windows-page)
 says which messages and where a failure shows.
 Opening the folder has not been checked on a device yet;
 [#240](https://github.com/axross/runners/issues/240) tracks it.

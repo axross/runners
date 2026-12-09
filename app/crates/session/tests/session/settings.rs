@@ -6,7 +6,9 @@ use marshal_cli::agent::config::{ConfigChange, ConfigRead, Problem};
 use marshal_session::{ConfigAnswer, ConfigRequest, Failure};
 use serde_json::json;
 
-use crate::support::{Agent, Answer, Called, Running, World, patched, secs, start};
+use crate::support::{
+    Agent, Answer, Called, Running, World, patched, secs, start, start_with_notices,
+};
 
 async fn connected() -> (Agent, Running) {
     let (agent, link) = Agent::new();
@@ -492,4 +494,27 @@ async fn a_refused_settings_announcement_and_log_line_name_the_step_for_the_agen
             "{name} {edits}: {log:?}"
         );
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_marshal_group_names_the_apps_version_and_the_notices_the_session_was_given() {
+    let (agent, link) = Agent::new();
+    let world = World::default();
+    world.then(Answer::Agent(link));
+    let session = start_with_notices(world, "0.4.0");
+    agent.push(patched("running", |value| {
+        value["agent"]["version"] = json!("0.3.2");
+    }));
+    session.settle().await;
+    let group = settings(&session).marshal;
+    let row = |term: &str| group.rows.iter().find(|row| row.term == term).unwrap();
+    assert_eq!(row("Version").value, "0.4.0");
+    assert_eq!(
+        row("Version").note.as_deref(),
+        Some("The agent runs version 0.3.2.")
+    );
+    assert_eq!(
+        row("Licence notices").value,
+        "~/Applications/Marshal.app/n.txt"
+    );
 }

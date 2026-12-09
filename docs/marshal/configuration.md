@@ -221,16 +221,19 @@ or Puppeteer, and writes its screenshots and measurements under
 The renderer uses `dump_view --editor-profile axpc|axmc` over recorded running,
 stopped, transition and lost-contact snapshots, and a fake Tauri command bridge
 with shaped protocol replies, not captured native command executions.
-For the Settings tab it uses `dump_view --editor-profile axpc --agent-offers-editor`
-over `running_lifecycle.json`, the one recorded snapshot with a `lifecycle` part.
+For the Settings tab it uses `dump_view --editor-profile axpc|axmc --agent-offers-editor`
+(with `--host macos` on the Mac profile) over `running_lifecycle.json`, the one recorded
+snapshot with a `lifecycle` part.
 The bridge retains pool membership edits in memory for read-back, not on disk;
 it does not reproduce other field writes or live runner effects.
 It covers the editor states in both themes, with and without forced colours, at
-880 and 480 px. It also renders the Settings tab on the axpc profile, in the same
+880 and 480 px. It also renders the Settings tab on both profiles, in the same
 themes and widths, while the editor holds unapplied changes: each setting's
 checkbox stays focusable, does not toggle, is reported disabled in Chromium's
 accessibility tree, and carries the editing reason in its accessible description
-and balloon.
+and balloon, and the "Marshal" group below them keeps its Open Log Folder button
+enabled (`--app-version 0.4.0` makes the recorded agent's version differ, so its line
+shows), with the notices path wrapping only after a separator.
 It also renders four more views of the main window on the axpc profile, in the same
 themes and widths: the recorded GitHub topic (`--github`), so that a runner row carries
 a job, the GitHub column and the Open run link; the Tokens tab, which the page hides
@@ -296,8 +299,9 @@ chip that is not full), scale-spacing, dialog-button-height (a lowered minimum i
 confirmation window, a fixed height in the layer), dialog-fit, header-and-footer-height (on
 each host), missing-footer-part (the editor's part, one of its two lines, the budget line or
 an image line removed before the bound is measured, on each host), footer-button-place (the
-buttons forced beside the text at 480 px, and under it at 880 px) and budget-line-break (a plain
-space where the no-break space is) mutations must fail those checks. The job retains screenshots and
+buttons forced beside the text at 480 px, and under it at 880 px), budget-line-break (a plain
+space where the no-break space is) and path-break (the "Marshal" group's licence notices path
+flattened to plain text, which breaks at a hyphen at 480 px) mutations must fail those checks. The job retains screenshots and
 measurements for 14 days. This is browser evidence, not a native Windows or Mac
 app, IPC, contrast-theme or screen-reader run; those stay manual checks on a real
 host.

@@ -7,6 +7,9 @@
 // does not toggle it. the agent writes a change, and the next view shows what it came to.
 // on macOS the first setting also shows its login item's state, with a button to Login
 // Items while the state differs from the setting.
+//
+// the "Marshal" group after them changes no setting, so nothing locks it: its Open Log
+// Folder button is an ordinary button, never disabled.
 
 import { nextId } from "./controls.js";
 import { h } from "./dom.js";
@@ -101,6 +104,72 @@ function settingRow(row, off, ctx) {
   );
 }
 
+/**
+ * a path as parts that each end at a `\` or a `/` and that never break inside, so that a
+ * line wraps only after a separator and not at a hyphen, as in THIRD-PARTY-NOTICES.txt.
+ */
+function pathParts(path) {
+  return path
+    .match(/[^\\/]*[\\/]?/g)
+    .filter(Boolean)
+    .flatMap((part, index) => [
+      index > 0 ? h("wbr") : null,
+      h("span", { class: "set-path-part", text: part }),
+    ]);
+}
+
+function marshalRow(row, ctx) {
+  const { button } = row;
+  const value = row.path
+    ? h("span", {}, pathParts(row.value))
+    : h("span", { text: row.value });
+  return h(
+    "div",
+    { class: "set-row set-fact" },
+    h("dt", { class: "set-term", text: row.term }),
+    h(
+      "dd",
+      { class: "set-value" },
+      value,
+      row.note
+        ? h("span", { class: "description low wrap", text: row.note })
+        : null,
+      button
+        ? h("button", {
+            type: "button",
+            class: "button neutral",
+            "data-key": `marshal:${button.opens}`,
+            text: button.label,
+            on: { click: () => ctx.openLink(button.opens) },
+          })
+        : null,
+    ),
+  );
+}
+
+/** a titled group of rows, which a screen reader names by its title. */
+function group(title, list) {
+  const titleId = nextId("settings-group");
+  return h(
+    "div",
+    { class: "set-group", role: "group", "aria-labelledby": titleId },
+    h("h2", { class: "set-group-title", id: titleId, text: title }),
+    list,
+  );
+}
+
+/** the "Marshal" group: the app's facts in rows, and the button that opens the log folder. */
+function marshalGroup(marshal, ctx) {
+  return group(
+    marshal.title,
+    h(
+      "dl",
+      { class: "set-list" },
+      marshal.rows.map((row) => marshalRow(row, ctx)),
+    ),
+  );
+}
+
 /** the Settings panel. */
 export function settingsPanel(tab, ctx) {
   // a reason the view gives takes precedence over the open configuration editor's
@@ -121,20 +190,18 @@ export function settingsPanel(tab, ctx) {
           text: unavailable,
         })
       : null,
-    tab.groups.map((group) => {
-      const titleId = nextId("settings-group");
-      return h(
-        "div",
-        { class: "set-group", role: "group", "aria-labelledby": titleId },
-        h("h2", { class: "set-group-title", id: titleId, text: group.title }),
+    tab.groups.map((settings) =>
+      group(
+        settings.title,
         h(
           "div",
           { class: "set-list" },
-          group.rows.map((row) =>
+          settings.rows.map((row) =>
             settingRow(row, offId && { id: offId, reason: unavailable }, ctx),
           ),
         ),
-      );
-    }),
+      ),
+    ),
+    marshalGroup(tab.marshal, ctx),
   ];
 }

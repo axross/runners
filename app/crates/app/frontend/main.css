@@ -971,6 +971,7 @@ svg {
 }
 
 .set-list {
+  margin: 0;
   border-radius: var(--radius-lg);
   background: var(--list-card-fill);
   box-shadow: var(--shadow-list-card);
@@ -1036,6 +1037,29 @@ svg {
 .set-button {
   grid-column: 2;
   justify-self: start;
+}
+
+/* the "Marshal" group: a term beside its value, in rows like the settings' */
+.set-fact {
+  grid-template-columns: 112px minmax(0, 1fr);
+}
+
+.set-term {
+  font-weight: 500;
+}
+
+.set-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* a path breaks only where the page puts a <wbr>, after a separator, never at a hyphen */
+.set-path-part {
+  white-space: nowrap;
 }
 
 .check {

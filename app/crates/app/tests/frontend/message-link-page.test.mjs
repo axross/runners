@@ -54,6 +54,7 @@ function listShown(banners = []) {
             unavailable: null,
             reason_in_intro: false,
             groups: [],
+            marshal: { title: "Marshal", rows: [] },
             chip: null,
           },
         },

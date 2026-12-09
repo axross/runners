@@ -991,6 +991,20 @@ pub fn start_fresh(world: World) -> Running {
     )
 }
 
+/// starts a session of an app at `version` whose notices are in a bundle in `~/Applications`.
+pub fn start_with_notices(world: World, version: &str) -> Running {
+    start_session(
+        world,
+        Start {
+            version,
+            shape: |session| {
+                session.notices_at(Some("~/Applications/Marshal.app/n.txt".to_string()))
+            },
+            ..Start::default()
+        },
+    )
+}
+
 /// starts a session for a copy of Marshal outside Applications.
 pub fn start_outside_applications(world: World) -> Running {
     start_session(
