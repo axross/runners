@@ -218,10 +218,7 @@ fn open(screen: &Entity<Screen>, cx: &mut App) -> Result<(), Box<dyn std::error:
         window
             .observe_window_visibility(move |visibility, window, cx| {
                 let _ = observed.update(cx, |screen, cx| {
-                    if !visibility.is_visible() {
-                        screen.token.clear_in(window, cx);
-                    }
-                    screen.set_visible(visibility.is_visible(), cx);
+                    screen.visibility_changed(visibility.is_visible(), window, cx);
                 });
             })
             .detach();
@@ -266,6 +263,13 @@ struct Screen {
 }
 
 impl Screen {
+    fn visibility_changed(&mut self, visible: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !visible {
+            self.token.clear_in(window, cx);
+        }
+        self.set_visible(visible, cx);
+    }
+
     fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         self.handle.window_shown(visible);
         self.deliver(
