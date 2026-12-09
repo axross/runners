@@ -208,26 +208,29 @@ pub fn open_log_folder_with<E: Display>(
     named: &str,
     open: impl FnOnce(&Path) -> Result<(), E>,
 ) -> Result<(), String> {
+    let did_not_open =
+        |reason: &dyn Display| format!("The log folder {named} did not open: {reason}");
     match std::fs::read_dir(folder) {
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             return Err(format!("The log folder {named} does not exist."));
         }
-        Err(error) => return Err(format!("The log folder {named} did not open: {error}")),
+        Err(error) => return Err(did_not_open(&error)),
     }
-    open(folder).map_err(|error| format!("The log folder {named} did not open: {error}"))
+    open(folder).map_err(|error| did_not_open(&error))
 }
 
-/// the step that opens a folder: the opener plugin's own `open_path` function, not the
-/// registered plugin's method. It reads the path's metadata first and then launches
-/// Explorer or the Finder detached, and its failure reads as the io error that caused it.
+/// the step that opens a folder: `tauri_plugin_opener::open_path`, which reads the path's
+/// metadata first, so a failure reads as the io error that caused it. on macOS it waits
+/// for `/usr/bin/open` to exit.
 pub fn open_with_opener(folder: &Path) -> Result<(), tauri_plugin_opener::Error> {
     tauri_plugin_opener::open_path(folder, None::<&str>)
 }
 
-/// opens the host's own log folder in Explorer or the Finder. The page passes nothing:
-/// the path is the one the app writes its own log in, built from the host's roots.
-#[tauri::command]
+/// opens the host's own log folder in Explorer or the Finder. the page passes nothing:
+/// the path is the one the app writes its own log in, built from the host's roots. it
+/// runs off the main thread, since on macOS opening the folder waits for `/usr/bin/open`.
+#[tauri::command(async)]
 pub fn open_log_folder(state: State<'_, AppState>) -> Result<(), String> {
     open_log_folder_with(
         &state.log_folder,
