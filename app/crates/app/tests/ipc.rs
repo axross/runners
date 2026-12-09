@@ -7,6 +7,8 @@
     clippy::indexing_slicing
 )]
 
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -101,6 +103,15 @@ impl Log for Recorded {
     }
 }
 
+/// a log folder that is never created, so no test that calls every command of the main
+/// window can open a folder.
+fn missing_folder() -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "marshal-ipc-test-{}-no-log-folder",
+        std::process::id()
+    ))
+}
+
 fn question() -> Confirmation {
     Confirmation {
         title: "Stop all runners?".to_string(),
@@ -135,7 +146,7 @@ fn app_asking(then: Then, log: Arc<dyn Log>) -> App<MockRuntime> {
     tauri::async_runtime::spawn(async move {
         session.run().await;
     });
-    let state = AppState::new(handle, Arc::new(Latest::default()), log);
+    let state = AppState::new(handle, Arc::new(Latest::default()), log, missing_folder());
     assert!(state.ask(Asking {
         question: question(),
         then,
@@ -191,7 +202,7 @@ const APP_ORIGIN: &str = if cfg!(windows) {
     "tauri://localhost"
 };
 
-const MAIN_COMMANDS: [&str; 15] = [
+const MAIN_COMMANDS: [&str; 16] = [
     "read_view",
     "configuration",
     "start_all",
@@ -207,6 +218,7 @@ const MAIN_COMMANDS: [&str; 15] = [
     "open_login_items",
     "hide_window",
     "open_job",
+    "open_log_folder",
 ];
 
 const CONFIRMATION_COMMANDS: [&str; 2] = ["read_confirmation", "answer_confirmation"];
@@ -227,7 +239,7 @@ fn arguments(command: &str) -> serde_json::Value {
 }
 
 #[test]
-fn the_main_window_calls_its_fifteen_commands() {
+fn the_main_window_calls_its_sixteen_commands() {
     let app = app();
     let main = window(&app, "main");
     // on macOS it would open System Settings
@@ -374,6 +386,7 @@ fn closing_the_main_window_tells_the_page_and_hides_it_instead() {
             handle,
             Arc::new(Latest::default()),
             Arc::new(Quiet),
+            missing_folder(),
         ))
         .on_window_event(on_window_event)
         .build(tauri::generate_context!(test = true))
@@ -428,6 +441,50 @@ fn a_pool_the_agent_does_not_list_is_refused_by_the_session() {
     let result = call(&main, "open_job", arguments("open_job"));
     // the mock runtime hands back a command's error as JSON
     assert_eq!(result, Err(json!("Marshal has no such pool.").to_string()));
+}
+
+#[test]
+fn a_log_folder_that_does_not_exist_is_named_as_the_window_names_it() {
+    let app = app();
+    let main = window(&app, "main");
+    let result = call(&main, "open_log_folder", arguments("open_log_folder"));
+    let sentence = format!(
+        "The log folder {} does not exist.",
+        marshal_view::HOST.log_folder
+    );
+    assert_eq!(result, Err(json!(sentence).to_string()));
+}
+
+#[test]
+fn a_log_folder_that_cannot_be_read_gives_the_reason_the_read_gave_and_opens_nothing() {
+    // a file, so reading it as a folder fails on every host, and not as a missing path
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let reason = std::fs::read_dir(&file).map(drop).unwrap_err();
+    let opened = Cell::new(false);
+    let result = commands::open_folder(&file, "the logs", |_| {
+        opened.set(true);
+        Ok::<(), String>(())
+    });
+    assert_eq!(
+        result,
+        Err(format!("The log folder the logs did not open: {reason}"))
+    );
+    assert!(!opened.get());
+}
+
+#[test]
+fn a_log_folder_the_opener_refuses_gives_the_openers_reason_for_the_folder_that_was_read() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let given = Mutex::new(None);
+    let result = commands::open_folder(folder, "the logs", |path| {
+        *given.lock().unwrap() = Some(path.to_path_buf());
+        Err("Launcher failed with ExitStatus(1)".to_string())
+    });
+    assert_eq!(
+        result,
+        Err("The log folder the logs did not open: Launcher failed with ExitStatus(1)".to_string())
+    );
+    assert_eq!(given.into_inner().unwrap().as_deref(), Some(folder));
 }
 
 #[test]
@@ -559,6 +616,7 @@ fn showing_the_main_window_opens_the_github_subscription_and_hiding_it_ends_it()
             handle,
             Arc::new(Latest::default()),
             Arc::new(Quiet),
+            missing_folder(),
         ))
         .invoke_handler(commands::handler())
         .build(tauri::generate_context!(test = true))

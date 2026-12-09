@@ -11,7 +11,7 @@ use tauri_build::{AppManifest, Attributes};
 /// the commands the web view may call; each gets a permission, so a window can call
 /// it only when its capability grants it.
 #[cfg(feature = "tauri-shell")]
-const COMMANDS: [&str; 17] = [
+const COMMANDS: [&str; 18] = [
     "read_view",
     "configuration",
     "start_all",
@@ -29,6 +29,7 @@ const COMMANDS: [&str; 17] = [
     "read_confirmation",
     "answer_confirmation",
     "open_job",
+    "open_log_folder",
 ];
 
 /// the dependency on the version 6 common controls that `common-controls-v6` needs and

@@ -139,6 +139,7 @@ fn start(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let host = Host::resolve()?;
     let log = Arc::clone(&host.log);
     let at_login = host.at_login;
+    let log_folder = host.log_folder();
     let watch = Arc::new(Mutex::new(Watch::new()));
     let latest = Arc::new(Latest::default());
     let screen = Screen::new(
@@ -150,7 +151,7 @@ fn start(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let (handle, session) = host.session(Arc::new(screen), |log, exe, children, in_place| {
         update_seams(app, log, exe, children, in_place)
     });
-    app.manage(AppState::new(handle, latest, Arc::clone(&log)));
+    app.manage(AppState::new(handle, latest, Arc::clone(&log), log_folder));
     // the window starts hidden, and a start from the sign-in item or the login item leaves
     // it so
     if at_login {

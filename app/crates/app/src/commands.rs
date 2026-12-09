@@ -1,6 +1,10 @@
 //! the commands the web view calls. Each is granted to a window by a capability, so a
 //! window calls only the ones its capability names.
 
+use std::fmt::Display;
+use std::io;
+use std::path::Path;
+
 use marshal_cli::agent::config::Problem;
 use marshal_session::{Act, ConfigAnswer, ConfigRequest, Failure, Forms, Shown, Then};
 use marshal_view::Confirmation;
@@ -194,6 +198,44 @@ pub async fn open_job<R: Runtime>(
         .map_err(|error| format!("The job's page did not open: {error}"))
 }
 
+/// opens `folder` with `open` once the app has read it, so the failure sentences never
+/// depend on the opener: a folder that is missing fails with "does not exist", and one
+/// that cannot be read, or that `open` refuses, with "did not open" and the reason as its
+/// source wrote it. `named` is how the window names the folder, never its resolved path.
+pub fn open_folder<E: Display>(
+    folder: &Path,
+    named: &str,
+    open: impl FnOnce(&Path) -> Result<(), E>,
+) -> Result<(), String> {
+    match std::fs::read_dir(folder) {
+        Ok(_) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Err(format!("The log folder {named} does not exist."));
+        }
+        Err(error) => return Err(format!("The log folder {named} did not open: {error}")),
+    }
+    open(folder).map_err(|error| format!("The log folder {named} did not open: {error}"))
+}
+
+/// opens the host's own log folder in Explorer or the Finder. The page passes nothing:
+/// the path is the one the app writes its own log in, built from the host's roots.
+#[tauri::command]
+pub fn open_log_folder<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    open_folder(&state.log_folder, marshal_view::HOST.log_folder, |folder| {
+        // the opener takes text, so a path that is not valid Unicode fails rather than
+        // opening a lossy copy of the folder that was read
+        let text = folder
+            .to_str()
+            .ok_or_else(|| "its path is not valid Unicode".to_string())?;
+        app.opener()
+            .open_path(text, None::<&str>)
+            .map_err(|error| error.to_string())
+    })
+}
+
 /// the question the confirmation window shows.
 #[tauri::command]
 pub fn read_confirmation(state: State<'_, AppState>) -> Result<Confirmation, String> {
@@ -253,5 +295,6 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         read_confirmation,
         answer_confirmation,
         open_job,
+        open_log_folder,
     ]
 }
