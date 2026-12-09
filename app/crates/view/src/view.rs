@@ -45,7 +45,7 @@ pub struct MessageLink {
 impl MessageLink {
     /// the link a message's lines call for: Open Log Folder when a line names the host's log
     /// folder, which is when a message sends the reader there.
-    fn for_lines(lines: &[String], words: &HostWords) -> Option<Self> {
+    pub(crate) fn for_lines(lines: &[String], words: &HostWords) -> Option<Self> {
         lines
             .iter()
             .any(|line| line.contains(words.log_folder))

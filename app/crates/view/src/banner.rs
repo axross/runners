@@ -14,6 +14,7 @@ use crate::next_step::{NextStep, json_refused};
 use crate::state::{Context, ImageStatus, Resident, Stop};
 use crate::text::{counted, plain};
 use crate::tokens;
+use crate::view::MessageLink;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -61,6 +62,9 @@ pub struct Banner {
     pub lines: Vec<String>,
     /// the one action that resolves it, solid.
     pub action: Option<Control>,
+    /// Open Log Folder, when a line names the host's log folder. The announcement does
+    /// not carry it.
+    pub link: Option<MessageLink>,
     /// what the window's live region says when the banner appears.
     pub announcement: String,
 }
@@ -81,6 +85,7 @@ fn banner(
         heading: heading.to_string(),
         lines,
         action: None,
+        link: None,
         announcement,
     }
 }
@@ -92,6 +97,11 @@ fn spoken(heading: &str, lead: &str) -> String {
 
 fn with_action(mut banner: Banner, action: Option<Control>) -> Banner {
     banner.action = action;
+    banner
+}
+
+fn with_link(mut banner: Banner, words: &HostWords) -> Banner {
+    banner.link = MessageLink::for_lines(&banner.lines, words);
     banner
 }
 
@@ -841,5 +851,6 @@ pub fn banners(context: &Context<'_>) -> Vec<Banner> {
         .chain(no_tokens(context))
         .chain(truncated(context))
         .chain(crate::github::paused_banner(context))
+        .map(|banner| with_link(banner, &context.input.words))
         .collect()
 }

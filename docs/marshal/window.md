@@ -73,16 +73,28 @@ sends `marshal:hidden`, which it does at every place it hides the window, and wh
 the web view reports the page hidden, a second route; the form stays open and empty.
 
 When Marshal does not control the runners, one message stands in place of the list, with
-at most one action, such as Try Again. The message that names the host's log folder, the
-one that says the agent did not start or did not come back, also offers Open Log Folder: a
-link beside its action that a click or Enter activates, and that calls `open_log_folder`
-(see [Webview Commands](./webview-commands.md)). The view decides whether the message has
-the link, and the link adds nothing to the message's announcement. A command that fails
-in a window with a header is said in the live region and drawn in the header's notice
-line. This window has no header, so a failure of Open Log Folder or of Try Again is only
-said in the live region, and the page keeps no notice for it, so a list that replaces
-this window shows none. A dialog for the Open Log Folder failure is planned in
-[#239](https://github.com/axross/runners/issues/239).
+at most one action, such as Try Again.
+
+A message that names the host's log folder also offers Open Log Folder: a link that a click
+or Enter activates, and that calls `open_log_folder` (see
+[Webview Commands](./webview-commands.md)). The view decides it by one rule for every
+message: the message has the link when one of its lines names the host's log folder. The link
+sits beside the message's one action, or alone where the message has none, and adds nothing
+to the message's announcement. On both hosts' words the messages that have it are the
+full-window message that says the agent did not start or did not come back, and these
+banners: the image build failed, the runtime core's restart limit, lost contact after a failed
+restart (not after a drop or a busy agent), restarting, containers or VMs left behind that
+Marshal's next start removes, on their own or folded into Runners stopped by you, and
+building the image (not stopping it). A banner that names only VMs of pools no longer
+configured names the host's document and not the log folder, so it has no link.
+`tests/view/states.rs` pins this set on both hosts' words.
+
+A command that fails in a window with a header, Open Log Folder from a banner included, is
+said in the live region and drawn in the header's notice line, and focus stays on the link
+that was pressed. The full window has no header, so a failure of Open Log Folder or of
+Try Again there is only said in the live region, and the page keeps no notice for it, so a
+list that replaces this window shows none. A dialog for the Open Log Folder failure is
+planned in [#239](https://github.com/axross/runners/issues/239).
 
 From `app/`, `cargo run -p marshal-view --example dump_view -- <fixture.json>` prints a
 recorded snapshot's view as JSON, with options to set the connection, a pending
@@ -166,7 +178,7 @@ Chromium computes `normal` for it, and its size is still one of the four.
 - **Targets.** A button, tab, pill, text field, link or checkbox label is at least
   24 × 24 px, which meets
   [WCAG 2.2 success criterion 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
-  (AA). The Open run link, the full-window message's Open Log Folder link and the checkbox
+  (AA). The Open run link, the Open Log Folder link and the checkbox
   labels get that height from padding that a margin of the opposite sign takes back, so
   the row around them keeps its height.
   The 16 px checkbox meets the criterion through its spacing exception, which holds

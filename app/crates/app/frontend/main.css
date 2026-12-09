@@ -565,7 +565,7 @@ svg {
   margin-top: 1px;
 }
 
-.banner-action {
+.banner-actions {
   margin-top: 4px;
 }
 
@@ -1080,13 +1080,18 @@ svg {
   color: var(--text-neutral-high);
 }
 
-/* the message's one action, with its link beside it where there is one */
-.full-actions {
+/* a message's one action, with its link beside it where there is one; the full window
+   centres them */
+.full-actions,
+.banner-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: var(--space-x8) var(--space-x16);
+}
+
+.full-actions {
+  justify-content: center;
 }
 
 .full-text {

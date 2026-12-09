@@ -204,8 +204,8 @@ discard confirmation, optional token removal and retry, labelled problems,
 draft persistence across views and hides, and Cancel/Esc focus. They also exercise
 the Settings checkboxes' reasons and their precedence, the editor's lock while a
 setting is being saved, and the read before a form after a setting change
-(`tests/frontend/settings-editor-page.test.mjs`), and the full-window message's Open Log
-Folder link and its failure (`tests/frontend/full-window-page.test.mjs`). These Node tests
+(`tests/frontend/settings-editor-page.test.mjs`), and the Open Log Folder link of the full-window message and of the banners, and its failure
+(`tests/frontend/full-window-page.test.mjs`). These Node tests
 use a document stand-in: they establish neither rendered layout nor native web
 view or screen-reader behaviour.
 
@@ -236,12 +236,15 @@ a job, the GitHub column and the Open run link; the Tokens tab, which the page h
 unless it is selected, with a token form and its error and a removal question beside a
 plain row; and the diagnostics of two recorded snapshots, with the problem icon and the
 dot. The first two also render with forced colours.
-The full window that says Marshal cannot reach its agent (`dump_view --connection no-agent`)
-renders on both profiles in the same themes and widths, with the Mac's words on the Mac
-profile (`--host macos`). Chromium's accessibility tree has to show its Open Log Folder link,
-named by its text. With the bridge rejecting `open_log_folder`, Enter on the link has to put
-the failure sentence in the live region, draw no notice, and leave focus on the link with its
-outline measured.
+Three messages that name the log folder, each with an Open Log Folder link, render on both
+profiles in the same themes and widths, with the Mac's words on the Mac profile
+(`--host macos`): the full window that says Marshal cannot reach its agent
+(`dump_view --connection no-agent`), the build failed banner from `build_failed.json`, whose
+link sits beside Build Again, and the restart limit banner from `stopped_restart_limit.json`,
+whose link stands alone. Chromium's accessibility tree has to show the one link, named by its
+text. With the bridge rejecting `open_log_folder`, Enter on the link has to put the failure
+sentence in the live region and leave focus on the link with its outline measured. The banners'
+window draws the sentence in the header's notice line; the full window draws no notice.
 A running state with no problem, the request budget line shown and the editor offered
 renders on both profiles in the same themes and widths: on Windows from `on_demand.json`
 with the recorded GitHub topic, and on the Mac from `on_demand_mac.json` with the Mac's
@@ -263,9 +266,9 @@ fixed height would not), the 16 px checkboxes, rows of at least 32 px, every
 target at least 24 × 24 px (the checkbox clear of other targets by 4 px instead, and a
 checkbox label or link answering a click along its whole height, and a state with one in view
 testing none failing), the Open run link
-and the checkbox labels leaving their rows' heights unchanged (the Open Log Folder link's row
-takes its height from the Try Again button beside it, so only the target-height and hit-area
-checks bind that link), the diagnostics marks
+and the checkbox labels leaving their rows' heights unchanged (the row of an Open Log Folder
+link beside a button takes its height from the button, so only the link alone in a banner's
+row binds the row check), the diagnostics marks
 filling their 16 px column, and
 text of at least 12/16 in one of the scale's four size and line-height pairs. It measures the
 dialog buttons at 32 px, as a minimum, in both dialogs, and the padding, margin, row gap, column gap
@@ -286,8 +289,8 @@ including pools marked for removal, not from the headings already in the DOM.
 Deliberate overflow, low-contrast, broken-name, missing-heading,
 missing-reason, control-height, minimum-height, row-height, token-row-height,
 target-height (the Open Log Folder link's padding among them), target-width, text-pair, hit-area (on the labels, the Open run link
-and the Open Log Folder link), checkbox-size, checkbox-clearance, kept-row (the labels and the Open run
-link), diagnostics-mark-size, text-size, scale-radius (a radius off the scale, and a pill, tab, tab list or
+and the Open Log Folder link, on the full window and on a banner), checkbox-size, checkbox-clearance, kept-row (the labels, the Open run
+link and the Open Log Folder link alone in a banner), diagnostics-mark-size, text-size, scale-radius (a radius off the scale, and a pill, tab, tab list or
 chip that is not full), scale-spacing, dialog-button-height (a lowered minimum in the
 confirmation window, a fixed height in the layer), dialog-fit, header-and-footer-height (on
 each host), missing-footer-part (the editor's part, one of its two lines, the budget line or

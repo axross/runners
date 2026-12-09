@@ -503,6 +503,7 @@ pub fn paused_banner(context: &Context<'_>) -> Option<Banner> {
         heading,
         lines: vec![body],
         action: None,
+        link: None,
     })
 }
 

@@ -76,15 +76,25 @@ function bannerBody(banner, ctx) {
         )
       : null,
     plain.map((line) => h("p", { class: "description low wrap", text: line })),
-    banner.action
+    banner.action || banner.link
       ? h(
           "div",
-          { class: "banner-action" },
-          controlButton(banner.action, {
-            shape: "button",
-            key: `banner:${keyOf(banner.action.action)}`,
-            onPress: (button) => ctx.press(banner.action, button),
-          }),
+          { class: "banner-actions" },
+          banner.action
+            ? controlButton(banner.action, {
+                shape: "button",
+                key: `banner:${keyOf(banner.action.action)}`,
+                onPress: (button) => ctx.press(banner.action, button),
+              })
+            : null,
+          banner.link
+            ? textLink({
+                className: "log-link caption",
+                key: `banner-link:${banner.kind}:${banner.link.opens}`,
+                text: banner.link.label,
+                onActivate: () => ctx.openLink(banner.link.opens),
+              })
+            : null,
         )
       : null,
   );

@@ -2,8 +2,8 @@
 //! drawn and not drawn.
 
 use marshal_view::{
-    Action, BannerKind, Body, Cause, Connection, IconState, Input, Look, MACOS, Mark, Pending,
-    PendingKind, Tone, WINDOWS, build,
+    Action, BannerKind, Body, Cause, Connection, HostWords, IconState, Input, Look, MACOS, Mark,
+    Pending, PendingKind, Tone, View, WINDOWS, build,
 };
 
 use crate::support::*;
@@ -1347,4 +1347,212 @@ fn a_stopped_pool_lists_no_runner_rows_and_a_stopped_runner_has_no_since() {
     assert_eq!(stopped.state, "Stopped");
     assert_eq!(stopped.mark, Some(Mark::Stop));
     assert!(stopped.since.is_none());
+}
+
+/// one case of [`banner_link_cases`]: the banners its view shows, with whether each has the link.
+struct LinkCase {
+    name: &'static str,
+    view: View,
+    expected: Vec<(BannerKind, bool)>,
+}
+
+/// the banners each case shows on `words`' host, and which of them carry Open Log Folder:
+/// banners that name the log folder, and banners beside them that do not. A case is a
+/// recorded snapshot, or one changed in code, in a connection.
+fn banner_link_cases(words: HostWords) -> Vec<LinkCase> {
+    use BannerKind::*;
+    let on = |name: &str, connection, pending| {
+        let snapshot = load(name);
+        build(
+            &Input::new(connection, Some(&snapshot), now())
+                .words(words)
+                .pending(pending),
+        )
+    };
+    let connected = |name: &str| on(name, Connection::Connected, None);
+    let lost = |cause| {
+        on(
+            "running",
+            Connection::LostContact {
+                last_heard_ms: at(3, 51, 0),
+                cause,
+            },
+            None,
+        )
+    };
+    let unconfigured_only = patched("leftover_running", |value| {
+        value["leftovers"] = serde_json::json!([
+            {"kind": "vm_unconfigured_pool", "name": "old-1-20261103020000000"}
+        ]);
+    });
+    let stopping_build = Pending {
+        kind: PendingKind::StopBuild,
+        since_ms: at(3, 52, 1),
+    };
+    vec![
+        LinkCase {
+            name: "build failed",
+            view: connected("build_failed"),
+            expected: vec![(BuildFailed, true)],
+        },
+        LinkCase {
+            name: "building",
+            view: connected("building"),
+            expected: vec![(Building, true)],
+        },
+        LinkCase {
+            name: "stopping the build",
+            view: on("building", Connection::Connected, Some(stopping_build)),
+            expected: vec![(StoppingBuild, false)],
+        },
+        LinkCase {
+            name: "restart limit",
+            view: connected("stopped_restart_limit"),
+            expected: vec![(RestartLimit, true)],
+        },
+        LinkCase {
+            name: "restarting",
+            view: connected("restarting"),
+            expected: vec![(Restarting, true)],
+        },
+        LinkCase {
+            name: "lost contact, restart failed",
+            view: lost(Cause::RestartFailed),
+            expected: vec![(LostContact, true)],
+        },
+        LinkCase {
+            name: "lost contact, dropped",
+            view: lost(Cause::Dropped),
+            expected: vec![(LostContact, false)],
+        },
+        LinkCase {
+            name: "lost contact, busy",
+            view: lost(Cause::Busy),
+            expected: vec![(LostContact, false)],
+        },
+        LinkCase {
+            name: "containers left",
+            view: connected("leftover_running"),
+            expected: vec![(ContainerLeft, true)],
+        },
+        LinkCase {
+            name: "only VMs of pools no longer configured",
+            view: build(
+                &Input::new(Connection::Connected, Some(&unconfigured_only), now()).words(words),
+            ),
+            expected: vec![(ContainerLeft, false)],
+        },
+        LinkCase {
+            name: "stopped, a container left",
+            view: connected("leftover"),
+            expected: vec![(StoppedByYou, true)],
+        },
+        LinkCase {
+            name: "stopped by you",
+            view: connected("stopped_by_you"),
+            expected: vec![(StoppedByYou, false)],
+        },
+        LinkCase {
+            name: "stopped, no pool started",
+            view: connected("stopped_no_pool_started"),
+            expected: vec![(NoPoolStarted, false)],
+        },
+    ]
+}
+
+#[test]
+fn a_banner_offers_open_log_folder_when_it_sends_the_reader_to_the_log_folder() {
+    for words in [WINDOWS, MACOS] {
+        for LinkCase {
+            name,
+            view,
+            expected,
+        } in banner_link_cases(words)
+        {
+            let shown: Vec<(BannerKind, bool)> = view
+                .banners()
+                .iter()
+                .map(|banner| (banner.kind, banner.link.is_some()))
+                .collect();
+            assert_eq!(shown, expected, "{name} on {}", words.log_folder);
+            for banner in view.banners() {
+                let names_folder = banner
+                    .lines
+                    .iter()
+                    .any(|line| line.contains(words.log_folder));
+                assert_eq!(banner.link.is_some(), names_folder, "{name}: {banner:?}");
+                if let Some(link) = &banner.link {
+                    assert_eq!(link.label, "Open Log Folder", "{name}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn every_recorded_banner_that_names_the_log_folder_has_the_link_and_no_other_has() {
+    let folder = format!("{}/tests/fixtures", env!("CARGO_MANIFEST_DIR"));
+    let mut with_link = 0;
+    for entry in std::fs::read_dir(folder).expect("the fixtures") {
+        let path = entry.expect("an entry").path();
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        let name = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .expect("a name");
+        let snapshot = load(name);
+        for words in [WINDOWS, MACOS] {
+            let view =
+                build(&Input::new(Connection::Connected, Some(&snapshot), now()).words(words));
+            for banner in view.banners() {
+                let names_folder = banner
+                    .lines
+                    .iter()
+                    .any(|line| line.contains(words.log_folder));
+                assert_eq!(banner.link.is_some(), names_folder, "{name}: {banner:?}");
+                with_link += usize::from(names_folder);
+            }
+        }
+    }
+    assert!(with_link > 0, "no recorded banner names the log folder");
+}
+
+#[test]
+fn the_link_adds_nothing_to_a_banners_announcement() {
+    let failed = view_of(&load("build_failed"));
+    let banner = first_banner(&failed);
+    assert!(banner.link.is_some());
+    assert_eq!(
+        banner.announcement,
+        "The image build failed. The build failed after 2 min 41 s."
+    );
+    for LinkCase { name, view, .. } in banner_link_cases(WINDOWS) {
+        for banner in view.banners() {
+            assert!(
+                !banner.announcement.contains("Open Log Folder"),
+                "{name}: {}",
+                banner.announcement
+            );
+            assert!(
+                banner.announcement.starts_with(&banner.heading),
+                "{name}: {}",
+                banner.announcement
+            );
+        }
+    }
+}
+
+#[test]
+fn a_banners_link_reaches_the_page_as_its_text_and_destination() {
+    let failed = view_of(&load("build_failed"));
+    let json = serde_json::to_value(first_banner(&failed)).expect("JSON");
+    assert_eq!(
+        json["link"],
+        serde_json::json!({ "label": "Open Log Folder", "opens": "log_folder" })
+    );
+    let stopped = view_of(&load("stopped_by_you"));
+    let json = serde_json::to_value(first_banner(&stopped)).expect("JSON");
+    assert_eq!(json["link"], serde_json::Value::Null);
 }
