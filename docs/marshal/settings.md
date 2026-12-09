@@ -83,17 +83,14 @@ settings have no field there.
   editor, and never sets the chip. Its facts are rows of a term and a value, like
   the settings' rows: Version, the app's own version on both hosts, with "The agent runs
   version `<x>`." under it only when the snapshot's agent version is not empty and
-  differs; Updates, the update state in plain text, with no warning style, link or
-  button, whose states [Signed updates](./updates.md) lists; Licence notices, the path
-  of `THIRD-PARTY-NOTICES.txt`, which on Windows is
+  differs; Updates, the update state in plain text, which [Signed updates](./updates.md)
+  describes; Licence notices, the path of `THIRD-PARTY-NOTICES.txt`, which on Windows is
   `%LOCALAPPDATA%\Programs\marshal\THIRD-PARTY-NOTICES.txt`, where the installer puts it;
   and Logs, the host's log folder (`HostWords.log_folder`) with an Open Log Folder
   button. The button is an ordinary button, never reported disabled, that calls
   `open_log_folder`; [The Window's Page](./window.md#the-windows-page) says where a
   failure shows. A path wraps only after a `\` or a `/`, so `THIRD-PARTY-NOTICES.txt`
-  never breaks at a hyphen. The Updates row's first line is in the normal tone, its
-  note in the low tone, and a failed update's first line, when a later outcome shows
-  first, in the normal tone after them.
+  never breaks at a hyphen.
 
 The refusal for a changed file departs from the design mock's words, which said the
 tab shows what the file says now: the agent keeps the settings in effect until it

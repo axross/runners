@@ -31,14 +31,6 @@ const MARSHAL = {
   title: "Marshal",
   rows: [
     {
-      term: "Version",
-      value: "0.4.0",
-      path: false,
-      note: null,
-      after: [],
-      button: null,
-    },
-    {
       term: "Logs",
       value: "%LOCALAPPDATA%\\marshal\\logs\\",
       path: true,

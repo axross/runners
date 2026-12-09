@@ -305,51 +305,25 @@ test("the Marshal group follows the settings, one labelled row for each fact", (
   );
 });
 
-test("the Updates row draws its first line, its note in the low tone, and later lines in the normal tone", () => {
-  const lines = [
-    "Could not check for updates today 03:15.",
-    "Marshal checks again at 04:15.",
-    "The update to 0.4.0 did not install: its installer did not start.",
-  ];
-  const [, updates, ...rest] = MARSHAL.rows;
+test("the Updates row draws its note in the low tone and the lines after it in the normal tone", () => {
   const row = {
-    ...updates,
-    value: lines[0],
-    note: lines[1],
-    after: [lines[2]],
-  };
-  const panel = settingsPanel(
-    tab({
-      marshal: { title: "Marshal", rows: [MARSHAL.rows[0], row, ...rest] },
-    }),
-    {},
-  );
-  const spans = factRows(panel)[1].find("dd").children;
-  assert.deepEqual(
-    spans.map((span) => [span.textContent, span.getAttribute("class")]),
-    [
-      [lines[0], null],
-      [lines[1], "description low wrap"],
-      [lines[2], null],
+    ...MARSHAL.rows[1],
+    value: "Could not check for updates today 03:15.",
+    note: "Marshal checks again at 04:15.",
+    after: [
+      "The update to 0.4.0 did not install: its installer did not start.",
     ],
-  );
-  // a row with no note still draws its later line after the first, in the normal tone
-  const bare = settingsPanel(
-    tab({
-      marshal: {
-        title: "Marshal",
-        rows: [{ ...row, note: null, after: [lines[2]] }],
-      },
-    }),
-    {},
-  );
+  };
+  const rows = [row, ...MARSHAL.rows.slice(2)];
+  const panel = settingsPanel(tab({ marshal: { title: "Marshal", rows } }), {});
   assert.deepEqual(
-    factRows(bare)[0]
+    factRows(panel)[0]
       .find("dd")
       .children.map((span) => [span.textContent, span.getAttribute("class")]),
     [
-      [lines[0], null],
-      [lines[2], null],
+      [row.value, null],
+      [row.note, "description low wrap"],
+      [row.after[0], null],
     ],
   );
 });

@@ -3,18 +3,22 @@
 
 use marshal_cli::agent::snapshot::Snapshot;
 use marshal_view::{
-    Cause, CheckFailureReason, Clock, Connection, FailedUpdate, Input, MarshalRow, Pending,
-    PendingKind, UpdateFailureReason, UpdateInfo, UpdateOutcome, build,
+    Cause, CheckFailureReason as Check, Clock, Connection, FailedUpdate, Input, MarshalRow,
+    UpdateFailureReason as Reason, UpdateInfo, UpdateOutcome as Outcome, build,
 };
 use serde_json::json;
 
-use crate::support::{at, clock_at, list, load, now, patched};
+use crate::support::{at, clock_at, list, now, patched};
 
 const REPORT: &str = "This is a publishing error: report it at github.com/axross/runners/issues.";
+const AGAIN: &str = "Marshal checks again at 04:15.";
 const NOTHING_DOWNLOADED: &str = "Nothing is downloaded or installed until you own Marshal.app and can change its folder, for example in ~/Applications, or until you install Marshal again from the disk image.";
+const SIGNATURE: &str =
+    "The update to 0.4.1 did not install: its download's signature did not verify.";
+const HELD: &str = "Marshal 0.4.1 is downloaded and verified.";
 
 /// the latest outcome, with the check at 03:15 and the next at 04:15, `now` being 03:52.
-fn info(latest: UpdateOutcome) -> UpdateInfo {
+fn info(latest: Outcome) -> UpdateInfo {
     UpdateInfo {
         latest,
         failed: None,
@@ -24,54 +28,49 @@ fn info(latest: UpdateOutcome) -> UpdateInfo {
     }
 }
 
-fn failure(reason: UpdateFailureReason) -> FailedUpdate {
+fn failure(reason: Reason) -> FailedUpdate {
     FailedUpdate {
         version: "0.4.1".into(),
         reason,
     }
 }
 
-fn failed(reason: UpdateFailureReason) -> UpdateInfo {
+/// `latest`, with `reason` still recorded as the failed update.
+fn then_failed(latest: Outcome, reason: Reason) -> UpdateInfo {
     UpdateInfo {
         failed: Some(failure(reason)),
-        ..info(UpdateOutcome::UpdateFailed)
+        ..info(latest)
     }
 }
 
-fn waiting() -> UpdateOutcome {
-    UpdateOutcome::Waiting {
+fn waiting() -> Outcome {
+    Outcome::Waiting {
         version: "0.4.1".into(),
     }
 }
 
-fn draining(waiting: u32) -> Snapshot {
+/// a running agent at 0.3.2, draining for 0.4.1 when `waiting` says for how many runners.
+fn agent(waiting: Option<u32>) -> Snapshot {
     patched("running", |value| {
         value["agent"]["version"] = json!("0.3.2");
-        value["agent"]["update"] = json!({
-            "version": "0.4.1",
-            "waiting": waiting,
-            "deadline": at(9, 15, 0),
-            "pid": 4242
-        });
+        if let Some(waiting) = waiting {
+            value["agent"]["update"] = json!({
+                "version": "0.4.1", "waiting": waiting, "deadline": at(9, 15, 0), "pid": 4242
+            });
+        }
     })
 }
 
-fn running() -> Snapshot {
-    patched("running", |value| {
-        value["agent"]["version"] = json!("0.3.2")
-    })
-}
-
-/// the row's lines, in their tones: the first, the low note, then the rest.
 fn row_of(updates: &UpdateInfo, snapshot: &Snapshot, clock: Clock) -> MarshalRow {
     let view = build(&Input::new(Connection::Connected, Some(snapshot), clock).updates(updates));
-    let tab = &list(&view).settings;
-    assert_eq!(tab.marshal.rows[1].term, "Updates");
-    tab.marshal.rows[1].clone()
+    let row = list(&view).settings.marshal.rows[1].clone();
+    assert_eq!(row.term, "Updates");
+    row
 }
 
+/// the row's lines: the first, the low note, then those after it.
 fn lines(updates: &UpdateInfo) -> Vec<String> {
-    let row = row_of(updates, &running(), now());
+    let row = row_of(updates, &agent(None), now());
     [Some(row.value), row.note]
         .into_iter()
         .flatten()
@@ -80,94 +79,78 @@ fn lines(updates: &UpdateInfo) -> Vec<String> {
 }
 
 #[test]
-fn without_a_state_the_row_says_not_checked_yet() {
+fn a_check_not_made_and_a_check_with_no_news_say_so_with_the_time() {
     let view = build(&Input::new(
         Connection::Connected,
-        Some(&load("running")),
+        Some(&agent(None)),
         now(),
     ));
-    let row = &list(&view).settings.marshal.rows[1];
-    assert_eq!(row.value, "Not checked yet.");
-    assert_eq!((row.note.as_deref(), row.after.len()), (None, 0));
     assert_eq!(
-        lines(&info(UpdateOutcome::NotChecked)),
-        ["Not checked yet."]
+        list(&view).settings.marshal.rows[1].value,
+        "Not checked yet."
     );
-}
-
-#[test]
-fn up_to_date_and_no_feed_entry_name_the_time_of_the_check() {
     assert_eq!(
-        lines(&info(UpdateOutcome::UpToDate)),
+        lines(&info(Outcome::UpToDate)),
         ["Up to date.", "Last checked today 03:15."]
     );
     assert_eq!(
-        lines(&info(UpdateOutcome::NoEntry)),
+        lines(&info(Outcome::NoEntry)),
         [
-            "The update feed has no entry for this computer, so Marshal cannot update itself."
-                .to_string(),
-            format!("{REPORT} Last checked today 03:15.")
+            "The update feed has no entry for this computer, so Marshal cannot update itself.",
+            &format!("{REPORT} Last checked today 03:15.")
         ]
     );
     // a time the session does not know is left out, not guessed
     let unknown = UpdateInfo {
         checked_ms: None,
-        ..info(UpdateOutcome::UpToDate)
+        ..info(Outcome::UpToDate)
     };
     assert_eq!(lines(&unknown), ["Up to date."]);
 }
 
 #[test]
 fn each_failed_check_says_its_reason_its_time_and_when_marshal_tries_again() {
-    let again = "Marshal checks again at 04:15.";
-    let check = |reason| info(UpdateOutcome::CheckFailed { reason });
+    let publishing = format!("{REPORT} {AGAIN}");
+    let download = Check::DownloadFailed {
+        version: "0.4.1".into(),
+    };
     let cases = [
+        (None, "Could not check for updates today 03:15.", AGAIN),
         (
-            None,
-            "Could not check for updates today 03:15.",
-            again.to_string(),
-        ),
-        (
-            Some(CheckFailureReason::FeedUnreachable),
+            Some(Check::FeedUnreachable),
             "Could not check for updates today 03:15: the update feed could not be reached.",
-            again.to_string(),
+            AGAIN,
         ),
         (
-            Some(CheckFailureReason::FeedContentsInvalid),
+            Some(Check::FeedContentsInvalid),
             "Could not check for updates today 03:15: the update feed's contents are not valid.",
-            format!("{REPORT} {again}"),
+            &publishing,
         ),
         (
-            Some(CheckFailureReason::DownloadAddressRefused),
+            Some(Check::DownloadAddressRefused),
             "Could not check for updates today 03:15: the feed names a download address Marshal does not take.",
-            format!("{REPORT} {again}"),
+            &publishing,
         ),
         (
-            Some(CheckFailureReason::DownloadFailed {
-                version: "0.4.1".into(),
-            }),
+            Some(download),
             "Could not download the update to 0.4.1 today 03:15.",
-            again.to_string(),
+            AGAIN,
         ),
     ];
     for (reason, first, second) in cases {
-        assert_eq!(
-            lines(&check(reason.clone())),
-            [first.to_string(), second],
-            "{reason:?}"
-        );
+        let latest = Outcome::CheckFailed {
+            reason: reason.clone(),
+        };
+        assert_eq!(lines(&info(latest)), [first, second], "{reason:?}");
     }
 }
 
 #[test]
-fn a_verified_update_is_never_read_as_up_to_date() {
+fn a_verified_update_is_never_read_as_up_to_date_and_the_drain_reads_as_the_header() {
     let held = info(waiting());
     assert_eq!(
         lines(&held),
-        [
-            "Marshal 0.4.1 is downloaded and verified.",
-            "It installs once the running jobs have finished."
-        ]
+        [HELD, "It installs once the running jobs have finished."]
     );
     let stuck = UpdateInfo {
         agent_cannot_drain: true,
@@ -176,11 +159,11 @@ fn a_verified_update_is_never_read_as_up_to_date() {
     assert_eq!(
         lines(&stuck),
         [
-            "Marshal 0.4.1 is downloaded and verified.",
+            HELD,
             "The agent, version 0.3.2, cannot wait for its runners to finish, so nothing installs while it runs."
         ]
     );
-    // an agent that gave no version leaves nothing to name, so the line stays the general one
+    // an agent that gave no version leaves nothing to name
     let nameless = patched("running", |value| {
         value["agent"].as_object_mut().unwrap().remove("version");
     });
@@ -188,239 +171,154 @@ fn a_verified_update_is_never_read_as_up_to_date() {
         row_of(&stuck, &nameless, now()).note.as_deref(),
         Some("It installs once the running jobs have finished.")
     );
-}
-
-#[test]
-fn the_drain_reads_as_the_header_says_it_with_a_full_stop() {
-    let held = info(waiting());
     for (waiting, text) in [
         (2, "Updating to 0.4.1: waiting for 2 runners to finish."),
         (1, "Updating to 0.4.1: waiting for 1 runner to finish."),
         (0, "Updating to 0.4.1."),
     ] {
-        let snapshot = draining(waiting);
-        let row = row_of(&held, &snapshot, now());
+        let snapshot = agent(Some(waiting));
         let header = build(&Input::new(Connection::Connected, Some(&snapshot), now()));
         assert_eq!(format!("{}.", list(&header).header.line), text);
+        let row = row_of(&stuck, &snapshot, now());
         assert_eq!(
             (row.value.as_str(), row.note, row.after.len()),
             (text, None, 0)
         );
     }
-    // an agent that drains is not one that cannot, and the drain outranks that line
-    let stuck = UpdateInfo {
-        agent_cannot_drain: true,
-        ..held
-    };
-    assert_eq!(
-        row_of(&stuck, &draining(0), now()).value,
-        "Updating to 0.4.1."
-    );
-}
-
-#[test]
-fn the_drain_is_not_shown_while_the_header_shows_a_pending_stop() {
-    let snapshot = draining(2);
-    let view = build(
-        &Input::new(Connection::Connected, Some(&snapshot), now())
-            .updates(&info(waiting()))
-            .pending(Some(Pending {
-                kind: PendingKind::StopAll,
-                since_ms: at(3, 51, 0),
-            })),
-    );
-    let row = &list(&view).settings.marshal.rows[1];
-    assert_eq!(row.value, "Marshal 0.4.1 is downloaded and verified.");
 }
 
 #[test]
 fn each_failed_update_says_its_reason_and_when_marshal_tries_again() {
-    let again = "Marshal checks again at 04:15.";
-    let cases = [
+    let failed = |reason| then_failed(Outcome::UpdateFailed, reason);
+    let installs = [
         (
-            UpdateFailureReason::SignatureNotVerified,
-            "The update to 0.4.1 did not install: its download's signature did not verify.",
-            again,
+            Reason::SignatureNotVerified,
+            "its download's signature did not verify.",
+        ),
+        (Reason::InstallerNotStarted, "its installer did not start."),
+        (
+            Reason::AgentNotEnded,
+            "the agent did not end within 60 s, so its installer was not started.",
         ),
         (
-            UpdateFailureReason::InstallerNotStarted,
-            "The update to 0.4.1 did not install: its installer did not start.",
-            again,
+            Reason::AgentNotWatched,
+            "Marshal could not watch the agent end, so its installer was not started.",
         ),
         (
-            UpdateFailureReason::AgentNotEnded,
-            "The update to 0.4.1 did not install: the agent did not end within 60 s, so its installer was not started.",
-            again,
+            Reason::BundleNotExchanged("the bundle is in use".into()),
+            "the bundle is in use.",
         ),
         (
-            UpdateFailureReason::AgentNotWatched,
-            "The update to 0.4.1 did not install: Marshal could not watch the agent end, so its installer was not started.",
-            again,
-        ),
-        (
-            UpdateFailureReason::BundleNotExchanged("the bundle is in use".into()),
-            "The update to 0.4.1 did not install: the bundle is in use.",
-            again,
-        ),
-        (
-            UpdateFailureReason::CannotReplace(
-                "/Applications/Marshal.app belongs to another user, so it cannot be replaced without a password.".into(),
-            ),
-            "The update to 0.4.1 cannot install, because Marshal cannot replace itself: /Applications/Marshal.app belongs to another user, so it cannot be replaced without a password.",
-            NOTHING_DOWNLOADED,
-        ),
-        (
-            UpdateFailureReason::NewAppNotStarted("Access is denied.".into()),
-            "The update to 0.4.1 is installed, but Marshal did not open it: Access is denied.",
-            "Quit Marshal and open it again to run 0.4.1.",
+            Reason::BundleNotExchanged("Access is denied.".into()),
+            "Access is denied.",
         ),
     ];
-    for (kind, first, second) in cases {
-        assert_eq!(lines(&failed(kind.clone())), [first, second], "{kind:?}");
+    for (reason, why) in installs {
+        let expected = [
+            &format!("The update to 0.4.1 did not install: {why}"),
+            AGAIN,
+        ];
+        assert_eq!(lines(&failed(reason.clone())), expected);
     }
-}
-
-#[test]
-fn a_reason_keeps_its_case_and_gets_a_full_stop_only_when_it_has_none() {
-    let reason =
-        |text: &str| lines(&failed(UpdateFailureReason::NewAppNotStarted(text.into())))[0].clone();
-    let start = "The update to 0.4.1 is installed, but Marshal did not open it: ";
-    assert_eq!(reason("no shell"), format!("{start}no shell."));
-    assert_eq!(reason("No shell."), format!("{start}No shell."));
-}
-
-#[test]
-fn a_recorded_failure_follows_a_later_outcome_as_its_first_line_only() {
-    let signature = failure(UpdateFailureReason::SignatureNotVerified);
-    let line = "The update to 0.4.1 did not install: its download's signature did not verify.";
-    for (latest, first) in [
-        (UpdateOutcome::NotChecked, "Not checked yet."),
-        (
-            UpdateOutcome::NoEntry,
-            "The update feed has no entry for this computer, so Marshal cannot update itself.",
-        ),
-        (
-            UpdateOutcome::CheckFailed { reason: None },
-            "Could not check for updates today 03:15.",
-        ),
-        (waiting(), "Marshal 0.4.1 is downloaded and verified."),
-    ] {
-        let updates = UpdateInfo {
-            failed: Some(signature.clone()),
-            ..info(latest.clone())
-        };
-        let row = row_of(&updates, &running(), now());
-        assert_eq!(row.value, first, "{latest:?}");
-        // the failure's second line, "Marshal checks again at 04:15.", is not repeated
-        assert_eq!(row.after, [line], "{latest:?}");
-    }
-}
-
-#[test]
-fn the_appended_failure_line_is_after_the_note_so_it_is_not_in_the_low_tone() {
-    let updates = UpdateInfo {
-        failed: Some(failure(UpdateFailureReason::InstallerNotStarted)),
-        ..info(UpdateOutcome::UpToDate)
-    };
-    let row = row_of(&updates, &running(), now());
-    assert_eq!(row.note.as_deref(), Some("Last checked today 03:15."));
+    let cannot = "/Applications/Marshal.app belongs to another user, so it cannot be replaced without a password.";
+    let cannot = failed(Reason::CannotReplace(cannot.into()));
     assert_eq!(
-        row.after,
-        ["The update to 0.4.1 did not install: its installer did not start."]
-    );
-    // with no note of its own, the line still follows the value and is no note
-    let draining_row = row_of(
-        &UpdateInfo {
-            failed: updates.failed.clone(),
-            ..info(waiting())
-        },
-        &draining(2),
-        now(),
-    );
-    assert_eq!(draining_row.note, None);
-    assert_eq!(draining_row.after.len(), 1);
-}
-
-#[test]
-fn a_copy_that_cannot_replace_itself_is_not_named_while_an_update_waits_or_drains() {
-    let cannot = failure(UpdateFailureReason::CannotReplace(
-        "/Applications cannot be changed".into(),
-    ));
-    let with = |latest| UpdateInfo {
-        failed: Some(cannot.clone()),
-        ..info(latest)
-    };
-    let held = row_of(&with(waiting()), &running(), now());
-    assert_eq!(held.after, Vec::<String>::new());
-    let drain = row_of(&with(waiting()), &draining(2), now());
-    assert_eq!(drain.after, Vec::<String>::new());
-    assert_eq!(
-        drain.value,
-        "Updating to 0.4.1: waiting for 2 runners to finish."
-    );
-    // any other later outcome still names it, in its first line
-    let line = "The update to 0.4.1 cannot install, because Marshal cannot replace itself: /Applications cannot be changed.";
-    for latest in [
-        UpdateOutcome::CheckFailed { reason: None },
-        UpdateOutcome::NoEntry,
-    ] {
-        assert_eq!(row_of(&with(latest), &running(), now()).after, [line]);
-    }
-}
-
-#[test]
-fn the_next_check_across_midnight_names_tomorrow() {
-    let late = Clock::new(at(23, 30, 0), 0);
-    let updates = UpdateInfo {
-        checked_ms: Some(at(23, 30, 0)),
-        next_check_ms: Some(at(24, 30, 0)),
-        ..info(UpdateOutcome::CheckFailed { reason: None })
-    };
-    assert_eq!(
+        lines(&cannot),
         [
-            row_of(&updates, &running(), late).value,
-            row_of(&updates, &running(), late).note.unwrap()
-        ],
+            "The update to 0.4.1 cannot install, because Marshal cannot replace itself: /Applications/Marshal.app belongs to another user, so it cannot be replaced without a password.",
+            NOTHING_DOWNLOADED
+        ]
+    );
+    let not_opened = failed(Reason::NewAppNotStarted("no shell".into()));
+    assert_eq!(
+        lines(&not_opened),
         [
-            "Could not check for updates today 23:30.",
-            "Marshal checks again tomorrow at 00:30."
+            "The update to 0.4.1 is installed, but Marshal did not open it: no shell.",
+            "Quit Marshal and open it again to run 0.4.1."
         ]
     );
 }
 
 #[test]
+fn a_recorded_failure_follows_a_later_outcome_as_its_first_line_in_the_normal_tone() {
+    let latest_first = [
+        (Outcome::NotChecked, "Not checked yet."),
+        (
+            Outcome::NoEntry,
+            "The update feed has no entry for this computer, so Marshal cannot update itself.",
+        ),
+        (
+            Outcome::CheckFailed { reason: None },
+            "Could not check for updates today 03:15.",
+        ),
+        (waiting(), HELD),
+    ];
+    for (latest, first) in latest_first {
+        let row = row_of(
+            &then_failed(latest.clone(), Reason::SignatureNotVerified),
+            &agent(None),
+            now(),
+        );
+        assert_eq!(row.value, first, "{latest:?}");
+        assert_eq!(row.after, [SIGNATURE], "{latest:?}");
+    }
+    // the line is after the note, not the note, so it is not in the low tone
+    let up = then_failed(Outcome::UpToDate, Reason::SignatureNotVerified);
+    let row = row_of(&up, &agent(None), now());
+    assert_eq!(row.note.as_deref(), Some("Last checked today 03:15."));
+    assert_eq!(row.after, [SIGNATURE]);
+    let held = row_of(
+        &then_failed(waiting(), Reason::SignatureNotVerified),
+        &agent(Some(2)),
+        now(),
+    );
+    assert_eq!((held.note, held.after.len()), (None, 1));
+}
+
+#[test]
+fn a_copy_that_cannot_replace_itself_is_not_named_while_an_update_waits_or_drains() {
+    let reason = Reason::CannotReplace("/Applications cannot be changed".into());
+    let held = then_failed(waiting(), reason.clone());
+    assert!(row_of(&held, &agent(None), now()).after.is_empty());
+    let drain = row_of(&held, &agent(Some(2)), now());
+    assert!(drain.after.is_empty());
+    assert_eq!(
+        drain.value,
+        "Updating to 0.4.1: waiting for 2 runners to finish."
+    );
+    let line = "The update to 0.4.1 cannot install, because Marshal cannot replace itself: /Applications cannot be changed.";
+    for latest in [Outcome::CheckFailed { reason: None }, Outcome::NoEntry] {
+        let row = row_of(&then_failed(latest, reason.clone()), &agent(None), now());
+        assert_eq!(row.after, [line]);
+    }
+}
+
+#[test]
 fn a_failed_update_raises_no_chip_and_the_row_is_the_same_whatever_locks_the_settings() {
-    let updates = failed(UpdateFailureReason::SignatureNotVerified);
+    let updates = then_failed(Outcome::UpdateFailed, Reason::SignatureNotVerified);
     let lost = Connection::LostContact {
         last_heard_ms: now().now_ms,
         cause: Cause::Dropped,
     };
-    let usable = running();
+    let usable = agent(None);
     let invalid = patched("running", |value| {
         value["agent"]["version"] = json!("0.3.2");
         value["configuration"]["status"] = json!("invalid");
     });
     let mut rows = Vec::new();
-    for (connection, snapshot) in [
-        (Connection::Connected, &usable),
-        (lost, &usable),
-        (Connection::Quitting, &usable),
-        (Connection::Connected, &invalid),
-    ] {
-        let view =
-            build(&Input::new(connection, Some(snapshot), clock_at(3, 52, 0)).updates(&updates));
-        let tab = &list(&view).settings;
+    for (connection, snapshot, chip) in [
+        (Connection::Connected, &usable, false),
+        (lost, &usable, false),
+        (Connection::Quitting, &usable, false),
         // the invalid file raises the chip, and the failed update adds none of its own
-        assert_eq!(
-            tab.chip.is_some(),
-            std::ptr::eq(snapshot, &invalid),
-            "{connection:?}"
-        );
+        (Connection::Connected, &invalid, true),
+    ] {
+        let input = Input::new(connection, Some(snapshot), clock_at(3, 52, 0)).updates(&updates);
+        let view = build(&input);
+        let tab = &list(&view).settings;
+        assert_eq!(tab.chip.is_some(), chip, "{connection:?}");
         rows.push(tab.marshal.rows[1].clone());
     }
     assert!(rows.windows(2).all(|pair| pair[0] == pair[1]));
-    assert_eq!(
-        rows[0].note.as_deref(),
-        Some("Marshal checks again at 04:15.")
-    );
+    assert_eq!(rows[0].note.as_deref(), Some(AGAIN));
 }

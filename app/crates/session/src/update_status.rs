@@ -61,9 +61,7 @@ impl UpdateStatus {
             reason,
         });
     }
-}
 
-impl UpdateStatus {
     pub(crate) fn for_view(&self, times: CheckTimes, agent_cannot_drain: bool) -> UpdateInfo {
         UpdateInfo {
             latest: self.latest.clone(),

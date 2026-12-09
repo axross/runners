@@ -106,10 +106,6 @@ impl Lines {
             second: (!second.is_empty()).then(|| second.join(" ")),
         }
     }
-
-    fn one(first: String) -> Self {
-        Self::new(first, [])
-    }
 }
 
 fn failure(failed: &FailedUpdate, again: Option<String>) -> Lines {
@@ -158,7 +154,10 @@ fn failure(failed: &FailedUpdate, again: Option<String>) -> Lines {
 
 fn check_failed(reason: Option<&CheckFailureReason>, when: &str, again: Option<String>) -> Lines {
     let (first, publishing) = match reason {
-        None => (format!("Could not check for updates{when}"), false),
+        Some(CheckFailureReason::DownloadFailed { version }) => (
+            format!("Could not download the update to {}{when}", plain(version)),
+            false,
+        ),
         Some(CheckFailureReason::FeedUnreachable) => (
             format!("Could not check for updates{when}: the update feed could not be reached"),
             false,
@@ -174,22 +173,17 @@ fn check_failed(reason: Option<&CheckFailureReason>, when: &str, again: Option<S
             ),
             true,
         ),
-        Some(CheckFailureReason::DownloadFailed { version }) => (
-            format!("Could not download the update to {}{when}", plain(version)),
-            false,
-        ),
+        None => (format!("Could not check for updates{when}"), false),
     };
-    Lines::new(
-        with_full_stop(first),
-        [publishing.then(|| PUBLISHING_ERROR.to_string()), again],
-    )
+    let publishing = publishing.then(|| PUBLISHING_ERROR.to_string());
+    Lines::new(with_full_stop(first), [publishing, again])
 }
 
 /// the lines of a verified update: the drain once the agent has begun it, else that it
 /// is held, with why nothing installs yet.
 fn waiting(context: &Context<'_>, info: &UpdateInfo, version: &str) -> Lines {
     if let Some(drain) = updating(context) {
-        return Lines::one(with_full_stop(capitalised(&drain)));
+        return Lines::new(with_full_stop(capitalised(&drain)), []);
     }
     let agent = context
         .snapshot
@@ -227,7 +221,7 @@ pub(crate) fn row(context: &Context<'_>) -> MarshalRow {
         (UpdateOutcome::UpdateFailed, Some(failed)) => failure(failed, again),
         // a failed update always records which; with none there is nothing to say
         (UpdateOutcome::NotChecked | UpdateOutcome::UpdateFailed, _) => {
-            Lines::one("Not checked yet.".to_string())
+            Lines::new("Not checked yet.".to_string(), [])
         }
         (UpdateOutcome::UpToDate, _) => Lines::new("Up to date.".to_string(), [last_checked]),
         (UpdateOutcome::NoEntry, _) => Lines::new(

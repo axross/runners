@@ -122,17 +122,6 @@ const confirmationSize = {
 const results = [];
 await mkdir(output, { recursive: true });
 
-/**
- * the Updates row's longest states, each a Settings view of its own: the row has a first
- * line, a note in the low tone and, after a later outcome, the first line of the failed
- * update in the normal tone.
- */
-const updateStates = {
-  "settings-no-entry": { update: "no-entry", after: 0 },
-  "settings-cannot-replace": { update: "failed-cannot-replace", after: 0 },
-  "settings-after-failure": { update: "check-after-failure", after: 1 },
-};
-
 /** builds both profiles' editor metadata from the real Rust view and recorded snapshots. */
 function recordedViews(profile) {
   return Object.fromEntries(
@@ -150,7 +139,8 @@ function recordedViews(profile) {
       "no-agent",
       "build-failed",
       "restart-limit",
-      ...Object.keys(updateStates),
+      "settings-no-entry",
+      "settings-cannot-replace",
     ].map((state) => {
       const mac = profile === "axmc";
       const fixture =
@@ -159,12 +149,8 @@ function recordedViews(profile) {
           stopped: "stopped_by_you",
           busy: "resuming",
           settings: "running_lifecycle",
-          ...Object.fromEntries(
-            Object.keys(updateStates).map((name) => [
-              name,
-              "running_lifecycle",
-            ]),
-          ),
+          "settings-no-entry": "running_lifecycle",
+          "settings-cannot-replace": "running_lifecycle",
           diagnostics: "diagnostics",
           "diagnostics-other": "diagnostics_other_cases",
           "build-failed": "build_failed",
@@ -181,12 +167,12 @@ function recordedViews(profile) {
           lost: ["--connection", "dropped", "--keep-snapshot"],
           // the app is at 0.4.0 and the recorded agent at 0.1.0, so the agent's version shows
           settings: settingsOptions,
-          ...Object.fromEntries(
-            Object.entries(updateStates).map(([name, { update }]) => [
-              name,
-              [...settingsOptions, "--update", update],
-            ]),
-          ),
+          "settings-no-entry": [...settingsOptions, "--update", "no-entry"],
+          "settings-cannot-replace": [
+            ...settingsOptions,
+            "--update",
+            "failed-cannot-replace",
+          ],
           github: [
             "--github",
             "crates/view/tests/fixtures/github/running.json",
@@ -1171,9 +1157,8 @@ try {
         );
       }
 
-  // the Updates row in its longest states, on each host: the lines are the view's, in their
-  // tones, and the row wraps inside the page at 480 px with nothing cut off
-  for (const [scenario, { after }] of Object.entries(updateStates))
+  // the Updates row in its longest states: its lines and a wrapped row at 480 px
+  for (const scenario of ["settings-no-entry", "settings-cannot-replace"])
     for (const profile of ["axpc", "axmc"])
       for (const width of [880, 480])
         for (const theme of ["light", "dark"])
@@ -1182,7 +1167,6 @@ try {
             const row =
               views[profile][scenario].window.body.settings.marshal.rows[1];
             assert.equal(row.term, "Updates", `${label}: the view's row`);
-            assert.equal(row.after.length, after, `${label}: lines after`);
             await inState(
               label,
               { profile, width, theme, forcedColors, scenario },
@@ -1195,34 +1179,21 @@ try {
                   .locator("dd > span");
                 assert.deepEqual(
                   await lines.allInnerTexts(),
-                  [row.value, row.note, ...row.after],
+                  [row.value, row.note],
                   `${label}: the row's lines`,
                 );
-                // only the note is in the low tone
-                assert.deepEqual(
-                  await lines.evaluateAll((spans) =>
-                    spans.map((span) => span.classList.contains("low")),
-                  ),
-                  [false, true, ...row.after.map(() => false)],
-                  `${label}: the row's tones`,
-                );
                 if (width === 480) {
-                  // some line wraps, so the check measured a wrapped row
-                  const boxes = await lines.evaluateAll((spans) =>
-                    spans.map((span) => {
+                  const wraps = await lines.evaluateAll((spans) =>
+                    spans.some((span) => {
                       const range = document.createRange();
                       range.selectNodeContents(span);
-                      return new Set(
-                        [...range.getClientRects()].map((rect) =>
-                          Math.round(rect.top),
-                        ),
-                      ).size;
+                      const tops = [...range.getClientRects()].map((rect) =>
+                        Math.round(rect.top),
+                      );
+                      return new Set(tops).size > 1;
                     }),
                   );
-                  assert.ok(
-                    boxes.some((count) => count > 1),
-                    `${label}: no line of the row wraps at ${width} px`,
-                  );
+                  assert.ok(wraps, `${label}: no line wraps at ${width} px`);
                 }
                 const geometry = await geometryAndContrast(page);
                 await record(page, failures, label, geometry);

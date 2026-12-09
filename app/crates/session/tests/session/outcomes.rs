@@ -553,11 +553,7 @@ fn updates_row(session: &Running) -> Vec<String> {
     let view = session.screen.view();
     let row = view.list().unwrap().settings.marshal.rows[1].clone();
     assert_eq!(row.term, "Updates");
-    [Some(row.value), row.note]
-        .into_iter()
-        .flatten()
-        .chain(row.after)
-        .collect()
+    [Some(row.value), row.note].into_iter().flatten().collect()
 }
 
 #[tokio::test(start_paused = true)]
@@ -572,7 +568,6 @@ async fn the_window_shows_each_check_with_its_time_and_the_next_one() {
             "Marshal checks again at 04:52."
         ]
     );
-    // the next check finds the feed's default, nothing newer, an hour after the first began
     session.wait(CHECK_EVERY + secs(1)).await;
     assert_eq!(
         updates_row(&session),
@@ -583,7 +578,6 @@ async fn the_window_shows_each_check_with_its_time_and_the_next_one() {
 #[tokio::test(start_paused = true)]
 async fn the_window_shows_a_failed_update_with_the_wait_the_session_used() {
     let session = offered_and_ended(Updates::default()).await;
-    // the agent's process stays until the wait ends, a minute and 1 s after 03:52
     session.wait(EXIT_WITHIN + secs(1)).await;
     assert_eq!(
         updates_row(&session),

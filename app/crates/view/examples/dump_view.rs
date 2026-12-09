@@ -23,9 +23,7 @@
 //! - `--app-version <version>`: the app's own version, which the Settings tab names; the
 //!   agent of a fixture runs the version its snapshot says.
 //! - `--update <state>`: the update state the Updates row shows, the last check being at
-//!   03:15 and the next at 04:15: `up-to-date`, `no-entry`, `waiting`,
-//!   `failed-cannot-replace`, or `check-after-failure`, a failed check with a failed
-//!   update still recorded.
+//!   03:15 and the next at 04:15: `no-entry` or `failed-cannot-replace`.
 //! - `--agent-offers-editor`: the agent serves the configuration methods, so the
 //!   footer, the Settings tab and the banners name Reload config.toml as the step
 //!   while the runners run, as the window does; without it they name Stop All and
@@ -112,30 +110,18 @@ fn result(spec: &str) -> Result<(String, TokenResult), Failure> {
 
 /// the update state `name` says, for an update to 0.4.1.
 fn update(name: &str) -> Result<UpdateInfo, Failure> {
-    let failure = |reason| FailedUpdate {
-        version: "0.4.1".to_string(),
-        reason,
-    };
     let (latest, failed) = match name {
-        "up-to-date" => (UpdateOutcome::UpToDate, None),
         "no-entry" => (UpdateOutcome::NoEntry, None),
-        "waiting" => (
-            UpdateOutcome::Waiting {
-                version: "0.4.1".to_string(),
-            },
-            None,
-        ),
         "failed-cannot-replace" => (
             UpdateOutcome::UpdateFailed,
-            Some(failure(UpdateFailureReason::CannotReplace(
-                "/Applications/Marshal.app belongs to another user, so it cannot be replaced \
-                 without a password."
-                    .to_string(),
-            ))),
-        ),
-        "check-after-failure" => (
-            UpdateOutcome::CheckFailed { reason: None },
-            Some(failure(UpdateFailureReason::SignatureNotVerified)),
+            Some(FailedUpdate {
+                version: "0.4.1".to_string(),
+                reason: UpdateFailureReason::CannotReplace(
+                    "/Applications/Marshal.app belongs to another user, so it cannot be replaced \
+                     without a password."
+                        .to_string(),
+                ),
+            }),
         ),
         other => return Err(format!("unknown update state {other}").into()),
     };
