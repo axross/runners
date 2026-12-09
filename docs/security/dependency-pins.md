@@ -341,7 +341,7 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   exists first; on Windows the `open` crate opens a page with `ShellExecuteExW` and a
   folder with `SHOpenFolderAndSelectItems`, falling back to `ShellExecuteExW`, so
   neither passes through another program's command line; on the Mac it runs
-  `/usr/bin/open -- <target>`, so there the page's address or the folder's path
+  `/usr/bin/open -- <target>`, so there the job page's address or the folder's path
   does; it adds `open`, its build helper `tauri-plugin`, and on Linux
   `is-wsl` and `is-docker`, and needs no licence exception), and `embed-resource` 3.0 to build
   it, the resource compiler `tauri-build` already builds with, which `build.rs` calls

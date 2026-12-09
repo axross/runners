@@ -80,8 +80,8 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   the default browser from the Rust side with Tauri's opener plugin. The plugin's
   page script, which sends link clicks to its own command, is off, and no capability
   grants any of the plugin's three commands, which a test shows are refused. The page
-  cannot open a folder either. Open Log Folder, the app's `open_log_folder` command,
-  takes no argument: the app opens the folder it writes its own log in, which it builds
+  cannot name a folder either. The app's `open_log_folder` command, which the page
+  does not call yet, takes no argument: the app opens the folder it writes its own log in, which it builds
   from the host's roots, and only after it has read that folder, with
   `tauri_plugin_opener::open_path`, which checks that the path exists and then launches
   Explorer or the Finder. The function is not one of the plugin's commands, so the
