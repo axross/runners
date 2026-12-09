@@ -278,12 +278,12 @@ Deliberate overflow, low-contrast, broken-name, missing-heading,
 missing-reason, control-height, minimum-height, row-height, token-row-height,
 target-height, target-width, text-pair, hit-area (on the labels and the Open run
 link), checkbox-size, checkbox-clearance, kept-row (the labels and the Open run
-link), diagnostics-mark-size, text-size, scale-radius (a radius off the scale, and a pill or
-tab that is not full), scale-spacing, dialog-button-height (a lowered minimum in the
+link), diagnostics-mark-size, text-size, scale-radius (a radius off the scale, and a pill, tab, tab list or
+chip that is not full), scale-spacing, dialog-button-height (a lowered minimum in the
 confirmation window, a fixed height in the layer), dialog-fit, header-and-footer-height (on
 each host), missing-footer-part (the editor's part, one of its two lines, the budget line or
 an image line removed before the bound is measured, on each host), footer-button-place (the
-buttons beside the text at 480 px and under it at 880 px) and budget-line-break (a plain
+buttons forced beside the text at 480 px, and under it at 880 px) and budget-line-break (a plain
 space where the no-break space is) mutations must fail those checks. The job retains screenshots and
 measurements for 14 days. This is browser evidence, not a native Windows or Mac
 app, IPC, contrast-theme or screen-reader run; those stay manual checks on a real

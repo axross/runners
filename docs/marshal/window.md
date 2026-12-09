@@ -142,14 +142,15 @@ Chromium computes `normal` for it, and its size is still one of the four.
 - **The header and the footer.** The footer's editor part is one row: the two lines of
   text, the configuration path and then the host-wide settings, with the Reload
   config.toml and Edit Host Settings buttons beside them. At 480 px the buttons wrap under
-  the text; at 880 px they stay beside it. It sits below the request budget line, the image lines and the warnings, and
-  above the note. The request budget line keeps its "15 s" together with a no-break space,
-  so that it never breaks between the number and the unit; the announcement of the same
-  words keeps a plain space. With the editor offered, the budget line shown, no warning
-  and nothing open, with focus where the page puts it at load, the header and the footer
-  together take at most 212 px on Windows and 248 px on the Mac, at the default 880 × 680.
-  The Mac's 36 px more are its second image line, the golden macOS VM, and its host
-  settings line, which lists more settings and wraps to two lines at that width.
+  the text; at 880 px they stay beside it. The editor part sits below the request budget
+  line, the image lines and the warnings, and above the note. The request budget line
+  keeps its "15 s" together with a no-break space, so that it never breaks between the
+  number and the unit; the announcement of the same words keeps a plain space. With the
+  editor offered, the budget line shown, no warning and nothing open, with focus where the
+  page puts it at load, the header and the footer together take at most 212 px on Windows
+  and 248 px on the Mac, at the default 880 × 680. The Mac's bound is higher because it
+  shows a second image line, the golden macOS VM, and its host settings line lists more
+  settings and wraps to two lines at that width.
 - **Targets.** A button, tab, pill, text field, link or checkbox label is at least
   24 × 24 px, which meets
   [WCAG 2.2 success criterion 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
