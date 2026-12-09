@@ -31,6 +31,15 @@ const MARSHAL = {
       value: "0.4.0",
       path: false,
       note: "The agent runs version 0.3.2.",
+      after: [],
+      button: null,
+    },
+    {
+      term: "Updates",
+      value: "Up to date.",
+      path: false,
+      note: "Last checked today 03:15.",
+      after: [],
       button: null,
     },
     {
@@ -38,6 +47,7 @@ const MARSHAL = {
       value: NOTICES,
       path: true,
       note: null,
+      after: [],
       button: null,
     },
     {
@@ -45,6 +55,7 @@ const MARSHAL = {
       value: LOGS,
       path: true,
       note: null,
+      after: [],
       button: { label: "Open Log Folder", opens: "log_folder" },
     },
   ],
@@ -287,8 +298,58 @@ test("the Marshal group follows the settings, one labelled row for each fact", (
     ]),
     [
       ["Version", "0.4.0The agent runs version 0.3.2."],
+      ["Updates", "Up to date.Last checked today 03:15."],
       ["Licence notices", NOTICES],
       ["Logs", `${LOGS}Open Log Folder`],
+    ],
+  );
+});
+
+test("the Updates row draws its first line, its note in the low tone, and later lines in the normal tone", () => {
+  const lines = [
+    "Could not check for updates today 03:15.",
+    "Marshal checks again at 04:15.",
+    "The update to 0.4.0 did not install: its installer did not start.",
+  ];
+  const [, updates, ...rest] = MARSHAL.rows;
+  const row = {
+    ...updates,
+    value: lines[0],
+    note: lines[1],
+    after: [lines[2]],
+  };
+  const panel = settingsPanel(
+    tab({
+      marshal: { title: "Marshal", rows: [MARSHAL.rows[0], row, ...rest] },
+    }),
+    {},
+  );
+  const spans = factRows(panel)[1].find("dd").children;
+  assert.deepEqual(
+    spans.map((span) => [span.textContent, span.getAttribute("class")]),
+    [
+      [lines[0], null],
+      [lines[1], "description low wrap"],
+      [lines[2], null],
+    ],
+  );
+  // a row with no note still draws its later line after the first, in the normal tone
+  const bare = settingsPanel(
+    tab({
+      marshal: {
+        title: "Marshal",
+        rows: [{ ...row, note: null, after: [lines[2]] }],
+      },
+    }),
+    {},
+  );
+  assert.deepEqual(
+    factRows(bare)[0]
+      .find("dd")
+      .children.map((span) => [span.textContent, span.getAttribute("class")]),
+    [
+      [lines[0], null],
+      [lines[2], null],
     ],
   );
 });
@@ -296,8 +357,8 @@ test("the Marshal group follows the settings, one labelled row for each fact", (
 test("a path wraps only after a separator, so a hyphen never breaks it", () => {
   const panel = settingsPanel(tab(), {});
   for (const [row, path] of [
-    [factRows(panel)[1], NOTICES],
-    [factRows(panel)[2], LOGS],
+    [factRows(panel)[2], NOTICES],
+    [factRows(panel)[3], LOGS],
   ]) {
     const parts = row
       .find("dd")
@@ -308,7 +369,7 @@ test("a path wraps only after a separator, so a hyphen never breaks it", () => {
     for (const part of parts.slice(0, -1))
       assert.match(part, /[\\/]$/, `${part} ends before a separator`);
   }
-  const notices = factRows(panel)[1].find("dd").find("span").children;
+  const notices = factRows(panel)[2].find("dd").find("span").children;
   assert.ok(
     notices.some((child) => child.textContent === "THIRD-PARTY-NOTICES.txt"),
     "the file's name is one part",

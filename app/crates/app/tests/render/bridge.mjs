@@ -10,6 +10,9 @@ export function bridge({ views, scenario }) {
       [
         "stopped",
         "settings",
+        "settings-no-entry",
+        "settings-cannot-replace",
+        "settings-after-failure",
         "github",
         "tokens",
         "diagnostics",

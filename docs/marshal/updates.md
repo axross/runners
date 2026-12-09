@@ -23,8 +23,8 @@ committed key, or a development build at `0.0.0-dev`, never reads the feed.
 
 **Checking.** The app reads
 `https://github.com/axross/runners/releases/latest/download/latest.json` when it
-starts and every hour after, through the app's Rust HTTP client. A check gives up after 30 s; a failed one is logged and changes nothing
-else. For a release newer than its own, the app checks the download address (`https`,
+starts and every hour after, through the app's Rust HTTP client. A check gives up after 30 s; a failed one is logged and shown in the Settings tab's
+Updates row, and changes nothing else. For a release newer than its own, the app checks the download address (`https`,
 `github.com`, under `/axross/runners/releases/download/`), downloads the update file
 (the MSI on Windows, the app archive `marshal-<version>-macos-arm64.app.tar.gz` of the
 feed's `darwin-aarch64` entry on the Mac) within 10 minutes, and verifies the file against the application key. The trusted comment in its signature
@@ -47,6 +47,29 @@ after the prefix `Marshal:` and in lower case, as `Marshal: updating to <version
 waiting for <N> runner(s) to finish`. Start All and Build stay unavailable. Stop all
 stops every runner and the agent ends for the update with the runners stopped by you;
 Quit installs nothing.
+
+**What the window shows.** The Settings tab's "Marshal" group has an Updates row, in
+plain text with no warning style, link or button, and it raises no chip, for a failed
+update too. It says the latest outcome: not checked yet; up to date; the feed having no
+entry for this computer, with the publishing-error sentence that asks for a report at
+github.com/axross/runners/issues; a failed check, with its time, its reason where the
+session has one (the feed could not be reached, its contents are not valid, it names a
+download address Marshal does not take, or the download failed) and when the next check
+is; a verified update held, never read as up to date, with why it has not begun to
+install (it waits for the running jobs, or the agent cannot drain); the drain, in the
+words of the header's line; or a failed update, with its reason and, except for a Mac
+copy that cannot replace itself and a new app that did not open, when the next check is.
+Each state's first line is in the normal tone and its second in the low tone. A failed
+update stays recorded after a later outcome, which the row then lists before the
+failure's first line; a Mac copy that cannot replace itself is left out while an update
+waits or drains, because that check found the copy replaceable. The failure of a Mac
+whose bundle was exchanged but whose new app did not open reads "The update to
+`<version>` is installed, but Marshal did not open it: `<reason>`." and then asks to
+quit and open Marshal again; from the code, not from a device, the Mac then refuses to
+start its agent, so its window may show the full-window message in place of the tab. The
+times are the session's: a check's start, and the next check an hour after the check or
+the dropped update that set it. [Settings](./settings.md) holds the row's place in the
+group.
 
 **Installing on Windows.** The session waits up to 60 seconds for the agent from
 its own drain to exit, using a Windows process handle. It must then write the

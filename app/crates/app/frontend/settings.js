@@ -134,6 +134,7 @@ function marshalRow(row, ctx) {
       row.note
         ? h("span", { class: "description low wrap", text: row.note })
         : null,
+      row.after.map((line) => h("span", { text: line })),
       button
         ? h("button", {
             type: "button",

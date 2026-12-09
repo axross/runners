@@ -122,6 +122,17 @@ const confirmationSize = {
 const results = [];
 await mkdir(output, { recursive: true });
 
+/**
+ * the Updates row's longest states, each a Settings view of its own: the row has a first
+ * line, a note in the low tone and, after a later outcome, the first line of the failed
+ * update in the normal tone.
+ */
+const updateStates = {
+  "settings-no-entry": { update: "no-entry", after: 0 },
+  "settings-cannot-replace": { update: "failed-cannot-replace", after: 0 },
+  "settings-after-failure": { update: "check-after-failure", after: 1 },
+};
+
 /** builds both profiles' editor metadata from the real Rust view and recorded snapshots. */
 function recordedViews(profile) {
   return Object.fromEntries(
@@ -139,6 +150,7 @@ function recordedViews(profile) {
       "no-agent",
       "build-failed",
       "restart-limit",
+      ...Object.keys(updateStates),
     ].map((state) => {
       const mac = profile === "axmc";
       const fixture =
@@ -147,21 +159,34 @@ function recordedViews(profile) {
           stopped: "stopped_by_you",
           busy: "resuming",
           settings: "running_lifecycle",
+          ...Object.fromEntries(
+            Object.keys(updateStates).map((name) => [
+              name,
+              "running_lifecycle",
+            ]),
+          ),
           diagnostics: "diagnostics",
           "diagnostics-other": "diagnostics_other_cases",
           "build-failed": "build_failed",
           "restart-limit": "stopped_restart_limit",
         }[state] ?? "running";
+      const settingsOptions = [
+        "--agent-offers-editor",
+        "--app-version",
+        "0.4.0",
+        ...(mac ? ["--host", "macos"] : []),
+      ];
       const options =
         {
           lost: ["--connection", "dropped", "--keep-snapshot"],
           // the app is at 0.4.0 and the recorded agent at 0.1.0, so the agent's version shows
-          settings: [
-            "--agent-offers-editor",
-            "--app-version",
-            "0.4.0",
-            ...(mac ? ["--host", "macos"] : []),
-          ],
+          settings: settingsOptions,
+          ...Object.fromEntries(
+            Object.entries(updateStates).map(([name, { update }]) => [
+              name,
+              [...settingsOptions, "--update", update],
+            ]),
+          ),
           github: [
             "--github",
             "crates/view/tests/fixtures/github/running.json",
@@ -335,7 +360,7 @@ async function record(page, failures, label, measured) {
 
 /** brings a view that the editor scenarios do not enter to the part of it the check measures. */
 async function reach(page, scenario) {
-  if (scenario === "settings") {
+  if (scenario.startsWith("settings")) {
     await enter(page, "edit");
     await key(page, "tab:settings").click();
   } else if (scenario === "tokens") {
@@ -604,7 +629,9 @@ async function marshalWhileEditing(page, label, group, width, profile) {
     assert.equal(await rows.nth(index).locator("dt").innerText(), row.term);
     assert.equal(
       await rows.nth(index).locator("dd").innerText(),
-      [row.value, row.note, row.button?.label].filter(Boolean).join("\n"),
+      [row.value, row.note, ...row.after, row.button?.label]
+        .filter(Boolean)
+        .join("\n"),
       `${label}: the ${row.term} row`,
     );
   }
@@ -1143,6 +1170,65 @@ try {
           },
         );
       }
+
+  // the Updates row in its longest states, on each host: the lines are the view's, in their
+  // tones, and the row wraps inside the page at 480 px with nothing cut off
+  for (const [scenario, { after }] of Object.entries(updateStates))
+    for (const profile of ["axpc", "axmc"])
+      for (const width of [880, 480])
+        for (const theme of ["light", "dark"])
+          for (const forcedColors of ["none", "active"]) {
+            const label = `${profile}-${scenario}-${width}-${theme}-${forcedColors}`;
+            const row =
+              views[profile][scenario].window.body.settings.marshal.rows[1];
+            assert.equal(row.term, "Updates", `${label}: the view's row`);
+            assert.equal(row.after.length, after, `${label}: lines after`);
+            await inState(
+              label,
+              { profile, width, theme, forcedColors, scenario },
+              async ({ page, failures }) => {
+                await reach(page, scenario);
+                await page.mouse.move(0, 0);
+                const lines = page
+                  .locator(".set-fact")
+                  .nth(1)
+                  .locator("dd > span");
+                assert.deepEqual(
+                  await lines.allInnerTexts(),
+                  [row.value, row.note, ...row.after],
+                  `${label}: the row's lines`,
+                );
+                // only the note is in the low tone
+                assert.deepEqual(
+                  await lines.evaluateAll((spans) =>
+                    spans.map((span) => span.classList.contains("low")),
+                  ),
+                  [false, true, ...row.after.map(() => false)],
+                  `${label}: the row's tones`,
+                );
+                if (width === 480) {
+                  // some line wraps, so the check measured a wrapped row
+                  const boxes = await lines.evaluateAll((spans) =>
+                    spans.map((span) => {
+                      const range = document.createRange();
+                      range.selectNodeContents(span);
+                      return new Set(
+                        [...range.getClientRects()].map((rect) =>
+                          Math.round(rect.top),
+                        ),
+                      ).size;
+                    }),
+                  );
+                  assert.ok(
+                    boxes.some((count) => count > 1),
+                    `${label}: no line of the row wraps at ${width} px`,
+                  );
+                }
+                const geometry = await geometryAndContrast(page);
+                await record(page, failures, label, geometry);
+              },
+            );
+          }
 
   // views the editor scenarios do not reach: the GitHub topic puts a job, and so the
   // Open run link, on a runner row; the Tokens tab shows its rows, a form and a question
