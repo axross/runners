@@ -43,9 +43,9 @@ export async function geometryAndContrast(page) {
     };
     const issues = [];
     const width = document.documentElement.clientWidth;
-    // what the page lays out and a person can see, and the name an issue gives it
     // the page's `html`, `body` and `.window` hold no padding, margin, gap or corner
     const roots = "#app, #app *, #own, #own *, #layer, #layer *";
+    // what the page lays out and a person can see, and the name an issue gives it
     const shown = [...document.querySelectorAll(roots)].filter(
       (element) => !element.closest(".vh") && element.getClientRects().length,
     );

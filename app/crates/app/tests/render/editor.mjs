@@ -58,9 +58,23 @@ const calmImageLines = { axpc: 1, axmc: 2 };
 // what the Mac's web view reports, so that the page marks itself as it does there
 const macUserAgent =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
-// the confirmation window's own size, which the app fixes: WIDTH and HEIGHT in
-// app/src/confirmation.rs, which this has to follow
-const confirmationSize = { width: 440, height: 240 };
+// the confirmation window's own size, which the app fixes: read from WIDTH and HEIGHT in
+// app/crates/app/src/confirmation.rs, so that the fit check follows a change there
+const confirmationSource = await readFile(
+  path.join(root, "app/crates/app/src/confirmation.rs"),
+  "utf8",
+);
+const confirmationConstant = (name) => {
+  const found = confirmationSource.match(
+    new RegExp(`^const ${name}: f64 = (\\d+(?:\\.\\d+)?);`, "m"),
+  );
+  assert.ok(found, `confirmation.rs has no \`const ${name}: f64\` to read`);
+  return Number(found[1]);
+};
+const confirmationSize = {
+  width: confirmationConstant("WIDTH"),
+  height: confirmationConstant("HEIGHT"),
+};
 const results = [];
 await mkdir(output, { recursive: true });
 
@@ -249,8 +263,10 @@ async function reach(page, scenario) {
   } else if (scenario === "github") {
     assert.equal(await page.locator(".run-link").count(), 1);
   } else if (scenario === "stop-dialog") {
-    // the question the window puts in its own layer, over the page
-    await key(page, "stop_all").click();
+    // the question the window puts in its own layer, over the page, opened from the keyboard
+    // so that the focus it moves to Cancel is a focus the page draws
+    await key(page, "stop_all").focus();
+    await page.keyboard.press("Enter");
     await page.locator("#layer .dialog").waitFor();
     assert.equal(await page.locator("#app .dialog").count(), 0);
   } else if (!["calm", "confirmation"].includes(scenario))
@@ -981,6 +997,12 @@ try {
             }
             await page.mouse.move(0, 0);
             const geometry = await geometryAndContrast(page);
+            // the dialog holds the focus, which is drawn and measured
+            assert.notEqual(
+              geometry.focusContrast,
+              null,
+              `${label}: no focus was measured`,
+            );
             await page.screenshot({ path: path.join(output, `${label}.png`) });
             results.push({ label, ...geometry });
             assert.deepEqual(failures, [], `${label}: page or policy failure`);
