@@ -219,17 +219,16 @@ test("Enter on the link does the same, and another key asks nothing", async () =
 
 test("a failure is said in the live region, draws no notice, and keeps focus on the link", async () => {
   refuse = true;
-  links()[0].focus();
+  const [link] = links();
+  link.focus();
   calls.length = 0;
-  links()[0].dispatchEvent({ type: "click" });
+  link.dispatchEvent({ type: "click" });
   await settle();
   assert.match(text(live), /did not open: Access is denied\. \(os error 5\)/);
   assert.doesNotMatch(text(app), /did not open/);
   assert.equal(elements().filter((el) => el.tag === "header").length, 0);
-  assert.equal(
-    document.activeElement.getAttribute("data-key"),
-    "link:log_folder",
-  );
+  assert.equal(links()[0], link, "the focused link is not drawn again");
+  assert.equal(document.activeElement, link);
   refuse = false;
 });
 

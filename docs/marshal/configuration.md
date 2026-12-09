@@ -262,8 +262,10 @@ button, tab, field and pill heights (28 px, 28 px, 28 px and 24 px, each as a
 fixed height would not), the 16 px checkboxes, rows of at least 32 px, every
 target at least 24 × 24 px (the checkbox clear of other targets by 4 px instead, and a
 checkbox label or link answering a click along its whole height, and a state with one in view
-testing none failing), the Open run link,
-the Open Log Folder link and the checkbox labels leaving their rows' heights unchanged, the diagnostics marks
+testing none failing), the Open run link
+and the checkbox labels leaving their rows' heights unchanged (the Open Log Folder link's row
+takes its height from the Try Again button beside it, so only the target-height and hit-area
+checks bind that link), the diagnostics marks
 filling their 16 px column, and
 text of at least 12/16 in one of the scale's four size and line-height pairs. It measures the
 dialog buttons at 32 px, as a minimum, in both dialogs, and the padding, margin, row gap, column gap

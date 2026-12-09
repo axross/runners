@@ -191,13 +191,17 @@ function redraw() {
 /**
  * says a failure in the live region and, in a window that has a header, shows it in the
  * header's notice line. The full window draws no notice, so it keeps none: a list that
- * replaces it would show the sentence with no context.
+ * replaces it would show the sentence with no context. The window is drawn again only when
+ * the notice it keeps changes, so that focus is not moved after the live region speaks.
  */
 function fail(error) {
   const sentence = String(error);
-  state.notice = state.view?.window.body.kind === "full" ? null : sentence;
+  const notice = state.view?.window.body.kind === "full" ? null : sentence;
   say([sentence]);
-  redraw();
+  if (notice !== state.notice) {
+    state.notice = notice;
+    redraw();
+  }
 }
 
 async function run(command, args = {}) {
