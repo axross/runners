@@ -188,10 +188,20 @@ function redraw() {
 
 // ---- calling the app
 
+/**
+ * says a failure in the live region and, in a window that has a header, shows it in the
+ * header's notice line. The full window draws no notice, so it keeps none: a list that
+ * replaces it would show the sentence with no context. The window is drawn again only when
+ * the notice it keeps changes, so that focus is not moved after the live region speaks.
+ */
 function fail(error) {
-  state.notice = String(error);
-  say([state.notice]);
-  redraw();
+  const sentence = String(error);
+  const notice = state.view?.window.body.kind === "full" ? null : sentence;
+  say([sentence]);
+  if (notice !== state.notice) {
+    state.notice = notice;
+    redraw();
+  }
 }
 
 async function run(command, args = {}) {
@@ -351,6 +361,12 @@ function openRun(pool, runner) {
   run("open_job", { pool, runner });
 }
 
+const COMMAND_OF_LINK = { log_folder: "open_log_folder" };
+
+function openLink(opens) {
+  run(COMMAND_OF_LINK[opens]);
+}
+
 /** a card's pill selects the Tokens tab with focus on the repository's row. */
 function gotoToken(repository) {
   selectTab("tokens");
@@ -382,6 +398,7 @@ const context = {
   selectTab,
   gotoToken,
   openRun,
+  openLink,
   saveToken,
   cancelForm,
   cancelRemoval,

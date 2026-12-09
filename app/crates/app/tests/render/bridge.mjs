@@ -15,6 +15,7 @@ export function bridge({ views, scenario }) {
         "diagnostics",
         "diagnostics-other",
         "calm",
+        "no-agent",
       ].includes(scenario)
         ? scenario
         : "running"
@@ -97,6 +98,9 @@ export function bridge({ views, scenario }) {
       invoke: async (command, args) => {
         if (command === "read_view") return shown();
         state.calls.push({ command, ...args });
+        // the command's own failure: a sentence, as the app's commands reject with one
+        if (command === "open_log_folder" && state.openLogFolderError)
+          throw state.openLogFolderError;
         if (command === "start_all") {
           state.emit("running");
           return;

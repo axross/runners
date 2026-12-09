@@ -13,6 +13,7 @@ import {
   bandHeights,
   budgetLineKeepsItsInterval,
   footerButtonsPlace,
+  fullWindowLink,
   geometryAndContrast,
   settingsAccessibility,
 } from "./checks.mjs";
@@ -93,6 +94,7 @@ function recordedViews(profile) {
       "diagnostics",
       "diagnostics-other",
       "calm",
+      "no-agent",
     ].map((state) => {
       const mac = profile === "axmc";
       const fixture =
@@ -118,6 +120,12 @@ function recordedViews(profile) {
             "--github",
             "crates/view/tests/fixtures/github/running.json",
             ...(mac ? ["--host", "macos", "--golden-macos-vm"] : []),
+          ],
+          // the full window that sends the reader to the log folder, in each host's words
+          "no-agent": [
+            "--connection",
+            "no-agent",
+            ...(mac ? ["--host", "macos"] : []),
           ],
           // one token form with its error and one removal question, beside a plain row
           tokens: [
@@ -232,7 +240,9 @@ async function open({
             ? "read-config"
             : scenario === "tokens"
               ? "tab:tokens"
-              : "edit-pool:0",
+              : scenario === "no-agent"
+                ? "link:log_folder"
+                : "edit-pool:0",
         )
   ).waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -286,6 +296,12 @@ async function reach(page, scenario) {
       assert.ok(await page.locator(".diagnostic .dot").count());
   } else if (scenario === "github") {
     assert.equal(await page.locator(".run-link").count(), 1);
+  } else if (scenario === "no-agent") {
+    // the one message in place of the list: its action, and its link beside it
+    assert.equal(await page.locator(".full").count(), 1);
+    assert.equal(await page.locator(".scroller").count(), 0);
+    assert.equal(await page.locator(".full-actions .button").count(), 1);
+    assert.equal(await page.locator(".full-actions .log-link").count(), 1);
   } else if (scenario === "stop-dialog") {
     // the question the window puts in its own layer, over the page, opened from the keyboard
     // so that the focus it moves to Cancel is a focus the page draws
@@ -914,6 +930,112 @@ try {
           );
         }
 
+  // the full window that sends the reader to the log folder, on each host: its link is
+  // drawn and measured with the rest of the page, and Enter on it fails as the app's command
+  // can, which the live region says while focus stays on the link
+  for (const profile of ["axpc", "axmc"]) {
+    const { link } = views[profile]["no-agent"].window.body;
+    assert.equal(link?.label, "Open Log Folder", `${profile}: the view's link`);
+    // each host's words name its own folder, in the message and in the failure
+    const folder = {
+      axpc: "%LOCALAPPDATA%\\marshal\\logs\\",
+      axmc: "~/Library/Logs/marshal/",
+    }[profile];
+    const refusal = `The log folder ${folder} did not open: ${profile === "axpc" ? "Access is denied. (os error 5)" : "Permission denied (os error 13)"}`;
+    for (const width of [880, 480])
+      for (const theme of ["light", "dark"])
+        for (const forcedColors of ["none", "active"]) {
+          const label = `${profile}-no-agent-${width}-${theme}-${forcedColors}`;
+          await inState(
+            label,
+            {
+              profile,
+              width,
+              theme,
+              forcedColors,
+              scenario: "no-agent",
+            },
+            async ({ page, failures }) => {
+              await reach(page, "no-agent");
+              assert.ok(
+                (await page.locator(".full-text").innerText()).includes(
+                  `The log in ${folder} says why.`,
+                ),
+                `${label}: the message does not name the host's log folder`,
+              );
+              await page.mouse.move(0, 0);
+              const geometry = await geometryAndContrast(page);
+              const tree = await accessibility(page, []);
+              const named = await fullWindowLink(page, "Open Log Folder");
+              // a keyboard user reaches the link and presses Enter on it; the sentence
+              // reaches the live region, and nothing but the page's own words is drawn
+              await page.keyboard.press("Tab");
+              await key(page, "link:log_folder").focus();
+              await page.evaluate((sentence) => {
+                window.__fixture.openLogFolderError = sentence;
+              }, refusal);
+              await page.keyboard.press("Enter");
+              await page.waitForFunction(
+                (sentence) =>
+                  document
+                    .getElementById("live")
+                    .textContent.includes(sentence),
+                refusal,
+              );
+              assert.equal(await active(page), "link:log_folder");
+              assert.equal(await page.locator(".notice").count(), 0);
+              assert.equal(
+                await page.locator("#app").getByText(refusal).count(),
+                0,
+              );
+              assert.deepEqual(
+                await page.evaluate(() =>
+                  window.__fixture.calls.filter(
+                    (call) => call.command === "open_log_folder",
+                  ),
+                ),
+                [{ command: "open_log_folder" }],
+              );
+              // the focus the link keeps is drawn, and measured
+              const focused = await geometryAndContrast(page);
+              assert.notEqual(
+                focused.focusContrast,
+                null,
+                `${label}: no focus was measured`,
+              );
+              await record(page, failures, label, {
+                ...geometry,
+                ...tree,
+                ...named,
+                focusContrast: focused.focusContrast,
+              });
+              if (
+                width === 480 &&
+                theme === "light" &&
+                forcedColors === "none"
+              ) {
+                // a link that lost its role, or its text's name, must fail the check
+                await key(page, "link:log_folder").evaluate((element) =>
+                  element.removeAttribute("role"),
+                );
+                await assert.rejects(
+                  fullWindowLink(page, "Open Log Folder"),
+                  /not a link in the tree/,
+                );
+                await key(page, "link:log_folder").evaluate((element) => {
+                  element.setAttribute("role", "link");
+                  element.setAttribute("aria-label", "Open it");
+                });
+                await assert.rejects(
+                  fullWindowLink(page, "Open Log Folder"),
+                  /accessible name/,
+                );
+              }
+            },
+          );
+        }
+  }
+
   // a running state with no problem, the budget line shown and the editor offered, on each
   // host: the header and the footer together stay within the host's bound at the default size.
   // the page lists the bridge's editor document's pools first, a draft card for each one the
@@ -1250,6 +1372,20 @@ try {
       "github",
       880,
     ],
+    // the full window's link, like Open run, is lifted to the target size by its padding
+    [
+      ".log-link { padding-block: 0 !important; margin-block: 0 !important; }",
+      /target height/,
+      "no-agent",
+      880,
+    ],
+    // a button painted over the full window's link takes the clicks its padding answers
+    [
+      ".full-actions .button { position: relative !important; margin-right: -100px !important; }",
+      /target covered/,
+      "no-agent",
+      880,
+    ],
     // the opposite margin is also what keeps the checkbox labels' rows as they were
     [
       ".set-label { margin-block: 0 !important; }",
@@ -1458,7 +1594,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run link, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place and budget line break mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run and Open Log Folder links, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place and budget line break mutation controls failed as required.`,
   );
 } finally {
   await writeFile(

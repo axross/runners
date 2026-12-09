@@ -1,7 +1,7 @@
 // the banners, the pool cards with their runners and diagnostics, and the footer: the
 // text of every field is set as text.
 
-import { controlButton, keyOf, nextId } from "./controls.js";
+import { controlButton, keyOf, nextId, textLink } from "./controls.js";
 import { h } from "./dom.js";
 import { editorPools } from "./editor.js";
 import { icon } from "./icons.js";
@@ -129,22 +129,12 @@ function githubCell(card, row, ctx) {
           { class: "caption job wrap" },
           h("span", { class: "job-name", text: row.job }),
           open
-            ? h("span", {
-                class: "run-link",
-                role: "link",
-                tabindex: "0",
-                "aria-label": open.name,
-                "data-key": `run:${card.name}:${open.runner}`,
+            ? textLink({
+                className: "run-link",
+                key: `run:${card.name}:${open.runner}`,
                 text: open.label,
-                on: {
-                  click: () => ctx.openRun(card.name, open.runner),
-                  keydown: (event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      ctx.openRun(card.name, open.runner);
-                    }
-                  },
-                },
+                name: open.name,
+                onActivate: () => ctx.openRun(card.name, open.runner),
               })
             : null,
         )

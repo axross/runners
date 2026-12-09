@@ -49,7 +49,7 @@ follows the snapshot, since the agent may still do it.
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `index.html`, `main.js`, `revision.js`              | The page, the first `read_view`, the `marshal:view`, `marshal:confirm` and `marshal:hidden` listeners; the order views are drawn in    |
 | `render.js`, `pools.js`, `tokens.js`, `settings.js` | The header, tabs and footer; the pool cards, runner rows and diagnostics; the token rows; the settings                                 |
-| `controls.js`, `tooltip.js`, `dialog.js`, `live.js` | Buttons that stay focusable when unavailable; the balloon; the confirmation; the live region                                           |
+| `controls.js`, `tooltip.js`, `dialog.js`, `live.js` | Buttons that stay focusable when unavailable, and text links; the balloon; the confirmation; the live region                           |
 | `dom.js`, `icons.js`                                | The element builder, which refuses `style`, `href`, `src`, `srcdoc`, `action`, `formaction` and `on*` attributes, and the inline icons |
 | `main.css`, `tokens.css`, `fonts.css`               | The window stylesheet; the colour and size tokens; the one place that names the font files                                             |
 | `confirmation.html`, `confirmation.js`              | The confirmation window's page, with Cancel focused                                                                                    |
@@ -71,6 +71,18 @@ the page over a stand-in for the document and drives that path with a call that
 resolves and one that rejects. It also clears every open token field when the app
 sends `marshal:hidden`, which it does at every place it hides the window, and when
 the web view reports the page hidden, a second route; the form stays open and empty.
+
+When Marshal does not control the runners, one message stands in place of the list, with
+at most one action, such as Try Again. The message that names the host's log folder, the
+one that says the agent did not start or did not come back, also offers Open Log Folder: a
+link beside its action that a click or Enter activates, and that calls `open_log_folder`
+(see [Webview Commands](./webview-commands.md)). The view decides whether the message has
+the link, and the link adds nothing to the message's announcement. A command that fails
+in a window with a header is said in the live region and drawn in the header's notice
+line. This window has no header, so a failure of Open Log Folder or of Try Again is only
+said in the live region, and the page keeps no notice for it, so a list that replaces
+this window shows none. A dialog for the Open Log Folder failure is planned in
+[#239](https://github.com/axross/runners/issues/239).
 
 From `app/`, `cargo run -p marshal-view --example dump_view -- <fixture.json>` prints a
 recorded snapshot's view as JSON, with options to set the connection, a pending
@@ -154,8 +166,9 @@ Chromium computes `normal` for it, and its size is still one of the four.
 - **Targets.** A button, tab, pill, text field, link or checkbox label is at least
   24 × 24 px, which meets
   [WCAG 2.2 success criterion 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
-  (AA). The Open run link and the checkbox labels get that height from padding that a
-  margin of the opposite sign takes back, so the row around them keeps its height.
+  (AA). The Open run link, the full-window message's Open Log Folder link and the checkbox
+  labels get that height from padding that a margin of the opposite sign takes back, so
+  the row around them keeps its height.
   The 16 px checkbox meets the criterion through its spacing exception, which holds
   while the box stays at least 4 px clear of every other target, its label included;
   a label that wraps the box is the same target, so it is not held apart from it. The 44 px target of success criterion 2.5.5 (AAA) is given up.
@@ -167,7 +180,8 @@ which the tests allow and nothing else:
   marks, the ring's 2 px and the dot's 5 px margin, and the round corners of both;
 - the 3 px padding above and below, and the opposite 3 px margin, of the checkbox labels
   (`.set-label` and `.config-checkbox`), which give them their 24 px targets; the Open run link
-  does the same with 4 px, a step of the scale, so it needs no exemption;
+  and the Open Log Folder link do the same with 4 px, a step of the scale, so they need no
+  exemption;
 - three alignment offsets: the 44 px left padding of a card's note, which lines it up with
   the runners' names (the row's 16 px gutter, the 16 px icon column and a 12 px gap); the 1 px
   top margin of a checkbox (`.check` and `.config-checkbox input`), which centres the 16 px box

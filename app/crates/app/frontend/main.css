@@ -355,6 +355,7 @@ svg {
 /* a text target shorter than the minimum: the padding makes it a minimum-size target
    and the opposite margin keeps the space around it as it was */
 .run-link,
+.log-link,
 .set-label,
 .config-checkbox {
   --target-line-height: var(--line-height-body);
@@ -362,7 +363,8 @@ svg {
   margin-block: calc((var(--target-line-height) - var(--target-min)) / 2);
 }
 
-.run-link {
+.run-link,
+.log-link {
   --target-line-height: var(--line-height-small);
 }
 
@@ -699,9 +701,10 @@ svg {
   min-width: 0;
 }
 
-/* Open run is a link: underlined, so it is not told by its colour alone; its size is
-   with the other text targets, under controls */
-.run-link {
+/* Open run and Open Log Folder are links: underlined, so they are not told by their colour
+   alone; their size is with the other text targets, under controls */
+.run-link,
+.log-link {
   color: var(--text-accent-brand);
   text-decoration: underline;
   cursor: pointer;
@@ -1075,6 +1078,15 @@ svg {
   border-radius: var(--radius-full);
   background: var(--component-neutral-rest);
   color: var(--text-neutral-high);
+}
+
+/* the message's one action, with its link beside it where there is one */
+.full-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-x8) var(--space-x16);
 }
 
 .full-text {

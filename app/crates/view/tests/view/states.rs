@@ -1093,6 +1093,72 @@ fn without_a_list_the_whole_window_says_why_marshal_is_not_in_control() {
     assert_eq!(locked.icon, IconState::NotInControl);
 }
 
+/// every connection that stands the full window in place of the list, with no snapshot.
+fn full_window_connections() -> Vec<(&'static str, Connection)> {
+    let lost = |cause| Connection::LostContact {
+        last_heard_ms: 0,
+        cause,
+    };
+    vec![
+        ("starting", Connection::StartingMarshal),
+        ("no agent", Connection::NoAgent),
+        ("not answering", Connection::NotAnswering),
+        ("lock held", Connection::LockHeld),
+        ("outside Applications", Connection::OutsideApplications),
+        ("quitting", Connection::Quitting),
+        ("busy", lost(Cause::Busy)),
+        ("restart failed", lost(Cause::RestartFailed)),
+        ("dropped", lost(Cause::Dropped)),
+    ]
+}
+
+#[test]
+fn the_full_window_offers_open_log_folder_when_it_sends_the_reader_to_the_log_folder() {
+    for words in [WINDOWS, MACOS] {
+        for (name, connection) in full_window_connections() {
+            let view = build(&Input::new(connection, None, now()).words(words));
+            let full = view.full().expect("a full window");
+            let names_folder = full
+                .lines
+                .iter()
+                .any(|line| line.contains(words.log_folder));
+            let sends_there = matches!(name, "no agent" | "restart failed");
+            assert_eq!(names_folder, sends_there, "{name}: {:?}", full.lines);
+            let link = full.link.as_ref();
+            assert_eq!(link.is_some(), names_folder, "{name}: {link:?}");
+            if let Some(link) = link {
+                assert_eq!(link.label, "Open Log Folder", "{name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_link_adds_nothing_to_the_full_windows_announcement() {
+    let none = view_in(Connection::NoAgent, None);
+    let full = none.full().expect("a full window");
+    assert!(full.link.is_some());
+    assert_eq!(
+        full.announcement,
+        format!(
+            "Marshal cannot reach its agent. The agent did not start, or stopped answering and did not come back after one restart. The log in {LOG} says why."
+        )
+    );
+}
+
+#[test]
+fn the_link_reaches_the_page_as_its_text_and_destination() {
+    let none = view_in(Connection::NoAgent, None);
+    let json = serde_json::to_value(none.full().expect("a full window")).expect("JSON");
+    assert_eq!(
+        json["link"],
+        serde_json::json!({ "label": "Open Log Folder", "opens": "log_folder" })
+    );
+    let locked = view_in(Connection::LockHeld, None);
+    let json = serde_json::to_value(locked.full().expect("a full window")).expect("JSON");
+    assert_eq!(json["link"], serde_json::Value::Null);
+}
+
 #[test]
 fn busy_with_no_list_to_keep_is_a_full_window_that_retries() {
     let busy = view_in(

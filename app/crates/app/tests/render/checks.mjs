@@ -107,7 +107,7 @@ export async function geometryAndContrast(page) {
     const lineHeightUnset = "select";
     // text targets lifted to the minimum by a padding that a margin of the opposite sign
     // takes back
-    const padded = [".run-link", ".set-label", ".config-checkbox"];
+    const padded = [".run-link", ".log-link", ".set-label", ".config-checkbox"];
     // padding, margin and gaps take the steps (a margin of the opposite sign counts by its
     // size), corners take the radii or are fully round
     const spaceSteps = [0, 4, 8, 12, 16, 24];
@@ -409,17 +409,17 @@ export async function geometryAndContrast(page) {
     const footerElement = document.querySelector(".footer");
     if (footerElement) {
       const footer = footerElement.getBoundingClientRect();
+      // the full-window message has no list to collapse
       const scroller = document
         .querySelector(".scroller")
-        .getBoundingClientRect();
+        ?.getBoundingClientRect();
       const bottom =
         document.querySelector(".config-bar")?.getBoundingClientRect() ??
         footer;
-      if (
-        footer.bottom > innerHeight + 1 ||
-        scroller.height < 40 ||
-        scroller.bottom > bottom.top + 1
-      )
+      const collapsed = scroller
+        ? scroller.height < 40 || scroller.bottom > bottom.top + 1
+        : !document.querySelector(".full");
+      if (footer.bottom > innerHeight + 1 || collapsed)
         issues.push(
           "vertical layout: unreachable footer or collapsed/overlaid pool area",
         );
@@ -648,6 +648,42 @@ export async function settingsAccessibility(page, rows, reason) {
       );
     }
     return { settings: nodeIds.length };
+  } finally {
+    await session.detach();
+  }
+}
+
+/**
+ * checks Chromium's tree for the full-window message's link: it is the one link, and it
+ * is named by its visible text.
+ */
+export async function fullWindowLink(page, text) {
+  const session = await page.context().newCDPSession(page);
+  try {
+    const { root } = await session.send("DOM.getDocument");
+    const { nodeIds } = await session.send("DOM.querySelectorAll", {
+      nodeId: root.nodeId,
+      selector: "[data-key='link:log_folder']",
+    });
+    assert.equal(
+      nodeIds.length,
+      1,
+      "the full window has no Open Log Folder link",
+    );
+    const { node } = await session.send("DOM.describeNode", {
+      nodeId: nodeIds[0],
+    });
+    const { nodes } = await session.send("Accessibility.getFullAXTree");
+    const links = nodes.filter(
+      (entry) => !entry.ignored && entry.role?.value === "link",
+    );
+    const accessible = links.find(
+      (entry) => entry.backendDOMNodeId === node.backendNodeId,
+    );
+    assert.ok(accessible, "the Open Log Folder link is not a link in the tree");
+    assert.equal(links.length, 1, "the full window has another link");
+    assert.equal(accessible.name?.value, text, "the link's accessible name");
+    return { link: accessible.name.value };
   } finally {
     await session.detach();
   }
