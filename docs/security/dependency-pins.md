@@ -334,7 +334,7 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   means no capability can be added while the app runs. A new feature, or one of
   those four, is a change to this list.
 - **Direct dependencies.** `tauri` 2.12, `tauri-build` 2.7 and
-  `tauri-plugin-single-instance` 2.5 for the app, `tauri-plugin-opener` 2.7.3 to open a
+  `tauri-plugin-single-instance` 2.5 for the app, `tauri-plugin-opener` 2.7.2, locked at 2.7.3, to open a
   running job's page in the default browser, and the host's log folder in Explorer or
   the Finder, from the Rust side (a job's page through the registered plugin and the
   folder through `tauri_plugin_opener::open_path`, which checks that the path

@@ -42,6 +42,8 @@ or the opener, fails with `The log folder <path> did not open: <reason>`, the re
 its source wrote it and no full stop added. `<path>` is how the window names the folder
 (`HostWords.log_folder`), not the resolved path.
 The page does not call the command yet.
+Opening the folder has not been checked on a device yet;
+[#240](https://github.com/axross/runners/issues/240) tracks it.
 
 The capabilities are [`main-window.json`](../../app/crates/app/capabilities/main-window.json),
 which also grants `core:event:allow-listen` and `core:event:allow-unlisten`, and
