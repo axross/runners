@@ -133,11 +133,16 @@ names it.
   `claude[bot]`, as the
   [first](https://github.com/axross/runners/pull/262#issuecomment-7494098080) and
   the [second](https://github.com/axross/runners/pull/262#issuecomment-7494241992)
-  review summary on PR #262 show, and [REVIEW.md](../../REVIEW.md) describes the workflow's loop guard for
+  review summary on PR #262 show, and
+  [REVIEW.md](../../REVIEW.md#reporting) describes the workflow's loop guard for
   that identity: it admits the reviewer's own `claude[bot]` comments unless they
-  carry a Markdown heading. A different token changes the posting identity, so
-  switching it is a separate decision. `axross/skills` moved its own review
-  workflow to the Actions job token, with `contents: read` and
+  carry a Markdown heading, so a summary that quotes the trigger phrase can
+  start another review. A different token changes the posting identity: the
+  library's review documentation expects `github-actions[bot]` with the Actions
+  token
+  ([`docs/operations/code-review.md` at `661af6a`](https://github.com/axross/skills/blob/661af6a305457302c44f40e363387d99d9c2b228/docs/operations/code-review.md#L74-L75)),
+  so switching it is a separate decision. `axross/skills` moved its own review
+  workflow to the Actions job token, keeping `contents: read` and with
   `pull-requests: write` in place of `id-token: write`, as a least-privilege
   hardening trial
   ([`a10c315`](https://github.com/axross/skills/commit/a10c315f8db70b6c051bef7d4ee5754e7065d759),
@@ -164,7 +169,8 @@ names it.
   [#244 comment 7447690801](https://github.com/axross/runners/issues/244#issuecomment-7447690801),
   and adopted by the maintainer's merge of the pull request for #244; and, for the
   revision of the grounds, the maintainer's decision and plan approval of
-  2026-12-08 (PST), recorded at
+  2026-12-08 (PST), to keep the App token and revise this entry's wording only,
+  recorded at
   [#261 comment 7536777482](https://github.com/axross/runners/issues/261#issuecomment-7536777482),
   and adopted by the maintainer's merge of the pull request for #261.
 - **Scope:** the Claude CI review job.
@@ -172,7 +178,8 @@ names it.
   pre-approved tools, or the rule changes, or when the library's entry "Deviation —
   Claude App token and the Actions token trial" in its
   `docs/operations/agent-skills.md` changes status: resolved, a blocker or an
-  App-token fallback recorded, or removed or renamed. At each skills refresh,
+  App-token fallback recorded, in the entry or where the entry says to record
+  it, or removed or renamed. At each skills refresh,
   read that entry at the refresh's target commit, not at the pinned link in the
   Rationale.
   - Switching to the job token (`github_token`, with `pull-requests: write` in
