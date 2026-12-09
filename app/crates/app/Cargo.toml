@@ -92,11 +92,9 @@ url = { version = "2.5.8", default-features = false, features = ["serde", "std"]
 # app runs), and `x11` and `dbus`, which are Linux only.
 tauri = { version = "2.12", optional = true, default-features = false, features = ["wry", "common-controls-v6", "tray-icon"] }
 tauri-plugin-single-instance = { version = "2.5", optional = true }
-# opens a running job's page on github.com in the default browser, from the Rust side,
-# with an address the app builds itself. On Windows it reaches ShellExecuteExW through the
-# `open` crate, so the address never passes through another program's command line. Its
-# page script is turned off where the plugin is built, and no capability grants any of
-# its commands.
+# opens a running job's page on github.com and the host's log folder, both from the Rust
+# side; docs/security/dependency-pins.md says how on each platform. its page script is turned
+# off where the plugin is built, and no capability grants any of its commands.
 tauri-plugin-opener = { version = "2.7.2", optional = true }
 serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
 # the code `generate_context!` writes for the configuration's `plugins` section names

@@ -1,5 +1,6 @@
 //! what the commands and the menu share with the session.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::{Mutex, PoisonError};
 
@@ -36,15 +37,23 @@ pub struct AppState {
     pub handle: Handle,
     pub latest: Arc<Latest>,
     pub log: Arc<dyn Log>,
+    /// the folder the app writes its own log in, which `open_log_folder` opens.
+    pub log_folder: PathBuf,
     asking: Mutex<Option<Asking>>,
 }
 
 impl AppState {
-    pub fn new(handle: Handle, latest: Arc<Latest>, log: Arc<dyn Log>) -> Self {
+    pub fn new(
+        handle: Handle,
+        latest: Arc<Latest>,
+        log: Arc<dyn Log>,
+        log_folder: PathBuf,
+    ) -> Self {
         Self {
             handle,
             latest,
             log,
+            log_folder,
             asking: Mutex::new(None),
         }
     }

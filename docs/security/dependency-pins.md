@@ -334,10 +334,15 @@ app is built for, `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
   means no capability can be added while the app runs. A new feature, or one of
   those four, is a change to this list.
 - **Direct dependencies.** `tauri` 2.12, `tauri-build` 2.7 and
-  `tauri-plugin-single-instance` 2.5 for the app, `tauri-plugin-opener` 2.7.2 to open a
-  running job's page in the default browser from the Rust side (on Windows through the
-  `open` crate's `ShellExecuteExW`, so the address never passes through another
-  program's command line; it adds `open`, its build helper `tauri-plugin`, and on Linux
+  `tauri-plugin-single-instance` 2.5 for the app, `tauri-plugin-opener` 2.7.2, locked at 2.7.3, to open a
+  running job's page in the default browser, and the host's log folder in Explorer or
+  the Finder, from the Rust side (a job's page through the registered plugin and the
+  folder through `tauri_plugin_opener::open_path`, which checks that the path
+  exists first; on Windows the `open` crate opens a page with `ShellExecuteExW` and a
+  folder with `SHOpenFolderAndSelectItems`, falling back to `ShellExecuteExW`, so
+  neither passes through another program's command line; on the Mac it runs
+  `/usr/bin/open -- <target>`, so there the job page's address or the folder's path
+  does; it adds `open`, its build helper `tauri-plugin`, and on Linux
   `is-wsl` and `is-docker`, and needs no licence exception), and `embed-resource` 3.0 to build
   it, the resource compiler `tauri-build` already builds with, which `build.rs` calls
   to link the common controls manifest into the integration tests, so it adds no crate

@@ -54,7 +54,7 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   again, set a repository's token, remove a repository's token, set an
   organisation's token, remove an organisation's token, set a setting, open the Login
   Items settings (which does nothing outside macOS), hide the window, open a runner's
-  job and forward configuration requests. `configuration`
+  job, open the host's log folder and forward configuration requests. `configuration`
   accepts a typed request for read, edit, reload or a separately chosen
   repository-token removal.
   The three configuration methods keep all file access with the agent; the page
@@ -72,14 +72,22 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   checked in, so a change to them shows in a diff, and Tauri's `dynamic-acl` feature
   is off, so no capability can be added while the app runs. Quit has no command: it
   runs from the menu, on the Rust side.
-- **The page cannot open an address.** Open run names a pool and a runner, never an
-  address. The app's `open_job` command looks the runner up in the agent's snapshot and
+- **The page cannot open an address or a folder.** Open run names a pool and a
+  runner, never an address. The app's `open_job` command looks the runner up in the agent's snapshot and
   the `github` topic, refuses a pool the agent does not list, and builds
   `https://github.com/<owner>/<repo>/actions/runs/<run_id>/job/<job_id>` itself from
   the pool's configured repository and the two numbers GitHub gave, then opens it in
   the default browser from the Rust side with Tauri's opener plugin. The plugin's
   page script, which sends link clicks to its own command, is off, and no capability
-  grants any of the plugin's three commands, which a test shows are refused.
+  grants any of the plugin's three commands, which a test shows are refused. The page
+  cannot name a folder either. The app's `open_log_folder` command, which the page
+  does not call yet, takes no argument: the app opens the folder it writes its own log in, which it builds
+  from the host's roots, and only after it has read that folder, with
+  `tauri_plugin_opener::open_path`, which checks that the path exists and then launches
+  Explorer or the Finder. The function is not one of the plugin's commands, so the
+  registered plugin and its three refused commands are not involved. A folder that
+  is missing or cannot be read fails with its own sentence and never reaches the
+  opener.
 - **A token passes only through `token_set` or `organization_token_set`.** The window's token field is a password
   input without autocomplete or spell checking. The page clears it when the token is
   submitted, whatever the outcome, and keeps the token in no variable once it has
