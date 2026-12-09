@@ -315,12 +315,14 @@ export async function geometryAndContrast(page) {
       }
       for (const property of radiusProperties) {
         const value = style.getPropertyValue(property);
-        const size = parseFloat(value);
-        if (
-          (value.endsWith("%") ||
-            !(radii.includes(size) || size >= fullRadius)) &&
-          !exemptedBy(element, property, size, value)
-        )
+        // an elliptical corner is written as two radii, and each has to be on the scale
+        const outside = value.split(" ").some((part) => {
+          const size = parseFloat(part);
+          return (
+            part.endsWith("%") || !(radii.includes(size) || size >= fullRadius)
+          );
+        });
+        if (outside && !exemptedBy(element, property, parseFloat(value), value))
           issues.push(
             `radius ${property} ${value} is not a scale radius: ${name}`,
           );
@@ -451,16 +453,25 @@ export async function geometryAndContrast(page) {
 
 /**
  * the heights of the header and the footer, which together must stay within `bound`; the
- * window is at its default size, with the editor offered and nothing open, and focus where the page puts it at load.
+ * window is at its default size, with the editor offered and nothing open, and focus where
+ * the page puts it at load. `imageLines` is how many image lines the footer draws.
  */
-export async function bandHeights(page, bound) {
-  // the bound is about a footer that holds the editor's part and the budget line
-  for (const selector of [".config-footer", ".github-line"])
+export async function bandHeights(page, bound, imageLines) {
+  // the bound is about a footer that holds the editor's part with both of its lines, the
+  // budget line and the image lines
+  for (const [selector, expected] of [
+    [".footer .config-footer", 1],
+    [".footer .config-texts > p", 2],
+    [".footer .github-line", 1],
+    [".footer > .caption.low:not(.wrap)", imageLines],
+  ]) {
+    const found = await page.locator(selector).count();
     assert.equal(
-      await page.locator(`.footer ${selector}`).count(),
-      1,
-      `the footer has no ${selector} to measure`,
+      found,
+      expected,
+      `the footer has ${found} of ${selector}, ${expected} expected`,
     );
+  }
   const heights = await page.evaluate(() => ({
     header: document.querySelector(".header").getBoundingClientRect().height,
     footer: document.querySelector(".footer").getBoundingClientRect().height,

@@ -53,10 +53,13 @@ const editingReason =
   "Settings cannot be changed while the configuration is open for editing. Apply, discard or close your changes first.";
 // the header and the footer together, at the default size, on each host
 const bandBounds = { axpc: 212, axmc: 248 };
+// the image lines the calm state's footer draws: the Mac adds the golden macOS VM's
+const calmImageLines = { axpc: 1, axmc: 2 };
 // what the Mac's web view reports, so that the page marks itself as it does there
 const macUserAgent =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
-// the confirmation window's own size, which the app fixes
+// the confirmation window's own size, which the app fixes: WIDTH and HEIGHT in
+// app/src/confirmation.rs, which this has to follow
 const confirmationSize = { width: 440, height: 240 };
 const results = [];
 await mkdir(output, { recursive: true });
@@ -218,6 +221,12 @@ async function open({
         )
   ).waitFor();
   await page.evaluate(() => document.fonts.ready);
+  // the page marks the root on the Mac's web view only, which the user agent stands in for
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.platform),
+    profile === "axmc" ? "macos" : undefined,
+    `${profile}: the root's data-platform is not the host's`,
+  );
   return { page, context, failures };
 }
 
@@ -885,7 +894,7 @@ try {
       `${profile}: the calm state has a warning`,
     );
     assert.equal(footer.github.length, 1);
-    assert.equal(footer.image_lines.length, profile === "axmc" ? 2 : 1);
+    assert.equal(footer.image_lines.length, calmImageLines[profile]);
     for (const width of [880, 480])
       for (const theme of ["light", "dark"])
         for (const forcedColors of ["none", "active"]) {
@@ -904,7 +913,11 @@ try {
             await budgetLineKeepsItsInterval(page);
             const bands =
               width === 880
-                ? await bandHeights(page, bandBounds[profile])
+                ? await bandHeights(
+                    page,
+                    bandBounds[profile],
+                    calmImageLines[profile],
+                  )
                 : null;
             await page.screenshot({ path: path.join(output, `${label}.png`) });
             results.push({ label, ...geometry, bands });
@@ -1247,6 +1260,11 @@ try {
       ".card { border-radius: 5px !important; }",
       /radius border-top-left-radius 5px is not a scale radius/,
     ],
+    // an elliptical corner has a second radius, which is the scale's too
+    [
+      ".card { border-radius: 8px / 5px !important; }",
+      /radius border-top-left-radius 8px 5px is not a scale radius/,
+    ],
     [
       ".footer { padding: 6px 24px !important; }",
       /spacing padding-top 6px is not a scale step/,
@@ -1302,7 +1320,10 @@ try {
     });
     await reach(page, scenario);
     if (measure === "bands")
-      await assert.rejects(bandHeights(page, bandBounds[profile]), expected);
+      await assert.rejects(
+        bandHeights(page, bandBounds[profile], calmImageLines[profile]),
+        expected,
+      );
     else if (mutation)
       await assert.rejects(geometryAndContrast(page), expected);
     else {
@@ -1314,23 +1335,39 @@ try {
     await context.close();
   }
 
-  // a footer without the editor's part or the budget line is not the page the bound is about
-  for (const selector of [".config-footer", ".github-line"]) {
-    const { page, context } = await open({
-      profile: "axpc",
-      width: 880,
-      theme: "light",
-      forcedColors: "none",
-      scenario: "calm",
-    });
-    await bandHeights(page, bandBounds.axpc);
-    await page.locator(selector).evaluate((element) => element.remove());
-    await assert.rejects(
-      bandHeights(page, bandBounds.axpc),
-      new RegExp(`the footer has no \\${selector} to measure`),
-    );
-    await context.close();
-  }
+  // a footer without the editor's part, either of its two lines, the budget line or an image
+  // line is not the page the bound is about
+  for (const profile of ["axpc", "axmc"])
+    for (const [selector, part] of [
+      [".config-footer", ".footer .config-footer"],
+      [".config-texts > p:last-child", ".footer .config-texts > p"],
+      [".github-line", ".footer .github-line"],
+      [
+        ".footer > .caption.low:not(.wrap)",
+        ".footer > .caption.low:not(.wrap)",
+      ],
+    ]) {
+      const { page, context } = await open({
+        profile,
+        width: 880,
+        theme: "light",
+        forcedColors: "none",
+        scenario: "calm",
+      });
+      const imageLines = calmImageLines[profile];
+      await bandHeights(page, bandBounds[profile], imageLines);
+      await page
+        .locator(selector)
+        .first()
+        .evaluate((element) => element.remove());
+      await assert.rejects(
+        bandHeights(page, bandBounds[profile], imageLines),
+        new RegExp(
+          `the footer has \\d+ of ${part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, \\d+ expected`,
+        ),
+      );
+      await context.close();
+    }
 
   // a budget line whose "15 s" has a plain space breaks between them where it wraps there
   {
