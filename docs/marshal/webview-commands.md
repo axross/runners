@@ -34,11 +34,13 @@ window by its top band, and for the main window zooming it, which
 | `answer_confirmation(accepted)`                                                          | The confirmation window | Runs the action or quits when `accepted`, then closes the window                                                                                                                                        |
 
 `open_log_folder` opens the folder the app writes its own log in, the path the app
-builds from the host's roots, and never one the page names. It reads the folder
-first. A folder that does not exist fails with `The log folder <path> does not exist.`;
-any other failure, whether the read or the opener, with `The log folder <path> did not open: <reason>`,
-the reason as its source wrote it and no full stop added. `<path>` is how the window
-names the folder (`HostWords.log_folder`), not the resolved path.
+builds from the host's roots, and never one the page names. It reads the folder first,
+and then opens it with the opener crate's `open_path` function, which checks that the
+path exists before it launches Explorer or the Finder. A folder that does not exist
+fails with `The log folder <path> does not exist.`; any other failure, whether the read
+or the opener, fails with `The log folder <path> did not open: <reason>`, the reason as
+its source wrote it and no full stop added. `<path>` is how the window names the folder
+(`HostWords.log_folder`), not the resolved path.
 
 The capabilities are [`main-window.json`](../../app/crates/app/capabilities/main-window.json),
 which also grants `core:event:allow-listen` and `core:event:allow-unlisten`, and
