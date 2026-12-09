@@ -40,10 +40,12 @@ fn with_golden_macos_vm(runner_version: &str, warnings: Value) -> Snapshot {
         runners[1]["workload_kind"] = json!("vm");
         // the image `dump_view` adds, with this runner's version and these warnings
         let mut image = load_json("images/golden_macos_vm");
-        image["lines"][0]["value"] = json!(format!(
-            "marshal-golden-macos-g1-r{runner_version}-20261101000000"
-        ));
-        image["lines"][2]["value"] = json!(runner_version);
+        set_image_line(
+            &mut image,
+            "name",
+            &format!("marshal-golden-macos-g1-r{runner_version}-20261101000000"),
+        );
+        set_image_line(&mut image, "runner-version", runner_version);
         image["warnings"] = warnings;
         value["images"].as_array_mut().unwrap().push(image);
         value["leftovers"] = json!([
@@ -51,6 +53,15 @@ fn with_golden_macos_vm(runner_version: &str, warnings: Value) -> Snapshot {
             {"kind": "vm_unconfigured_pool", "name": "old-1-20261103020000000"}
         ]);
     })
+}
+
+/// sets the value of the image's line called `name`, which the fixture has to hold.
+fn set_image_line(image: &mut Value, name: &str, value: &str) {
+    let line = image["lines"]
+        .as_array_mut()
+        .and_then(|lines| lines.iter_mut().find(|line| line["name"] == name))
+        .unwrap_or_else(|| panic!("the image has no {name} line"));
+    line["value"] = json!(value);
 }
 
 fn footer_warnings(snapshot: &Snapshot) -> String {
