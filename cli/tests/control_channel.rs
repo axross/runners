@@ -389,15 +389,17 @@ async fn a_client_past_the_connection_limit_is_not_served_until_a_connection_clo
 #[cfg(unix)]
 mod socket {
     use std::fs;
-    use std::io::{BufRead, BufReader, Read, Write};
+    use std::io::{BufRead, BufReader};
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
-    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::os::unix::net::UnixListener;
     use std::path::Path;
     use std::process::{Command, Stdio};
 
     use marshal_cli::instance::channel::ChannelError;
     use marshal_cli::instance::protocol::MAX_REQUEST_BYTES;
     use marshal_cli::private::{PrivateError, current_uid};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::UnixStream;
 
     use super::*;
 
@@ -414,20 +416,22 @@ mod socket {
         ChannelServer::open(&lock, &roots, sender).unwrap_err()
     }
 
-    /// sends `bytes` and reads until the server closes, taking a failed write as an
-    /// empty answer, since a server that drops the peer first can fail the write
-    /// with a broken pipe instead of ending the read.
-    fn raw_exchange(roots: &Roots, bytes: &[u8]) -> String {
-        let mut stream = UnixStream::connect(roots.socket_path()).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
-            .unwrap();
-        if stream.write_all(bytes).is_err() {
-            return String::new();
-        }
-        let mut answer = String::new();
-        let _ = stream.read_to_string(&mut answer);
-        answer
+    /// after connecting, no client in these tests may set a socket option, call
+    /// `peer_addr()` or `shutdown()`, or unwrap a write or read the server's close can
+    /// fail: macOS fails the first three once the peer has closed, and Linux resets a
+    /// read when the server closed with the request unread.
+    async fn raw_exchange(roots: &Roots, bytes: &[u8]) -> String {
+        let mut stream = UnixStream::connect(roots.socket_path()).await.unwrap();
+        let mut answer = Vec::new();
+        let exchanged = async {
+            if stream.write_all(bytes).await.is_ok() {
+                let _ = stream.read_to_end(&mut answer).await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, exchanged)
+            .await
+            .expect("the server kept the connection open past the bound");
+        String::from_utf8_lossy(&answer).into_owned()
     }
 
     #[tokio::test(flavor = "current_thread")]
@@ -597,10 +601,7 @@ mod socket {
         let other = current_uid().unwrap().wrapping_add(1);
         let _server = ChannelServer::open_for_peer(&lock, &roots, sender, other).unwrap();
 
-        let thread_roots = roots.clone();
-        let answer = tokio::task::spawn_blocking(move || raw_exchange(&thread_roots, b"status\n"))
-            .await
-            .unwrap();
+        let answer = raw_exchange(&roots, b"status\n").await;
 
         assert_eq!(answer, "");
         assert!(requests.try_recv().is_err());
@@ -612,11 +613,7 @@ mod socket {
         let (channel, mut requests) = open(&root);
         let roots = channel.roots.clone();
 
-        let thread_roots = roots.clone();
-        let answer =
-            tokio::task::spawn_blocking(move || raw_exchange(&thread_roots, b"shutdown now\n"))
-                .await
-                .unwrap();
+        let answer = raw_exchange(&roots, b"shutdown now\n").await;
 
         assert!(answer.starts_with("refused"), "{answer}");
         assert!(answer.ends_with("end\n"), "{answer}");
@@ -625,14 +622,9 @@ mod socket {
 
     /// sends a line of `length` bytes, its line break included.
     async fn send_line_of(roots: &Roots, length: usize) -> String {
-        let roots = roots.clone();
-        tokio::task::spawn_blocking(move || {
-            let mut line = vec![b'a'; length - 1];
-            line.push(b'\n');
-            raw_exchange(&roots, &line)
-        })
-        .await
-        .unwrap()
+        let mut line = vec![b'a'; length - 1];
+        line.push(b'\n');
+        raw_exchange(roots, &line).await
     }
 
     #[tokio::test(flavor = "current_thread")]
@@ -661,25 +653,22 @@ mod socket {
 
     #[tokio::test(flavor = "current_thread")]
     async fn a_client_that_connects_and_sends_nothing_is_dropped_and_the_next_is_served() {
+        const IDLE_BOUND: Duration = Duration::from_secs(15);
         let root = TempDir::new();
         let (channel, requests) = open(&root);
         let roots = channel.roots.clone();
         answer_all(requests, Response::ok("running"));
-        let idle = UnixStream::connect(roots.socket_path()).unwrap();
+        let mut idle = UnixStream::connect(roots.socket_path()).await.unwrap();
 
         let response = ask(&roots, Request::Status).await.unwrap();
 
         assert_eq!(response.message, "running");
-        let mut idle = idle;
-        idle.set_read_timeout(Some(Duration::from_secs(15)))
-            .unwrap();
         let mut rest = Vec::new();
-        let read =
-            tokio::task::spawn_blocking(move || idle.read_to_end(&mut rest).map(|n| (n, rest)))
-                .await
-                .unwrap();
+        let read = tokio::time::timeout(IDLE_BOUND, idle.read_to_end(&mut rest))
+            .await
+            .unwrap_or_else(|_| panic!("the idle connection was still open after {IDLE_BOUND:?}"));
         assert_eq!(
-            read.unwrap().0,
+            read.unwrap(),
             0,
             "the idle connection was closed with no answer"
         );
