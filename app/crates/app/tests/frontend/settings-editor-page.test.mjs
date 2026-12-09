@@ -199,6 +199,10 @@ async function mount({ editor = true } = {}) {
       [...app.descendants()].filter((element) =>
         element.dataset.key?.startsWith(prefix),
       ),
+    notices: () =>
+      [...app.descendants()]
+        .filter((element) => element.classList.contains("notice"))
+        .map((element) => element.textContent),
     spoken: () =>
       elements.get("live").children.map((paragraph) => paragraph.textContent),
     /** sends a view as the app does, to the page's `marshal:view` listener. */
@@ -454,6 +458,7 @@ test("the Marshal group's Open Log Folder stays usable under every reason the ch
   page.byKey(LOG_BUTTON).focus();
   await page.press(LOG_BUTTON);
   assert.deepEqual(page.spoken().slice(-1), [refusal]);
+  assert.deepEqual(page.notices(), [refusal]);
   assert.equal(page.byKey(LOG_BUTTON), globalThis.document.activeElement);
 });
 

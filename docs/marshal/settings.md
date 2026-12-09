@@ -87,9 +87,8 @@ settings have no field there.
   `%LOCALAPPDATA%\Programs\marshal\THIRD-PARTY-NOTICES.txt`, where the installer puts it;
   and Logs, the host's log folder (`HostWords.log_folder`) with an Open Log Folder
   button. The button is an ordinary button, never reported disabled, that calls
-  `open_log_folder`; a failure shows as any failed command does, in the header's notice
-  line, with focus kept on the button
-  ([The Window's Page](./window.md#the-windows-page)). A path wraps only after a `\` or
+  `open_log_folder`; [The Window's Page](./window.md#the-windows-page) says where a
+  failure shows. A path wraps only after a `\` or
   a `/`, so `THIRD-PARTY-NOTICES.txt` never breaks at a hyphen. The update state is not
   in the group yet.
 

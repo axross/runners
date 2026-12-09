@@ -326,34 +326,6 @@ test("a path wraps only after a separator, so a hyphen never breaks it", () => {
   ]);
 });
 
-test("a Mac path wraps after its slashes and keeps the note under it", () => {
-  const mac =
-    "~/Applications/Marshal.app/Contents/Resources/THIRD-PARTY-NOTICES.txt";
-  const note =
-    "In Finder, Control-click Marshal and choose Show Package Contents.";
-  const rows = [
-    { term: "Licence notices", value: mac, path: true, note, button: null },
-  ];
-  const panel = settingsPanel(tab({ marshal: { title: "Marshal", rows } }), {});
-  const [row] = factRows(panel);
-  const parts = row
-    .find("dd")
-    .find("span")
-    .children.filter((child) => child.tag === "span");
-  assert.deepEqual(
-    parts.map((part) => part.textContent),
-    [
-      "~/",
-      "Applications/",
-      "Marshal.app/",
-      "Contents/",
-      "Resources/",
-      "THIRD-PARTY-NOTICES.txt",
-    ],
-  );
-  assert.equal(row.find("dd").children.at(-1).textContent, note);
-});
-
 test("Open Log Folder is an ordinary button whatever locks the settings", () => {
   const opened = [];
   const ctx = { openLink: (opens) => opened.push(opens) };

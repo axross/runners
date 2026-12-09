@@ -138,7 +138,12 @@ function recordedViews(profile) {
         {
           lost: ["--connection", "dropped", "--keep-snapshot"],
           // the app is at 0.4.0 and the recorded agent at 0.1.0, so the agent's version shows
-          settings: ["--agent-offers-editor", "--app-version", "0.4.0"],
+          settings: [
+            "--agent-offers-editor",
+            "--app-version",
+            "0.4.0",
+            ...(mac ? ["--host", "macos"] : []),
+          ],
           github: [
             "--github",
             "crates/view/tests/fixtures/github/running.json",
@@ -568,9 +573,11 @@ async function pathBreaks(page, indices) {
  * the "Marshal" group while the editor holds a draft: its rows are the view's, its button
  * is enabled, focusable and calls `open_log_folder` though every checkbox is held, a
  * failure shows in the header's notice with focus and the draft kept, and a path wraps only
- * after a separator.
+ * after a separator. The page is measured at the top of the list, with the button focused,
+ * before the failure and again with its notice, so that the settings' labels, which the
+ * hit-area check needs in view, are in view whatever the notice's height does to the scroll.
  */
-async function marshalWhileEditing(page, label, group, width) {
+async function marshalWhileEditing(page, label, group, width, profile) {
   const rows = page.locator(".set-fact");
   assert.equal(await rows.count(), group.rows.length, `${label}: rows`);
   assert.equal(
@@ -617,8 +624,27 @@ async function marshalWhileEditing(page, label, group, width) {
   await page.keyboard.press("Enter");
   assert.deepEqual(await opened(), [{ command: "open_log_folder" }]);
   assert.equal(await page.locator(".notice").count(), 0);
+  const measure = async (name) => {
+    await key(page, "scroller").evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    assert.equal(await active(page), `marshal:${button.opens}`);
+    const measured = await geometryAndContrast(page);
+    assert.notEqual(
+      measured.focusContrast,
+      null,
+      `${label}: no focus measured`,
+    );
+    await page.screenshot({ path: path.join(output, `${label}-${name}.png`) });
+    return measured;
+  };
+  const geometry = await measure("marshal");
   const folder = group.rows.find((row) => row.button).value;
-  const refusal = `The log folder ${folder} did not open: Access is denied. (os error 5)`;
+  const reason =
+    profile === "axpc"
+      ? "Access is denied. (os error 5)"
+      : "Permission denied (os error 13)";
+  const refusal = `The log folder ${folder} did not open: ${reason}`;
   await page.evaluate((sentence) => {
     window.__fixture.openLogFolderError = sentence;
   }, refusal);
@@ -636,14 +662,19 @@ async function marshalWhileEditing(page, label, group, width) {
     `${label}: the draft was lost`,
   );
   assert.equal((await opened()).length, 2);
-  const geometry = await geometryAndContrast(page);
-  assert.notEqual(geometry.focusContrast, null, `${label}: no focus measured`);
-  await page.screenshot({ path: path.join(output, `${label}-marshal.png`) });
+  await measure("marshal-failed");
   return { marshalFocusContrast: geometry.focusContrast };
 }
 
 /** the Settings tab while the editor holds a draft: every checkbox is explained, focusable and inert. */
-async function settingsWhileEditing(page, label, rows, marshal, width) {
+async function settingsWhileEditing(
+  page,
+  label,
+  rows,
+  marshal,
+  width,
+  profile,
+) {
   await enter(page, "edit");
   await key(page, "tab:settings").click();
   assert.equal(
@@ -691,7 +722,7 @@ async function settingsWhileEditing(page, label, rows, marshal, width) {
   const geometry = await geometryAndContrast(page);
   const tree = await settingsAccessibility(page, rows, editingReason);
   await page.screenshot({ path: path.join(output, `${label}.png`) });
-  const group = await marshalWhileEditing(page, label, marshal, width);
+  const group = await marshalWhileEditing(page, label, marshal, width, profile);
   return { label, ...geometry, ...tree, ...group };
 }
 
@@ -1023,30 +1054,49 @@ try {
             );
           }
 
-  // the recorded Settings view is the Windows one, so only that profile renders it
-  const settingsRows = views.axpc.settings.window.body.settings.groups
-    .flatMap((group) => group.rows)
-    .map(({ key: name, label, checked }) => ({ key: name, label, checked }));
-  assert.ok(settingsRows.length > 0, "the recorded view lists no settings");
-  const marshalGroup = views.axpc.settings.window.body.settings.marshal;
-  assert.deepEqual(
-    marshalGroup.rows.map((row) => row.term),
-    ["Version", "Licence notices", "Logs"],
-    "the recorded view's Marshal group",
-  );
-  // the recorded agent runs another version than the app the view was drawn for
-  assert.ok(
-    marshalGroup.rows[0].note,
-    "the recorded view names no agent version",
+  // the recorded Settings view on each host, in that host's words: the Mac's notices path
+  // is longer and carries the Finder note
+  const held = Object.fromEntries(
+    ["axpc", "axmc"].map((profile) => {
+      const { settings } = views[profile].settings.window.body;
+      const settingsRows = settings.groups
+        .flatMap((group) => group.rows)
+        .map(({ key: name, label, checked }) => ({
+          key: name,
+          label,
+          checked,
+        }));
+      assert.ok(
+        settingsRows.length > 0,
+        `${profile}: the view lists no settings`,
+      );
+      assert.deepEqual(
+        settings.marshal.rows.map((row) => row.term),
+        ["Version", "Licence notices", "Logs"],
+        `${profile}: the recorded view's Marshal group`,
+      );
+      // the recorded agent runs another version than the app the view was drawn for
+      assert.ok(
+        settings.marshal.rows[0].note,
+        `${profile}: the view names no agent version`,
+      );
+      return [profile, { settingsRows, marshalGroup: settings.marshal }];
+    }),
   );
   for (const width of [880, 480])
     for (const theme of ["light", "dark"])
-      for (const forcedColors of ["none", "active"]) {
-        const label = `axpc-settings-held-${width}-${theme}-${forcedColors}`;
+      for (const [profile, forcedColors] of [
+        ["axpc", "none"],
+        ["axpc", "active"],
+        ["axmc", "none"],
+        ["axmc", "active"],
+      ]) {
+        const { settingsRows, marshalGroup } = held[profile];
+        const label = `${profile}-settings-held-${width}-${theme}-${forcedColors}`;
         await inState(
           label,
           {
-            profile: "axpc",
+            profile,
             width,
             theme,
             forcedColors,
@@ -1060,10 +1110,16 @@ try {
                 settingsRows,
                 marshalGroup,
                 width,
+                profile,
               ),
             );
             assert.deepEqual(failures, [], `${label}: page or policy failure`);
-            if (width === 480 && theme === "light" && forcedColors === "none") {
+            if (
+              profile === "axpc" &&
+              width === 480 &&
+              theme === "light" &&
+              forcedColors === "none"
+            ) {
               // a checkbox whose description lost the reason must fail the check
               await key(page, `setting:${settingsRows[0].key}`).evaluate(
                 (element) => element.removeAttribute("aria-describedby"),

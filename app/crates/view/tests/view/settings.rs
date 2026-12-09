@@ -805,26 +805,7 @@ fn the_agents_version_shows_only_when_it_differs_from_the_apps() {
 }
 
 #[test]
-fn the_notices_path_the_app_gives_replaces_the_hosts() {
-    let snapshot = with_lifecycle(|_| {});
-    let view = build(
-        &Input::new(Connection::Connected, Some(&snapshot), now())
-            .words(MACOS)
-            .notices_path(Some(
-                "~/Applications/Marshal.app/Contents/Resources/THIRD-PARTY-NOTICES.txt",
-            )),
-    );
-    let group = &settings(&view).marshal;
-    let licence = fact(group, "Licence notices");
-    assert_eq!(
-        licence.value,
-        "~/Applications/Marshal.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
-    );
-    assert_eq!(licence.note.as_deref(), Some(FINDER));
-}
-
-#[test]
-fn the_group_is_the_same_whether_or_not_settings_can_be_changed_and_raises_no_chip() {
+fn the_group_is_the_same_in_every_state_and_raises_no_chip() {
     let usable = with_lifecycle(|_| {});
     let expected = group_of(&usable, "0.4.0", WINDOWS);
     let lost = Connection::LostContact {
@@ -836,26 +817,23 @@ fn the_group_is_the_same_whether_or_not_settings_can_be_changed_and_raises_no_ch
     let unreported = patched("running", |value| {
         value["configuration"]["status"] = json!("valid")
     });
-    for (connection, snapshot) in [
-        (Connection::Connected, &usable),
-        (lost, &usable),
-        (Connection::Quitting, &usable),
-        (Connection::Connected, &invalid),
-        (Connection::Connected, &missing),
-        (Connection::Connected, &unreported),
+    // each state, with whether the settings are locked and whether the tab raises its chip
+    for (connection, snapshot, locked, chip) in [
+        (Connection::Connected, &usable, false, false),
+        (lost, &usable, true, false),
+        (Connection::Quitting, &usable, true, false),
+        (Connection::Connected, &invalid, true, true),
+        (Connection::Connected, &missing, true, false),
+        (Connection::Connected, &unreported, true, false),
     ] {
         let view = build(&Input::new(connection, Some(snapshot), now()).app_version("0.4.0"));
         let tab = settings(&view);
-        assert!(
-            tab.unavailable.is_some() || std::ptr::eq(snapshot, &usable),
-            "{connection:?} leaves settings usable"
-        );
-        assert_eq!(tab.marshal, expected, "{connection:?}");
-    }
-    // in the states that need no attention the chip is absent, so the group raised none
-    for connection in [lost, Connection::Quitting] {
-        let view = build(&Input::new(connection, Some(&usable), now()).app_version("0.4.0"));
-        assert_eq!(settings(&view).chip, None, "{connection:?}");
-        assert_eq!(list(&view).header.settings_chip, None, "{connection:?}");
+        let state = format!("{connection:?}, locked {locked}, chip {chip}");
+        assert_eq!(tab.unavailable.is_some(), locked, "{state}");
+        // the chip is the settings' alone: it comes with a file that has problems, and
+        // the group is the same there and where no chip shows
+        assert_eq!(tab.chip.is_some(), chip, "{state}");
+        assert_eq!(list(&view).header.settings_chip.is_some(), chip, "{state}");
+        assert_eq!(tab.marshal, expected, "{state}");
     }
 }

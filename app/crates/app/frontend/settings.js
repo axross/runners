@@ -136,7 +136,7 @@ function marshalRow(row, ctx) {
       button
         ? h("button", {
             type: "button",
-            class: "button neutral set-button",
+            class: "button neutral",
             "data-key": `marshal:${button.opens}`,
             text: button.label,
             on: { click: () => ctx.openLink(button.opens) },
@@ -146,17 +146,25 @@ function marshalRow(row, ctx) {
   );
 }
 
-/** the "Marshal" group: the app's facts in rows, and the button that opens the log folder. */
-function marshalGroup(group, ctx) {
+/** a titled group of rows, which a screen reader names by its title. */
+function group(title, list) {
   const titleId = nextId("settings-group");
   return h(
     "div",
     { class: "set-group", role: "group", "aria-labelledby": titleId },
-    h("h2", { class: "set-group-title", id: titleId, text: group.title }),
+    h("h2", { class: "set-group-title", id: titleId, text: title }),
+    list,
+  );
+}
+
+/** the "Marshal" group: the app's facts in rows, and the button that opens the log folder. */
+function marshalGroup(marshal, ctx) {
+  return group(
+    marshal.title,
     h(
       "dl",
       { class: "set-list" },
-      group.rows.map((row) => marshalRow(row, ctx)),
+      marshal.rows.map((row) => marshalRow(row, ctx)),
     ),
   );
 }
@@ -181,21 +189,18 @@ export function settingsPanel(tab, ctx) {
           text: unavailable,
         })
       : null,
-    tab.groups.map((group) => {
-      const titleId = nextId("settings-group");
-      return h(
-        "div",
-        { class: "set-group", role: "group", "aria-labelledby": titleId },
-        h("h2", { class: "set-group-title", id: titleId, text: group.title }),
+    tab.groups.map((settings) =>
+      group(
+        settings.title,
         h(
           "div",
           { class: "set-list" },
-          group.rows.map((row) =>
+          settings.rows.map((row) =>
             settingRow(row, offId && { id: offId, reason: unavailable }, ctx),
           ),
         ),
-      );
-    }),
+      ),
+    ),
     marshalGroup(tab.marshal, ctx),
   ];
 }
