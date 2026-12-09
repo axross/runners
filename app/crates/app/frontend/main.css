@@ -1248,6 +1248,26 @@ textarea.config-input {
   gap: 8px;
 }
 
+/* the footer's two lines of text with the two buttons beside them; the buttons wrap
+   under the text when it would have under 260 px */
+.config-one {
+  gap: var(--space-x8) var(--space-x12);
+}
+
+.config-texts {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.config-buttons {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-x8);
+}
+
 .config-checkbox {
   flex-wrap: nowrap;
   align-items: start;

@@ -3,7 +3,10 @@
 
 import assert from "node:assert/strict";
 
-/** checks the laid-out page: the size scale, overflow, text contrast, field boundaries and keyboard focus. */
+/**
+ * checks the laid-out page: the size scale, overflow, text contrast, field boundaries and keyboard
+ * focus. the page is the main window, the confirmation window, or the main window with its dialog.
+ */
 export async function geometryAndContrast(page) {
   const result = await page.evaluate(() => {
     const rgb = (text) => {
@@ -40,8 +43,10 @@ export async function geometryAndContrast(page) {
     };
     const issues = [];
     const width = document.documentElement.clientWidth;
+    // the page's `html`, `body` and `.window` hold no padding, margin, gap or corner
+    const roots = "#app, #app *, #own, #own *, #layer, #layer *";
     // what the page lays out and a person can see, and the name an issue gives it
-    const shown = [...document.querySelectorAll("#app *")].filter(
+    const shown = [...document.querySelectorAll(roots)].filter(
       (element) => !element.closest(".vh") && element.getClientRects().length,
     );
     const describe = (element) => element.dataset.key ?? element.className;
@@ -89,6 +94,7 @@ export async function geometryAndContrast(page) {
     const controlHeights = [
       [".button,.tab,.field,textarea", 28],
       [".pill", 24],
+      [".dialog-button", 32],
     ];
     const minimumRow = 32;
     const minimumTarget = 24;
@@ -102,6 +108,69 @@ export async function geometryAndContrast(page) {
     // text targets lifted to the minimum by a padding that a margin of the opposite sign
     // takes back
     const padded = [".run-link", ".set-label", ".config-checkbox"];
+    // padding, margin and gaps take the steps (a margin of the opposite sign counts by its
+    // size), corners take the radii or are fully round
+    const spaceSteps = [0, 4, 8, 12, 16, 24];
+    const radii = [0, 4, 6, 8];
+    const fullRadius = 100;
+    // the shapes the scale draws fully round: every radius of each is one
+    const fullShapes = ".pill,.tabs,.tab,.chip,.config-chip";
+    const spaceProperties = [
+      ...["top", "right", "bottom", "left"].flatMap((side) => [
+        `padding-${side}`,
+        `margin-${side}`,
+      ]),
+      "row-gap",
+      "column-gap",
+    ];
+    const radiusProperties = [
+      "top-left",
+      "top-right",
+      "bottom-right",
+      "bottom-left",
+    ].map((corner) => `border-${corner}-radius`);
+    // a value outside those sets stands only by one of these rules: an icon's spacing and
+    // corners are not read at all, and each other rule covers the one property and value
+    // of the elements it names
+    const exemptions = {
+      icon: (element) => element.closest("svg"),
+      // the ring's 2 px and the dot's 5 px margin, and both marks' round corners
+      "status mark": (element, property, value, written) =>
+        (property.startsWith("margin") &&
+          ((element.matches(".ring") && value === 2) ||
+            (element.matches(".dot") && value === 5))) ||
+        (property.endsWith("-radius") &&
+          element.matches(".ring,.dot") &&
+          written === "50%"),
+      "card note offset": (element, property, value) =>
+        element.matches(".card-note") &&
+        property === "padding-left" &&
+        value === 44,
+      "checkbox offset": (element, property, value) =>
+        element.matches(".check,.config-checkbox input") &&
+        property === "margin-top" &&
+        value === 1,
+      "macOS header offset": (element, property, value) =>
+        element.matches(':root[data-platform="macos"] .header') &&
+        property === "padding-left" &&
+        value === 88,
+      "label target lift": (element, property, value) =>
+        element.matches(".set-label,.config-checkbox") &&
+        ((["padding-top", "padding-bottom"].includes(property) &&
+          value === 3) ||
+          (["margin-top", "margin-bottom"].includes(property) && value === -3)),
+    };
+    const exempted = Object.fromEntries(
+      Object.keys(exemptions).map((rule) => [rule, 0]),
+    );
+    // whether a value outside the scale stands by a rule, which is counted when it does
+    const exemptedBy = (element, property, value, written) => {
+      const rule = Object.keys(exemptions).find((name) =>
+        exemptions[name](element, property, value, written),
+      );
+      if (rule) exempted[rule]++;
+      return Boolean(rule);
+    };
     const probeText = 40;
     const probeLine = 48;
     const tolerance = 0.01;
@@ -234,6 +303,36 @@ export async function geometryAndContrast(page) {
           }
         }
       }
+      for (const property of spaceProperties) {
+        const value = style.getPropertyValue(property);
+        if (value === "normal" || value === "auto") continue;
+        const size = parseFloat(value);
+        if (
+          !spaceSteps.includes(Math.abs(size)) &&
+          !exemptedBy(element, property, size, value)
+        )
+          issues.push(
+            `spacing ${property} ${value} is not a scale step: ${name}`,
+          );
+      }
+      for (const property of radiusProperties) {
+        const value = style.getPropertyValue(property);
+        // an elliptical corner is written as two radii, and each has to be on the scale
+        const parts = value.split(" ");
+        const isFull = (part) =>
+          !part.endsWith("%") && parseFloat(part) >= fullRadius;
+        const outside = parts.some(
+          (part) =>
+            part.endsWith("%") ||
+            !(radii.includes(parseFloat(part)) || isFull(part)),
+        );
+        if (outside && !exemptedBy(element, property, parseFloat(value), value))
+          issues.push(
+            `radius ${property} ${value} is not a scale radius: ${name}`,
+          );
+        if (element.matches(fullShapes) && !parts.every(isFull))
+          issues.push(`radius ${property} ${value} is not full: ${name}`);
+      }
       if (element.matches(".diagnostic .m > *")) {
         const { marginLeft, marginRight } = style;
         const column =
@@ -276,7 +375,7 @@ export async function geometryAndContrast(page) {
         );
     const focus = document.activeElement;
     let focusContrast = null;
-    if (focus?.matches(":focus-visible") && focus.closest("#app")) {
+    if (focus?.matches(":focus-visible") && focus.closest("#app,#own,#layer")) {
       const style = getComputedStyle(focus);
       const behind = background(focus.parentElement);
       focusContrast = contrast(over(rgb(style.outlineColor), behind), behind);
@@ -304,27 +403,50 @@ export async function geometryAndContrast(page) {
           `tooltip clipped by its scroll region: ${box.top}-${box.bottom} in ${top}-${bottom}`,
         );
     }
-    const footer = document.querySelector(".footer").getBoundingClientRect();
-    const scroller = document
-      .querySelector(".scroller")
-      .getBoundingClientRect();
-    const bottom =
-      document.querySelector(".config-bar")?.getBoundingClientRect() ?? footer;
     if (document.documentElement.scrollWidth !== width)
       issues.push("overflow: document");
-    if (
-      footer.bottom > innerHeight + 1 ||
-      scroller.height < 40 ||
-      scroller.bottom > bottom.top + 1
-    )
-      issues.push(
-        "vertical layout: unreachable footer or collapsed/overlaid pool area",
-      );
+    // the main window's footer and pool area; the confirmation window has neither
+    const footerElement = document.querySelector(".footer");
+    if (footerElement) {
+      const footer = footerElement.getBoundingClientRect();
+      const scroller = document
+        .querySelector(".scroller")
+        .getBoundingClientRect();
+      const bottom =
+        document.querySelector(".config-bar")?.getBoundingClientRect() ??
+        footer;
+      if (
+        footer.bottom > innerHeight + 1 ||
+        scroller.height < 40 ||
+        scroller.bottom > bottom.top + 1
+      )
+        issues.push(
+          "vertical layout: unreachable footer or collapsed/overlaid pool area",
+        );
+    }
+    // a dialog lies wholly inside the window and nothing scrolls; the rects are compared
+    // because a window that centres an overflowing dialog cuts both ends off and leaves the
+    // document's scroll height at the window's
+    const dialog = document.querySelector(".dialog");
+    if (dialog) {
+      const box = dialog.getBoundingClientRect();
+      if (
+        box.top < -tolerance ||
+        box.left < -tolerance ||
+        box.bottom > innerHeight + tolerance ||
+        box.right > innerWidth + tolerance ||
+        document.body.scrollHeight > innerHeight + tolerance
+      )
+        issues.push(
+          `dialog does not fit the window: ${box.top}-${box.bottom} in 0-${innerHeight}, ${box.left}-${box.right} in 0-${innerWidth}, body scrolls to ${document.body.scrollHeight}`,
+        );
+    }
     return {
       issues,
       lowestText,
       lowestBorder: Number.isFinite(lowestBorder) ? lowestBorder : null,
       focusContrast,
+      exempted,
       smallestTarget: Number.isFinite(smallestTarget) ? smallestTarget : null,
       shortestRow: Number.isFinite(shortestRow) ? shortestRow : null,
       smallestFontSize: Number.isFinite(smallestFont) ? smallestFont : null,
@@ -333,6 +455,93 @@ export async function geometryAndContrast(page) {
   });
   assert.deepEqual(result.issues, [], result.issues.join("\n"));
   return result;
+}
+
+/**
+ * the heights of the header and the footer, which together must stay within `bound`; the
+ * window is at its default size, with the editor offered and nothing open, and focus where
+ * the page puts it at load. `imageLines` is how many image lines the footer draws.
+ */
+export async function bandHeights(page, bound, imageLines) {
+  // the bound is about a footer that holds the editor's part with both of its lines, the
+  // budget line and the image lines
+  for (const [selector, expected] of [
+    [".footer .config-footer", 1],
+    [".footer .config-texts > p", 2],
+    [".footer .github-line", 1],
+    [".footer > .caption.low:not(.wrap)", imageLines],
+  ]) {
+    const found = await page.locator(selector).count();
+    assert.equal(
+      found,
+      expected,
+      `the footer has ${found} of ${selector}, ${expected} expected`,
+    );
+  }
+  const heights = await page.evaluate(() => ({
+    header: document.querySelector(".header").getBoundingClientRect().height,
+    footer: document.querySelector(".footer").getBoundingClientRect().height,
+  }));
+  const total = heights.header + heights.footer;
+  assert.ok(
+    total <= bound,
+    `header and footer take ${total} px (${heights.header} and ${heights.footer}), at most ${bound} allowed`,
+  );
+  return { ...heights, total };
+}
+
+/**
+ * the footer's buttons sit under its two lines of text when `under` is true, as they do in a
+ * narrow window, and beside them otherwise.
+ */
+export async function footerButtonsPlace(page, under) {
+  const { texts, buttons } = await page.evaluate(() => {
+    const box = (selector) =>
+      document.querySelector(`.footer ${selector}`)?.getBoundingClientRect();
+    return {
+      texts: box(".config-texts")?.bottom,
+      buttons: box(".config-buttons")?.top,
+    };
+  });
+  assert.ok(
+    texts !== undefined && buttons !== undefined,
+    "the footer has no text and buttons to place",
+  );
+  assert.equal(
+    buttons >= texts,
+    under,
+    `the footer's buttons start at ${buttons} and its text ends at ${texts}, so they are ${under ? "beside" : "under"} it`,
+  );
+}
+
+/**
+ * the budget line's "15 s" stays on one line even where the line wraps there: the line is
+ * narrowed to just the text through the "15", where a plain space would let the "s" drop.
+ */
+export async function budgetLineKeepsItsInterval(page) {
+  const found = await page.evaluate(() => {
+    const line = document.querySelector(".github-line");
+    const text = line?.firstChild;
+    const at = text?.data.search(/15[\s\u00a0]s/);
+    if (!(at >= 0)) return null;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, at + 2);
+    line.style.width = "max-content";
+    const through = range.getBoundingClientRect().width;
+    line.style.width = `${Math.ceil(through)}px`;
+    range.setStart(text, at);
+    range.setEnd(text, at + 4);
+    const lines = new Set([...range.getClientRects()].map((rect) => rect.top));
+    line.style.width = "";
+    return lines.size;
+  });
+  assert.notEqual(
+    found,
+    null,
+    "the footer has no budget line with its interval",
+  );
+  assert.equal(found, 1, "the budget line breaks between 15 and s");
 }
 
 /** checks Chromium's names and descriptions against fields and the fixture's pool names. */

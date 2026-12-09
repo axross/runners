@@ -75,9 +75,10 @@ the web view reports the page hidden, a second route; the form stays open and em
 From `app/`, `cargo run -p marshal-view --example dump_view -- <fixture.json>` prints a
 recorded snapshot's view as JSON, with options to set the connection, a pending
 action, an open token form, a token result, the settled count, a recorded `github`
-value or an agent without one, and whether the agent offers the configuration editor
+value or an agent without one, whether the agent offers the configuration editor
 (`--agent-offers-editor`, which decides the step the window names after a fix to
-`config.toml`), which the example's header comment lists, so the pages can be rendered
+`config.toml`), and the host whose words it draws (`--host`) with the Mac's second
+image (`--golden-macos-vm`), which the example's header comment lists, so the pages can be rendered
 outside the app.
 
 ### Fonts and Colours
@@ -138,6 +139,18 @@ Chromium computes `normal` for it, and its size is still one of the four.
   Settings lists and the in-window dialog take 8 px; a banner's details list takes
   4 px; pills, tabs and chips are fully round. The confirmation window's dialog fills
   its window with square corners.
+- **The header and the footer.** The footer's editor part is one row: the two lines of
+  text, the configuration path and then the host-wide settings, with the Reload
+  config.toml and Edit Host Settings buttons beside them. At 480 px the buttons wrap under
+  the text; at 880 px they stay beside it. The editor part sits below the request budget
+  line, the image lines and the warnings, and above the note. The request budget line
+  keeps its "15 s" together with a no-break space, so that it never breaks between the
+  number and the unit; the announcement of the same words keeps a plain space. With the
+  editor offered, the budget line shown, no warning and nothing open, with focus where the
+  page puts it at load, the header and the footer together take at most 212 px on Windows
+  and 248 px on the Mac, at the default 880 × 680. The Mac's bound is higher because it
+  shows a second image line, the golden macOS VM, and its host settings line lists more
+  settings and wraps to two lines at that width.
 - **Targets.** A button, tab, pill, text field, link or checkbox label is at least
   24 × 24 px, which meets
   [WCAG 2.2 success criterion 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
@@ -147,19 +160,33 @@ Chromium computes `normal` for it, and its size is still one of the four.
   while the box stays at least 4 px clear of every other target, its label included;
   a label that wraps the box is the same target, so it is not held apart from it. The 44 px target of success criterion 2.5.5 (AAA) is given up.
 
-The scale exempts the focus outline, icons and glyphs (the status marks, the ring and
-the dot, and their margins), the 3 px padding and opposite 3 px margin (4 px on the
-Open run link) that give the checkbox labels and the Open run link their 24 px
-targets, and three alignment offsets: the 44 px left padding of a card's note, which
-lines it up with the runners' names (the row's 16 px gutter, the 16 px icon column and
-a 12 px gap); the 1 px top margin of a checkbox, which centres the 16 px box on the
-first 18 px line of text; and the 88 px left padding of the Mac header, which leaves
-room for the window buttons.
+The scale exempts the focus outline, which the tests do not read, and these named values,
+which the tests allow and nothing else:
+
+- the spacing and corner radii of an icon, an `svg` and anything inside it; and the status
+  marks, the ring's 2 px and the dot's 5 px margin, and the round corners of both;
+- the 3 px padding above and below, and the opposite 3 px margin, of the checkbox labels
+  (`.set-label` and `.config-checkbox`), which give them their 24 px targets; the Open run link
+  does the same with 4 px, a step of the scale, so it needs no exemption;
+- three alignment offsets: the 44 px left padding of a card's note, which lines it up with
+  the runners' names (the row's 16 px gutter, the 16 px icon column and a 12 px gap); the 1 px
+  top margin of a checkbox (`.check` and `.config-checkbox input`), which centres the 16 px box
+  on the first 18 px line of text; and the 88 px left padding of the Mac header, which leaves
+  room for the window buttons.
+
+The tests read the padding, the margin, the row gap and the column gap of every rendered
+element in the page's content (`html`, `body` and the window's wrapper are left out, and hold
+none of these) as steps of 0, 4, 8, 12, 16 and 24 px, a margin of the opposite sign by its size,
+and read all four corner radii, both radii of an elliptical corner included, as 0, 4, 6 or 8 px
+or fully round (100 px or more), where pills, tabs and chips have to be fully round. A value
+outside those that none of the rules above covers fails the state. Visually hidden `.vh`
+text and elements without a box are skipped by these tests.
 
 The main window's tests of these sizes are described under
-[the configuration editor](./configuration.md#the-configuration-editor). The
-confirmation window and the in-window dialog take the scale's sizes but are not
-rendered by them yet.
+[the configuration editor](./configuration.md#the-configuration-editor). The same tests
+render the confirmation window, in its own 440 × 240 window with the longest Quit
+question, and the in-window dialog in the main window's layer, on both hosts. The
+confirmation window's dialog has to lie wholly inside its window, with nothing scrolling.
 
 ## The Icons
 
