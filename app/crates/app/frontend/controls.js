@@ -79,3 +79,28 @@ export function controlButton(spec, { shape, key, name, onPress }) {
   describe(wrap, button, spec.reason);
   return wrap;
 }
+
+/**
+ * a link that runs `onActivate` on a click and on Enter. The page sets no `href`, so it is
+ * a `span` with the link role and a Tab stop; `name` is its accessible name when that is
+ * more than its text, and `key` its `data-key`.
+ */
+export function textLink({ className, key, text, name, onActivate }) {
+  return h("span", {
+    class: className,
+    role: "link",
+    tabindex: "0",
+    "aria-label": name,
+    "data-key": key,
+    text,
+    on: {
+      click: () => onActivate(),
+      keydown: (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          onActivate();
+        }
+      },
+    },
+  });
+}

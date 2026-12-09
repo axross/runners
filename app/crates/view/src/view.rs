@@ -10,6 +10,7 @@ use crate::clock::Clock;
 use crate::confirm::confirmation;
 use crate::control::{Action, Control, Look, control};
 use crate::footer::{Footer, footer};
+use crate::host::HostWords;
 use crate::icon::{IconState, shape};
 use crate::input::{Cause, Connection, Input};
 use crate::menu::{Menu, menu};
@@ -27,12 +28,45 @@ pub enum Tab {
     Tokens,
 }
 
+/// where a link takes the reader.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Destination {
+    /// the host's own log folder.
+    LogFolder,
+}
+
+/// a link in a message, beside the message's one action: its text, and where the app takes
+/// the reader when it is activated.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Link {
+    pub label: String,
+    pub opens: Destination,
+}
+
+impl Link {
+    /// the link a message's lines call for: Open Log Folder when a line names the host's log
+    /// folder, which is when a message sends the reader there.
+    fn for_lines(lines: &[String], words: &HostWords) -> Option<Self> {
+        lines
+            .iter()
+            .any(|line| line.contains(words.log_folder))
+            .then(|| Self {
+                label: "Open Log Folder".to_string(),
+                opens: Destination::LogFolder,
+            })
+    }
+}
+
 /// the whole window saying why Marshal does not control the runners.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FullWindow {
     pub heading: String,
     pub lines: Vec<String>,
     pub action: Option<Control>,
+    /// Open Log Folder, when a line names the host's log folder. The announcement does
+    /// not carry it.
+    pub link: Option<Link>,
     pub announcement: String,
 }
 
@@ -167,6 +201,7 @@ fn full_window(context: &Context<'_>) -> FullWindow {
     FullWindow {
         heading: heading.to_string(),
         announcement: format!("{heading}. {lead}"),
+        link: Link::for_lines(&lines, &context.input.words),
         lines,
         action,
     }

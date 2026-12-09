@@ -204,7 +204,8 @@ discard confirmation, optional token removal and retry, labelled problems,
 draft persistence across views and hides, and Cancel/Esc focus. They also exercise
 the Settings checkboxes' reasons and their precedence, the editor's lock while a
 setting is being saved, and the read before a form after a setting change
-(`tests/frontend/settings-editor-page.test.mjs`). These Node tests
+(`tests/frontend/settings-editor-page.test.mjs`), and the full-window message's Open Log
+Folder link and its failure (`tests/frontend/full-window-page.test.mjs`). These Node tests
 use a document stand-in: they establish neither rendered layout nor native web
 view or screen-reader behaviour.
 
@@ -235,6 +236,12 @@ a job, the GitHub column and the Open run link; the Tokens tab, which the page h
 unless it is selected, with a token form and its error and a removal question beside a
 plain row; and the diagnostics of two recorded snapshots, with the problem icon and the
 dot. The first two also render with forced colours.
+The full window that says Marshal cannot reach its agent (`dump_view --connection no-agent`)
+renders on both profiles in the same themes and widths, with the Mac's words on the Mac
+profile (`--host macos`). Chromium's accessibility tree has to show its Open Log Folder link,
+named by its text. With the bridge rejecting `open_log_folder`, Enter on the link has to put
+the failure sentence in the live region, draw no notice, and leave focus on the link with its
+outline measured.
 A running state with no problem, the request budget line shown and the editor offered
 renders on both profiles in the same themes and widths: on Windows from `on_demand.json`
 with the recorded GitHub topic, and on the Mac from `on_demand_mac.json` with the Mac's
@@ -276,7 +283,7 @@ with an explained reason. Pool heading expectations come from fixture names,
 including pools marked for removal, not from the headings already in the DOM.
 Deliberate overflow, low-contrast, broken-name, missing-heading,
 missing-reason, control-height, minimum-height, row-height, token-row-height,
-target-height, target-width, text-pair, hit-area (on the labels and the Open run
+target-height (the Open Log Folder link's padding among them), target-width, text-pair, hit-area (on the labels and the Open run
 link), checkbox-size, checkbox-clearance, kept-row (the labels and the Open run
 link), diagnostics-mark-size, text-size, scale-radius (a radius off the scale, and a pill, tab, tab list or
 chip that is not full), scale-spacing, dialog-button-height (a lowered minimum in the

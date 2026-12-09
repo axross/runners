@@ -351,6 +351,14 @@ function openRun(pool, runner) {
   run("open_job", { pool, runner });
 }
 
+/** the command that opens what a message's link goes to. */
+const COMMAND_OF_LINK = { log_folder: "open_log_folder" };
+
+/** opens what a message's link goes to; a failure is said in the live region. */
+function openLink(opens) {
+  run(COMMAND_OF_LINK[opens]);
+}
+
 /** a card's pill selects the Tokens tab with focus on the repository's row. */
 function gotoToken(repository) {
   selectTab("tokens");
@@ -382,6 +390,7 @@ const context = {
   selectTab,
   gotoToken,
   openRun,
+  openLink,
   saveToken,
   cancelForm,
   cancelRemoval,
