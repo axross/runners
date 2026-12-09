@@ -107,8 +107,9 @@ fn result(spec: &str) -> Result<(String, TokenResult), Failure> {
 /// shows after its Linux image's.
 fn add_golden_macos_vm(snapshot: &mut Value) -> Result<(), Failure> {
     let runner_version = "2.338.2";
-    snapshot["images"]
-        .as_array_mut()
+    snapshot
+        .get_mut("images")
+        .and_then(Value::as_array_mut)
         .ok_or("the snapshot lists no images")?
         .push(json!({
             "name": "golden macOS VM",
