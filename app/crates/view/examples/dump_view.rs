@@ -34,7 +34,7 @@ use marshal_view::{
     Cause, Clock, Connection, GithubFeed, Input, MACOS, NotSaved, Pending, PendingKind,
     TokenResult, TokenUi, WINDOWS, build,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// 2026-11-04 03:52 UTC, the moment the fixtures' times are written against.
 const NOW_MS: u64 = 1_793_750_400_000 + (3 * 60 + 52) * 60_000;
@@ -103,24 +103,17 @@ fn result(spec: &str) -> Result<(String, TokenResult), Failure> {
     Ok((repository.to_string(), result))
 }
 
-/// the image the Mac builds for macOS pools, as the view's tests record it: the line a Mac
-/// shows after its Linux image's.
+/// the image the Mac builds for macOS pools, `tests/fixtures/images/golden_macos_vm.json`,
+/// which the view's tests read too: the line a Mac shows after its Linux image's.
 fn add_golden_macos_vm(snapshot: &mut Value) -> Result<(), Failure> {
-    let runner_version = "2.338.2";
+    let image = serde_json::from_str(include_str!(
+        "../tests/fixtures/images/golden_macos_vm.json"
+    ))?;
     snapshot
         .get_mut("images")
         .and_then(Value::as_array_mut)
         .ok_or("the snapshot lists no images")?
-        .push(json!({
-            "name": "golden macOS VM",
-            "lines": [
-                {"name": "name", "value": format!("marshal-golden-macos-g1-r{runner_version}-20261101000000")},
-                {"name": "golden-vm-version", "value": "1"},
-                {"name": "runner-version", "value": runner_version},
-                {"name": "base-published", "value": "2026-09-20"}
-            ],
-            "warnings": []
-        }));
+        .push(image);
     Ok(())
 }
 

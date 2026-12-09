@@ -1,0 +1,13 @@
+{
+  "name": "golden macOS VM",
+  "lines": [
+    {
+      "name": "name",
+      "value": "marshal-golden-macos-g1-r2.338.2-20261101000000"
+    },
+    { "name": "golden-vm-version", "value": "1" },
+    { "name": "runner-version", "value": "2.338.2" },
+    { "name": "base-published", "value": "2026-09-20" }
+  ],
+  "warnings": []
+}

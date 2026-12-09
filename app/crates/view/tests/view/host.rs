@@ -38,16 +38,14 @@ fn with_golden_macos_vm(runner_version: &str, warnings: Value) -> Snapshot {
         runners[1]["state"] = json!("waiting_for_vm_deletion");
         runners[1]["workload"] = json!("marshal-mac-2-20261104030000000");
         runners[1]["workload_kind"] = json!("vm");
-        value["images"].as_array_mut().unwrap().push(json!({
-            "name": "golden macOS VM",
-            "lines": [
-                {"name": "name", "value": format!("marshal-golden-macos-g1-r{runner_version}-20261101000000")},
-                {"name": "golden-vm-version", "value": "1"},
-                {"name": "runner-version", "value": runner_version},
-                {"name": "base-published", "value": "2026-09-20"}
-            ],
-            "warnings": warnings
-        }));
+        // the image `dump_view` adds, with this runner's version and these warnings
+        let mut image = load_json("images/golden_macos_vm");
+        image["lines"][0]["value"] = json!(format!(
+            "marshal-golden-macos-g1-r{runner_version}-20261101000000"
+        ));
+        image["lines"][2]["value"] = json!(runner_version);
+        image["warnings"] = warnings;
+        value["images"].as_array_mut().unwrap().push(image);
         value["leftovers"] = json!([
             {"kind": "container", "name": "app-1-20261104020000000"},
             {"kind": "vm_unconfigured_pool", "name": "old-1-20261103020000000"}
