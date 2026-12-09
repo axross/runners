@@ -198,13 +198,12 @@ pub fn run() -> ExitCode {
         ))
         .plugin(opener())
         .setup(|app| start(app.handle()));
-    // only the app mode runs this, so only it registers the updater
-    #[cfg(any(windows, target_os = "macos"))]
-    let built = built.plugin(crate::updates::plugin());
     #[cfg(target_os = "macos")]
-    let built = built.on_menu_event(|app, event| crate::app_menu::on_menu_event(app, &event));
+    let built = built
+        .plugin(crate::updates::plugin())
+        .on_menu_event(|app, event| crate::app_menu::on_menu_event(app, &event));
     let context = tauri::generate_context!();
-    #[cfg(feature = "rehearsal")]
+    #[cfg(all(target_os = "macos", feature = "rehearsal"))]
     let context = crate::updates::rehearsal::configured(context);
     let built = built
         .on_window_event(on_window_event)

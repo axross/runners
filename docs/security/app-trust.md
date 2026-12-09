@@ -158,16 +158,15 @@ The app, on Windows and on the Mac, installs a new release by itself, so whoever
 a file in front of it could run code as the user. [App](../marshal/updates.md#updates) owns how an update
 runs; these are the rules it is reviewed against.
 
-- **Only the app mode updates.** Only the app mode registers Tauri's updater plugin, on
-  Windows and on the Mac; the agent, exporter and shim modes never do. The flow runs in Rust, and no
-  capability grants the web view an updater command, which a test of the capability
-  files shows.
+- **Only the app mode updates.** The GUI runs the update flow in Rust. Windows uses the
+  native MSI installer, and only the macOS GUI registers Tauri's updater plugin.
+  No web-view capability grants an updater command.
 - **One feed, one key.** The feed is
   `https://github.com/axross/runners/releases/latest/download/latest.json`, the production
   endpoint in `marshal-feed`. The update client verifies the MSI or Mac app archive
   against the public key in `app/crates/feed/application-feed.json`. Its signature's
-  trusted comment must name the selected version. During coexistence a configuration
-  test checks that the Tauri installer carries the same application key and endpoint. A build with no committed key, or a
+  trusted comment must name the selected version. A configuration
+  test checks that the macOS Tauri installer carries the same application key and endpoint. A build with no committed key, or a
   development build at `0.0.0-dev`, never checks.
 - **Separate release trust.** The publication check MUST use the hash-checked feed
   check with the public key embedded from `app/crates/feed/release-public-key.txt`,
@@ -199,6 +198,13 @@ runs; these are the rules it is reviewed against.
   bundle on the Mac, only after the agent it asked to drain has ended and its process
   has exited, so the agent's Job Object cannot end the installer, and nothing installs
   from another client's drain.
+- **Windows Installer reads the verified bytes.** The native adapter creates a
+  fresh GUID-named MSI in the user's Local AppData staging directory. It rejects
+  reparse points for the directory and staged file, then compares the staged
+  bytes with the verified artifact under a read handle that denies writes and
+  deletion. The system `msiexec.exe` inherits handles to both file and directory
+  so the staged path stays protected across GUI exit. Cleanup targets released
+  GUID-named MSI files and skips files another attempt still holds.
 - **The Mac's exchange is kept off the password prompt in the expected case.** Tauri's updater, when it cannot
   exchange the bundle, asks an administrator for a password through an AppleScript
   prompt. The app downloads and installs only when it can make an entry in its bundle's
@@ -214,11 +220,14 @@ runs; these are the rules it is reviewed against.
   [The Mac Update Archive](../marshal-cli/release-artifacts.md#the-mac-update-archive)
   lists. The updater drops the first path component of each entry unchecked and
   unpacks the rest of the path, which is why `..`, AppleDouble and link entries are refused.
-- **The rehearsal build is not a release.** The `rehearsal` feature replaces the feed,
-  the key and the download prefix and allows plain HTTP, for a local rehearsal on a Mac
-  only. It is off by default, no workflow or mise task enables it, and a test fails if
-  one does; a default build carries the committed feed, key and download rule and no
-  `dangerous` option, which tests also show.
+- **Manual update rehearsals.** A maintainer may build with the explicit `rehearsal`
+  feature for a local Mac rehearsal or a [disposable Windows installation](../marshal/windows-update-qualification.md).
+  On Windows, bind the feed to loopback, scope downloads to its local path prefix and
+  compile in a throwaway public key. The client verifies the signature and signed
+  version before the session can hand the MSI to the installer. Keep the private
+  key outside the served files and discard the test packages and key after use.
+  Default builds use the committed feed, key and address rules. The feed crate tests
+  the prohibition on enabling rehearsal in default features, workflows and mise tasks.
 - **The record across an update holds no secret.** It is a version and a time in
   Marshal's local data folder, applies for 30 minutes to that version only, and every
   launch removes it.
@@ -238,8 +247,6 @@ Residual risks, accepted:
   listed in [`app/tauri-cli.deny.toml`](../../app/tauri-cli.deny.toml); every one is in
   a part of `tauri-cli` that `signer sign` does not use, and a new advisory stops
   `update-tool`.
-- Tauri's updater keeps each downloaded MSI in the temporary folder
-  (tauri-apps/plugins-workspace#2389); Windows' storage cleanup removes it.
 - It is inferred, not verified, that an app the updater installs carries no
   quarantine attribute, so Gatekeeper does not assess it at launch. A follow-up on a
   real Mac checks it.

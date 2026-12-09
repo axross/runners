@@ -9,11 +9,8 @@ publish.workspace = true
 name = "marshal-feed-check"
 path = "src/main.rs"
 
-# every crate here is one the updater plugin or the library already links into the app's
-# Windows tree, at the version the lockfile holds, so this crate adds none:
-# minisign-verify is the verifier the plugin uses, base64 decodes the key and signature as
-# the plugin does, semver compares versions as the plugin does, url parses the download
-# address, and sha2 hashes a file for the feed check.
+# minisign-verify, base64 and semver implement the signature and version rules
+# checked against the pinned updater in the app's feed parity tests.
 [dependencies]
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 minisign-verify = "0.3.0"

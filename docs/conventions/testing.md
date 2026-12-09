@@ -86,7 +86,8 @@ Merge checks also run `Decide Whether The Round Trip Runs`, `Update Feed Pack Th
 `Update Feed In The App On macOS` after Release Build Dry Run, on a push to main and on pull requests that change any of
 these: the workflows `release.yaml`, `release-build.yaml` and `merge-checks.yaml` in
 `.github/workflows/`; anything under `.github/scripts/` or
-`app/crates/feed/`; the `app/tauri-cli.*` files; `app/Cargo.lock`; or, in
+`app/crates/feed/` or `app/crates/updater-parity/`; the `app/tauri-cli.*` files;
+`app/Cargo.toml` or `app/Cargo.lock`; or, in
 `app/crates/app/`, `Cargo.toml`, `tauri.conf.json`, `src/updates.rs`, anything under
 `src/updates/`, and `tests/update_feed.rs`. On other pull requests the first job decides
 that the others do not run, so they are skipped and no required check waits. All five
@@ -101,6 +102,12 @@ to exercise the presentation bridge and run the agent and exporter from that
 build of the executable. The process suite also invokes both Unix shims on macOS.
 On Linux, the matrix runs the library tests with Pre's display-free backend to
 exercise closing the last window, presenting a view and reopening the window.
+
+The Windows app job checks the production dependency tree for
+`tauri-plugin-updater`. On Windows the plugin serves only as a test verifier in
+the feed round trip. The default Windows `app_unit` suite exercises the native
+MSI adapter. The [installed upgrade procedure](../marshal/windows-update-qualification.md)
+covers the handoff through Windows Installer and the relaunched GUI.
 
 The Mac updater's tests, in `app/crates/app/src/updates/tests.rs`, are built for macOS
 only, so `mise run test:app` and a Linux run do not run them; the `app-macos` job of

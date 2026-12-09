@@ -23,6 +23,15 @@ pub(super) const SIGNED_FOR_OLDER: &str =
 pub(super) const OTHER_KEYS: &str =
     include_str!("../../tests/fixtures/mac-update/unrelated-1.4.0.sig");
 
+// An empty Windows Installer database signed for 1.4.0 with a throwaway key.
+#[cfg(windows)]
+pub(super) const MSI: &[u8] = include_bytes!("../../tests/fixtures/windows-update/empty.msi");
+#[cfg(windows)]
+pub(super) const MSI_KEY: &str = include_str!("../../tests/fixtures/windows-update/key.pub");
+#[cfg(windows)]
+pub(super) const MSI_SIGNATURE: &str =
+    include_str!("../../tests/fixtures/windows-update/empty.msi.sig");
+
 /// the version the mock app says it is.
 pub(super) const INSTALLED: &str = "1.0.0";
 pub(super) const INSTALLED_EXECUTABLE: &str = "#!/bin/sh\necho the installed Marshal\n";
@@ -38,8 +47,7 @@ pub(super) fn machine() -> String {
     format!("{os}-{arch}")
 }
 
-/// the mock app, with the updater plugin set as the app's own configuration is but for the
-/// feed's address, the key and plain HTTP, which only a test allows.
+/// A mock app using the test feed and key. The Mac registers its installer plugin.
 pub(super) fn app(feed: &str) -> tauri::App<MockRuntime> {
     app_trusting(&[feed], KEY)
 }
@@ -57,10 +65,10 @@ pub(super) fn app_trusting(endpoints: &[&str], key: &str) -> tauri::App<MockRunt
             "dangerousInsecureTransportProtocol": true,
         }),
     );
-    mock_builder()
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .build(context)
-        .unwrap()
+    let builder = mock_builder();
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(super::plugin());
+    builder.build(context).unwrap()
 }
 
 pub(super) fn test_feed(

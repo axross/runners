@@ -190,6 +190,13 @@ jobs:
           persist-credentials: false
       - name: Install Pinned Rust Toolchain
         run: rustup show active-toolchain || rustup toolchain install
+      - name: Check The Windows Production Updater Dependencies
+        run: |
+          cargo tree --locked -p marshal-app -e normal,build --prefix none > "${RUNNER_TEMP}/marshal-production.txt"
+          if grep '^tauri-plugin-updater v' "${RUNNER_TEMP}/marshal-production.txt"; then
+            echo 'The Windows executable must use the native MSI installer.' >&2
+            exit 1
+          fi
       - name: Install tauri-cli At The Pin
         run: |
           version="$(bash ../.github/scripts/tauri-cli-version.sh)"
@@ -270,6 +277,13 @@ jobs:
           persist-credentials: false
       - name: Install Pinned Rust Toolchain
         run: rustup show active-toolchain || rustup toolchain install
+      - name: Check GPUI Test Dependencies
+        run: |
+          cargo tree --locked -p marshal-app --no-default-features --features gpui-shell,fake-engine --prefix none > "${RUNNER_TEMP}/marshal-gpui.txt"
+          if grep -E '^(tauri(-[^ ]+)?|wry) v' "${RUNNER_TEMP}/marshal-gpui.txt"; then
+            echo 'GPUI tests must build without the Tauri runtime and updater.' >&2
+            exit 1
+          fi
       - name: Install Libraries For The Headless Window Test
         if: runner.os == 'Linux'
         run: |
@@ -333,7 +347,7 @@ jobs:
             exit 0
           fi
           changed="$(git diff --name-only "$BASE" "$HEAD")"
-          pattern='^(\.github/workflows/(release|release-build|merge-checks)\.yaml|\.github/scripts/|app/tauri-cli\.|app/Cargo\.lock|app/crates/feed/|app/crates/app/(Cargo\.toml|tauri\.conf\.json|src/updates(\.rs|/)|tests/update_feed\.rs))'
+          pattern='^(\.github/workflows/(release|release-build|merge-checks)\.yaml|\.github/scripts/|app/tauri-cli\.|app/Cargo\.(toml|lock)|app/crates/(updater-parity|feed)/|app/crates/app/(Cargo\.toml|tauri\.conf\.json|src/updates(\.rs|/)|tests/update_feed\.rs))'
           if grep -qE "$pattern" <<<"$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else

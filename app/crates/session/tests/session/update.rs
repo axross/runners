@@ -6,8 +6,8 @@ use marshal_cli::agent::Launch;
 use marshal_session::{Act, AgentInfo, CHECK_EVERY, EXIT_WITHIN, Ended, Failure};
 
 use crate::support::{
-    Agent, Answer, Called, PID, RecordEvent, Running, Updates, World, connected_with, fixture,
-    patched, secs, start_as, start_linking, what,
+    Agent, Answer, Called, PID, RecordEvent, Running, Updates, World, connected_on, connected_with,
+    fixture, patched, secs, start_as, start_linking, what,
 };
 
 /// an app at 1.3.0 connected to its agent, also at 1.3.0, which is running; the feed's
@@ -64,6 +64,50 @@ async fn stopped_by_you_is_recorded_for_the_update_before_it_installs() {
         [RecordEvent::Written("1.4.0".into())]
     );
     assert_eq!(session.updates.installed(), ["1.4.0"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_restart_record_on_windows_skips_the_installer_and_reconnects_stopped() {
+    let (agent, session) = offered().await;
+    session.updates.refuse_record("disk full");
+    let (replacement, connected) = Agent::new();
+    session.world.up_after_start(Answer::Agent(connected));
+    let stopped = patched("stopped_by_you", |value| {
+        value["lifecycle"]["settings"]["start_runners_on_launch"] =
+            serde_json::json!({ "on": true, "defaulted": false });
+    });
+    agent.push(stopped.clone());
+    agent.end_for_update("1.4.0", true);
+    agent.close();
+    session.updates.exit(PID);
+    session.wait(secs(1)).await;
+    assert!(session.updates.installed().is_empty());
+    assert_eq!(session.updates.record(), [RecordEvent::Removed]);
+    assert_eq!(session.world.started(), [Launch::Stopped]);
+    replacement.push(stopped);
+    session.settle().await;
+    assert_eq!(what(&session.screen.view()), "list");
+    assert!(!replacement.calls().contains(&Called::Launch));
+    assert_eq!(
+        session.handle.update_status().await.unwrap().latest,
+        marshal_session::UpdateOutcome::UpdateFailed
+    );
+    session.wait(CHECK_EVERY).await;
+    assert_eq!(session.updates.checks(session.started_at), [0, 3600]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_restart_record_on_macos_still_allows_the_update_to_install() {
+    let updates = Updates::default();
+    updates.offer("1.4.0").process(PID);
+    updates.refuse_record("disk full");
+    let (agent, session) = connected_on(updates, marshal_view::MACOS).await;
+    agent.end_for_update("1.4.0", true);
+    agent.close();
+    session.updates.exit(PID);
+    session.settle().await;
+    assert_eq!(session.updates.installed(), ["1.4.0"]);
+    assert_eq!(session.ended().await, Ended::Installing("1.4.0".into()));
 }
 
 #[tokio::test(start_paused = true)]

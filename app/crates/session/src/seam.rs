@@ -333,12 +333,9 @@ pub trait Verified: Send + 'static {
     /// the version it installs.
     fn version(&self) -> &str;
 
-    /// installs it. On Windows it starts the installer, which replaces Marshal and asks,
-    /// through `AUTOLAUNCHAPP`, for the new app to start, which only an MSI that honours
-    /// it does, and the app's process ends here when the installer started, so `Ok`
-    /// returns only to a test. On the Mac it replaces the bundle in place and starts a
-    /// shell that opens the new one once this process has exited, and `Ok` returns so the
-    /// session can end the app.
+    /// On Windows, starts Windows Installer with the MSI's app relaunch properties.
+    /// On the Mac, replaces the bundle and starts a shell to open it after this process exits.
+    /// A successful handoff returns `Ok` so the session can end the current app.
     fn install(self: Box<Self>) -> Result<(), InstallError>;
 }
 

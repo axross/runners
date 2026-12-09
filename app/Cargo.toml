@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/modes", "crates/view", "crates/session", "crates/tray", "crates/feed", "crates/app"]
+members = ["crates/modes", "crates/view", "crates/session", "crates/tray", "crates/feed", "crates/app", "crates/updater-parity"]
+
+[workspace.dependencies]
+tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls"] }
 
 [workspace.package]
 version = "0.0.0-dev"
