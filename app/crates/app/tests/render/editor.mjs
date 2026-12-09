@@ -245,6 +245,29 @@ async function open({
   return { page, context, failures };
 }
 
+/**
+ * opens a state and runs `steps` on it; a failure names the state by `label`, with a
+ * screenshot of the page as it failed, and the context closes either way.
+ */
+async function inState(label, options, steps) {
+  const { page, context, failures } = await open(options);
+  try {
+    await steps({ page, failures });
+  } catch (error) {
+    await page.screenshot({ path: path.join(output, `${label}-failure.png`) });
+    throw new Error(label, { cause: error });
+  } finally {
+    await context.close();
+  }
+}
+
+/** screenshots the state, files its measurements under `label` and checks the page raised nothing. */
+async function record(page, failures, label, measured) {
+  await page.screenshot({ path: path.join(output, `${label}.png`) });
+  results.push({ label, ...measured });
+  assert.deepEqual(failures, [], `${label}: page or policy failure`);
+}
+
 /** brings a view that the editor scenarios do not enter to the part of it the check measures. */
 async function reach(page, scenario) {
   if (scenario === "settings") {
@@ -721,103 +744,103 @@ try {
         for (const forcedColors of ["none", "active"])
           for (const scenario of scenarios) {
             const label = `${profile}-${scenario}-${width}-${theme}-${forcedColors}`;
-            const { page, context, failures } = await open({
-              profile,
-              width,
-              theme,
-              forcedColors,
-              scenario,
-            });
-            try {
-              await enter(page, scenario);
-              await page.mouse.move(0, 0);
-              if (["missing", "unusable", "too-large"].includes(scenario)) {
-                const explanation = await page
-                  .locator(".config-notice p.config-error")
-                  .first()
-                  .innerText();
-                assert.equal(
-                  await page
-                    .locator(".scroller p")
-                    .filter({ hasText: explanation })
-                    .count(),
-                  1,
-                );
-                const host = key(page, "host-settings");
-                assert.equal(await host.getAttribute("aria-disabled"), "true");
-                await page.keyboard.press("Tab");
-                await host.focus();
-                const reason = await page.getByRole("tooltip").innerText();
-                assert.match(reason, /text editor/);
-                const description = await host.getAttribute("aria-describedby");
-                assert.equal(
-                  await page
-                    .locator(`[id=${JSON.stringify(description)}]`)
-                    .innerText(),
-                  reason,
-                );
-                await page.keyboard.press("Enter");
-                await page.keyboard.press("Space");
-                assert.equal(await host.innerText(), "Edit Host Settings");
-                assert.equal(
-                  await page
-                    .getByRole("region", { name: "Host settings" })
-                    .count(),
-                  0,
-                );
-                await page.keyboard.press("Escape");
-                assert.equal(await page.getByRole("tooltip").count(), 0);
-              }
-              if (scenario === "review") await lockedTooltips(page, label);
-              const geometry = await geometryAndContrast(page);
-              const tree = await accessibility(page);
-              assert.deepEqual(
-                failures,
-                [],
-                `${label}: page or policy failure`,
-              );
-              await page.screenshot({
-                path: path.join(output, `${label}.png`),
-              });
-              results.push({ label, ...geometry, ...tree });
-              if (
-                scenario === "removing" &&
-                profile === "axpc" &&
-                width === 480 &&
-                theme === "light" &&
-                forcedColors === "none"
-              ) {
-                await page
-                  .locator(".config-removed h2")
-                  .evaluate((element) =>
-                    element.setAttribute("role", "presentation"),
+            await inState(
+              label,
+              {
+                profile,
+                width,
+                theme,
+                forcedColors,
+                scenario,
+              },
+              async ({ page, failures }) => {
+                await enter(page, scenario);
+                await page.mouse.move(0, 0);
+                if (["missing", "unusable", "too-large"].includes(scenario)) {
+                  const explanation = await page
+                    .locator(".config-notice p.config-error")
+                    .first()
+                    .innerText();
+                  assert.equal(
+                    await page
+                      .locator(".scroller p")
+                      .filter({ hasText: explanation })
+                      .count(),
+                    1,
                   );
-                await assert.rejects(
-                  accessibility(page),
-                  /pool missing its heading role: site/,
-                );
-              }
-              if (scenario === "applied") {
-                await page.keyboard.press("Enter");
-                assert.equal(await active(page), "heading");
-                assert.equal(await key(page, "confirm-config").count(), 0);
-              }
-              if (scenario === "review-tokens") {
-                results.push(await waitingTokenChoice(page, label));
+                  const host = key(page, "host-settings");
+                  assert.equal(
+                    await host.getAttribute("aria-disabled"),
+                    "true",
+                  );
+                  await page.keyboard.press("Tab");
+                  await host.focus();
+                  const reason = await page.getByRole("tooltip").innerText();
+                  assert.match(reason, /text editor/);
+                  const description =
+                    await host.getAttribute("aria-describedby");
+                  assert.equal(
+                    await page
+                      .locator(`[id=${JSON.stringify(description)}]`)
+                      .innerText(),
+                    reason,
+                  );
+                  await page.keyboard.press("Enter");
+                  await page.keyboard.press("Space");
+                  assert.equal(await host.innerText(), "Edit Host Settings");
+                  assert.equal(
+                    await page
+                      .getByRole("region", { name: "Host settings" })
+                      .count(),
+                    0,
+                  );
+                  await page.keyboard.press("Escape");
+                  assert.equal(await page.getByRole("tooltip").count(), 0);
+                }
+                if (scenario === "review") await lockedTooltips(page, label);
+                const geometry = await geometryAndContrast(page);
+                const tree = await accessibility(page);
                 assert.deepEqual(
                   failures,
                   [],
-                  `${label}: pending review failure`,
+                  `${label}: page or policy failure`,
                 );
-              }
-            } catch (error) {
-              await page.screenshot({
-                path: path.join(output, `${label}-failure.png`),
-              });
-              throw new Error(label, { cause: error });
-            } finally {
-              await context.close();
-            }
+                await page.screenshot({
+                  path: path.join(output, `${label}.png`),
+                });
+                results.push({ label, ...geometry, ...tree });
+                if (
+                  scenario === "removing" &&
+                  profile === "axpc" &&
+                  width === 480 &&
+                  theme === "light" &&
+                  forcedColors === "none"
+                ) {
+                  await page
+                    .locator(".config-removed h2")
+                    .evaluate((element) =>
+                      element.setAttribute("role", "presentation"),
+                    );
+                  await assert.rejects(
+                    accessibility(page),
+                    /pool missing its heading role: site/,
+                  );
+                }
+                if (scenario === "applied") {
+                  await page.keyboard.press("Enter");
+                  assert.equal(await active(page), "heading");
+                  assert.equal(await key(page, "confirm-config").count(), 0);
+                }
+                if (scenario === "review-tokens") {
+                  results.push(await waitingTokenChoice(page, label));
+                  assert.deepEqual(
+                    failures,
+                    [],
+                    `${label}: pending review failure`,
+                  );
+                }
+              },
+            );
           }
 
   // the recorded Settings view is the Windows one, so only that profile renders it
@@ -829,34 +852,30 @@ try {
     for (const theme of ["light", "dark"])
       for (const forcedColors of ["none", "active"]) {
         const label = `axpc-settings-held-${width}-${theme}-${forcedColors}`;
-        const { page, context, failures } = await open({
-          profile: "axpc",
-          width,
-          theme,
-          forcedColors,
-          scenario: "settings",
-        });
-        try {
-          results.push(await settingsWhileEditing(page, label, settingsRows));
-          assert.deepEqual(failures, [], `${label}: page or policy failure`);
-          if (width === 480 && theme === "light" && forcedColors === "none") {
-            // a checkbox whose description lost the reason must fail the check
-            await key(page, `setting:${settingsRows[0].key}`).evaluate(
-              (element) => element.removeAttribute("aria-describedby"),
-            );
-            await assert.rejects(
-              settingsAccessibility(page, settingsRows, editingReason),
-              /lost its reason/,
-            );
-          }
-        } catch (error) {
-          await page.screenshot({
-            path: path.join(output, `${label}-failure.png`),
-          });
-          throw new Error(label, { cause: error });
-        } finally {
-          await context.close();
-        }
+        await inState(
+          label,
+          {
+            profile: "axpc",
+            width,
+            theme,
+            forcedColors,
+            scenario: "settings",
+          },
+          async ({ page, failures }) => {
+            results.push(await settingsWhileEditing(page, label, settingsRows));
+            assert.deepEqual(failures, [], `${label}: page or policy failure`);
+            if (width === 480 && theme === "light" && forcedColors === "none") {
+              // a checkbox whose description lost the reason must fail the check
+              await key(page, `setting:${settingsRows[0].key}`).evaluate(
+                (element) => element.removeAttribute("aria-describedby"),
+              );
+              await assert.rejects(
+                settingsAccessibility(page, settingsRows, editingReason),
+                /lost its reason/,
+              );
+            }
+          },
+        );
       }
 
   // views the editor scenarios do not reach: the GitHub topic puts a job, and so the
@@ -872,33 +891,27 @@ try {
       for (const theme of ["light", "dark"])
         for (const forcedColors of colours) {
           const label = `axpc-${scenario}-${width}-${theme}-${forcedColors}`;
-          const { page, context, failures } = await open({
-            profile: "axpc",
-            width,
-            theme,
-            forcedColors,
-            scenario,
-          });
-          try {
-            await reach(page, scenario);
-            await page.mouse.move(0, 0);
-            const geometry = await geometryAndContrast(page);
-            // the pool headings are on the Pools tab, which this view hides
-            const tree = await accessibility(
-              page,
-              scenario === "tokens" ? [] : undefined,
-            );
-            await page.screenshot({ path: path.join(output, `${label}.png`) });
-            results.push({ label, ...geometry, ...tree });
-            assert.deepEqual(failures, [], `${label}: page or policy failure`);
-          } catch (error) {
-            await page.screenshot({
-              path: path.join(output, `${label}-failure.png`),
-            });
-            throw new Error(label, { cause: error });
-          } finally {
-            await context.close();
-          }
+          await inState(
+            label,
+            {
+              profile: "axpc",
+              width,
+              theme,
+              forcedColors,
+              scenario,
+            },
+            async ({ page, failures }) => {
+              await reach(page, scenario);
+              await page.mouse.move(0, 0);
+              const geometry = await geometryAndContrast(page);
+              // the pool headings are on the Pools tab, which this view hides
+              const tree = await accessibility(
+                page,
+                scenario === "tokens" ? [] : undefined,
+              );
+              await record(page, failures, label, { ...geometry, ...tree });
+            },
+          );
         }
 
   // a running state with no problem, the budget line shown and the editor offered, on each
@@ -919,38 +932,32 @@ try {
       for (const theme of ["light", "dark"])
         for (const forcedColors of ["none", "active"]) {
           const label = `${profile}-calm-${width}-${theme}-${forcedColors}`;
-          const { page, context, failures } = await open({
-            profile,
-            width,
-            theme,
-            forcedColors,
-            scenario: "calm",
-          });
-          try {
-            await page.mouse.move(0, 0);
-            assert.equal(await page.locator(".banner").count(), 0);
-            const geometry = await geometryAndContrast(page);
-            await budgetLineKeepsItsInterval(page);
-            await footerButtonsPlace(page, width === 480);
-            const bands =
-              width === 880
-                ? await bandHeights(
-                    page,
-                    bandBounds[profile],
-                    calmImageLines[profile],
-                  )
-                : null;
-            await page.screenshot({ path: path.join(output, `${label}.png`) });
-            results.push({ label, ...geometry, bands });
-            assert.deepEqual(failures, [], `${label}: page or policy failure`);
-          } catch (error) {
-            await page.screenshot({
-              path: path.join(output, `${label}-failure.png`),
-            });
-            throw new Error(label, { cause: error });
-          } finally {
-            await context.close();
-          }
+          await inState(
+            label,
+            {
+              profile,
+              width,
+              theme,
+              forcedColors,
+              scenario: "calm",
+            },
+            async ({ page, failures }) => {
+              await page.mouse.move(0, 0);
+              assert.equal(await page.locator(".banner").count(), 0);
+              const geometry = await geometryAndContrast(page);
+              await budgetLineKeepsItsInterval(page);
+              await footerButtonsPlace(page, width === 480);
+              const bands =
+                width === 880
+                  ? await bandHeights(
+                      page,
+                      bandBounds[profile],
+                      calmImageLines[profile],
+                    )
+                  : null;
+              await record(page, failures, label, { ...geometry, bands });
+            },
+          );
         }
   }
 
@@ -984,41 +991,35 @@ try {
           ["light", "active"],
         ]) {
           const label = `${profile}-${scenario}-${width}-${theme}-${forcedColors}`;
-          const { page, context, failures } = await open({
-            profile,
-            width,
-            theme,
-            forcedColors,
-            scenario,
-          });
-          try {
-            await reach(page, scenario);
-            if (scenario === "confirmation") {
-              assert.equal(
-                await page.locator(".dialog-text p").innerText(),
-                question.body,
+          await inState(
+            label,
+            {
+              profile,
+              width,
+              theme,
+              forcedColors,
+              scenario,
+            },
+            async ({ page, failures }) => {
+              await reach(page, scenario);
+              if (scenario === "confirmation") {
+                assert.equal(
+                  await page.locator(".dialog-text p").innerText(),
+                  question.body,
+                );
+                assert.equal(await page.locator(".dialog-button").count(), 2);
+              }
+              await page.mouse.move(0, 0);
+              const geometry = await geometryAndContrast(page);
+              // the dialog holds the focus, which is drawn and measured
+              assert.notEqual(
+                geometry.focusContrast,
+                null,
+                `${label}: no focus was measured`,
               );
-              assert.equal(await page.locator(".dialog-button").count(), 2);
-            }
-            await page.mouse.move(0, 0);
-            const geometry = await geometryAndContrast(page);
-            // the dialog holds the focus, which is drawn and measured
-            assert.notEqual(
-              geometry.focusContrast,
-              null,
-              `${label}: no focus was measured`,
-            );
-            await page.screenshot({ path: path.join(output, `${label}.png`) });
-            results.push({ label, ...geometry });
-            assert.deepEqual(failures, [], `${label}: page or policy failure`);
-          } catch (error) {
-            await page.screenshot({
-              path: path.join(output, `${label}-failure.png`),
-            });
-            throw new Error(label, { cause: error });
-          } finally {
-            await context.close();
-          }
+              await record(page, failures, label, geometry);
+            },
+          );
         }
   }
 
