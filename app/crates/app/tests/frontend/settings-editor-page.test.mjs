@@ -27,6 +27,20 @@ const FILE = {
   pools: [{ name: "a", repository: "owner/a", runners: 2 }],
 };
 
+const MARSHAL = {
+  title: "Marshal",
+  rows: [
+    { term: "Version", value: "0.4.0", path: false, note: null, button: null },
+    {
+      term: "Logs",
+      value: "%LOCALAPPDATA%\\marshal\\logs\\",
+      path: true,
+      note: null,
+      button: { label: "Open Log Folder", opens: "log_folder" },
+    },
+  ],
+};
+
 const CHANGE = { effects: [], repositories_released: [], applies: true };
 
 const field = (key) => ({ key, kind: "text", label: key, absent: "Not set" });
@@ -90,6 +104,7 @@ function shown({ editor = true, settingsReason = null, checked = true } = {}) {
             groups: [
               { title: "Sleep and network", rows: [{ ...ROW, checked }] },
             ],
+            marshal: MARSHAL,
             chip: null,
           },
           stale: false,
@@ -124,6 +139,7 @@ async function mount({ editor = true } = {}) {
     holdRead: null,
     holdCheck: null,
     settingError: null,
+    openLogFolderError: null,
     calls: [],
     settingCalls: 0,
   };
@@ -138,6 +154,11 @@ async function mount({ editor = true } = {}) {
             await agent.holdSetting;
             if (agent.settingError) throw agent.settingError;
             agent.revision += 1;
+            return undefined;
+          }
+          if (command === "open_log_folder") {
+            agent.calls.push("open_log_folder");
+            if (agent.openLogFolderError) throw agent.openLogFolderError;
             return undefined;
           }
           if (command !== "configuration") return undefined;
@@ -405,6 +426,36 @@ function assertOpen(page) {
     1,
   );
 }
+
+test("the Marshal group's Open Log Folder stays usable under every reason the checkboxes lock for, and its failure is shown as any command's", async () => {
+  const LOG_BUTTON = "marshal:log_folder";
+  const page = await (await mount()).ready();
+  await page.changeRunners();
+  assertLocked(page, OPEN_REASON);
+  const button = page.byKey(LOG_BUTTON);
+  assert.equal(button.getAttribute("aria-disabled"), null);
+  assert.equal(button.getAttribute("aria-describedby"), null);
+  await page.press(LOG_BUTTON);
+  assert.deepEqual(page.agent.calls.slice(-1), ["open_log_folder"]);
+  // the view's own reason locks the checkboxes as well, and the button still acts
+  await page.send({ settingsReason: VIEW_REASON });
+  await page.settled();
+  assert.ok(page.descriptions("setting:keep_awake").includes(VIEW_REASON));
+  assert.equal(page.byKey(LOG_BUTTON).getAttribute("aria-disabled"), null);
+  await page.press(LOG_BUTTON);
+  assert.equal(
+    page.agent.calls.filter((call) => call === "open_log_folder").length,
+    2,
+  );
+  // a failure is said, drawn in the header's notice, and leaves focus on the button
+  const refusal =
+    "The log folder %LOCALAPPDATA%\\marshal\\logs\\ does not exist.";
+  page.agent.openLogFolderError = refusal;
+  page.byKey(LOG_BUTTON).focus();
+  await page.press(LOG_BUTTON);
+  assert.deepEqual(page.spoken().slice(-1), [refusal]);
+  assert.equal(page.byKey(LOG_BUTTON), globalThis.document.activeElement);
+});
 
 test("a pool's form that is shown makes the checkboxes unavailable until it closes", async () => {
   const page = await (await mount()).ready();

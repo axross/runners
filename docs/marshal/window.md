@@ -89,9 +89,10 @@ building the image (not stopping it). A banner that names only VMs of pools no l
 configured names the host's document and not the log folder, so it has no link.
 `tests/view/states.rs` pins this set on both hosts' words.
 
-A command that fails in a window with a header, Open Log Folder from a banner included, is
+A command that fails in a window with a header, Open Log Folder from a banner or from the
+Settings tab's "Marshal" group included, is
 said in the live region and drawn in the header's notice line, and focus stays on the link
-that was pressed. The full window has no header, so a failure of Open Log Folder or of
+or button that was pressed. The full window has no header, so a failure of Open Log Folder or of
 Try Again there is only said in the live region, and the page keeps no notice for it, so a
 list that replaces this window shows none. A dialog for the Open Log Folder failure is
 planned in [#239](https://github.com/axross/runners/issues/239).
@@ -99,7 +100,7 @@ planned in [#239](https://github.com/axross/runners/issues/239).
 From `app/`, `cargo run -p marshal-view --example dump_view -- <fixture.json>` prints a
 recorded snapshot's view as JSON, with options to set the connection, a pending
 action, an open token form, a token result, the settled count, a recorded `github`
-value or an agent without one, whether the agent offers the configuration editor
+value or an agent without one, the app's version (`--app-version`), whether the agent offers the configuration editor
 (`--agent-offers-editor`, which decides the step the window names after a fix to
 `config.toml`), and the host whose words it draws (`--host`) with the Mac's second
 image (`--golden-macos-vm`), which the example's header comment lists, so the pages can be rendered

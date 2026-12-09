@@ -81,7 +81,8 @@ the app may do with that reach. [App](../marshal/index.md) owns how it works.
   page script, which sends link clicks to its own command, is off, and no capability
   grants any of the plugin's three commands, which a test shows are refused. The page
   cannot name a folder either. The app's `open_log_folder` command, which the page calls
-  only from the Open Log Folder link of a message that names the log folder, takes no
+  only from the Open Log Folder link of a message that names the log folder and from the
+  Open Log Folder button of the Settings tab's "Marshal" group, takes no
   argument: the app opens the folder it writes its own log in, which it builds
   from the host's roots, and only after it has read that folder, with
   `tauri_plugin_opener::open_path`, which checks that the path exists and then launches

@@ -20,6 +20,36 @@ const ROW = {
   note: null,
 };
 
+const NOTICES = "%LOCALAPPDATA%\\Programs\\marshal\\THIRD-PARTY-NOTICES.txt";
+const LOGS = "%LOCALAPPDATA%\\marshal\\logs\\";
+
+const MARSHAL = {
+  title: "Marshal",
+  rows: [
+    {
+      term: "Version",
+      value: "0.4.0",
+      path: false,
+      note: "The agent runs version 0.3.2.",
+      button: null,
+    },
+    {
+      term: "Licence notices",
+      value: NOTICES,
+      path: true,
+      note: null,
+      button: null,
+    },
+    {
+      term: "Logs",
+      value: LOGS,
+      path: true,
+      note: null,
+      button: { label: "Open Log Folder", opens: "log_folder" },
+    },
+  ],
+};
+
 function tab(changes = {}) {
   return {
     intro: "Saved in config.toml as soon as you change it.",
@@ -27,6 +57,7 @@ function tab(changes = {}) {
     reason_in_intro: false,
     chip: null,
     groups: [{ title: "Sleep and network", rows: [ROW] }],
+    marshal: MARSHAL,
     ...changes,
   };
 }
@@ -210,7 +241,10 @@ test("the login item's line is part of the description and its button opens Logi
 });
 
 test("a row without a login item has no line and no button", () => {
-  const panel = settingsPanel(tab(), {});
+  const panel = settingsPanel(
+    tab({ marshal: { title: "Marshal", rows: [] } }),
+    {},
+  );
   assert.equal(
     elements(panel).find((element) => element.tag === "button"),
     undefined,
@@ -221,4 +255,136 @@ test("a row without a login item has no line and no button", () => {
     ),
     undefined,
   );
+});
+
+/** the text under `element`, as the page's text nodes and elements give it. */
+function words(element) {
+  return (
+    element.textContent ||
+    element.children.map((child) => child.text ?? words(child)).join("")
+  );
+}
+
+function factRows(panel) {
+  return elements(panel).filter((element) =>
+    element.getAttribute("class")?.includes("set-fact"),
+  );
+}
+
+test("the Marshal group follows the settings, one labelled row for each fact", () => {
+  const panel = settingsPanel(tab(), {});
+  const group = panel.flat().filter(Boolean).at(-1);
+  assert.equal(group.getAttribute("role"), "group");
+  assert.equal(group.find("h2").textContent, "Marshal");
+  assert.equal(
+    group.getAttribute("aria-labelledby"),
+    group.find("h2").getAttribute("id"),
+  );
+  assert.deepEqual(
+    factRows(panel).map((row) => [
+      row.find("dt").textContent,
+      words(row.find("dd")),
+    ]),
+    [
+      ["Version", "0.4.0The agent runs version 0.3.2."],
+      ["Licence notices", NOTICES],
+      ["Logs", `${LOGS}Open Log Folder`],
+    ],
+  );
+});
+
+test("a path wraps only after a separator, so a hyphen never breaks it", () => {
+  const panel = settingsPanel(tab(), {});
+  for (const [row, path] of [
+    [factRows(panel)[1], NOTICES],
+    [factRows(panel)[2], LOGS],
+  ]) {
+    const parts = row
+      .find("dd")
+      .find("span")
+      .children.filter((child) => child.tag === "span")
+      .map((part) => part.textContent);
+    assert.equal(parts.join(""), path);
+    for (const part of parts.slice(0, -1))
+      assert.match(part, /[\\/]$/, `${part} ends before a separator`);
+  }
+  const notices = factRows(panel)[1].find("dd").find("span").children;
+  assert.ok(
+    notices.some((child) => child.textContent === "THIRD-PARTY-NOTICES.txt"),
+    "the file's name is one part",
+  );
+  // a break is offered between parts and nowhere else
+  const kinds = notices.map((child) => child.tag);
+  assert.deepEqual(kinds, [
+    "span",
+    "wbr",
+    "span",
+    "wbr",
+    "span",
+    "wbr",
+    "span",
+  ]);
+});
+
+test("a Mac path wraps after its slashes and keeps the note under it", () => {
+  const mac =
+    "~/Applications/Marshal.app/Contents/Resources/THIRD-PARTY-NOTICES.txt";
+  const note =
+    "In Finder, Control-click Marshal and choose Show Package Contents.";
+  const rows = [
+    { term: "Licence notices", value: mac, path: true, note, button: null },
+  ];
+  const panel = settingsPanel(tab({ marshal: { title: "Marshal", rows } }), {});
+  const [row] = factRows(panel);
+  const parts = row
+    .find("dd")
+    .find("span")
+    .children.filter((child) => child.tag === "span");
+  assert.deepEqual(
+    parts.map((part) => part.textContent),
+    [
+      "~/",
+      "Applications/",
+      "Marshal.app/",
+      "Contents/",
+      "Resources/",
+      "THIRD-PARTY-NOTICES.txt",
+    ],
+  );
+  assert.equal(row.find("dd").children.at(-1).textContent, note);
+});
+
+test("Open Log Folder is an ordinary button whatever locks the settings", () => {
+  const opened = [];
+  const ctx = { openLink: (opens) => opened.push(opens) };
+  for (const changes of [
+    {},
+    { unavailable: "Settings cannot be changed while Marshal is quitting." },
+  ]) {
+    for (const editor of [
+      undefined,
+      {
+        settingsReason: "The editor holds a draft.",
+        chosenFor: () => undefined,
+      },
+    ]) {
+      const panel = settingsPanel(tab(changes), { ...ctx, editor });
+      const button = elements(panel).find(
+        (element) => element.dataset.key === "marshal:log_folder",
+      );
+      assert.equal(button.tag, "button");
+      assert.equal(button.textContent, "Open Log Folder");
+      assert.match(button.getAttribute("class"), /\bbutton neutral\b/);
+      assert.equal(button.getAttribute("aria-disabled"), null);
+      assert.equal(button.getAttribute("aria-describedby"), null);
+      assert.equal(button.parent.getAttribute("class"), "set-value");
+      button.dispatchEvent({ type: "click" });
+    }
+  }
+  assert.deepEqual(opened, [
+    "log_folder",
+    "log_folder",
+    "log_folder",
+    "log_folder",
+  ]);
 });

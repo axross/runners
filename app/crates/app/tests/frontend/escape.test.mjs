@@ -77,6 +77,7 @@ function shown() {
             unavailable: null,
             reason_in_intro: false,
             groups: [],
+            marshal: { title: "Marshal", rows: [] },
             chip: null,
           },
           stale: false,

@@ -230,7 +230,9 @@ It covers the editor states in both themes, with and without forced colours, at
 themes and widths, while the editor holds unapplied changes: each setting's
 checkbox stays focusable, does not toggle, is reported disabled in Chromium's
 accessibility tree, and carries the editing reason in its accessible description
-and balloon.
+and balloon, and the "Marshal" group below them keeps its Open Log Folder button
+enabled (`--app-version 0.4.0` makes the recorded agent's version differ, so its line
+shows), with the notices path wrapping only after a separator.
 It also renders four more views of the main window on the axpc profile, in the same
 themes and widths: the recorded GitHub topic (`--github`), so that a runner row carries
 a job, the GitHub column and the Open run link; the Tokens tab, which the page hides

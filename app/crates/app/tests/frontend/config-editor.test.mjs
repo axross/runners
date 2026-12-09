@@ -923,6 +923,7 @@ test("the window edits in cards, keeps drafts across views and hides, labels pro
             unavailable: null,
             reason_in_intro: false,
             groups: [],
+            marshal: { title: "Marshal", rows: [] },
             chip: null,
           },
           stale: false,
