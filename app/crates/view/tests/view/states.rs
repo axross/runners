@@ -857,7 +857,7 @@ fn the_context_line_names_the_state_the_phrase_names() {
 }
 
 #[test]
-fn the_restart_and_docker_lines_keep_the_pools_and_github_jobs() {
+fn a_restart_due_line_keeps_the_pools() {
     let snapshot = patched("waiting_for_docker", |value| {
         value["agent"]["restart_due"] = serde_json::json!(at(3, 52, 40));
     });
@@ -1139,7 +1139,31 @@ fn a_sleep_or_network_stop_reads_by_whether_a_resume_is_armed() {
 #[test]
 fn the_armed_network_stops_tooltip_fits_the_windows_tooltip() {
     let view = signal_stop_view("network_changed", MAC_NETWORK, Some("waiting"), WINDOWS);
-    assert_eq!(view.tooltip.encode_utf16().count(), 95);
+    let units = view.tooltip.encode_utf16().count();
+    assert_eq!(units, 95);
+    assert!(units <= 127);
+}
+
+/// resuming too often is never armed, whatever resume the snapshot says.
+#[test]
+fn a_stop_for_resuming_too_often_is_never_armed() {
+    let message = format!("{WINDOWS_SLEEP}{TOO_OFTEN}");
+    let view = signal_stop_view("resumed_too_often", &message, Some("waiting"), WINDOWS);
+    assert_eq!(view.icon, IconState::StoppedByError);
+    let banner = first_banner(&view);
+    assert_eq!(banner.tone, Tone::Error);
+    assert_eq!(banner.lines[1], START_ALL);
+    assert_eq!(
+        view.tooltip,
+        "Marshal: stopped, the runners resumed too often"
+    );
+    assert!(
+        banner
+            .announcement
+            .ends_with("so they will not start again on their own."),
+        "{}",
+        banner.announcement
+    );
 }
 
 /// a code or a resume value this version does not know is not armed, and an unknown stop keeps

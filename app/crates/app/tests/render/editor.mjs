@@ -106,6 +106,40 @@ const contextLineStates = {
     },
     twoLinesAt880: true,
   },
+  // resuming too often: the cause is in the line's clause, and no resume is armed
+  "stop-too-often": {
+    fixture: "newer_agent_stopped",
+    options: (mac) => [
+      "--stop-reason",
+      `resumed_too_often=${mac ? "the Mac slept, so every runner was stopped" : "Windows slept, so every runner was stopped"}; the runners resumed 5 times within an hour, so they will not start again on their own`,
+    ],
+    line: {
+      axpc: "Stopped since today 03:40 · the runners resumed too often",
+      axmc: "Stopped since today 03:40 · the runners resumed too often",
+    },
+  },
+  // a network stop on a network with no gateway hardware address, drawn on the Mac
+  "stop-no-gateway": {
+    fixture: "newer_agent_stopped",
+    profiles: ["axmc"],
+    options: () => [
+      "--stop-reason",
+      "network_changed=the primary network changed (en0 to en1), so every runner was stopped",
+      "--resume",
+      "no_gateway",
+    ],
+    line: { axmc: "Stopped after a network change since today 03:40" },
+  },
+  // the runtime core restarting: the time of the restart, then the line a running state has
+  restarting: {
+    fixture: "restarting",
+    // the editor is unavailable and no pool is listed, so the heading is what shows
+    ready: "heading",
+    line: {
+      axpc: "Restarting after a failure at 03:52 · running since today 03:15",
+      axmc: "Restarting after a failure at 03:52 · running since today 03:15",
+    },
+  },
   // a sleep stop with no resume armed: the stopped-by-an-error glyph, and the cause alone
   "stop-unarmed": {
     fixture: "newer_agent_stopped",
@@ -187,7 +221,9 @@ function recordedViews(profile) {
       "build-failed",
       "restart-limit",
       "settings-no-entry",
-      ...Object.keys(contextLineStates),
+      ...Object.entries(contextLineStates)
+        .filter(([, spec]) => (spec.profiles ?? [profile]).includes(profile))
+        .map(([name]) => name),
       ...(profile === "axmc" ? ["settings-cannot-replace"] : []),
     ].map((state) => {
       const mac = profile === "axmc";
@@ -371,7 +407,7 @@ async function open({
               ? "tab:tokens"
               : logFolderStates[scenario]
                 ? logFolderStates[scenario].link
-                : "edit-pool:0",
+                : (contextLineStates[scenario]?.ready ?? "edit-pool:0"),
         )
   ).waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -1280,7 +1316,7 @@ try {
   // each state drawn for its header's context line: the line is the view's, and the page
   // draws it under the heading, wrapped where it does not fit
   for (const [scenario, spec] of Object.entries(contextLineStates))
-    for (const profile of ["axpc", "axmc"])
+    for (const profile of spec.profiles ?? ["axpc", "axmc"])
       for (const width of [880, 480])
         for (const theme of ["light", "dark"])
           for (const forcedColors of ["none", "active"]) {

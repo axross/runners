@@ -310,8 +310,11 @@ line, and follows the heading's full stop in the message's announcement, with a 
 stop's reason, the agent's reason that the runner image cannot run jobs, a failed build's
 message and the reason an invalid configuration gives when it lists no problem. After a colon
 it keeps its source's case, so `The image is missing: docker says no such image` keeps its
-`docker`. A configuration problem, which starts with the name of the setting, a card's detail and
-the Settings tab's notes keep the case they have.
+`docker`. Three kinds of text keep the case they have:
+
+- a configuration problem, which starts with the name of the setting;
+- the detail on a pool or runner card;
+- the notes of the Settings tab.
 
 One phrase differs between the first line and the tooltip. A stopped agent whose
 configuration is missing or not valid has no runners to count, so the first line reads
@@ -369,8 +372,8 @@ network they stay stopped until Start All, and that Start All starts them now. W
 shows stopped by an error, the banner is an error, the phrase names the cause, and the banner
 tells the reader to choose Start All to run the runners again. When no gateway hardware address was
 recorded, it first says they will not start again on their own on this network.
-The banner's announcement says the reason and then that sentence, so it says whether the runners
-come back. A stop for a code this version does not know stays stopped, neutral and
+The banner's announcement ends with what the runners will do, unless the reason already says it,
+as the reason for resuming too often does. A stop for a code this version does not know stays stopped, neutral and
 `runners stopped`.
 
 ## Text Size

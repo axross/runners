@@ -115,9 +115,17 @@ fn the_macs_view_adds_no_windows_or_docker_words() {
         for text in texts(&mac_view(name)) {
             // the agent's own texts in the fixture are the Windows agent's; on the Mac
             // the agent words them itself.
+            // the view starts a reason with a capital, which the fixture's text does not have
+            let uncapitalised: String = text
+                .chars()
+                .next()
+                .into_iter()
+                .flat_map(char::to_lowercase)
+                .chain(text.chars().skip(1))
+                .collect();
             if fixture
                 .iter()
-                .any(|from| !from.is_empty() && text.to_lowercase().contains(&from.to_lowercase()))
+                .any(|from| !from.is_empty() && uncapitalised.contains(from.as_str()))
             {
                 continue;
             }

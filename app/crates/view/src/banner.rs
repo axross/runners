@@ -450,7 +450,7 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
                     "Choose Start All to run them again.",
                 ),
             };
-            // an unknown stop is said as its reason alone, as it always was
+            // an unknown stop cannot say what the runners will do, so it is said as its reason alone
             let announcement = if matches!(stop, Stop::Other(_)) {
                 spoken(heading, &lead)
             } else {

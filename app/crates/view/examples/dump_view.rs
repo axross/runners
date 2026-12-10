@@ -193,6 +193,8 @@ fn main() -> Result<(), Failure> {
     let mut words = WINDOWS;
     let mut app_version = String::new();
     let mut updates = None;
+    let mut stop_code = String::from("slept");
+    let mut resume = None;
     while let Some(flag) = arguments.next() {
         if flag == "--keep-snapshot" {
             keep_snapshot = true;
@@ -220,13 +222,12 @@ fn main() -> Result<(), Failure> {
                     "reason",
                     serde_json::json!({ "code": code, "message": message }),
                 )?;
+                stop_code = code.to_string();
             }
-            "--resume" => set_field(
-                &mut snapshot,
-                None,
-                "lifecycle",
-                serde_json::json!({ "resume": value, "resume_cause": "slept" }),
-            )?,
+            "--resume" if matches!(value.as_str(), "waiting" | "no_gateway") => {
+                resume = Some(value);
+            }
+            "--resume" => return Err(format!("unknown resume {value}").into()),
             "--connection" => connected = connection(&value)?,
             "--pending" => pending_action = Some(pending(&value)?),
             "--editing" => tokens.editing = Some(value),
@@ -262,6 +263,14 @@ fn main() -> Result<(), Failure> {
             }
             other => return Err(format!("unknown option {other}").into()),
         }
+    }
+    if let Some(resume) = resume {
+        set_field(
+            &mut snapshot,
+            None,
+            "lifecycle",
+            serde_json::json!({ "resume": resume, "resume_cause": stop_code }),
+        )?;
     }
     tokens.results = results;
     let snapshot: Snapshot = serde_json::from_value(snapshot)?;

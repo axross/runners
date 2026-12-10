@@ -204,7 +204,6 @@ fn since_line(context: &Context<'_>) -> String {
             since(&format!("Building the {}", context.input.words.image))
         }
         Resident::Building { stopping: true } => since("Stopping the build"),
-        Resident::Stopped(Stop::Other(_)) => since("Stopped"),
         Resident::Stopped(stop) => match stop_words(stop, context) {
             (state, Some(clause)) => format!("{} · {clause}", since(&capitalised(&state))),
             (state, None) => since(&capitalised(&state)),
