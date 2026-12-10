@@ -86,6 +86,8 @@ fn stop_words(stop: &Stop, context: &Context<'_>) -> (String, Option<String>) {
 }
 
 fn stop_phrase(stop: &Stop, context: &Context<'_>) -> String {
+    // "stopped" alone would not say what stopped, so an unknown stop's phrase names the
+    // runners; its line's "Stopped since …" names the same state
     if matches!(stop, Stop::Other(_)) {
         return "runners stopped".into();
     }
