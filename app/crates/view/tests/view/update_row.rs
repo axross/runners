@@ -282,6 +282,10 @@ fn a_recorded_failure_follows_a_later_outcome_as_its_first_line_in_the_normal_to
         now(),
     );
     assert_eq!((held.note, held.after.len()), (None, 1));
+    let drain = then_failed(Outcome::UpdateFailed, Reason::SignatureNotVerified);
+    let row = row_of(&drain, &agent(Some(2)), now());
+    assert!(row.value.starts_with("Updating to 0.4.1"));
+    assert_eq!(row.after, [SIGNATURE]);
 }
 
 #[test]
@@ -295,6 +299,9 @@ fn a_copy_that_cannot_replace_itself_is_not_named_while_an_update_waits_or_drain
         drain.value,
         "Updating to 0.4.1: waiting for 2 runners to finish."
     );
+    let check = then_failed(Outcome::CheckFailed { reason: None }, reason.clone());
+    let row = row_of(&check, &agent(Some(2)), now());
+    assert!(row.value.starts_with("Updating") && row.after.is_empty());
     let line = "The update to 0.4.1 cannot install, because Marshal cannot replace itself: /Applications cannot be changed.";
     for latest in [Outcome::CheckFailed { reason: None }, Outcome::NoEntry] {
         let row = row_of(&then_failed(latest, reason.clone()), &agent(None), now());

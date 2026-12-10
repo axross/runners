@@ -58,6 +58,7 @@ first line after a later outcome, except for a Mac copy that cannot replace itse
 an update waits or drains. After a Mac bundle was exchanged but the new app did not
 open, the row asks to quit and open Marshal again; from the code, not a device, the Mac
 then refuses to start its agent, so its window may show the full-window message instead.
+A build that never checks, as above, keeps reading "Not checked yet."
 
 **Installing on Windows.** The session waits up to 60 seconds for the agent from
 its own drain to exit, using a Windows process handle. It must then write the

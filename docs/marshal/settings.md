@@ -132,8 +132,9 @@ name the same step in each state. `app/crates/session/tests/session/settings.rs`
 the call, the wait, a refusal, the notes an applied Edit or Reload removes and the
 step a refusal's announcement names. `tests/frontend/settings.test.mjs` covers that an
 unavailable or unknown checkbox does not toggle and carries its reason and note in its
-description, and that the "Marshal" group's paths break only after a separator and its
-button stays usable, and `tests/frontend/settings-editor-page.test.mjs` the reasons the editor
+description, that the "Marshal" group's paths break only after a separator and its
+button stays usable, and that the Updates row's note is in the low tone and its other lines
+are in the normal tone and can wrap, and `tests/frontend/settings-editor-page.test.mjs` the reasons the editor
 adds, their precedence, the editor's wait for a setting and the read before a form.
 The agent's side, `[lifecycle]` taken at an Edit or Reload and a setting refused
 while an image is checked, is in `cli/tests/agent_lifecycle.rs` and
@@ -143,7 +144,7 @@ out-of-tree check on axpc. `mise run test:app-render` renders the tab in the
 pinned Chromium while the configuration editor holds unapplied changes and checks
 that each checkbox is disabled, focusable and describes why, and that the "Marshal" group's
 button stays enabled and focusable and calls `open_log_folder` meanwhile and that a
-path wraps only after a separator at 480 px; that is browser evidence, not Narrator or the
+path wraps only after a separator at 480 px, and draws the Updates row's longest states there; that is browser evidence, not Narrator or the
 contrast theme.
 
 ## The Settings Tab on the Mac
