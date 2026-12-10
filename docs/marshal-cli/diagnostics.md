@@ -243,12 +243,13 @@ and `cp` with a scripted archive or a stall, and stand in for the exporter child
   bundle refused with two exports at once, the startup finalisation, and in real
   time a closed liveness pipe, after which the exporter ends within 3 s with its
   copy client;
-- `diagnostic_export_deadlines.rs` runs the same backend in real time, in a test
-  binary of its own because its tests keep children alive for 18 s or more and, on
-  macOS, a child started by one test thread can inherit a pipe that another test
-  has just made for its own child: a stalled copy, a stalled copy and removal, and an overrunning
-  child, each ending at its deadline, and all but the killed overrunning child with
-  their clients;
+- `diagnostic_export_deadlines.rs` runs the same backend in real time: a stalled
+  copy, a stalled copy and removal, and an overrunning child, each ending at its
+  deadline, and all but the killed overrunning child with their clients. It is a
+  test binary of its own because its tests keep children alive for 18 s or more
+  and, on macOS, a child started by one test thread can inherit a pipe that another
+  test has just made for its own child, so a read to the end of a pipe in
+  `diagnostic_export.rs` could wait on one of them;
 - `diagnostic_ownership.rs` drives the instance, the runtime core, and the
   finalisation every backend shares, over the fake backend on the system clock: a stop and a `restart` during a job-end export, a
   stop during a startup export, a panic during a job-end export, `diagnostics` skipping a held container, a resume after a failed
