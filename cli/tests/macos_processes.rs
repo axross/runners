@@ -372,10 +372,6 @@ async fn a_caffeinate_that_ends_early_warns_once_and_is_retried_after_the_interv
     hold.release();
 }
 
-/// how long the exit of an ended fake `caffeinate` gets to reach the hold once it has
-/// released its lock: its return from `main` and the system's process teardown.
-const EXIT_SETTLE: Duration = Duration::from_millis(250);
-
 /// the first poll after the first `caffeinate` ended is the one warning. Each retry is
 /// started by one poll and checked by the next, which must change nothing, and each
 /// `caffeinate` it starts has ended before that check. A retry that is still running at
@@ -384,6 +380,11 @@ const EXIT_SETTLE: Duration = Duration::from_millis(250);
 #[tokio::test(flavor = "current_thread")]
 async fn a_caffeinate_that_keeps_ending_warns_only_once() {
     const RETRY: Duration = Duration::from_millis(50);
+    // keeps the poll that starts a retry past the retry interval
+    const PAST_RETRY: Duration = Duration::from_millis(75);
+    // how long the exit of an ended fake `caffeinate` gets to reach the hold once it
+    // has released its lock: its return from `main` and the system's process teardown
+    const EXIT_SETTLE: Duration = Duration::from_millis(250);
     const RETRIES: usize = 3;
     const BOUND: Duration = Duration::from_secs(10);
     let fake = Fake::new();
@@ -391,7 +392,7 @@ async fn a_caffeinate_that_keeps_ending_warns_only_once() {
     let hold = KeepAwake::new(fake.keep_awake(RETRY));
     hold.hold();
 
-    let ended = |call: usize| {
+    let wait_for_end = |call: usize| {
         assert!(
             fake.invocations_after(call + 1).len() > call,
             "caffeinate {call} never started"
@@ -403,21 +404,25 @@ async fn a_caffeinate_that_keeps_ending_warns_only_once() {
         std::thread::sleep(EXIT_SETTLE);
     };
 
-    ended(0);
+    wait_for_end(0);
     let HoldEvent::Warned(text) = hold.poll() else {
         panic!("the first caffeinate that ended did not warn");
     };
     assert_eq!(hold.warning(), Some(text));
 
     for call in 1..=RETRIES {
-        std::thread::sleep(RETRY + Duration::from_millis(25));
+        std::thread::sleep(PAST_RETRY);
         assert_eq!(
             hold.poll(),
             HoldEvent::Unchanged,
-            "retry {call} did not start"
+            "the poll that starts retry {call} changed the hold"
         );
-        ended(call);
-        assert_eq!(hold.poll(), HoldEvent::Unchanged, "retry {call} ended");
+        wait_for_end(call);
+        assert_eq!(
+            hold.poll(),
+            HoldEvent::Unchanged,
+            "the check after retry {call} ended changed the hold"
+        );
         assert!(
             hold.warning().is_some(),
             "no warning stands after retry {call}"
