@@ -11,6 +11,7 @@
 pub mod agent;
 #[cfg(unix)]
 pub mod axmc;
+pub mod diagnostic;
 pub mod docker;
 #[cfg(unix)]
 pub mod golden;

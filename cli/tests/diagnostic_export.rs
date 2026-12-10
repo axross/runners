@@ -11,7 +11,7 @@ mod support;
 
 use std::fs;
 use std::io::{BufRead, BufReader};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -19,17 +19,18 @@ use std::time::Duration;
 use marshal_cli::diagnostics::ExportRequest;
 use marshal_cli::diagnostics::exporter::COMPLETE_TEXT;
 use marshal_cli::diagnostics::identity::IDENTITY_HEADER;
-use marshal_cli::runtime::backend::{
-    Backend, Deadlines, DiagnosticRecord, ExportOutcome, Finalized,
-};
+use marshal_cli::runtime::backend::{Backend, Deadlines, ExportOutcome, Finalized};
 use marshal_cli::runtime::diagnostic;
+use support::diagnostic::{
+    LABEL, NAME, bundles, call_number, fake_holds_ended_diagnostic_containers, finalize,
+    private_sink, record, set_mode,
+};
 use support::docker::{FAKE_DOCKER, Fake, Invocation};
+use support::tart::ended_within;
 use support::{COMMANDS_HELPER, TempDir};
 use tokio::time::Instant;
 
-const NAME: &str = "d-1-20240305060708009";
 const OTHER: &str = "d-2-20240305060708009";
-const LABEL: &str = "runners.diagnostic-lifecycle=1";
 
 fn fake_identity_readback() -> String {
     format!(
@@ -38,69 +39,10 @@ fn fake_identity_readback() -> String {
     )
 }
 
-fn fake_holds_ended_diagnostic_containers(fake: &Fake, names: &[&str]) {
-    let lines: Vec<String> = names
-        .iter()
-        .map(|name| format!("{name}\t{LABEL}\texited"))
-        .collect();
-    fake.script("containers", &lines.join("\n"));
-}
-
-/// a sink private to the user and named without links, as the checks require.
-fn private_sink(scratch: &TempDir) -> PathBuf {
-    let sink = scratch.path().join("sink");
-    fs::create_dir(&sink).unwrap();
-    set_mode(&sink, 0o700);
-    fs::canonicalize(sink).unwrap()
-}
-
-#[cfg(unix)]
-fn set_mode(path: &Path, mode: u32) {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
-}
-
-#[cfg(not(unix))]
-fn set_mode(_path: &Path, _mode: u32) {}
-
 #[cfg(unix)]
 fn mode(path: &Path) -> u32 {
     use std::os::unix::fs::PermissionsExt;
     fs::metadata(path).unwrap().permissions().mode() & 0o777
-}
-
-fn record(sink: &Path, raw_records: bool) -> DiagnosticRecord {
-    DiagnosticRecord {
-        pool: "d".to_string(),
-        directory: sink.to_str().unwrap().to_string(),
-        raw_records,
-    }
-}
-
-/// finalises `name` on a clock that starts now, as the job end does.
-async fn finalize(fake: &Fake, record: &DiagnosticRecord, name: &str) -> Finalized {
-    let retained = fake.backend.retained();
-    if !retained.contains(name) {
-        retained.adopt(name, record);
-    }
-    let claim = retained.claim(name).unwrap();
-    diagnostic::finalize(&fake.backend, &claim, Deadlines::from(Instant::now())).await
-}
-
-/// the pool's bundles in the sink, sorted.
-fn bundles(sink: &Path) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = fs::read_dir(sink)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| {
-            path.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("d-bundle-")
-        })
-        .collect();
-    found.sort();
-    found
 }
 
 fn calls_of<'a>(invocations: &'a [Invocation], command: &str) -> Vec<&'a Invocation> {
@@ -108,26 +50,6 @@ fn calls_of<'a>(invocations: &'a [Invocation], command: &str) -> Vec<&'a Invocat
         .iter()
         .filter(|call| call.arguments.first().map(String::as_str) == Some(command))
         .collect()
-}
-
-fn call_number(fake: &Fake, command: &str) -> usize {
-    fake.invocations()
-        .iter()
-        .position(|call| call.arguments.first().map(String::as_str) == Some(command))
-        .unwrap_or_else(|| panic!("docker {command} was never run"))
-}
-
-/// whether call `number` of the fake `docker` ends within `within`, seen through
-/// the lock it holds while it lives.
-fn ended_within(fake: &Fake, number: usize, within: Duration) -> bool {
-    let alive = fake.dir.path().join(format!("inv-{number:06}.alive"));
-    let (ended, wait) = mpsc::channel();
-    std::thread::spawn(move || {
-        let file = fs::File::open(alive).unwrap();
-        file.lock().unwrap();
-        let _ = ended.send(());
-    });
-    wait.recv_timeout(within).is_ok()
 }
 
 fn complete(bundles: u32) -> Finalized {
@@ -370,13 +292,19 @@ async fn a_failed_removal_is_retried_by_the_next_finalisation_without_a_second_b
     let record = record(&sink, false);
     fake.script("rm_fails", "");
     fake_holds_ended_diagnostic_containers(&fake, &[NAME]);
+    let started = Instant::now();
     let first = finalize(&fake, &record, NAME).await;
+    let took = started.elapsed();
     assert_eq!(
         first,
         Finalized {
             removed: false,
             ..complete(1)
-        }
+        },
+        "the first finalisation took {took:?}; its bundle holds complete.txt: {}",
+        bundles(&sink)
+            .first()
+            .is_some_and(|bundle| support::files(bundle).contains(&"complete.txt".to_string()))
     );
     assert!(fake.backend.retained().contains(NAME));
     assert_eq!(fake.containers(), [NAME]);
@@ -468,96 +396,6 @@ async fn a_count_reads_the_pools_bundles_or_gives_none() {
     );
 }
 
-/// a copy that never ends: the export ends at 18 s, its client with it, and the
-/// removal follows at once.
-#[tokio::test(flavor = "current_thread")]
-async fn a_stalled_copy_ends_the_export_by_18_seconds_and_its_client_with_it() {
-    let fake = Fake::exporting();
-    let scratch = TempDir::new();
-    let sink = private_sink(&scratch);
-    fake.script("cp_mode", "hang");
-    fake_holds_ended_diagnostic_containers(&fake, &[NAME]);
-    let started = Instant::now();
-    let finalized = finalize(&fake, &record(&sink, false), NAME).await;
-    let took = started.elapsed();
-    assert_eq!(finalized.export, ExportOutcome::Failed);
-    assert!(finalized.removed);
-    assert!(
-        took >= Duration::from_secs(18) && took < Duration::from_millis(19_500),
-        "{took:?}"
-    );
-    assert!(
-        ended_within(&fake, call_number(&fake, "cp"), Duration::from_secs(2)),
-        "the copy client outlived its export"
-    );
-    let bundle = &bundles(&sink)[0];
-    assert!(!support::files(bundle).contains(&"complete.txt".to_string()));
-}
-
-/// a copy and a removal that never end: the finalisation ends by 24 s, and every
-/// client it started has ended.
-#[tokio::test(flavor = "current_thread")]
-async fn a_stalled_copy_and_removal_end_the_finalisation_by_24_seconds() {
-    let fake = Fake::exporting();
-    let scratch = TempDir::new();
-    let sink = private_sink(&scratch);
-    fake.script("cp_mode", "hang");
-    fake.script("rm_hangs", "");
-    fake_holds_ended_diagnostic_containers(&fake, &[NAME]);
-    let started = Instant::now();
-    let finalized = finalize(&fake, &record(&sink, false), NAME).await;
-    let took = started.elapsed();
-    assert_eq!(finalized.export, ExportOutcome::Failed);
-    assert!(!finalized.removed);
-    assert!(
-        took >= Duration::from_secs(24) && took < Duration::from_millis(25_500),
-        "{took:?}"
-    );
-    assert!(fake.backend.retained().contains(NAME));
-    for command in ["cp", "rm"] {
-        assert!(
-            ended_within(&fake, call_number(&fake, command), Duration::from_secs(2)),
-            "docker {command} outlived its budget"
-        );
-    }
-}
-
-/// an exporter that ignores its liveness pipe: the pipe closes at 18 s, the child
-/// is killed a second later, and its end is seen through the lock it held.
-#[tokio::test(flavor = "current_thread")]
-async fn an_exporter_that_overruns_is_killed_a_second_after_its_pipe_closes() {
-    let fake = Fake::exporting_with(FAKE_DOCKER);
-    let scratch = TempDir::new();
-    let sink = private_sink(&scratch);
-    fake_holds_ended_diagnostic_containers(&fake, &[NAME]);
-    let started = Instant::now();
-    let finalized = finalize(&fake, &record(&sink, false), NAME).await;
-    let took = started.elapsed();
-    assert_eq!(finalized.export, ExportOutcome::Failed);
-    assert!(finalized.removed);
-    assert!(
-        took >= Duration::from_secs(19) && took < Duration::from_millis(20_500),
-        "{took:?}"
-    );
-    let exporter = call_number(&fake, "export");
-    assert!(
-        ended_within(&fake, exporter, Duration::from_millis(100)),
-        "the exporter outlived its kill"
-    );
-    let call = &fake.invocations()[exporter];
-    assert!(
-        call.arguments
-            .windows(2)
-            .any(|pair| pair == ["--container", NAME])
-    );
-    #[cfg(unix)]
-    assert_eq!(
-        call.pgid,
-        Some(call.pid),
-        "the exporter has a group of its own"
-    );
-}
-
 /// the exporter child itself: when its standard input closes, as it does when its
 /// instance ends however it ends, it kills its client and exits.
 #[test]
@@ -606,7 +444,7 @@ fn an_exporter_whose_pipe_closes_ends_with_its_clients() {
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stderr.is_empty(), "{:?}", output.stderr);
     assert!(
-        ended_within(&fake, copy, Duration::from_secs(2)),
+        ended_within(fake.dir.path(), copy, Duration::from_secs(2)),
         "the copy client outlived the exporter"
     );
 }

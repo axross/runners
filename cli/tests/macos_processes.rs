@@ -372,22 +372,67 @@ async fn a_caffeinate_that_ends_early_warns_once_and_is_retried_after_the_interv
     hold.release();
 }
 
+/// the first poll after the first `caffeinate` ended is the one warning. Each retry is
+/// started by one poll and checked by the next, which must change nothing, and each
+/// `caffeinate` it starts has ended before that check. A retry that is still running at
+/// a check would count as recovered, so no check happens before the call's lock is
+/// released.
 #[tokio::test(flavor = "current_thread")]
 async fn a_caffeinate_that_keeps_ending_warns_only_once() {
+    const RETRY: Duration = Duration::from_millis(50);
+    // keeps the poll that starts a retry past the retry interval
+    const PAST_RETRY: Duration = Duration::from_millis(75);
+    // how long the exit of an ended fake `caffeinate` gets to reach the hold once it
+    // has released its lock: its return from `main` and the system's process teardown
+    const EXIT_SETTLE: Duration = Duration::from_millis(250);
+    const RETRIES: usize = 3;
+    const BOUND: Duration = Duration::from_secs(10);
     let fake = Fake::new();
     fake.script("caffeinate_exit", "1");
-    let hold = KeepAwake::new(fake.keep_awake(Duration::from_millis(50)));
+    let hold = KeepAwake::new(fake.keep_awake(RETRY));
     hold.hold();
-    let mut warnings = 0;
-    for _ in 0..8 {
-        std::thread::sleep(Duration::from_millis(300));
-        if matches!(hold.poll(), HoldEvent::Warned(_)) {
-            warnings += 1;
-        }
+
+    let wait_for_end = |call: usize| {
+        assert!(
+            fake.invocations_after(call + 1).len() > call,
+            "caffeinate {call} never started"
+        );
+        assert!(
+            fake.ended_within(call, BOUND),
+            "caffeinate {call} did not end"
+        );
+        std::thread::sleep(EXIT_SETTLE);
+    };
+
+    wait_for_end(0);
+    let HoldEvent::Warned(text) = hold.poll() else {
+        panic!("the first caffeinate that ended did not warn");
+    };
+    assert_eq!(hold.warning(), Some(text));
+
+    for call in 1..=RETRIES {
+        std::thread::sleep(PAST_RETRY);
+        assert_eq!(
+            hold.poll(),
+            HoldEvent::Unchanged,
+            "the poll that starts retry {call} changed the hold"
+        );
+        wait_for_end(call);
+        assert_eq!(
+            hold.poll(),
+            HoldEvent::Unchanged,
+            "the check after retry {call} ended changed the hold"
+        );
+        assert!(
+            hold.warning().is_some(),
+            "no warning stands after retry {call}"
+        );
     }
-    assert_eq!(warnings, 1);
-    assert!(fake.invocations().len() > 2, "no retry ran");
-    assert!(hold.warning().is_some());
+    assert!(
+        fake.invocations().len() > RETRIES,
+        "fewer than {} caffeinates started",
+        RETRIES + 1
+    );
 }
 
 #[tokio::test(flavor = "current_thread")]
