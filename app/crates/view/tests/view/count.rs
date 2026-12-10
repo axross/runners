@@ -434,3 +434,36 @@ fn absurd_counts_saturate_instead_of_overflowing() {
     let view = view_of(&snapshot);
     assert_eq!(view.summary.heading, "All 4294967295 runners up");
 }
+
+#[test]
+fn runners_above_a_pools_slots_are_not_counted() {
+    // an edit lowered the pool of two slots to one while both runners still run
+    let snapshot = patched("all_up", |value| value["pools"][0]["slots"] = json!(1));
+    let view = view_of(&snapshot);
+    assert_eq!(view.summary.heading, "All 2 runners up");
+    assert_one_phrase(&view, "all 2 runners up");
+    assert_eq!(view.icon, IconState::AllUp);
+    // the agent's total still counts all three, so the questions still mention jobs
+    let stop = menu_item(&view, &Action::StopAll);
+    assert_eq!(
+        stop.confirmation.as_ref().unwrap().body,
+        "Any job running on them fails."
+    );
+    let stopping = view_of(&patched("stopping", |value| {
+        value["pools"][0]["slots"] = json!(1);
+    }));
+    assert_one_phrase(&stopping, "stopping, 2 of 5 runners up");
+}
+
+#[test]
+fn a_surplus_in_one_pool_does_not_hide_a_missing_runner_in_another() {
+    // the pool of two slots runs three runners, and the pool of one has none up
+    let snapshot = patched("all_up", |value| {
+        value["pools"][0]["runners_up"] = json!(3);
+        value["pools"][1]["runners_up"] = json!(0);
+    });
+    let view = view_of(&snapshot);
+    assert_eq!(view.summary.heading, "2 of 3 runners up");
+    assert_one_phrase(&view, "2 of 3 runners up");
+    assert_eq!(view.icon, IconState::SomeNotUp);
+}

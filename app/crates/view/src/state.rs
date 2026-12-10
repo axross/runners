@@ -199,7 +199,9 @@ impl<'a> Context<'a> {
         }
         let pools = snapshot.map_or(&[][..], |snapshot| snapshot.pools.as_slice());
         let always_on = || pools.iter().filter(|pool| pool.on_demand.is_none());
-        let always_on_up = saturating_sum(always_on().map(|pool| pool.runners_up));
+        // an edit that lowers a pool's slots leaves the runners above them running until
+        // they stop, and they are not counted, so a surplus cannot hide a missing runner
+        let always_on_up = saturating_sum(always_on().map(|pool| pool.runners_up.min(pool.slots)));
         let always_on_wanted = saturating_sum(always_on().map(|pool| pool.slots));
         let image_info = snapshot.and_then(|snapshot| snapshot.images.first());
         Self {

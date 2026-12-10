@@ -305,8 +305,8 @@ document's scroll height does not show a dialog that the window's centring cuts 
 At 880 px the header and the footer of the state with no problem stay within
 [the bound for each host](./window.md#size-scale). The footer's buttons sit beside its text
 at 880 px and under it at 480 px, and its budget line keeps "15 s" on one line when the line
-is narrowed to wrap there, as the context line keeps each count with its word. It reports the smallest target and the smallest text with the other
-measurements.
+is narrowed to wrap there, as the context line keeps each count with its word. It reports the
+smallest target and the smallest text with the other measurements.
 Keyboard checks retain focus through held writes, confirmation refusals, token
 removal retries and failed read-back. They keep uneditable Host Settings inert
 with an explained reason. Pool heading expectations come from fixture names,

@@ -299,8 +299,8 @@ where the line can break, after `on-`.
 | State                                                   | Context line                                                                                                                                                  |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Running, with nothing below applying                    | `Running since today 03:15 · 3 pools, 1 skipped`, then `· 2 on-demand runners running` while any runs, then `· 2 running jobs` last while GitHub reports jobs |
-| Running, with a restart of the runtime core due         | `Restarting after a failure at 03:52 · running since today 03:15`, with the pools and jobs after it                                                           |
-| Running, with every pool waiting for the engine         | `Waiting for Docker · running since today 03:15 · 3 pools` (`Waiting for Tart`)                                                                               |
+| Running, with a restart of the runtime core due         | `Restarting after a failure at 03:52 · running since today 03:15`, with the pools, the on-demand clause and jobs after it                                     |
+| Running, with every pool waiting for the engine         | `Waiting for Docker · running since today 03:15 · 3 pools` (`Waiting for Tart`), with the on-demand clause as running has it                                  |
 | Starting, stopping, quitting, building                  | `Starting since today 03:52 · 3 pools`, with the on-demand clause as running has it, `Stopping since today 03:52`, and the like                               |
 | Stopped by you                                          | `Stopped by you since today 03:40`                                                                                                                            |
 | Stopped for a reason the phrase names                   | `Stopped since today 03:41 · the runtime core failed 4 times`: the words of the phrase after its comma follow the middle dot                                  |
@@ -332,7 +332,9 @@ or `Marshal: stopped, the configuration is not valid`.
 The count in a phrase is `N of M runners up`, or `all M runners up` when every runner
 of two or more is up, or `no runners up` when none is wanted, which a running agent
 says. M is the slots of the always-on pools and N the runners up in them, and the
-heading, the icon and the settled count use the same numbers. A pool the snapshot marks
+heading, the icon and the settled count use the same numbers. A pool's runners above its
+slots, which an edit that lowered them is stopping, are not counted. A count held above
+the slots an edit just removed is cut to the slots at once. A pool the snapshot marks
 on-demand, by its `on_demand` entry, is an on-demand pool: its running runners are not
 counted, and its slots are not wanted. A pool whose edit removed `scale_set` keeps that
 mark while its listener's cleanup waits, so until then its slots stay out of the count and
@@ -346,8 +348,8 @@ for it until the phrase for its listeners exists. The summary line says how many
 on-demand runners run, and they remain runners that may be running a job: the questions
 before Stop All and Quit and the stopping and quitting banners mention a job that fails
 while any runner is up, on-demand ones included. The states that put a word before the
-count (starting, stopping, quitting) leave the count out when none is wanted. While the runners run or
-start, the count is the settled one: a rise counts at once, and a fall counts once it
+count (starting, stopping, quitting) leave the count out when none is wanted. While the
+runners run or start, the count is the settled one: a rise counts at once, and a fall counts once it
 has lasted 30 s, so a runner that registers again between jobs does not flip the
 tooltip, the menu or the icon. The phrase for each state is below, with the Mac's
 words in brackets.
