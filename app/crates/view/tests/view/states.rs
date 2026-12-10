@@ -975,7 +975,7 @@ fn signal_stop_view(code: &str, message: &str, resume: Option<&str>, words: Host
     build(&Input::new(Connection::Connected, Some(&snapshot), now()).words(words))
 }
 
-/// every sleep and network stop of the settled table, on both hosts: what a resume that is
+/// every sleep and network stop, on both hosts: what a resume that is
 /// armed makes of the glyph, the tone, the phrase, the context line and the message, and what
 /// none armed (resuming off, no gateway hardware address, or resuming too often) makes of them.
 #[test]

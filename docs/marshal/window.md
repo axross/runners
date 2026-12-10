@@ -307,9 +307,8 @@ heading do not.
 
 A reason that the agent or the system worded, and Marshal did not write, starts a message's
 line, and follows the heading's full stop in the message's announcement, with a capital: a
-stop's reason, the agent's reason that the runner image cannot run jobs, a failed build's
-message. After a colon
-it keeps its source's case, so `The image is missing: docker says no such image` keeps its
+stop's reason, the agent's reason that the runner image cannot run jobs, and a failed
+build's message. After a colon it keeps its source's case, so `The image is missing: docker says no such image` keeps its
 `docker`. Three kinds of text keep the case they have:
 
 - a configuration problem, or the agent's message about the configuration when it lists none,

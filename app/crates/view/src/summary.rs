@@ -64,7 +64,7 @@ fn stop_words(stop: &Stop, context: &Context<'_>) -> (String, Option<String>) {
             ),
         ),
         Stop::ImageBuildFailed => ("stopped", format!("the {} build failed", words.image_short)),
-        Stop::Signal(code) if code == StopReason::RESUMED_TOO_OFTEN => {
+        Stop::Signal(_) if stop.resumed_too_often() => {
             ("stopped", "the runners resumed too often".to_string())
         }
         Stop::Signal(code) => {

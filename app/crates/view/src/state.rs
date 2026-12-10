@@ -53,9 +53,14 @@ impl Stop {
     pub fn is_error(&self, resume_armed: bool) -> bool {
         match self {
             Self::ByYou | Self::Other(_) => false,
-            Self::Signal(code) if code != StopReason::RESUMED_TOO_OFTEN => !resume_armed,
+            Self::Signal(_) if !self.resumed_too_often() => !resume_armed,
             _ => true,
         }
+    }
+
+    /// whether the runners resumed too often, so no resume is ever armed.
+    pub fn resumed_too_often(&self) -> bool {
+        matches!(self, Self::Signal(code) if code == StopReason::RESUMED_TOO_OFTEN)
     }
 
     /// whether the configuration cannot be used, so no image name is known.

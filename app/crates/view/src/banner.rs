@@ -1,7 +1,6 @@
 //! the banner that leads the list: what the agent is doing or why it is stopped, in
 //! the words of the boards, with the one action that resolves it.
 
-use marshal_cli::agent::StopReason;
 use marshal_cli::agent::machine::{NOT_STARTED_AT_LAUNCH, RESUME_NO_GATEWAY, RESUME_WAITING};
 use marshal_cli::agent::snapshot::WarningKind;
 use serde::Serialize;
@@ -430,8 +429,7 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
             } else {
                 crate::text::capitalised(&plain(message))
             };
-            let too_often =
-                matches!(stop, Stop::Signal(code) if code == StopReason::RESUMED_TOO_OFTEN);
+            let too_often = stop.resumed_too_often();
             let resume = context.resume().filter(|_| !too_often);
             let (next, said) = match resume {
                 Some(RESUME_WAITING) => (
