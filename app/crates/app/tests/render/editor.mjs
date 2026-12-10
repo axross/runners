@@ -12,6 +12,7 @@ import {
   accessibility,
   bandHeights,
   budgetLineKeepsItsInterval,
+  contextLineKeepsItsCounts,
   footerButtonsPlace,
   geometryAndContrast,
   messageLink,
@@ -75,8 +76,8 @@ const logFolderStates = {
     says: (folder) => `The log in ${folder} says why.`,
     header: true,
     line: {
-      axpc: "Stopped since today 03:41 · the runtime core failed 4 times",
-      axmc: "Stopped since today 03:41 · the runtime core failed 4 times",
+      axpc: "Stopped since today 03:41 · the runtime core failed 4\u00a0times",
+      axmc: "Stopped since today 03:41 · the runtime core failed 4\u00a0times",
     },
   },
 };
@@ -86,8 +87,8 @@ const contextLineStates = {
   "waiting-for-docker": {
     fixture: "waiting_for_docker",
     line: {
-      axpc: "Waiting for Docker · running since today 03:15 · 3 pools",
-      axmc: "Waiting for Tart · running since today 03:15 · 3 pools",
+      axpc: "Waiting for Docker · running since today 03:15 · 3\u00a0pools",
+      axmc: "Waiting for Tart · running since today 03:15 · 3\u00a0pools",
     },
   },
   // a network stop with a resume armed: its line takes two lines at 880 px, and the header
@@ -181,6 +182,15 @@ const editingReason =
 const bandBounds = { axpc: 212, axmc: 248 };
 // the image lines the calm state's footer draws: the Mac adds the golden macOS VM's
 const calmImageLines = { axpc: 1, axmc: 2 };
+// the calm state's context line, read from the view's dump with the state's options. The
+// Windows fixture has six on-demand pools and none runs, so its line has no on-demand
+// clause; the Mac's has one running. Each count is joined to its word by a no-break space.
+const calmLine = {
+  axpc: "Running since today 03:15 · 7\u00a0pools · 1\u00a0running job",
+  axmc: "Running since today 03:15 · 3\u00a0pools · 1\u00a0on-demand runner running",
+};
+// the counts that line holds
+const calmCounts = 2;
 // what the Mac's web view reports, so that the page marks itself as it does there
 const macUserAgent =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
@@ -1550,6 +1560,11 @@ try {
     );
     assert.equal(footer.github.length, 1);
     assert.equal(footer.image_lines.length, calmImageLines[profile]);
+    assert.equal(
+      views[profile].calm.window.body.header.line,
+      calmLine[profile],
+      `${profile}: the calm state's context line`,
+    );
     for (const width of [880, 480])
       for (const theme of ["light", "dark"])
         for (const forcedColors of ["none", "active"]) {
@@ -1568,6 +1583,12 @@ try {
               assert.equal(await page.locator(".banner").count(), 0);
               const geometry = await geometryAndContrast(page);
               await budgetLineKeepsItsInterval(page);
+              assert.equal(
+                await page.locator(".header .summary .description").innerText(),
+                calmLine[profile],
+                `${label}: the page's context line`,
+              );
+              await contextLineKeepsItsCounts(page, calmCounts);
               await footerButtonsPlace(page, width === 480);
               const bands =
                 width === 880
@@ -2108,8 +2129,31 @@ try {
     );
     await context.close();
   }
+  // a context line whose counts have plain spaces breaks between a count and its word
+  // where it wraps there
+  for (const profile of ["axpc", "axmc"]) {
+    const { page, context } = await open({
+      profile,
+      width: 880,
+      theme: "light",
+      forcedColors: "none",
+      scenario: "calm",
+    });
+    await contextLineKeepsItsCounts(page, calmCounts);
+    await page.locator(".header .summary .description").evaluate((element) => {
+      element.firstChild.data = element.firstChild.data.replaceAll(
+        "\u00a0",
+        " ",
+      );
+    });
+    await assert.rejects(
+      contextLineKeepsItsCounts(page, calmCounts),
+      /breaks between the count/,
+    );
+    await context.close();
+  }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run and Open Log Folder links, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place, budget line break and path break mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run and Open Log Folder links, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place, budget line break, context line break and path break mutation controls failed as required.`,
   );
 } finally {
   await writeFile(

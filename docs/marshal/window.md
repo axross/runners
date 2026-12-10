@@ -287,23 +287,29 @@ the live region says the first line, with the count of running jobs that GitHub 
 added only while the agent runs. The tooltip is also the icon's accessible name. The
 window's heading counts runners, and its summary line, the context line, names the state
 the phrase names, with its time where it has one, and then the line's other facts after
-`·`. The summary line counts the running jobs; the first line, the tooltip and the
-heading do not.
+`·`. The summary line counts the running jobs and names the running on-demand runners;
+the first line, the tooltip and the heading do not. Every count in the summary line is
+joined to the word after it by a no-break space (`3 pools`, `1 skipped`,
+`2 on-demand runners running`, `2 running jobs`, `failed 4 times`,
+`waiting for 2 runners`), so a count never breaks from its word where the line wraps.
+The table below writes them with ordinary spaces. The first line, the tooltip and the
+live region's summary keep ordinary spaces. The hyphen in `on-demand` is still a place
+where the line can break, after `on-`.
 
-| State                                                   | Context line                                                                                                                 |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Running, with nothing below applying                    | `Running since today 03:15 · 3 pools, 1 skipped`, with `· 2 running jobs` last while GitHub reports jobs                     |
-| Running, with a restart of the runtime core due         | `Restarting after a failure at 03:52 · running since today 03:15`, with the pools and jobs after it                          |
-| Running, with every pool waiting for the engine         | `Waiting for Docker · running since today 03:15 · 3 pools` (`Waiting for Tart`)                                              |
-| Starting, stopping, quitting, building                  | `Starting since today 03:52 · 3 pools`, `Stopping since today 03:52`, and the like                                           |
-| Stopped by you                                          | `Stopped by you since today 03:40`                                                                                           |
-| Stopped for a reason the phrase names                   | `Stopped since today 03:41 · the runtime core failed 4 times`: the words of the phrase after its comma follow the middle dot |
-| Stopped by a sleep or a network change, a resume armed  | `Stopped after a sleep since today 03:40 · the runners start again on the network they stopped on`                           |
-| Stopped by a sleep or a network change, no resume armed | `Stopped after a network change since today 03:40`                                                                           |
-| Stopped after resuming too often                        | `Stopped since today 03:40 · the runners resumed too often`                                                                  |
-| Stopped for another reason                              | `Stopped since today 03:40`                                                                                                  |
-| Draining for an update                                  | `Updating to 1.4.0: waiting for 2 runners to finish`, as the phrase, with a capital                                          |
-| Lost contact, or a state this version lacks             | `Last heard from the agent at 03:52`, or `The agent's state is not known to this version`                                    |
+| State                                                   | Context line                                                                                                                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Running, with nothing below applying                    | `Running since today 03:15 · 3 pools, 1 skipped`, then `· 2 on-demand runners running` while any runs, then `· 2 running jobs` last while GitHub reports jobs |
+| Running, with a restart of the runtime core due         | `Restarting after a failure at 03:52 · running since today 03:15`, with the pools and jobs after it                                                           |
+| Running, with every pool waiting for the engine         | `Waiting for Docker · running since today 03:15 · 3 pools` (`Waiting for Tart`)                                                                               |
+| Starting, stopping, quitting, building                  | `Starting since today 03:52 · 3 pools`, with the on-demand clause as running has it, `Stopping since today 03:52`, and the like                               |
+| Stopped by you                                          | `Stopped by you since today 03:40`                                                                                                                            |
+| Stopped for a reason the phrase names                   | `Stopped since today 03:41 · the runtime core failed 4 times`: the words of the phrase after its comma follow the middle dot                                  |
+| Stopped by a sleep or a network change, a resume armed  | `Stopped after a sleep since today 03:40 · the runners start again on the network they stopped on`                                                            |
+| Stopped by a sleep or a network change, no resume armed | `Stopped after a network change since today 03:40`                                                                                                            |
+| Stopped after resuming too often                        | `Stopped since today 03:40 · the runners resumed too often`                                                                                                   |
+| Stopped for another reason                              | `Stopped since today 03:40`                                                                                                                                   |
+| Draining for an update                                  | `Updating to 1.4.0: waiting for 2 runners to finish`, as the phrase, with a capital                                                                           |
+| Lost contact, or a state this version lacks             | `Last heard from the agent at 03:52`, or `The agent's state is not known to this version`                                                                     |
 
 A reason that the agent or the system worded, and Marshal did not write, starts a message's
 line, and follows the heading's full stop in the message's announcement, with a capital: a
@@ -325,8 +331,18 @@ or `Marshal: stopped, the configuration is not valid`.
 
 The count in a phrase is `N of M runners up`, or `all M runners up` when every runner
 of two or more is up, or `no runners up` when none is wanted, which a running agent
-says. The states that put a word before the count (starting, stopping, quitting) leave
-the count out when none is wanted. While the runners run or
+says. M is the slots of the always-on pools and N the runners up in them, and the
+heading, the icon and the settled count use the same numbers. A pool with `scale_set`
+is an on-demand pool: its running runners are not counted, and its slots are not
+wanted. This is the maintainer's reading of "the target" in
+[#72](https://github.com/axross/runners/issues/72#issuecomment-7435029973): the target is
+the always-on slots, and running on-demand runners are not counted against it. A host
+with only on-demand pools has no slots to count, so a running agent says `no runners up`
+for it until the phrase for its listeners exists. The summary line says how many
+on-demand runners run, and they remain runners that may be running a job: the questions
+before Stop All and Quit and the stopping and quitting banners mention a job that fails
+while any runner is up, on-demand ones included. The states that put a word before the
+count (starting, stopping, quitting) leave the count out when none is wanted. While the runners run or
 start, the count is the settled one: a rise counts at once, and a fall counts once it
 has lasted 30 s, so a runner that registers again between jobs does not flip the
 tooltip, the menu or the icon. The phrase for each state is below, with the Mac's
