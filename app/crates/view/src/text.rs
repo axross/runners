@@ -108,9 +108,10 @@ pub fn list_of(names: &[String]) -> String {
     }
 }
 
-/// the space between a count and the word after it: the context line keeps the two on
-/// one line, so a count never breaks from its word, and every other surface (the
-/// tooltip, the menu's first line, the announcement) uses a plain space.
+/// the space between a count and the word after it: the context line, and the Updates
+/// row's drain text that repeats it, keep the two on one line, so a count never breaks
+/// from its word, and every other surface (the tooltip, the menu's first line, the
+/// announcement) uses a plain space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Gap {
     Plain,
