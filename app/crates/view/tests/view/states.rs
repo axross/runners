@@ -296,12 +296,13 @@ fn an_invalid_configuration_lists_each_problem_on_its_own_line() {
 fn an_invalid_configuration_with_no_problems_gives_the_agents_reason() {
     let snapshot = patched("stopped_invalid_configuration", |value| {
         value["configuration"]["problems"] = serde_json::json!([]);
-        value["agent"]["reason"]["message"] = "the configuration names no image".into();
+        value["agent"]["reason"]["message"] =
+            "config.toml is not valid: the configuration names no image".into();
     });
     let view = view_of(&snapshot);
     assert_eq!(
         first_banner(&view).lines[0],
-        "the configuration names no image"
+        "config.toml is not valid: the configuration names no image"
     );
 }
 
@@ -320,7 +321,7 @@ fn a_missing_image_offers_build_image_as_the_one_solid_action() {
     assert_eq!(
         banner.lines,
         [
-            "the image actions-runner:local is missing; Marshal needs one with image contract 3",
+            "The image actions-runner:local is missing; Marshal needs one with image contract 3",
             "Build the runner image, then choose Start All."
         ]
     );
@@ -348,7 +349,7 @@ fn an_image_of_another_contract_gives_the_agents_reason() {
     let view = view_of(&snapshot);
     assert_eq!(
         first_banner(&view).lines[0],
-        "the image actions-runner:local has image contract 2, but Marshal needs image contract 3"
+        "The image actions-runner:local has image contract 2, but Marshal needs image contract 3"
     );
     assert_eq!(
         view.window.footer.image_lines,
@@ -412,7 +413,7 @@ fn a_failed_build_gives_its_time_its_reason_and_build_again() {
         banner.lines,
         [
             "The build failed after 2 min 41 s.".to_string(),
-            "docker build ended with exit code 1".to_string(),
+            "Docker build ended with exit code 1".to_string(),
             format!("Docker's output is in the log in {LOG}."),
         ]
     );
@@ -518,7 +519,10 @@ fn waiting_for_docker_says_to_start_docker_desktop() {
     let snapshot = load("waiting_for_docker");
     let view = view_of(&snapshot);
     assert_eq!(view.summary.heading, "0 of 6 runners up");
-    assert_eq!(view.summary.line, "Running since today 03:15 · 3 pools");
+    assert_eq!(
+        view.summary.line,
+        "Waiting for Docker · running since today 03:15 · 3 pools"
+    );
     assert_eq!(view.tooltip, "Marshal: waiting for Docker");
     assert_eq!(view.icon, IconState::SomeNotUp);
     let banner = first_banner(&view);
@@ -770,58 +774,427 @@ fn the_restart_limit_stop_names_the_log_and_start_all() {
     );
 }
 
+/// the phrase every place that says it uses: the tooltip, the menu's first line and the
+/// spoken summary, the last two with the phrase's first letter capitalised.
+#[track_caller]
+fn assert_one_phrase(view: &View, phrase: &str) {
+    let capitalised = format!("{}{}", phrase[..1].to_uppercase(), &phrase[1..]);
+    assert_eq!(view.tooltip, format!("Marshal: {phrase}"));
+    assert_eq!(view.menu.summary, capitalised);
+    assert_eq!(view.summary.menu_line, capitalised);
+    assert_eq!(view.summary.spoken, capitalised);
+}
+
+/// each state that is not plain running names its state first in the context line, with its
+/// time where it has one, and then its other facts after " · "; the phrase it shares with
+/// the tooltip, the menu line and the spoken summary is unchanged.
 #[test]
-fn a_signal_stop_says_whether_the_runners_start_again_on_their_own() {
-    let signal_stop = |resume: Option<&str>| {
-        let snapshot = patched("newer_agent_stopped", |value| {
-            value["agent"]["reason"] = serde_json::json!({
-                "code": "slept",
-                "message": "Windows slept, so every runner was stopped",
-            });
-            if let Some(resume) = resume {
-                value["lifecycle"] = serde_json::json!({
-                    "resume": resume,
-                    "resume_cause": "slept",
-                });
-            }
-        });
-        first_banner(&view_of(&snapshot)).lines.clone()
-    };
-    assert_eq!(
-        signal_stop(Some("waiting")),
-        [
-            "Windows slept, so every runner was stopped",
-            "They start again on their own once the network they stopped on has settled; \
-             on another network they stay stopped until you choose Start All."
-        ]
-    );
-    assert_eq!(
-        signal_stop(Some("no_gateway"))[1],
-        "They will not start again on their own on this network. Choose Start All to run \
-         them again."
-    );
-    assert_eq!(signal_stop(None)[1], "Choose Start All to run them again.");
+fn the_context_line_names_the_state_the_phrase_names() {
+    for (fixture, phrase, line) in [
+        (
+            "stopped_by_you",
+            "stopped by you",
+            "Stopped by you since today 03:40",
+        ),
+        (
+            "stopped_image_missing",
+            "stopped, the runner image cannot run jobs",
+            "Stopped since today 03:41 · the runner image cannot run jobs",
+        ),
+        (
+            "stopped_no_pool_started",
+            "stopped, no pool could start",
+            "Stopped since today 03:41 · no pool could start",
+        ),
+        (
+            "stopped_restart_limit",
+            "stopped, the runtime core failed 4 times",
+            "Stopped since today 03:41 · the runtime core failed 4 times",
+        ),
+        (
+            "build_failed",
+            "stopped, the image build failed",
+            "Stopped since today 03:45 · the image build failed",
+        ),
+        (
+            "restarting",
+            "restarting after a failure",
+            "Restarting after a failure at 03:52 · running since today 03:15",
+        ),
+        (
+            "waiting_for_docker",
+            "waiting for Docker",
+            "Waiting for Docker · running since today 03:15 · 3 pools",
+        ),
+        (
+            "newer_agent_stopped",
+            "runners stopped",
+            "Stopped since today 03:40",
+        ),
+        (
+            "quitting",
+            "quitting, 3 of 6 runners up",
+            "Quitting since today 03:52",
+        ),
+    ] {
+        let view = view_of(&load(fixture));
+        assert_eq!(view.summary.line, line, "{fixture}");
+        assert_one_phrase(&view, phrase);
+    }
+    for (fixture, phrase, line) in [
+        (
+            "stopped_no_configuration",
+            "stopped, there is no configuration",
+            "Stopped since today 03:41 · there is no configuration",
+        ),
+        (
+            "stopped_invalid_configuration",
+            "stopped, the configuration is not valid",
+            "Stopped since today 03:41 · the configuration is not valid",
+        ),
+    ] {
+        let view = view_of(&load(fixture));
+        assert_eq!(view.summary.line, line, "{fixture}");
+        assert_eq!(view.tooltip, format!("Marshal: {phrase}"));
+        assert_eq!(view.menu.summary, "No runners up");
+        assert_eq!(view.summary.spoken, "No runners up");
+    }
 }
 
 #[test]
-fn a_signal_stop_shows_the_stopped_by_an_error_icon_and_an_unknown_stop_does_not() {
-    let stopped_by = |code: &str| {
+fn a_restart_due_line_keeps_the_pools() {
+    let snapshot = patched("waiting_for_docker", |value| {
+        value["agent"]["restart_due"] = serde_json::json!(at(3, 52, 40));
+    });
+    assert_eq!(
+        view_of(&snapshot).summary.line,
+        "Restarting after a failure at 03:52 · running since today 03:15 · 3 pools"
+    );
+}
+
+#[test]
+fn a_reason_starts_a_message_line_with_a_capital_and_keeps_its_case_after_a_colon() {
+    let snapshot = patched("stopped_image_missing", |value| {
+        value["agent"]["reason"]["message"] =
+            "the image is missing: docker says no such image, see docker-run: failed".into();
+    });
+    let view = view_of(&snapshot);
+    let banner = first_banner(&view);
+    assert_eq!(
+        banner.lines[0],
+        "The image is missing: docker says no such image, see docker-run: failed"
+    );
+    assert_eq!(
+        banner.announcement,
+        "Stopped: the runner image cannot run jobs. The image is missing: docker says no such \
+         image, see docker-run: failed"
+    );
+}
+
+#[test]
+fn a_build_message_and_an_unknown_stops_reason_start_with_a_capital() {
+    let failed = patched("build_failed", |value| {
+        value["agent"]["build"]["message"] = "docker build failed: No space left".into();
+    });
+    assert_eq!(
+        first_banner(&view_of(&failed)).lines[1],
+        "Docker build failed: No space left"
+    );
+    // a build with no time to say, so its message leads and follows the heading's full stop
+    let unfinished = patched("build_failed", |value| {
+        value["agent"]["build"]["finished"] = serde_json::Value::Null;
+        value["agent"]["build"]["message"] = "the build was cut off".into();
+    });
+    assert_eq!(
+        first_banner(&view_of(&unfinished)).announcement,
+        "The image build failed. The build was cut off"
+    );
+    let other = patched("newer_agent_stopped", |value| {
+        value["agent"]["reason"]["message"] = "the host is: Down".into();
+    });
+    let banner = first_banner(&view_of(&other)).clone();
+    assert_eq!(banner.lines[0], "The host is: Down");
+    assert_eq!(banner.announcement, "Runners stopped. The host is: Down");
+}
+
+#[test]
+fn a_signal_stops_reason_starts_with_a_capital() {
+    for (message, capitalised) in [
+        (
+            "the Mac slept, so every runner was stopped",
+            "The Mac slept, so every runner was stopped",
+        ),
+        (
+            "the primary network changed (en0 to en1), so every runner was stopped",
+            "The primary network changed (en0 to en1), so every runner was stopped",
+        ),
+        (
+            "Windows slept, so every runner was stopped",
+            "Windows slept, so every runner was stopped",
+        ),
+    ] {
         let snapshot = patched("newer_agent_stopped", |value| {
-            value["agent"]["reason"] = serde_json::json!({ "code": code, "message": "" });
+            value["agent"]["reason"] = serde_json::json!({ "code": "slept", "message": message });
         });
         let view = view_of(&snapshot);
-        (view.icon, first_banner(&view).tone)
-    };
-    for code in ["slept", "network_changed", "resumed_too_often"] {
-        assert_eq!(
-            stopped_by(code),
-            (IconState::StoppedByError, Tone::Error),
-            "{code}"
+        let banner = first_banner(&view);
+        assert_eq!(banner.lines[0], capitalised);
+        assert!(
+            banner
+                .announcement
+                .starts_with(&format!("Runners stopped. {capitalised}")),
+            "{}",
+            banner.announcement
         );
     }
+}
+
+const WINDOWS_SLEEP: &str = "Windows slept, so every runner was stopped";
+const MAC_SLEEP: &str = "the Mac slept, so every runner was stopped";
+const WINDOWS_NETWORK: &str =
+    "the primary network changed (Wi-Fi 12 to Ethernet 3), so every runner was stopped";
+const MAC_NETWORK: &str = "the primary network changed (en0 to en1), so every runner was stopped";
+const TOO_OFTEN: &str = "; the runners resumed 5 times within an hour, so they will not start \
+                         again on their own";
+const ARMED_LINE: &str = "They start again on their own once the network they stopped on has \
+                          settled; on another network they stay stopped until you choose Start \
+                          All, which also starts them now.";
+const START_ALL: &str = "Choose Start All to run them again.";
+const NO_GATEWAY_LINE: &str = "They will not start again on their own on this network. Choose \
+                               Start All to run them again.";
+
+/// the view of a stop by `code` with `message`, on the host `words`, while `resume` is the
+/// snapshot's resume (`lifecycle.resume`), if any.
+fn signal_stop_view(code: &str, message: &str, resume: Option<&str>, words: HostWords) -> View {
+    let snapshot = patched("newer_agent_stopped", |value| {
+        value["agent"]["reason"] = serde_json::json!({ "code": code, "message": message });
+        if let Some(resume) = resume {
+            value["lifecycle"] = serde_json::json!({ "resume": resume, "resume_cause": code });
+        }
+    });
+    build(&Input::new(Connection::Connected, Some(&snapshot), now()).words(words))
+}
+
+/// every sleep and network stop, on both hosts: what a resume that is
+/// armed makes of the glyph, the tone, the phrase, the context line and the message, and what
+/// none armed (resuming off, no gateway hardware address, or resuming too often) makes of them.
+#[test]
+fn a_sleep_or_network_stop_reads_by_whether_a_resume_is_armed() {
+    let armed_phrase = |cause: &str| {
+        format!("stopped after {cause}, the runners start again on the network they stopped on")
+    };
+    let armed_line = |cause: &str| {
+        format!(
+            "Stopped after {cause} since today 03:40 · the runners start again on the network \
+             they stopped on"
+        )
+    };
+    // (code, message, resume, words, phrase, context line, icon, tone, second line, announcement)
+    let table = [
+        (
+            "slept",
+            WINDOWS_SLEEP.to_string(),
+            Some("waiting"),
+            WINDOWS,
+            armed_phrase("a sleep"),
+            armed_line("a sleep"),
+            (IconState::Stopped, Tone::Neutral),
+            ARMED_LINE,
+            "Runners stopped. Windows slept, so every runner was stopped. They start again on \
+             their own once the network they stopped on has settled.",
+        ),
+        (
+            "network_changed",
+            WINDOWS_NETWORK.to_string(),
+            Some("waiting"),
+            WINDOWS,
+            armed_phrase("a network change"),
+            armed_line("a network change"),
+            (IconState::Stopped, Tone::Neutral),
+            ARMED_LINE,
+            "Runners stopped. The primary network changed (Wi-Fi 12 to Ethernet 3), so every \
+             runner was stopped. They start again on their own once the network they stopped \
+             on has settled.",
+        ),
+        (
+            "slept",
+            MAC_SLEEP.to_string(),
+            Some("waiting"),
+            MACOS,
+            armed_phrase("a sleep"),
+            armed_line("a sleep"),
+            (IconState::Stopped, Tone::Neutral),
+            ARMED_LINE,
+            "Runners stopped. The Mac slept, so every runner was stopped. They start again on \
+             their own once the network they stopped on has settled.",
+        ),
+        (
+            "network_changed",
+            MAC_NETWORK.to_string(),
+            Some("waiting"),
+            MACOS,
+            armed_phrase("a network change"),
+            armed_line("a network change"),
+            (IconState::Stopped, Tone::Neutral),
+            ARMED_LINE,
+            "Runners stopped. The primary network changed (en0 to en1), so every runner was \
+             stopped. They start again on their own once the network they stopped on has \
+             settled.",
+        ),
+        (
+            "slept",
+            WINDOWS_SLEEP.to_string(),
+            None,
+            WINDOWS,
+            "stopped after a sleep".to_string(),
+            "Stopped after a sleep since today 03:40".to_string(),
+            (IconState::StoppedByError, Tone::Error),
+            START_ALL,
+            "Runners stopped. Windows slept, so every runner was stopped. Choose Start All to \
+             run them again.",
+        ),
+        (
+            "network_changed",
+            WINDOWS_NETWORK.to_string(),
+            None,
+            WINDOWS,
+            "stopped after a network change".to_string(),
+            "Stopped after a network change since today 03:40".to_string(),
+            (IconState::StoppedByError, Tone::Error),
+            START_ALL,
+            "Runners stopped. The primary network changed (Wi-Fi 12 to Ethernet 3), so every \
+             runner was stopped. Choose Start All to run them again.",
+        ),
+        (
+            "network_changed",
+            MAC_NETWORK.to_string(),
+            Some("no_gateway"),
+            MACOS,
+            "stopped after a network change".to_string(),
+            "Stopped after a network change since today 03:40".to_string(),
+            (IconState::StoppedByError, Tone::Error),
+            NO_GATEWAY_LINE,
+            "Runners stopped. The primary network changed (en0 to en1), so every runner was \
+             stopped. They will not start again on their own on this network.",
+        ),
+        (
+            "slept",
+            MAC_SLEEP.to_string(),
+            Some("no_gateway"),
+            MACOS,
+            "stopped after a sleep".to_string(),
+            "Stopped after a sleep since today 03:40".to_string(),
+            (IconState::StoppedByError, Tone::Error),
+            NO_GATEWAY_LINE,
+            "Runners stopped. The Mac slept, so every runner was stopped. They will not start \
+             again on their own on this network.",
+        ),
+        (
+            "resumed_too_often",
+            format!("{WINDOWS_SLEEP}{TOO_OFTEN}"),
+            None,
+            WINDOWS,
+            "stopped, the runners resumed too often".to_string(),
+            "Stopped since today 03:40 · the runners resumed too often".to_string(),
+            (IconState::StoppedByError, Tone::Error),
+            START_ALL,
+            "Runners stopped. Windows slept, so every runner was stopped; the runners resumed 5 \
+             times within an hour, so they will not start again on their own.",
+        ),
+        (
+            "resumed_too_often",
+            format!("{MAC_SLEEP}{TOO_OFTEN}"),
+            None,
+            MACOS,
+            "stopped, the runners resumed too often".to_string(),
+            "Stopped since today 03:40 · the runners resumed too often".to_string(),
+            (IconState::StoppedByError, Tone::Error),
+            START_ALL,
+            "Runners stopped. The Mac slept, so every runner was stopped; the runners resumed 5 \
+             times within an hour, so they will not start again on their own.",
+        ),
+    ];
+    for (code, message, resume, words, phrase, line, look, second, announcement) in table {
+        let view = signal_stop_view(code, &message, resume, words);
+        let label = format!("{code} {resume:?} {}", words.log_folder);
+        assert_eq!(view.summary.heading, "0 of 6 runners up", "{label}");
+        assert_eq!(view.summary.line, line, "{label}");
+        assert_one_phrase(&view, &phrase);
+        assert_eq!((view.icon, first_banner(&view).tone), look, "{label}");
+        let banner = first_banner(&view);
+        assert_eq!(banner.kind, BannerKind::StoppedForAnotherReason, "{label}");
+        assert_eq!(banner.heading, "Runners stopped", "{label}");
+        assert_eq!(
+            banner.lines,
+            [
+                format!("{}{}", message[..1].to_uppercase(), &message[1..]),
+                second.to_string()
+            ],
+            "{label}"
+        );
+        assert_eq!(banner.announcement, announcement, "{label}");
+        assert!(banner.action.is_none(), "{label}");
+        assert!(header(&view, &Action::StartAll).available, "{label}");
+    }
+}
+
+/// the armed phrase is the longest tooltip a stop makes, and Windows holds 127 UTF-16 units of
+/// it.
+#[test]
+fn the_armed_network_stops_tooltip_fits_the_windows_tooltip() {
+    let view = signal_stop_view("network_changed", MAC_NETWORK, Some("waiting"), WINDOWS);
+    let units = view.tooltip.encode_utf16().count();
+    assert_eq!(units, 95);
+    assert!(units <= 127);
+}
+
+/// resuming too often is never armed, whatever resume the snapshot says.
+#[test]
+fn a_stop_for_resuming_too_often_is_never_armed() {
+    let message = format!("{WINDOWS_SLEEP}{TOO_OFTEN}");
+    let view = signal_stop_view("resumed_too_often", &message, Some("waiting"), WINDOWS);
+    assert_eq!(view.icon, IconState::StoppedByError);
+    let banner = first_banner(&view);
+    assert_eq!(banner.tone, Tone::Error);
+    assert_eq!(banner.lines[1], START_ALL);
     assert_eq!(
-        stopped_by("a_later_code"),
+        view.tooltip,
+        "Marshal: stopped, the runners resumed too often"
+    );
+    assert!(
+        banner
+            .announcement
+            .ends_with("so they will not start again on their own."),
+        "{}",
+        banner.announcement
+    );
+}
+
+/// a code or a resume value this version does not know is not armed, and an unknown stop keeps
+/// its neutral message and its icon.
+#[test]
+fn an_unknown_resume_is_not_armed_and_an_unknown_stop_stays_neutral() {
+    let view = signal_stop_view("slept", WINDOWS_SLEEP, Some("a_later_resume"), WINDOWS);
+    assert_eq!(view.icon, IconState::StoppedByError);
+    assert_eq!(first_banner(&view).tone, Tone::Error);
+    assert_eq!(first_banner(&view).lines[1], START_ALL);
+    assert_eq!(view.tooltip, "Marshal: stopped after a sleep");
+    let other = signal_stop_view("a_later_code", "the host is gone", Some("waiting"), WINDOWS);
+    assert_eq!(other.tooltip, "Marshal: runners stopped");
+    assert_eq!(other.summary.line, "Stopped since today 03:40");
+    assert_eq!(first_banner(&other).lines[1], START_ALL);
+    assert_eq!(
+        (other.icon, first_banner(&other).tone),
         (IconState::Stopped, Tone::Neutral)
+    );
+}
+
+#[test]
+fn a_signal_stop_with_no_reason_says_the_agent_gave_none_after_one_full_stop() {
+    let view = signal_stop_view("slept", "", None, WINDOWS);
+    assert_eq!(
+        first_banner(&view).announcement,
+        "Runners stopped. The agent gave no reason. Choose Start All to run them again."
     );
 }
 

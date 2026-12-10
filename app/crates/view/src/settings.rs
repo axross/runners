@@ -3,7 +3,6 @@
 //! a note when something about it needs saying. the agent writes a change; the view
 //! shows what it came to.
 
-use marshal_cli::agent::StopReason;
 use marshal_cli::agent::config::problem;
 use marshal_cli::agent::machine::{RESUME_NO_GATEWAY, RESUME_WAITING};
 use marshal_cli::agent::snapshot::LifecycleInfo;
@@ -492,7 +491,7 @@ fn state_note(
         Setting::ResumeAfterStop => {
             if matches!(
                 &context.resident,
-                Resident::Stopped(Stop::Signal(code)) if code == StopReason::RESUMED_TOO_OFTEN
+                Resident::Stopped(stop) if stop.resumed_too_often()
             ) {
                 return note(
                     "Not resumed: the runners stopped and started again too often within an \
@@ -501,7 +500,7 @@ fn state_note(
                     NoteTone::Warning,
                 );
             }
-            match lifecycle.resume.as_deref() {
+            match context.resume() {
                 Some(RESUME_WAITING) => note(
                     "Waiting for the network the runners stopped on.".to_string(),
                     NoteTone::Info,

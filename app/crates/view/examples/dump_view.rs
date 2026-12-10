@@ -24,6 +24,9 @@
 //!   agent of a fixture runs the version its snapshot says.
 //! - `--update <state>`: the update state the Updates row shows, the last check being at
 //!   03:15 and the next at 04:15: `no-entry` or `failed-cannot-replace`.
+//! - `--stop-reason <code>=<message>`: the reason the stopped agent gives, and
+//!   `--resume <waiting|no_gateway>`: the resume the snapshot's `lifecycle` part says, so that
+//!   a sleep or network stop can be drawn armed or not.
 //! - `--agent-offers-editor`: the agent serves the configuration methods, so the
 //!   footer, the Settings tab and the banners name Reload config.toml as the step
 //!   while the runners run, as the window does; without it they name Stop All and
@@ -153,6 +156,24 @@ fn add_golden_macos_vm(snapshot: &mut Value) -> Result<(), Failure> {
     Ok(())
 }
 
+/// sets `field` of the snapshot, or of its `parent` object, to `value`.
+fn set_field(
+    snapshot: &mut Value,
+    parent: Option<&str>,
+    field: &str,
+    value: Value,
+) -> Result<(), Failure> {
+    let object = match parent {
+        Some(parent) => snapshot.get_mut(parent),
+        None => Some(snapshot),
+    };
+    object
+        .and_then(Value::as_object_mut)
+        .ok_or("the snapshot lacks the object to set")?
+        .insert(field.to_string(), value);
+    Ok(())
+}
+
 fn main() -> Result<(), Failure> {
     let mut arguments = std::env::args().skip(1);
     let path = arguments.next().ok_or("name a fixture file")?;
@@ -172,6 +193,8 @@ fn main() -> Result<(), Failure> {
     let mut words = WINDOWS;
     let mut app_version = String::new();
     let mut updates = None;
+    let mut stop_code = String::from("slept");
+    let mut resume = None;
     while let Some(flag) = arguments.next() {
         if flag == "--keep-snapshot" {
             keep_snapshot = true;
@@ -189,6 +212,22 @@ fn main() -> Result<(), Failure> {
         match flag.as_str() {
             "--app-version" => app_version = value,
             "--update" => updates = Some(update(&value)?),
+            "--stop-reason" => {
+                let (code, message) = value
+                    .split_once('=')
+                    .ok_or("a stop reason is written <code>=<message>")?;
+                set_field(
+                    &mut snapshot,
+                    Some("agent"),
+                    "reason",
+                    serde_json::json!({ "code": code, "message": message }),
+                )?;
+                stop_code = code.to_string();
+            }
+            "--resume" if matches!(value.as_str(), "waiting" | "no_gateway") => {
+                resume = Some(value);
+            }
+            "--resume" => return Err(format!("unknown resume {value}").into()),
             "--connection" => connected = connection(&value)?,
             "--pending" => pending_action = Some(pending(&value)?),
             "--editing" => tokens.editing = Some(value),
@@ -224,6 +263,14 @@ fn main() -> Result<(), Failure> {
             }
             other => return Err(format!("unknown option {other}").into()),
         }
+    }
+    if let Some(resume) = resume {
+        set_field(
+            &mut snapshot,
+            None,
+            "lifecycle",
+            serde_json::json!({ "resume": resume, "resume_cause": stop_code }),
+        )?;
     }
     tokens.results = results;
     let snapshot: Snapshot = serde_json::from_value(snapshot)?;

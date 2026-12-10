@@ -16,8 +16,9 @@ pub enum IconState {
     NotInControl,
 }
 
-/// the icon's state; building shows stopped, and a stop for a reason this reader does
-/// not know is not taken for an error.
+/// the icon's state; building shows stopped, a stop for a reason this reader does not
+/// know is not taken for an error, and nor is a sleep or network stop whose resume is
+/// armed.
 pub fn shape(context: &Context<'_>) -> IconState {
     match &context.resident {
         Resident::StartingMarshal
@@ -35,7 +36,9 @@ pub fn shape(context: &Context<'_>) -> IconState {
             IconState::SomeNotUp
         }
         Resident::Building { .. } => IconState::Stopped,
-        Resident::Stopped(stop) if stop.is_error() => IconState::StoppedByError,
+        Resident::Stopped(stop) if stop.is_error(context.resume_armed()) => {
+            IconState::StoppedByError
+        }
         Resident::Stopped(_) => IconState::Stopped,
     }
 }

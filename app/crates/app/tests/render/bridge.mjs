@@ -20,6 +20,12 @@ export function bridge({ views, scenario }) {
         "no-agent",
         "build-failed",
         "restart-limit",
+        "waiting-for-docker",
+        "stop-armed",
+        "stop-unarmed",
+        "stop-too-often",
+        "stop-no-gateway",
+        "restarting",
       ].includes(scenario)
         ? scenario
         : "running"

@@ -102,9 +102,10 @@ fn log_says_why(words: &HostWords) -> String {
     format!("the log in {} says why", words.log_folder)
 }
 
-/// the agent's words for a refusal, with "this CLI" in the words Marshal uses.
+/// the agent's words for a refusal, with "this CLI" in the words Marshal uses and a
+/// capital where they start a line.
 fn agent_words(message: &str) -> String {
-    plain(message).replace("this CLI needs", "Marshal needs")
+    crate::text::capitalised(&plain(message).replace("this CLI needs", "Marshal needs"))
 }
 
 fn build_control(context: &Context<'_>, label: &str) -> Control {
@@ -426,34 +427,54 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
             let lead = if message.is_empty() {
                 "The agent gave no reason.".to_string()
             } else {
-                plain(message)
+                crate::text::capitalised(&plain(message))
             };
+            let too_often = stop.resumed_too_often();
+            // only a sleep or a network change arms a resume, so an unknown stop offers Start All
             let resume = context
-                .snapshot
-                .and_then(|snapshot| snapshot.lifecycle.as_ref())
-                .and_then(|lifecycle| lifecycle.resume.as_deref());
-            let next = match resume {
-                Some(RESUME_WAITING) => {
+                .resume()
+                .filter(|_| matches!(stop, Stop::Signal(_)) && !too_often);
+            let (next, said) = match resume {
+                Some(RESUME_WAITING) => (
                     "They start again on their own once the network they stopped on has \
-                     settled; on another network they stay stopped until you choose Start All."
-                }
-                Some(RESUME_NO_GATEWAY) => {
+                     settled; on another network they stay stopped until you choose Start All, \
+                     which also starts them now.",
+                    "They start again on their own once the network they stopped on has settled.",
+                ),
+                Some(RESUME_NO_GATEWAY) => (
                     "They will not start again on their own on this network. Choose Start All \
-                     to run them again."
+                     to run them again.",
+                    "They will not start again on their own on this network.",
+                ),
+                _ => (
+                    "Choose Start All to run them again.",
+                    "Choose Start All to run them again.",
+                ),
+            };
+            // an unknown stop cannot say what the runners will do, so it is said as its
+            // reason alone
+            let announcement = if matches!(stop, Stop::Other(_)) {
+                spoken(heading, &lead)
+            } else {
+                let reason = format!("{}.", lead.trim_end_matches('.'));
+                // the agent's reason for resuming too often already says they stay stopped
+                if too_often {
+                    spoken(heading, &reason)
+                } else {
+                    spoken(heading, &format!("{reason} {said}"))
                 }
-                _ => "Choose Start All to run them again.",
             };
             banner(
                 BannerKind::StoppedForAnotherReason,
-                // a signal stop is W1's stop by an error, as the icon shows it
-                if stop.is_error() {
+                // a sleep or network stop is W1's stop by an error unless a resume is armed
+                if stop.is_error(context.resume_armed()) {
                     Tone::Error
                 } else {
                     Tone::Neutral
                 },
                 heading,
-                vec![lead.clone(), next.to_string()],
-                spoken(heading, &lead),
+                vec![lead, next.to_string()],
+                announcement,
             )
         }
     }
@@ -472,7 +493,7 @@ fn build_failed(context: &Context<'_>) -> Banner {
         ));
     }
     if let Some(message) = build.and_then(|build| build.message.as_deref()) {
-        lines.push(plain(message));
+        lines.push(crate::text::capitalised(&plain(message)));
     }
     lines.push(format!(
         "{}'s output is in the log in {}.",

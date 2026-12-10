@@ -252,6 +252,15 @@ whose link stands alone. Chromium's accessibility tree has to show the one link,
 text. With the bridge rejecting `open_log_folder`, Enter on the link has to put the failure
 sentence in the live region and leave focus on the link with its outline measured. The banners'
 window draws the sentence in the header's notice line; the full window draws no notice.
+The two banners' windows also have to say their context line, which names the state and its reason
+(`Stopped since today 03:41 · the runtime core failed 4 times`). A recorded state in which every
+pool waits for the container engine (`waiting_for_docker.json`) renders on both profiles in the
+same themes and widths, for its line, `Waiting for Docker · running since today 03:15 · 3 pools`
+(`Waiting for Tart` on the Mac). The restarting state (`restarting.json`) and recorded stops built
+with `dump_view`'s `--stop-reason` and `--resume` render the same way, each for its context line: a
+network stop with a resume armed, whose line takes two lines at 880 px and makes the header at least
+122 px tall, a sleep stop with none, a stop for resuming too often, and, on the Mac profile only,
+a network stop with no gateway hardware address.
 A running state with no problem, the request budget line shown and the editor offered
 renders on both profiles in the same themes and widths: on Windows from `on_demand.json`
 with the recorded GitHub topic, and on the Mac from `on_demand_mac.json` with the Mac's
