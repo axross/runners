@@ -144,6 +144,24 @@ const contextLineStates = {
       axmc: "Restarting after a failure at 03:52 · running since today 03:15",
     },
   },
+  // the longest running line, on a host whose always-on runners are all up: a skipped
+  // on-demand pool does not listen, two on-demand runners run and GitHub reports jobs. It
+  // takes two lines at 880 px and the some-not-up glyph, and each of its four counts holds
+  // to its word.
+  "listener-not-listening": {
+    fixture: "listener_not_listening",
+    options: (mac) => [
+      "--github",
+      "crates/view/tests/fixtures/github/running.json",
+      ...(mac ? ["--host", "macos"] : []),
+    ],
+    line: {
+      axpc: "Running since today 03:15 · 4\u00a0pools, 1\u00a0skipped · ci-large not listening · 2\u00a0on-demand runners running · 2\u00a0running jobs",
+      axmc: "Running since today 03:15 · 4\u00a0pools, 1\u00a0skipped · ci-large not listening · 2\u00a0on-demand runners running · 2\u00a0running jobs",
+    },
+    twoLinesAt880: true,
+    counts: 4,
+  },
   // a sleep stop with no resume armed: the stopped-by-an-error glyph, and the cause alone
   "stop-unarmed": {
     fixture: "newer_agent_stopped",
@@ -185,14 +203,15 @@ const bandBounds = { axpc: 212, axmc: 248 };
 // the image lines the calm state's footer draws: the Mac adds the golden macOS VM's
 const calmImageLines = { axpc: 1, axmc: 2 };
 // the calm state's context line, read from the view's dump with the state's options. The
-// Windows fixture has six on-demand pools and none runs, so its line has no on-demand
-// clause; the Mac's has one running. Each count is joined to its word by a no-break space.
+// Windows fixture has six on-demand pools and none runs, and five of their listeners do
+// not listen, which its line counts; the Mac's has one on-demand runner running. Each count
+// is joined to its word by a no-break space.
 const calmLine = {
-  axpc: "Running since today 03:15 · 7\u00a0pools · 1\u00a0running job",
+  axpc: "Running since today 03:15 · 7\u00a0pools · 5\u00a0on-demand pools not listening · 1\u00a0running job",
   axmc: "Running since today 03:15 · 3\u00a0pools · 1\u00a0on-demand runner running",
 };
 // the counts that line holds
-const calmCounts = 2;
+const calmCounts = { axpc: 3, axmc: 2 };
 // what the Mac's web view reports, so that the page marks itself as it does there
 const macUserAgent =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
@@ -1374,6 +1393,8 @@ try {
                     ).size,
                   };
                 });
+                if (spec.counts)
+                  await contextLineKeepsItsCounts(page, spec.counts);
                 if (spec.twoLinesAt880 && width === 880) {
                   assert.equal(lines, 2, `${label}: the context line's lines`);
                   assert.ok(
@@ -1592,7 +1613,7 @@ try {
                 calmLine[profile],
                 `${label}: the page's context line`,
               );
-              await contextLineKeepsItsCounts(page, calmCounts);
+              await contextLineKeepsItsCounts(page, calmCounts[profile]);
               await footerButtonsPlace(page, width === 480);
               const bands =
                 width === 880
@@ -2143,7 +2164,7 @@ try {
       forcedColors: "none",
       scenario: "calm",
     });
-    await contextLineKeepsItsCounts(page, calmCounts);
+    await contextLineKeepsItsCounts(page, calmCounts[profile]);
     await page.locator(".header .summary .description").evaluate((element) => {
       element.firstChild.data = element.firstChild.data.replaceAll(
         "\u00a0",
@@ -2151,7 +2172,7 @@ try {
       );
     });
     await assert.rejects(
-      contextLineKeepsItsCounts(page, calmCounts),
+      contextLineKeepsItsCounts(page, calmCounts[profile]),
       /breaks between the count/,
     );
     await context.close();
