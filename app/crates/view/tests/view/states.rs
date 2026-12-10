@@ -1074,6 +1074,18 @@ fn a_sleep_or_network_stop_reads_by_whether_a_resume_is_armed() {
              stopped. They will not start again on their own on this network.",
         ),
         (
+            "slept",
+            MAC_SLEEP.to_string(),
+            Some("no_gateway"),
+            MACOS,
+            "stopped after a sleep".to_string(),
+            "Stopped after a sleep since today 03:40".to_string(),
+            (IconState::StoppedByError, Tone::Error),
+            NO_GATEWAY_LINE,
+            "Runners stopped. The Mac slept, so every runner was stopped. They will not start \
+             again on their own on this network.",
+        ),
+        (
             "resumed_too_often",
             format!("{WINDOWS_SLEEP}{TOO_OFTEN}"),
             None,
@@ -1083,6 +1095,18 @@ fn a_sleep_or_network_stop_reads_by_whether_a_resume_is_armed() {
             (IconState::StoppedByError, Tone::Error),
             START_ALL,
             "Runners stopped. Windows slept, so every runner was stopped; the runners resumed 5 \
+             times within an hour, so they will not start again on their own.",
+        ),
+        (
+            "resumed_too_often",
+            format!("{MAC_SLEEP}{TOO_OFTEN}"),
+            None,
+            MACOS,
+            "stopped, the runners resumed too often".to_string(),
+            "Stopped since today 03:40 · the runners resumed too often".to_string(),
+            (IconState::StoppedByError, Tone::Error),
+            START_ALL,
+            "Runners stopped. The Mac slept, so every runner was stopped; the runners resumed 5 \
              times within an hour, so they will not start again on their own.",
         ),
     ];
@@ -1157,6 +1181,15 @@ fn an_unknown_resume_is_not_armed_and_an_unknown_stop_stays_neutral() {
     assert_eq!(
         (other.icon, first_banner(&other).tone),
         (IconState::Stopped, Tone::Neutral)
+    );
+}
+
+#[test]
+fn a_signal_stop_with_no_reason_says_the_agent_gave_none_after_one_full_stop() {
+    let view = signal_stop_view("slept", "", None, WINDOWS);
+    assert_eq!(
+        first_banner(&view).announcement,
+        "Runners stopped. The agent gave no reason. Choose Start All to run them again."
     );
 }
 
