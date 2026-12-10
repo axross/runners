@@ -430,7 +430,10 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
                 crate::text::capitalised(&plain(message))
             };
             let too_often = stop.resumed_too_often();
-            let resume = context.resume().filter(|_| !too_often);
+            // only a sleep or a network change arms a resume, so an unknown stop offers Start All
+            let resume = context
+                .resume()
+                .filter(|_| matches!(stop, Stop::Signal(_)) && !too_often);
             let (next, said) = match resume {
                 Some(RESUME_WAITING) => (
                     "They start again on their own once the network they stopped on has \

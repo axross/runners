@@ -375,8 +375,9 @@ shows stopped by an error, the banner is an error, the phrase names the cause, a
 tells the reader to choose Start All to run the runners again. When no gateway hardware address was
 recorded, it first says they will not start again on their own on this network.
 The banner's announcement ends with what the runners will do, unless the reason already says it,
-as the reason for resuming too often does. A stop for a code this version does not know stays stopped, neutral and
-`runners stopped`.
+as the reason for resuming too often does, or the stop is for a code this version does not know.
+Such a stop stays stopped, neutral and `runners stopped`, its announcement is its reason alone,
+and its banner offers Start All whatever the resume says.
 
 ## Text Size
 

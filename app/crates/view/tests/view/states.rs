@@ -1182,6 +1182,7 @@ fn an_unknown_resume_is_not_armed_and_an_unknown_stop_stays_neutral() {
     let other = signal_stop_view("a_later_code", "the host is gone", Some("waiting"), WINDOWS);
     assert_eq!(other.tooltip, "Marshal: runners stopped");
     assert_eq!(other.summary.line, "Stopped since today 03:40");
+    assert_eq!(first_banner(&other).lines[1], START_ALL);
     assert_eq!(
         (other.icon, first_banner(&other).tone),
         (IconState::Stopped, Tone::Neutral)
