@@ -80,14 +80,14 @@ fn an_unknown_stop_code_is_a_stop_that_is_not_an_error() {
     assert_eq!(
         banner.lines,
         [
-            "the virtual machine host is not available",
+            "The virtual machine host is not available",
             "Choose Start All to run them again."
         ]
     );
     assert_ne!(banner.tone, Tone::Error);
     assert_eq!(
         banner.announcement,
-        "Runners stopped. the virtual machine host is not available"
+        "Runners stopped. The virtual machine host is not available"
     );
 }
 

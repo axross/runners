@@ -117,7 +117,7 @@ fn the_macs_view_adds_no_windows_or_docker_words() {
             // the agent words them itself.
             if fixture
                 .iter()
-                .any(|from| text.contains(from.as_str()) && !from.is_empty())
+                .any(|from| !from.is_empty() && text.to_lowercase().contains(&from.to_lowercase()))
             {
                 continue;
             }
@@ -139,6 +139,59 @@ fn the_macs_view_adds_no_windows_or_docker_words() {
             }
         }
     }
+}
+
+/// the context line and the phrase name the Mac's own words where they differ from
+/// Windows': the golden VM, and Tart in place of Docker.
+#[test]
+fn the_macs_context_line_names_the_golden_vm_and_tart() {
+    for (fixture, line, phrase) in [
+        (
+            "stopped_image_missing",
+            "Stopped since today 03:41 · the golden VM cannot run jobs",
+            "Marshal: stopped, the golden VM cannot run jobs",
+        ),
+        (
+            "build_failed",
+            "Stopped since today 03:45 · the golden VM build failed",
+            "Marshal: stopped, the golden VM build failed",
+        ),
+        (
+            "waiting_for_docker",
+            "Waiting for Tart · running since today 03:15 · 3 pools",
+            "Marshal: waiting for Tart",
+        ),
+        (
+            "restarting",
+            "Restarting after a failure at 03:52 · running since today 03:15",
+            "Marshal: restarting after a failure",
+        ),
+    ] {
+        let view = mac_view(fixture);
+        assert_eq!(view.summary.line, line, "{fixture}");
+        assert_eq!(view.tooltip, phrase, "{fixture}");
+        let spoken = phrase.trim_start_matches("Marshal: ");
+        assert_eq!(
+            view.menu.summary,
+            format!("{}{}", spoken[..1].to_uppercase(), &spoken[1..]),
+            "{fixture}"
+        );
+    }
+}
+
+/// a reason the Mac's agent words starts a message line with a capital.
+#[test]
+fn a_reason_the_macs_agent_wrote_starts_with_a_capital() {
+    let snapshot = patched("stopped_image_missing", |value| {
+        value["agent"]["reason"]["message"] = "the golden VM is missing".into();
+    });
+    let view = mac_view_of(&snapshot);
+    let banner = view.banners().first().expect("a banner");
+    assert_eq!(banner.lines[0], "The golden VM is missing");
+    assert_eq!(
+        banner.announcement,
+        "Stopped: the golden VM cannot run jobs. The golden VM is missing"
+    );
 }
 
 /// the view draws an on-demand line for any snapshot that carries `on_demand`, on either host.

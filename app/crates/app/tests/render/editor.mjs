@@ -63,6 +63,10 @@ const logFolderStates = {
     region: ".banner",
     says: (folder) => `output is in the log in ${folder}.`,
     header: true,
+    line: {
+      axpc: "Stopped since today 03:45 · the image build failed",
+      axmc: "Stopped since today 03:45 · the golden VM build failed",
+    },
   },
   "restart-limit": {
     banner: "restart_limit",
@@ -70,6 +74,21 @@ const logFolderStates = {
     region: ".banner",
     says: (folder) => `The log in ${folder} says why.`,
     header: true,
+    line: {
+      axpc: "Stopped since today 03:41 · the runtime core failed 4 times",
+      axmc: "Stopped since today 03:41 · the runtime core failed 4 times",
+    },
+  },
+};
+// the states that are drawn for their header's context line, each the recorded fixture of
+// a state that is not plain running, with the options and the line it says on each host
+const contextLineStates = {
+  "waiting-for-docker": {
+    fixture: "waiting_for_docker",
+    line: {
+      axpc: "Waiting for Docker · running since today 03:15 · 3 pools",
+      axmc: "Waiting for Tart · running since today 03:15 · 3 pools",
+    },
   },
 };
 const scenarios = [
@@ -140,6 +159,7 @@ function recordedViews(profile) {
       "build-failed",
       "restart-limit",
       "settings-no-entry",
+      ...Object.keys(contextLineStates),
       ...(profile === "axmc" ? ["settings-cannot-replace"] : []),
     ].map((state) => {
       const mac = profile === "axmc";
@@ -155,6 +175,12 @@ function recordedViews(profile) {
           "diagnostics-other": "diagnostics_other_cases",
           "build-failed": "build_failed",
           "restart-limit": "stopped_restart_limit",
+          ...Object.fromEntries(
+            Object.entries(contextLineStates).map(([name, spec]) => [
+              name,
+              spec.fixture,
+            ]),
+          ),
         }[state] ?? "running";
       const settingsOptions = [
         "--agent-offers-editor",
@@ -193,6 +219,12 @@ function recordedViews(profile) {
           // a banner whose link sits beside its action, and one whose link stands alone
           "build-failed": mac ? ["--host", "macos"] : [],
           "restart-limit": mac ? ["--host", "macos"] : [],
+          ...Object.fromEntries(
+            Object.entries(contextLineStates).map(([name, spec]) => [
+              name,
+              [...(spec.options ?? []), ...(mac ? ["--host", "macos"] : [])],
+            ]),
+          ),
           // one token form with its error and one removal question, beside a plain row
           tokens: [
             "--editing",
@@ -382,7 +414,10 @@ async function reach(page, scenario) {
     await page.keyboard.press("Enter");
     await page.locator("#layer .dialog").waitFor();
     assert.equal(await page.locator("#app .dialog").count(), 0);
-  } else if (!["calm", "confirmation"].includes(scenario))
+  } else if (
+    !["calm", "confirmation"].includes(scenario) &&
+    !contextLineStates[scenario]
+  )
     await enter(page, scenario);
 }
 
@@ -1211,6 +1246,43 @@ try {
             );
           }
 
+  // each state drawn for its header's context line: the line is the view's, and the page
+  // draws it under the heading, wrapped where it does not fit
+  for (const [scenario, spec] of Object.entries(contextLineStates))
+    for (const profile of ["axpc", "axmc"])
+      for (const width of [880, 480])
+        for (const theme of ["light", "dark"])
+          for (const forcedColors of ["none", "active"]) {
+            const label = `${profile}-${scenario}-${width}-${theme}-${forcedColors}`;
+            assert.equal(
+              views[profile][scenario].window.body.header.line,
+              spec.line[profile],
+              `${label}: the view's context line`,
+            );
+            await inState(
+              label,
+              { profile, width, theme, forcedColors, scenario },
+              async ({ page, failures }) => {
+                await reach(page, scenario);
+                await page.mouse.move(0, 0);
+                assert.equal(
+                  await page
+                    .locator(".header .summary .description")
+                    .innerText(),
+                  spec.line[profile],
+                  `${label}: the page's context line`,
+                );
+                const geometry = await geometryAndContrast(page);
+                const header = await page.evaluate(
+                  () =>
+                    document.querySelector(".header").getBoundingClientRect()
+                      .height,
+                );
+                await record(page, failures, label, { ...geometry, header });
+              },
+            );
+          }
+
   // views the editor scenarios do not reach: the GitHub topic puts a job, and so the
   // Open run link, on a runner row; the Tokens tab shows its rows, a form and a question
   // (hidden unless selected); the diagnostics lists carry the problem icon and the dot
@@ -1262,6 +1334,12 @@ try {
         ["Open Log Folder"],
         `${profile} ${scenario}: the view's link`,
       );
+      if (spec.line)
+        assert.equal(
+          body.header.line,
+          spec.line[profile],
+          `${profile} ${scenario}: the view's context line`,
+        );
       // each host's words name its own folder, in the message and in the failure
       const folder = {
         axpc: "%LOCALAPPDATA%\\marshal\\logs\\",
@@ -1283,6 +1361,14 @@ try {
                   ),
                   `${label}: the message does not name the host's log folder`,
                 );
+                if (spec.line)
+                  assert.equal(
+                    await page
+                      .locator(".header .summary .description")
+                      .innerText(),
+                    spec.line[profile],
+                    `${label}: the page's context line`,
+                  );
                 await page.mouse.move(0, 0);
                 const geometry = await geometryAndContrast(page);
                 const tree = await accessibility(

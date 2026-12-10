@@ -102,9 +102,10 @@ fn log_says_why(words: &HostWords) -> String {
     format!("the log in {} says why", words.log_folder)
 }
 
-/// the agent's words for a refusal, with "this CLI" in the words Marshal uses.
+/// the agent's words for a refusal, with "this CLI" in the words Marshal uses and a
+/// capital where they start a line.
 fn agent_words(message: &str) -> String {
-    plain(message).replace("this CLI needs", "Marshal needs")
+    crate::text::capitalised(&plain(message).replace("this CLI needs", "Marshal needs"))
 }
 
 fn build_control(context: &Context<'_>, label: &str) -> Control {
@@ -330,7 +331,7 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
                 .unwrap_or_default();
             let mut lines: Vec<String> = problems.iter().map(|problem| plain(problem)).collect();
             if lines.is_empty() {
-                lines.push(plain(message));
+                lines.push(crate::text::capitalised(&plain(message)));
             }
             let lead = lines.first().cloned().unwrap_or_default();
             let file = if json {
@@ -426,7 +427,7 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
             let lead = if message.is_empty() {
                 "The agent gave no reason.".to_string()
             } else {
-                plain(message)
+                crate::text::capitalised(&plain(message))
             };
             let resume = context
                 .snapshot
@@ -472,7 +473,7 @@ fn build_failed(context: &Context<'_>) -> Banner {
         ));
     }
     if let Some(message) = build.and_then(|build| build.message.as_deref()) {
-        lines.push(plain(message));
+        lines.push(crate::text::capitalised(&plain(message)));
     }
     lines.push(format!(
         "{}'s output is in the log in {}.",

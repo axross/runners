@@ -301,7 +301,7 @@ fn an_invalid_configuration_with_no_problems_gives_the_agents_reason() {
     let view = view_of(&snapshot);
     assert_eq!(
         first_banner(&view).lines[0],
-        "the configuration names no image"
+        "The configuration names no image"
     );
 }
 
@@ -320,7 +320,7 @@ fn a_missing_image_offers_build_image_as_the_one_solid_action() {
     assert_eq!(
         banner.lines,
         [
-            "the image actions-runner:local is missing; Marshal needs one with image contract 3",
+            "The image actions-runner:local is missing; Marshal needs one with image contract 3",
             "Build the runner image, then choose Start All."
         ]
     );
@@ -348,7 +348,7 @@ fn an_image_of_another_contract_gives_the_agents_reason() {
     let view = view_of(&snapshot);
     assert_eq!(
         first_banner(&view).lines[0],
-        "the image actions-runner:local has image contract 2, but Marshal needs image contract 3"
+        "The image actions-runner:local has image contract 2, but Marshal needs image contract 3"
     );
     assert_eq!(
         view.window.footer.image_lines,
@@ -412,7 +412,7 @@ fn a_failed_build_gives_its_time_its_reason_and_build_again() {
         banner.lines,
         [
             "The build failed after 2 min 41 s.".to_string(),
-            "docker build ended with exit code 1".to_string(),
+            "Docker build ended with exit code 1".to_string(),
             format!("Docker's output is in the log in {LOG}."),
         ]
     );
@@ -518,7 +518,10 @@ fn waiting_for_docker_says_to_start_docker_desktop() {
     let snapshot = load("waiting_for_docker");
     let view = view_of(&snapshot);
     assert_eq!(view.summary.heading, "0 of 6 runners up");
-    assert_eq!(view.summary.line, "Running since today 03:15 · 3 pools");
+    assert_eq!(
+        view.summary.line,
+        "Waiting for Docker · running since today 03:15 · 3 pools"
+    );
     assert_eq!(view.tooltip, "Marshal: waiting for Docker");
     assert_eq!(view.icon, IconState::SomeNotUp);
     let banner = first_banner(&view);
@@ -768,6 +771,178 @@ fn the_restart_limit_stop_names_the_log_and_start_all() {
         banner.lines,
         [format!("The log in {LOG} says why. Start All tries again.")]
     );
+}
+
+/// the phrase every place that says it uses: the tooltip, the menu's first line and the
+/// spoken summary, the last two with the phrase's first letter capitalised.
+#[track_caller]
+fn assert_one_phrase(view: &View, phrase: &str) {
+    let capitalised = format!("{}{}", phrase[..1].to_uppercase(), &phrase[1..]);
+    assert_eq!(view.tooltip, format!("Marshal: {phrase}"));
+    assert_eq!(view.menu.summary, capitalised);
+    assert_eq!(view.summary.menu_line, capitalised);
+    assert_eq!(view.summary.spoken, capitalised);
+}
+
+/// each state that is not plain running names its state first in the context line, with its
+/// time where it has one, and then its other facts after " · "; the phrase it shares with
+/// the tooltip, the menu line and the spoken summary is unchanged.
+#[test]
+fn the_context_line_names_the_state_the_phrase_names() {
+    for (fixture, phrase, line) in [
+        (
+            "stopped_by_you",
+            "stopped by you",
+            "Stopped by you since today 03:40",
+        ),
+        (
+            "stopped_image_missing",
+            "stopped, the runner image cannot run jobs",
+            "Stopped since today 03:41 · the runner image cannot run jobs",
+        ),
+        (
+            "stopped_no_pool_started",
+            "stopped, no pool could start",
+            "Stopped since today 03:41 · no pool could start",
+        ),
+        (
+            "stopped_restart_limit",
+            "stopped, the runtime core failed 4 times",
+            "Stopped since today 03:41 · the runtime core failed 4 times",
+        ),
+        (
+            "build_failed",
+            "stopped, the image build failed",
+            "Stopped since today 03:45 · the image build failed",
+        ),
+        (
+            "restarting",
+            "restarting after a failure",
+            "Restarting after a failure at 03:52 · running since today 03:15",
+        ),
+        (
+            "waiting_for_docker",
+            "waiting for Docker",
+            "Waiting for Docker · running since today 03:15 · 3 pools",
+        ),
+        (
+            "newer_agent_stopped",
+            "runners stopped",
+            "Stopped since today 03:40",
+        ),
+    ] {
+        let view = view_of(&load(fixture));
+        assert_eq!(view.summary.line, line, "{fixture}");
+        assert_one_phrase(&view, phrase);
+    }
+    // the stops with no configuration say "No runners up" in the menu and the spoken summary
+    for (fixture, phrase, line) in [
+        (
+            "stopped_no_configuration",
+            "stopped, there is no configuration",
+            "Stopped since today 03:41 · there is no configuration",
+        ),
+        (
+            "stopped_invalid_configuration",
+            "stopped, the configuration is not valid",
+            "Stopped since today 03:41 · the configuration is not valid",
+        ),
+    ] {
+        let view = view_of(&load(fixture));
+        assert_eq!(view.summary.line, line, "{fixture}");
+        assert_eq!(view.tooltip, format!("Marshal: {phrase}"));
+        assert_eq!(view.menu.summary, "No runners up");
+        assert_eq!(view.summary.spoken, "No runners up");
+    }
+}
+
+#[test]
+fn the_restart_and_docker_lines_keep_the_pools_and_github_jobs() {
+    let snapshot = patched("waiting_for_docker", |value| {
+        value["agent"]["restart_due"] = serde_json::json!(at(3, 52, 40));
+    });
+    assert_eq!(
+        view_of(&snapshot).summary.line,
+        "Restarting after a failure at 03:52 · running since today 03:15 · 3 pools"
+    );
+}
+
+#[test]
+fn a_reason_starts_a_message_line_with_a_capital_and_keeps_its_case_after_a_colon() {
+    let snapshot = patched("stopped_image_missing", |value| {
+        value["agent"]["reason"]["message"] =
+            "the image is missing: docker says no such image, see docker-run: failed".into();
+    });
+    let view = view_of(&snapshot);
+    let banner = first_banner(&view);
+    assert_eq!(
+        banner.lines[0],
+        "The image is missing: docker says no such image, see docker-run: failed"
+    );
+    // it follows the heading's full stop in the announcement
+    assert_eq!(
+        banner.announcement,
+        "Stopped: the runner image cannot run jobs. The image is missing: docker says no such \
+         image, see docker-run: failed"
+    );
+}
+
+#[test]
+fn a_build_message_and_an_unknown_stops_reason_start_with_a_capital() {
+    let failed = patched("build_failed", |value| {
+        value["agent"]["build"]["message"] = "docker build failed: No space left".into();
+    });
+    assert_eq!(
+        first_banner(&view_of(&failed)).lines[1],
+        "Docker build failed: No space left"
+    );
+    // a build with no time to say, so its message leads and follows the heading's full stop
+    let unfinished = patched("build_failed", |value| {
+        value["agent"]["build"]["finished"] = serde_json::Value::Null;
+        value["agent"]["build"]["message"] = "the build was cut off".into();
+    });
+    assert_eq!(
+        first_banner(&view_of(&unfinished)).announcement,
+        "The image build failed. The build was cut off"
+    );
+    let other = patched("newer_agent_stopped", |value| {
+        value["agent"]["reason"]["message"] = "the host is: Down".into();
+    });
+    let banner = first_banner(&view_of(&other)).clone();
+    assert_eq!(banner.lines[0], "The host is: Down");
+    assert_eq!(banner.announcement, "Runners stopped. The host is: Down");
+}
+
+#[test]
+fn a_signal_stops_reason_starts_with_a_capital() {
+    for (message, capitalised) in [
+        (
+            "the Mac slept, so every runner was stopped",
+            "The Mac slept, so every runner was stopped",
+        ),
+        (
+            "the primary network changed (en0 to en1), so every runner was stopped",
+            "The primary network changed (en0 to en1), so every runner was stopped",
+        ),
+        (
+            "Windows slept, so every runner was stopped",
+            "Windows slept, so every runner was stopped",
+        ),
+    ] {
+        let snapshot = patched("newer_agent_stopped", |value| {
+            value["agent"]["reason"] = serde_json::json!({ "code": "slept", "message": message });
+        });
+        let view = view_of(&snapshot);
+        let banner = first_banner(&view);
+        assert_eq!(banner.lines[0], capitalised);
+        assert!(
+            banner
+                .announcement
+                .starts_with(&format!("Runners stopped. {capitalised}")),
+            "{}",
+            banner.announcement
+        );
+    }
 }
 
 #[test]

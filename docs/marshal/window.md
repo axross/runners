@@ -285,9 +285,30 @@ phrases. The first line is the phrase with a capital (`Stopped by you`), the too
 the phrase in lower case after the prefix `Marshal:` (`Marshal: stopped by you`), and
 the live region says the first line, with the count of running jobs that GitHub reports
 added only while the agent runs. The tooltip is also the icon's accessible name. The
-window's heading and summary line say the state in their own words: the heading counts
-runners, and the line says since when. The summary line counts the running jobs; the
-first line, the tooltip and the heading do not.
+window's heading counts runners, and its summary line, the context line, names the state
+the phrase names, with its time where it has one, and then the line's other facts after
+`·`. The summary line counts the running jobs; the first line, the tooltip and the
+heading do not.
+
+| State                                           | Context line                                                                                                                 |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Running, with nothing below applying            | `Running since today 03:15 · 3 pools, 1 skipped`, with `· 2 running jobs` last while GitHub reports jobs                     |
+| Running, with a restart of the runtime core due | `Restarting after a failure at 03:52 · running since today 03:15`, with the pools and jobs after it                          |
+| Running, with every pool waiting for the engine | `Waiting for Docker · running since today 03:15 · 3 pools` (`Waiting for Tart`)                                              |
+| Starting, stopping, quitting, building          | `Starting since today 03:52 · 3 pools`, `Stopping since today 03:52`, and the like                                           |
+| Stopped by you                                  | `Stopped by you since today 03:40`                                                                                           |
+| Stopped for a reason the phrase names           | `Stopped since today 03:41 · the runtime core failed 4 times`: the words of the phrase after its comma follow the middle dot |
+| Stopped for another reason                      | `Stopped since today 03:40`                                                                                                  |
+| Draining for an update                          | `Updating to 1.4.0: waiting for 2 runners to finish`, as the phrase, with a capital                                          |
+| Lost contact, or a state this version lacks     | `Last heard from the agent at 03:52`, or `The agent's state is not known to this version`                                    |
+
+A reason that the agent or the system worded, and Marshal did not write, starts a message's
+line, and follows the heading's full stop in the message's announcement, with a capital: a
+stop's reason, the agent's reason that the runner image cannot run jobs, a failed build's
+message and the reason an invalid configuration gives when it lists no problem. After a colon
+it keeps its source's case, so `The image is missing: docker says no such image` keeps its
+`docker`. A configuration problem, which starts with the name of the setting, a card's detail and
+the Settings tab's notes keep the case they have.
 
 One phrase differs between the first line and the tooltip. A stopped agent whose
 configuration is missing or not valid has no runners to count, so the first line reads

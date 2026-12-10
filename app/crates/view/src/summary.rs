@@ -43,19 +43,30 @@ fn with_count(word: &str, up: u32, wanted: u32) -> String {
     }
 }
 
-fn stop_phrase(stop: &Stop, words: &HostWords) -> String {
-    match stop {
-        Stop::ByYou => "stopped by you".into(),
-        Stop::NoConfiguration => "stopped, there is no configuration".into(),
-        Stop::InvalidConfiguration => "stopped, the configuration is not valid".into(),
-        Stop::ImageUnusable => format!("stopped, the {} cannot run jobs", words.image),
-        Stop::NoPoolStarted => "stopped, no pool could start".into(),
+/// why a stop that names one is a stop: the clause after "stopped, " in the phrase and
+/// after " · " in the context line.
+fn stop_clause(stop: &Stop, words: &HostWords) -> Option<String> {
+    Some(match stop {
+        Stop::ByYou | Stop::Signal(_) | Stop::Other(_) => return None,
+        Stop::NoConfiguration => "there is no configuration".into(),
+        Stop::InvalidConfiguration => "the configuration is not valid".into(),
+        Stop::ImageUnusable => format!("the {} cannot run jobs", words.image),
+        Stop::NoPoolStarted => "no pool could start".into(),
         Stop::RestartLimit => format!(
-            "stopped, the runtime core failed {} times",
+            "the runtime core failed {} times",
             crate::text::RESTART_FAILURES
         ),
-        Stop::ImageBuildFailed => format!("stopped, the {} build failed", words.image_short),
-        Stop::Signal(_) | Stop::Other(_) => "runners stopped".into(),
+        Stop::ImageBuildFailed => format!("the {} build failed", words.image_short),
+    })
+}
+
+fn stop_phrase(stop: &Stop, words: &HostWords) -> String {
+    if let Some(clause) = stop_clause(stop, words) {
+        return format!("stopped, {clause}");
+    }
+    match stop {
+        Stop::ByYou => "stopped by you".into(),
+        _ => "runners stopped".into(),
     }
 }
 
@@ -109,9 +120,10 @@ fn phrase(context: &Context<'_>) -> String {
     }
 }
 
-/// "Running since today 03:15", and for the states that run the pools, how many pools
-/// there are and how many are skipped; while the agent drains for an update, what it
-/// waits for instead.
+/// the state the phrase names, with its time where it has one, then the line's other
+/// facts after " · ": "Running since today 03:15 · 3 pools, 1 skipped", "Stopped since
+/// today 03:41 · the runtime core failed 4 times". While the agent drains for an update,
+/// what it waits for instead.
 fn since_line(context: &Context<'_>) -> String {
     if let Some(updating) = updating(context) {
         return format!(
@@ -141,17 +153,25 @@ fn since_line(context: &Context<'_>) -> String {
     };
     match &context.resident {
         Resident::Running | Resident::Resuming => {
-            let verb = if matches!(context.resident, Resident::Running) {
-                "Running"
+            let resuming = matches!(context.resident, Resident::Resuming);
+            let state = if resuming {
+                since("Starting")
+            } else if let Some(due) = context.restart_due {
+                format!(
+                    "Restarting after a failure at {} · running since {}",
+                    clock.when(due),
+                    clock.when_with_day(context.since_ms)
+                )
+            } else if context.waiting_for_docker() {
+                format!(
+                    "{} · running since {}",
+                    context.input.words.waiting,
+                    clock.when_with_day(context.since_ms)
+                )
             } else {
-                "Starting"
+                since("Running")
             };
-            format!(
-                "{}{}{}",
-                since(verb),
-                pools(),
-                github::running_jobs_phrase(context)
-            )
+            format!("{state}{}{}", pools(), github::running_jobs_phrase(context))
         }
         Resident::Stopping => since("Stopping"),
         Resident::Quitting => since("Quitting"),
@@ -160,7 +180,10 @@ fn since_line(context: &Context<'_>) -> String {
         }
         Resident::Building { stopping: true } => since("Stopping the build"),
         Resident::Stopped(Stop::ByYou) => since("Stopped by you"),
-        Resident::Stopped(_) => since("Stopped"),
+        Resident::Stopped(stop) => match stop_clause(stop, &context.input.words) {
+            Some(clause) => format!("{} · {clause}", since("Stopped")),
+            None => since("Stopped"),
+        },
         Resident::LostContact { last_heard_ms, .. } => {
             format!(
                 "Last heard from the agent at {}",
