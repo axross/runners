@@ -296,12 +296,13 @@ fn an_invalid_configuration_lists_each_problem_on_its_own_line() {
 fn an_invalid_configuration_with_no_problems_gives_the_agents_reason() {
     let snapshot = patched("stopped_invalid_configuration", |value| {
         value["configuration"]["problems"] = serde_json::json!([]);
-        value["agent"]["reason"]["message"] = "the configuration names no image".into();
+        value["agent"]["reason"]["message"] =
+            "config.toml is not valid: the configuration names no image".into();
     });
     let view = view_of(&snapshot);
     assert_eq!(
         first_banner(&view).lines[0],
-        "The configuration names no image"
+        "config.toml is not valid: the configuration names no image"
     );
 }
 
@@ -830,12 +831,16 @@ fn the_context_line_names_the_state_the_phrase_names() {
             "runners stopped",
             "Stopped since today 03:40",
         ),
+        (
+            "quitting",
+            "quitting, 3 of 6 runners up",
+            "Quitting since today 03:52",
+        ),
     ] {
         let view = view_of(&load(fixture));
         assert_eq!(view.summary.line, line, "{fixture}");
         assert_one_phrase(&view, phrase);
     }
-    // the stops with no configuration say "No runners up" in the menu and the spoken summary
     for (fixture, phrase, line) in [
         (
             "stopped_no_configuration",
@@ -879,7 +884,6 @@ fn a_reason_starts_a_message_line_with_a_capital_and_keeps_its_case_after_a_colo
         banner.lines[0],
         "The image is missing: docker says no such image, see docker-run: failed"
     );
-    // it follows the heading's full stop in the announcement
     assert_eq!(
         banner.announcement,
         "Stopped: the runner image cannot run jobs. The image is missing: docker says no such \

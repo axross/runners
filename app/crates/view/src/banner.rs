@@ -332,7 +332,7 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
                 .unwrap_or_default();
             let mut lines: Vec<String> = problems.iter().map(|problem| plain(problem)).collect();
             if lines.is_empty() {
-                lines.push(crate::text::capitalised(&plain(message)));
+                lines.push(plain(message));
             }
             let lead = lines.first().cloned().unwrap_or_default();
             let file = if json {
@@ -450,7 +450,8 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
                     "Choose Start All to run them again.",
                 ),
             };
-            // an unknown stop cannot say what the runners will do, so it is said as its reason alone
+            // an unknown stop cannot say what the runners will do, so it is said as its
+            // reason alone
             let announcement = if matches!(stop, Stop::Other(_)) {
                 spoken(heading, &lead)
             } else {

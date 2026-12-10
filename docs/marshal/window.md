@@ -308,11 +308,12 @@ heading do not.
 A reason that the agent or the system worded, and Marshal did not write, starts a message's
 line, and follows the heading's full stop in the message's announcement, with a capital: a
 stop's reason, the agent's reason that the runner image cannot run jobs, a failed build's
-message and the reason an invalid configuration gives when it lists no problem. After a colon
+message. After a colon
 it keeps its source's case, so `The image is missing: docker says no such image` keeps its
 `docker`. Three kinds of text keep the case they have:
 
-- a configuration problem, which starts with the name of the setting;
+- a configuration problem, or the agent's message about the configuration when it lists none,
+  which start with the name of a setting or of the file;
 - the detail on a pool or runner card;
 - the notes of the Settings tab.
 

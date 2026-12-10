@@ -123,10 +123,10 @@ fn the_macs_view_adds_no_windows_or_docker_words() {
                 .flat_map(char::to_lowercase)
                 .chain(text.chars().skip(1))
                 .collect();
-            if fixture
-                .iter()
-                .any(|from| !from.is_empty() && uncapitalised.contains(from.as_str()))
-            {
+            if fixture.iter().any(|from| {
+                !from.is_empty()
+                    && (text.contains(from.as_str()) || uncapitalised.contains(from.as_str()))
+            }) {
                 continue;
             }
             let lower = text.to_lowercase();
