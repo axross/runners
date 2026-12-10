@@ -288,8 +288,10 @@ added only while the agent runs. The tooltip is also the icon's accessible name.
 window's heading counts runners, and its summary line, the context line, names the state
 the phrase names, with its time where it has one, and then the line's other facts after
 `·`. The summary line counts the running jobs and names the running on-demand runners;
-the first line, the tooltip and the heading do not. It names or counts the pools that do not
-listen, as the phrase does. Every count in the summary line is
+the first line, the tooltip and the heading do not. The summary line also names or counts
+the pools that do not listen, as the phrase does, as `· ci-large not listening` after the
+pools and before the on-demand runners, and GitHub's `· 2 running jobs` come last while it
+reports jobs. Every count in the summary line is
 joined to the word after it by a no-break space (`3 pools`, `1 skipped`,
 `2 on-demand runners running`, `2 running jobs`, `failed 4 times`,
 `waiting for 2 runners`), so a count never breaks from its word where the line wraps.
@@ -298,20 +300,20 @@ live region's summary keep ordinary spaces. The Settings tab's Updates row repea
 summary line's drain text, no-break space included. The hyphen in `on-demand` is still a
 place where the line can break, after `on-`.
 
-| State                                                   | Context line                                                                                                                                                                                                                |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Running, with nothing below applying                    | `Running since today 03:15 · 3 pools, 1 skipped`, then `· ci-large not listening` while a pool does not listen, then `· 2 on-demand runners running` while any runs, then `· 2 running jobs` last while GitHub reports jobs |
-| Running, with a restart of the runtime core due         | `Restarting after a failure at 03:52 · running since today 03:15`, with the pools, the on-demand clause and jobs after it                                                                                                   |
-| Running, with every pool waiting for the engine         | `Waiting for Docker · running since today 03:15 · 3 pools` (`Waiting for Tart`), with the on-demand clause as running has it                                                                                                |
-| Starting, stopping, quitting, building                  | `Starting since today 03:52 · 3 pools`, with the on-demand clause as running has it, `Stopping since today 03:52`, and the like                                                                                             |
-| Stopped by you                                          | `Stopped by you since today 03:40`                                                                                                                                                                                          |
-| Stopped for a reason the phrase names                   | `Stopped since today 03:41 · the runtime core failed 4 times`: the words of the phrase after its comma follow the middle dot                                                                                                |
-| Stopped by a sleep or a network change, a resume armed  | `Stopped after a sleep since today 03:40 · the runners start again on the network they stopped on`                                                                                                                          |
-| Stopped by a sleep or a network change, no resume armed | `Stopped after a network change since today 03:40`                                                                                                                                                                          |
-| Stopped after resuming too often                        | `Stopped since today 03:40 · the runners resumed too often`                                                                                                                                                                 |
-| Stopped for another reason                              | `Stopped since today 03:40`                                                                                                                                                                                                 |
-| Draining for an update                                  | `Updating to 1.4.0: waiting for 2 runners to finish`, as the phrase, with a capital                                                                                                                                         |
-| Lost contact, or a state this version lacks             | `Last heard from the agent at 03:52`, or `The agent's state is not known to this version`                                                                                                                                   |
+| State                                                   | Context line                                                                                                                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Running, with nothing below applying                    | `Running since today 03:15 · 3 pools, 1 skipped`, then the not-listening clause, `· 2 on-demand runners running` while any runs, then `· 2 running jobs` last |
+| Running, with a restart of the runtime core due         | `Restarting after a failure at 03:52 · running since today 03:15`, with the pools, the on-demand clause and jobs after it                                     |
+| Running, with every pool waiting for the engine         | `Waiting for Docker · running since today 03:15 · 3 pools` (`Waiting for Tart`), with the on-demand clause as running has it                                  |
+| Starting, stopping, quitting, building                  | `Starting since today 03:52 · 3 pools`, with the on-demand clause as running has it, `Stopping since today 03:52`, and the like                               |
+| Stopped by you                                          | `Stopped by you since today 03:40`                                                                                                                            |
+| Stopped for a reason the phrase names                   | `Stopped since today 03:41 · the runtime core failed 4 times`: the words of the phrase after its comma follow the middle dot                                  |
+| Stopped by a sleep or a network change, a resume armed  | `Stopped after a sleep since today 03:40 · the runners start again on the network they stopped on`                                                            |
+| Stopped by a sleep or a network change, no resume armed | `Stopped after a network change since today 03:40`                                                                                                            |
+| Stopped after resuming too often                        | `Stopped since today 03:40 · the runners resumed too often`                                                                                                   |
+| Stopped for another reason                              | `Stopped since today 03:40`                                                                                                                                   |
+| Draining for an update                                  | `Updating to 1.4.0: waiting for 2 runners to finish`, as the phrase, with a capital                                                                           |
+| Lost contact, or a state this version lacks             | `Last heard from the agent at 03:52`, or `The agent's state is not known to this version`                                                                     |
 
 A reason that the agent or the system worded, and Marshal did not write, starts a message's
 line, and follows the heading's full stop in the message's announcement, with a capital: a
@@ -357,7 +359,7 @@ tooltip, the menu or the icon. The settle also covers each on-demand pool's list
 the pool's name: a pool shows as listening on those surfaces if it listened at any moment
 of the last 30 s, going not listening counts after 30 s, listening again counts at once, the
 first observation is shown as it is, a pool that leaves the snapshot is forgotten, and a
-stop forgets all of it. The window's heading and context line follow the listeners at once.
+stop forgets all of it. The context line follows the listeners at once, and the heading keeps the live count of runners.
 
 A listener does not listen when its state is anything but `listening`, a state this version
 does not know included, or when its pool is skipped. On a host with at least one always-on

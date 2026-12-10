@@ -28,8 +28,9 @@ impl Tracker {
     }
 
     /// the view for `input`, with the count and the listeners settled over the time the
-    /// observations cover, and what the live region should say. Call it on every snapshot, every
-    /// change of the app's state, and when [`Announced::recheck_at_ms`] comes.
+    /// observations cover, and what the live region should say. Call it on every
+    /// snapshot, every change of the app's state, and when [`Announced::recheck_at_ms`]
+    /// comes.
     pub fn update(&mut self, input: Input<'_>) -> Update {
         let now_ms = input.clock.now_ms;
         let context = Context::new(&input);

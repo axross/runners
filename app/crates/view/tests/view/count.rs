@@ -568,13 +568,20 @@ fn one_pool_not_listening_is_named_in_the_phrase_the_line_and_the_glyph() {
 
 #[test]
 fn two_pools_not_listening_are_named_in_the_order_the_snapshot_lists_them() {
-    let view = view_of(&mixed_host(&["ci-large", "ci-small"], &[]));
+    // listed out of alphabetical order, and read through the settle as well
+    let snapshot = mixed_host(&["ci-small", "ci-large"], &[]);
+    let view = view_of(&snapshot);
     assert_one_phrase(
         &view,
-        "all 4 runners up, ci-large and ci-small not listening",
+        "all 4 runners up, ci-small and ci-large not listening",
     );
-    assert_line(&view, 4, "ci-large and ci-small not listening");
+    assert_line(&view, 4, "ci-small and ci-large not listening");
     assert_eq!(view.icon, IconState::SomeNotUp);
+    let settled = step(&mut Tracker::new(), &snapshot, 0).view;
+    assert_one_phrase(
+        &settled,
+        "all 4 runners up, ci-small and ci-large not listening",
+    );
 }
 
 #[test]
@@ -809,14 +816,19 @@ fn only_the_plain_running_state_takes_the_clause() {
     );
     assert_eq!(view_of(&drain).icon, IconState::SomeNotUp);
 
-    // a restart after a failure
-    let restarting = patched("restarting", |value| {
+    // a restart after a failure, with an always-on pool that is up
+    let restarting = patched("all_up", |value| {
         value["pools"]
             .as_array_mut()
             .unwrap()
             .push(pool("ci-large", "stopped"));
+        value["agent"]["restart_due"] = json!(at(3, 52, 0));
     });
     without_clause(&restarting);
+    assert_eq!(
+        view_of(&restarting).tooltip,
+        "Marshal: restarting after a failure"
+    );
 
     // waiting for Docker, with every pool waiting
     let waiting = patched("waiting_for_docker", |value| {
@@ -976,6 +988,11 @@ fn each_pool_settles_on_its_own_clock() {
     step(&mut tracker, &large, 10);
     let second = step(&mut tracker, &both_fallen, 20);
     assert_one_phrase(&second.view, "all 4 runners up");
+    // two falls are pending, at 40 s and 50 s: the earlier one is asked for
+    assert_eq!(
+        second.announced.recheck_at_ms,
+        Some(at(3, 52, 0) + 40 * SECOND)
+    );
     // the first fall counts at 40 s, and the recheck asks for the second's at 50 s
     let first_settled = step(&mut tracker, &both_fallen, 40);
     assert_one_phrase(
@@ -1052,4 +1069,59 @@ fn listeners_do_not_hold_the_count_nor_the_count_the_listeners() {
     assert_one_phrase(&update.view, "all 3 runners up");
     assert_eq!(update.view.icon, IconState::AllUp);
     assert_eq!(update.view.summary.heading, "2 of 3 runners up");
+}
+
+#[test]
+fn the_recheck_asks_for_the_earliest_of_a_listener_fall_and_a_count_fall() {
+    let start = mixed_host(&[], &["ci-large"]);
+    let listener_fell = listener_in(&start, "ci-large", "stopped");
+    let mut both_fell = listener_fell.clone();
+    both_fell.pools[1].runners_up = 1;
+    // the listener falls at 5 s and the count at 15 s, so the listener's 35 s comes first
+    let mut tracker = Tracker::new();
+    step(&mut tracker, &start, 0);
+    step(&mut tracker, &listener_fell, 5);
+    let update = step(&mut tracker, &both_fell, 15);
+    assert_eq!(
+        update.announced.recheck_at_ms,
+        Some(at(3, 52, 0) + 35 * SECOND)
+    );
+    // and the other way about: the count falls first
+    let mut count_fell = start.clone();
+    count_fell.pools[1].runners_up = 1;
+    let mut both_fell = listener_in(&count_fell, "ci-large", "stopped");
+    both_fell.pools[1].runners_up = 1;
+    let mut tracker = Tracker::new();
+    step(&mut tracker, &start, 0);
+    step(&mut tracker, &count_fell, 5);
+    let update = step(&mut tracker, &both_fell, 15);
+    assert_eq!(
+        update.announced.recheck_at_ms,
+        Some(at(3, 52, 0) + 35 * SECOND)
+    );
+}
+
+#[test]
+fn the_line_names_or_counts_by_the_count_as_it_is_now_and_the_phrase_by_the_settled_one() {
+    // "all 4 runners up" is one unit shorter than "3 of 4 runners up", so names of 64 and
+    // 17 characters fit after it and not after the other
+    let (first, second) = ("a".repeat(64), "b".repeat(17));
+    let up = mixed_host(&[&first, &second], &[]);
+    let mut down = up.clone();
+    down.pools[1].runners_up = 1;
+    let mut tracker = Tracker::new();
+    step(&mut tracker, &up, 0);
+    let held = step(&mut tracker, &down, 10);
+    assert_eq!(held.view.summary.heading, "3 of 4 runners up");
+    assert_one_phrase(
+        &held.view,
+        &format!("all 4 runners up, {first} and {second} not listening"),
+    );
+    assert_line(&held.view, 4, "2\u{a0}on-demand pools not listening");
+    let settled = step(&mut tracker, &down, 10 + 30);
+    assert_one_phrase(
+        &settled.view,
+        "3 of 4 runners up, 2 on-demand pools not listening",
+    );
+    assert_line(&settled.view, 4, "2\u{a0}on-demand pools not listening");
 }

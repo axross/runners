@@ -14,8 +14,8 @@ pub struct Summary {
     pub heading: String,
     /// since when and why: "Running since today 03:15 · 3 pools, 1 skipped".
     pub line: String,
-    /// the menu's first line: the settled count, with the state's word in front of it
-    /// while it changes.
+    /// the menu's first line: the settled count and listeners, with the state's word in
+    /// front of it while it changes.
     pub menu_line: String,
     /// what the live region says of the summary: the menu's line, with the runners
     /// GitHub reports running jobs.
@@ -67,11 +67,13 @@ fn listener_clause(count: &str, not_listening: &[String], gap: Gap) -> Option<St
     ))
 }
 
-/// whether the state is the running one that nothing else qualifies, the only state
-/// whose phrase and line say which listeners do not listen. A host with only on-demand
-/// pools has no count for the clause to follow.
+/// whether the state is the running one that nothing else qualifies (no drain, no
+/// restart due, not waiting for the engine), the only state whose phrase and line say
+/// which listeners do not listen. A host with only on-demand pools has no count for the
+/// clause to follow.
 fn plain_running(context: &Context<'_>) -> bool {
     matches!(context.resident, Resident::Running)
+        && updating(context, Gap::Plain).is_none()
         && context.restart_due.is_none()
         && !context.waiting_for_docker()
         && context.always_on_wanted > 0
