@@ -37,7 +37,7 @@ is passed into a step through an `env:` variable and quoted, never expanded insi
 
 <a id="the-review-plugin-marketplace-is-not-pinned-accepted-risk"></a>
 
-## The review assignment comes from the default branch
+## The Review Assignment Comes From the Default Branch
 
 The action receives a fixed assignment for the event's repository and numeric
 pull request. Its system instruction names [REVIEW.md](../../REVIEW.md) and

@@ -37,9 +37,10 @@ presentation and reporting-scope defaults in this file and Code Review:
   and disposition; native acceptance never dismisses it. A final thumbs-up
   reaction can confirm a clean round only under Development Workflow's
   request, material, and terminal-result correlation.
-- **Claude** — Claude Code's mapped provider, the Claude CI review, uses
-  diff-anchored inline findings plus exactly one top-level
-  summary on successful publication. Important/Nit labels,
+- **Claude** — Claude Code's mapped provider, the Claude CI review, publishes
+  each diff-anchored comment separately and posts exactly one top-level summary
+  on successful publication. These separate comments replace Code Review's
+  single formal review submission. Important/Nit labels,
   all-findings reporting, summary scope, and the tally remain required,
   including `0 important, 0 nits` for a clean round. This review is advisory,
   with no APPROVE or REQUEST_CHANGES verdict.

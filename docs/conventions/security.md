@@ -30,7 +30,7 @@ Use the [security boundaries index](../security/index.md) to choose a control by
 
 <a id="the-review-plugin-marketplace-is-not-pinned-accepted-risk"></a>
 
-## The review assignment comes from the default branch
+## The Review Assignment Comes From the Default Branch
 
 [Permissions for workflows and automated review](../security/workflow-permissions.md#the-review-assignment-comes-from-the-default-branch).
 

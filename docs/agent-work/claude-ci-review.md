@@ -142,11 +142,13 @@ procedure below make a round read every changed file is tracked on the
 follow-up issue [#258](https://github.com/axross/runners/issues/258) under its own measurement criteria.
 
 The first measured round [reported incomplete coverage](https://github.com/axross/runners/issues/258#issuecomment-7568401030).
-[#296](https://github.com/axross/runners/issues/296) changes the assignment and
-publication procedure. Offline checks can verify its configuration and simulate
-delivery outcomes. Actual posting, coverage, finding quality and cost require a
-real review. Operational adoption awaits the maintainer's decision after a
-separately authorized comparison.
+`mise run test:read-head` checks the workflow configuration and the required
+wording of the trusted review instructions. The publication examples for
+[#296](https://github.com/axross/runners/issues/296) were a separate manual
+walkthrough using synthetic tool responses. To verify what reached GitHub,
+inspect the published comments from a real round. Use that round's log and
+findings to assess coverage, finding quality and cost. Merging the workflow
+into the default branch activates its procedure for subsequent requests.
 
 A round's report of unchecked scope sorts under
 [Review Completion Evidence](../../.claude/skills/loop-engineering/references/post-push-review.md#review-completion-evidence)
@@ -184,7 +186,7 @@ work.
 ### Establish the reviewed revision
 
 Run `gh pr view N --json state,baseRefOid,headRefOid` for the assigned pull
-request number `N` and repository. Stop without posting if it is closed.
+request number `N` and repository. Stop without posting unless the pull request state is OPEN.
 Review every eligible open pull request afresh, including a draft, a repeat
 request and a small or automated change. Read the pull request body for its
 acceptance criteria.
@@ -259,7 +261,8 @@ moved. Never retarget a finding to a revision you have not reviewed.
 3. When every anchored finding has confirmed delivery, use `gh pr comment N`
    to post exactly one top-level tally summary. Open with the counts of all
    Important and Nit findings, including `0 important, 0 nits` when there are
-   none. Describe each finding without a diff anchor in the summary and say
+   none. Count each occurrence listed in a grouped Nit as one Nit.
+   Describe each finding without a diff anchor in the summary and say
    why it has none. Include the required coverage gaps and their reasons.
    Omit descriptions already published inline.
 4. If any anchored finding still lacks confirmed delivery at its requested

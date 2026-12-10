@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# The guard and extractor run without root. Mutation tests copy the shipped workflow
-# and the policy files its system instruction selects into a temporary checkout.
+# Mutation tests exercise the guard against the workflow and policy text in a
+# temporary checkout. They check configuration and instructions. Publication by
+# Claude and the delivery of a GitHub comment require a live review.
+# The guard and extractor run without root.
 #
 # the copy part runs the workflow's own copy step, read from the workflow, as root with
 # the destination moved under a fresh root-owned directory directly under / and a stand-in
@@ -71,13 +73,15 @@ workflow_text="$(cat "$workflow")"
 # reject <name> <altered workflow text> <message the guard must print>: the guard must
 # fail on the altered workflow and say the message.
 reject() {
-  local name="$1" altered="$2" want="$3" output status=0
+  local name="$1" altered="$2" want="$3" unwanted="${4:-}" output status=0
   printf '%s\n' "$altered" >"$altered_workflow"
   output="$(node "$guard" "$altered_workflow" 2>&1)" || status=$?
   if [[ $status -eq 0 ]]; then
     flunk "${name}: the guard passed"
   elif [[ $output != *"$want"* ]]; then
     flunk "${name}: the guard did not say '${want}': ${output}"
+  elif [[ -n $unwanted && $output == *"$unwanted"* ]]; then
+    flunk "${name}: unexpected diagnostic '${unwanted}': ${output}"
   else
     pass "$name"
   fi
@@ -90,7 +94,7 @@ alter() {
     flunk "${name}: the workflow does not contain '${old}'"
     return
   fi
-  reject "$name" "${workflow_text%%"$old"*}${new}${workflow_text#*"$old"}" "$want"
+  reject "$name" "${workflow_text%%"$old"*}${new}${workflow_text#*"$old"}" "$want" "${5:-}"
 }
 copy_path="/usr/local/libexec/claude-review/read-head"
 alter "an added allowlist entry fails the guard" \
@@ -126,6 +130,12 @@ alter "only newly created issue comments start the workflow" \
   "types: [created]" "types: [edited]" "the workflow must run only for newly created issue comments"
 alter "the checkout must disable credential persistence" \
   "persist-credentials: false" "persist-credentials: true" "with persist-credentials disabled"
+alter "an extra run step before the reviewer fails the guard" \
+  "      - name: Claude Review" "      - name: Extra step
+        run: echo example
+      - name: Claude Review" "the review job must use only these steps in order"
+alter "a different action under the review step name fails the guard" \
+  "uses: anthropics/claude-code-action@" "uses: example/other@" "the review job must use only these steps in order"
 alter "the system instruction must select the review policy" \
   "read REVIEW.md" "read README.md" "the system instruction must direct the reviewer"
 alter "the system instruction must select the reviewer procedure" \
@@ -173,6 +183,9 @@ alter "a note before the deny list fails the guard" \
   "--disallowedTools \"WebFetch" "# deny list --disallowedTools \"WebFetch" "$comment_message"
 alter "a # inside a word fails the guard" \
   "--max-turns 200" "--max-turns 200#" "$comment_message"
+alter "a missing copy destination reports the workflow error without a fictitious reader" \
+  "          READ_HEAD_COPY: ${copy_path}
+" "" "must declare an absolute READ_HEAD_COPY" "read the whole file with the installed"
 alter "a different tool search path fails the guard" \
   "READ_HEAD_TOOL_PATH: /usr/bin:/bin" "READ_HEAD_TOOL_PATH: /usr/local/bin:/usr/bin:/bin" "must declare READ_HEAD_TOOL_PATH as /usr/bin:/bin"
 alter "a missing tool search path fails the guard" \
@@ -227,12 +240,20 @@ else
   flunk "a copy step after the action step fails the guard: the workflow lacks the step markers"
 fi
 
-# Change a phrase in its owning section and keep a decoy copy outside it.
-# A whole-document substring check would miss this regression.
+for policy_file in REVIEW.md "$procedure"; do
+  mv "${fixture}/${policy_file}" "${work}/saved-policy"
+  reject "a missing ${policy_file} identifies the unreadable file" "$workflow_text" \
+    "error: ${policy_file} cannot be read:" "at readFileSync"
+  mv "${work}/saved-policy" "${fixture}/${policy_file}"
+done
+
+# Keep the original section body under an unrelated heading, including requirements
+# that span lines. Only a check scoped to the owning section can reject the mutation.
 alter_section() {
   local name="$1" file="$2" heading="$3" phrase="$4" want="$5" replacement="${6:-}"
   if ! awk -v heading="## ${heading}" -v phrase="$phrase" -v replacement="$replacement" '
     /^## / { active = ($0 == heading) }
+    active && $0 != heading { original = original $0 "\n" }
     active && index($0, phrase) {
       pos = index($0, phrase)
       $0 = substr($0, 1, pos - 1) replacement substr($0, pos + length(phrase))
@@ -241,7 +262,7 @@ alter_section() {
     { print }
     END {
       if (changed != 1) exit 1
-      print "\n## Unrelated notes\n\n" phrase
+      print "\n## Unrelated notes\n\n" original
     }
   ' "${root}/${file}" >"${fixture}/${file}"; then
     flunk "${name}: expected the mutation once in ${heading}"
@@ -252,6 +273,10 @@ alter_section() {
 }
 
 reviewer_heading="Reviewer procedure"
+alter_section "only an open pull request is eligible" "$procedure" "$reviewer_heading" \
+  "unless the pull request state is OPEN" "Stop without posting unless the pull request state is OPEN"
+alter_section "the reviewer must establish the state, base and head together" "$procedure" "$reviewer_heading" \
+  "state,baseRefOid,headRefOid" "gh pr view N --json state,baseRefOid,headRefOid"
 alter_section "the procedure must name the installed reader" "$procedure" "$reviewer_heading" \
   "$copy_path" "read the whole file with the installed"
 alter_section "the reviewer must not check out the head" "$procedure" "$reviewer_heading" \
@@ -292,12 +317,22 @@ alter_section "the success tally requires every anchored finding to have confirm
   "When every anchored finding has confirmed delivery" "to post exactly one top-level tally summary" "When an anchored finding still lacks confirmed delivery"
 alter_section "the success tally must include zero findings" "$procedure" "$reviewer_heading" \
   "0 important, 0 nits" "0 important, 0 nits"
+alter_section "the reviewer counts each occurrence in a grouped Nit" "$procedure" "$reviewer_heading" \
+  "each occurrence listed in a grouped Nit" "Count each occurrence listed in a grouped Nit as one Nit."
+alter_section "uncertain delivery must not trigger a blind repost" "$procedure" "$reviewer_heading" \
+  "stop without reposting" "stop without reposting or claiming delivery"
 alter_section "an unconfirmed anchored finding must survive the failure notice" "$procedure" "$reviewer_heading" \
   "For each affected finding give the path and line" "finding and delivery uncertainty"
+alter_section "the failure notice replaces the normal summary" REVIEW.md "Claude CI publication failures" \
+  "one top-level failure notice in place" "one top-level failure notice in place of the normal summary"
 alter_section "a failed round must omit the tally" REVIEW.md "Claude CI publication failures" \
   "Omit the tally line" "Omit the tally line"
 alter_section "a discrepancy between the tally and attributable findings blocks the gate" "$procedure" "Claude CI review from Claude Code" \
   "a tally discrepancy" "a missing tally, a tally discrepancy"
+alter_section "a late inline cannot complete a failed round" "$procedure" "Claude CI review from Claude Code" \
+  "cannot complete the failed round" "cannot complete the failed round"
+alter_section "the requester counts each occurrence in a grouped Nit" "$procedure" "Claude CI review from Claude Code" \
+  "occurrence in a grouped Nit" "including each occurrence in a grouped Nit"
 alter_section "unanchorable findings can count toward the tally" "$procedure" "Claude CI review from Claude Code" \
   "a reason they have no diff anchor" "a reason they have no diff anchor"
 
