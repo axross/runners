@@ -14,7 +14,7 @@ use crate::banner::{Banner, BannerKind, Tone};
 use crate::host::WINDOWS;
 use crate::input::GithubFeed;
 use crate::state::Context;
-use crate::text::{counted, plain};
+use crate::text::{Gap, counted, counted_with, plain};
 use crate::view::Attention;
 
 /// where the hidden-names notice sends the reader, in one string so a platform where
@@ -252,10 +252,13 @@ pub fn running_jobs(context: &Context<'_>) -> u32 {
 }
 
 /// " · 2 running jobs", or nothing while no runner runs one.
-pub fn running_jobs_phrase(context: &Context<'_>) -> String {
+pub fn running_jobs_phrase(context: &Context<'_>, gap: Gap) -> String {
     match running_jobs(context) {
         0 => String::new(),
-        count => format!(" · {}", counted(count, "running job", "running jobs")),
+        count => format!(
+            " · {}",
+            counted_with(count, "running job", "running jobs", gap)
+        ),
     }
 }
 

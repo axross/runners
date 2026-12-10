@@ -544,6 +544,52 @@ export async function budgetLineKeepsItsInterval(page) {
   assert.equal(found, 1, "the budget line breaks between 15 and s");
 }
 
+/**
+ * each count in the header's context line stays on one line with the word after it: for
+ * each one, the line is narrowed to just the text through the count's number, where a
+ * plain space would let the word drop to the next line. `counts` is how many the line
+ * holds. The hyphen in "on-demand" still lets that word break after "on-", which this
+ * does not check: it measures only the number, its space and the word's first letter.
+ */
+export async function contextLineKeepsItsCounts(page, counts) {
+  const found = await page.evaluate(() => {
+    const line = document.querySelector(".header .summary .description");
+    const text = line?.firstChild;
+    if (!text) return null;
+    const pattern =
+      /\d+[\s\u00a0](?=pools?\b|skipped|on-demand|running jobs?\b|runners?\b|times\b)/g;
+    const spans = [...text.data.matchAll(pattern)].map((match) => ({
+      lead: match[0],
+      at: match.index,
+    }));
+    const range = document.createRange();
+    const lines = spans.map(({ lead, at }) => {
+      range.setStart(text, 0);
+      range.setEnd(text, at + lead.length - 1);
+      line.style.width = "max-content";
+      const through = range.getBoundingClientRect().width;
+      line.style.width = `${Math.ceil(through)}px`;
+      range.setStart(text, at);
+      range.setEnd(text, at + lead.length + 1);
+      return {
+        lead: lead.replace("\u00a0", "\\u00a0"),
+        lines: new Set([...range.getClientRects()].map((rect) => rect.top))
+          .size,
+      };
+    });
+    line.style.width = "";
+    return lines;
+  });
+  assert.notEqual(found, null, "the header has no context line");
+  assert.equal(found.length, counts, "the context line's counts");
+  for (const { lead, lines } of found)
+    assert.equal(
+      lines,
+      1,
+      `the context line breaks between the count "${lead}" and its word`,
+    );
+}
+
 /** checks Chromium's names and descriptions against fields and the fixture's pool names. */
 export async function accessibility(page, poolNames = ["app", "site", "docs"]) {
   const session = await page.context().newCDPSession(page);

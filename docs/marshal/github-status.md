@@ -75,7 +75,9 @@ entry. The assigned, running and registered-idle counts come from the listener's
 existing session statistics; showing them makes no extra display request. The
 entry can exist without a repository display entry, and an unanswered initial
 session is not a measured zero. The `repositories` and `budget` scopes keep their
-existing meanings.
+existing meanings. The window's count of runners up leaves an on-demand pool's runners
+out, and the summary line says how many of them run: see
+[the count rule](./window.md#the-icons-click-menu-and-tooltip).
 
 The listener states are listening, another listener, rejected, store error,
 backing off and stopped. The card shows the applicable non-secret reason, HTTP

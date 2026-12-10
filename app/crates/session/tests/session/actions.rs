@@ -204,7 +204,11 @@ async fn the_view_moves_with_the_clock_while_a_build_runs() {
 async fn the_settled_count_shows_a_rise_at_once_and_a_fall_after_thirty_seconds() {
     let (agent, session) = connected("all_up").await;
     assert_eq!(session.screen.view().icon, IconState::AllUp);
-    agent.push(patched("all_up", |value| value["runners_up"] = 2.into()));
+    // the count sums the pools' runners, so the fall is in the pool of two slots
+    agent.push(patched("all_up", |value| {
+        value["runners_up"] = 2.into();
+        value["pools"][0]["runners_up"] = 1.into();
+    }));
     session.settle().await;
     assert_eq!(
         session.screen.view().icon,

@@ -11,6 +11,7 @@
 
 mod availability;
 mod configuration;
+mod count;
 mod diagnostics;
 mod github;
 mod host;

@@ -17,7 +17,7 @@ fn running_is_the_summary_the_pools_and_the_runners() {
     assert_eq!(view.summary.heading, "3 of 6 runners up");
     assert_eq!(
         view.summary.line,
-        "Running since today 03:15 · 3 pools, 1 skipped"
+        "Running since today 03:15 · 3\u{a0}pools, 1\u{a0}skipped"
     );
     assert_eq!(view.tooltip, "Marshal: 3 of 6 runners up");
     assert_eq!(view.menu.summary, "3 of 6 runners up");
@@ -521,7 +521,7 @@ fn waiting_for_docker_says_to_start_docker_desktop() {
     assert_eq!(view.summary.heading, "0 of 6 runners up");
     assert_eq!(
         view.summary.line,
-        "Waiting for Docker · running since today 03:15 · 3 pools"
+        "Waiting for Docker · running since today 03:15 · 3\u{a0}pools"
     );
     assert_eq!(view.tooltip, "Marshal: waiting for Docker");
     assert_eq!(view.icon, IconState::SomeNotUp);
@@ -538,7 +538,10 @@ fn waiting_for_docker_says_to_start_docker_desktop() {
 fn starting_all_runners_is_the_resuming_state() {
     let snapshot = load("resuming");
     let view = view_of(&snapshot);
-    assert_eq!(view.summary.line, "Starting since today 03:52 · 3 pools");
+    assert_eq!(
+        view.summary.line,
+        "Starting since today 03:52 · 3\u{a0}pools"
+    );
     assert_eq!(view.tooltip, "Marshal: starting, 0 of 6 runners up");
     assert_eq!(view.menu.summary, "Starting, 0 of 6 runners up");
     assert_eq!(view.icon, IconState::SomeNotUp);
@@ -774,17 +777,6 @@ fn the_restart_limit_stop_names_the_log_and_start_all() {
     );
 }
 
-/// the phrase every place that says it uses: the tooltip, the menu's first line and the
-/// spoken summary, the last two with the phrase's first letter capitalised.
-#[track_caller]
-fn assert_one_phrase(view: &View, phrase: &str) {
-    let capitalised = format!("{}{}", phrase[..1].to_uppercase(), &phrase[1..]);
-    assert_eq!(view.tooltip, format!("Marshal: {phrase}"));
-    assert_eq!(view.menu.summary, capitalised);
-    assert_eq!(view.summary.menu_line, capitalised);
-    assert_eq!(view.summary.spoken, capitalised);
-}
-
 /// each state that is not plain running names its state first in the context line, with its
 /// time where it has one, and then its other facts after " · "; the phrase it shares with
 /// the tooltip, the menu line and the spoken summary is unchanged.
@@ -809,7 +801,7 @@ fn the_context_line_names_the_state_the_phrase_names() {
         (
             "stopped_restart_limit",
             "stopped, the runtime core failed 4 times",
-            "Stopped since today 03:41 · the runtime core failed 4 times",
+            "Stopped since today 03:41 · the runtime core failed 4\u{a0}times",
         ),
         (
             "build_failed",
@@ -824,7 +816,7 @@ fn the_context_line_names_the_state_the_phrase_names() {
         (
             "waiting_for_docker",
             "waiting for Docker",
-            "Waiting for Docker · running since today 03:15 · 3 pools",
+            "Waiting for Docker · running since today 03:15 · 3\u{a0}pools",
         ),
         (
             "newer_agent_stopped",
@@ -868,7 +860,7 @@ fn a_restart_due_line_keeps_the_pools() {
     });
     assert_eq!(
         view_of(&snapshot).summary.line,
-        "Restarting after a failure at 03:52 · running since today 03:15 · 3 pools"
+        "Restarting after a failure at 03:52 · running since today 03:15 · 3\u{a0}pools"
     );
 }
 

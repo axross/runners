@@ -163,8 +163,11 @@ fn a_verified_update_is_never_read_as_up_to_date_and_the_drain_reads_as_the_head
         ]
     );
     for (runners, text) in [
-        (2, "Updating to 0.4.1: waiting for 2 runners to finish."),
-        (1, "Updating to 0.4.1: waiting for 1 runner to finish."),
+        (
+            2,
+            "Updating to 0.4.1: waiting for 2\u{a0}runners to finish.",
+        ),
+        (1, "Updating to 0.4.1: waiting for 1\u{a0}runner to finish."),
         (0, "Updating to 0.4.1."),
     ] {
         let snapshot = agent(Some(runners));
@@ -297,7 +300,7 @@ fn a_copy_that_cannot_replace_itself_is_not_named_while_an_update_waits_or_drain
     assert!(drain.after.is_empty());
     assert_eq!(
         drain.value,
-        "Updating to 0.4.1: waiting for 2 runners to finish."
+        "Updating to 0.4.1: waiting for 2\u{a0}runners to finish."
     );
     let check = then_failed(Outcome::CheckFailed { reason: None }, reason.clone());
     let row = row_of(&check, &agent(Some(2)), now());

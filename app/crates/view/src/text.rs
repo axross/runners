@@ -108,10 +108,40 @@ pub fn list_of(names: &[String]) -> String {
     }
 }
 
-/// `count` with the noun in its singular or its plural.
+/// the space between a count and the word after it: the context line, and the Updates
+/// row's drain text that repeats it, keep the two on one line, so a count never breaks
+/// from its word, and every other surface (the tooltip, the menu's first line, the
+/// announcement) uses a plain space.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gap {
+    Plain,
+    NoBreak,
+}
+
+impl Gap {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Plain => " ",
+            Self::NoBreak => "\u{a0}",
+        }
+    }
+}
+
+/// `count` with the noun in its singular or its plural, a plain space between them.
 #[must_use]
 pub fn counted(count: u32, singular: &str, plural: &str) -> String {
-    format!("{count} {}", if count == 1 { singular } else { plural })
+    counted_with(count, singular, plural, Gap::Plain)
+}
+
+/// [`counted`] with the space between the count and the noun given.
+#[must_use]
+pub fn counted_with(count: u32, singular: &str, plural: &str, gap: Gap) -> String {
+    format!(
+        "{count}{}{}",
+        gap.as_str(),
+        if count == 1 { singular } else { plural }
+    )
 }
 
 #[cfg(test)]

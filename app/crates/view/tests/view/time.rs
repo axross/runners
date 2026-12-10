@@ -10,9 +10,20 @@ use crate::support::*;
 
 const SECOND: u64 = 1_000;
 
-/// the `all_up` snapshot with `up` of its 3 runners up.
+/// the `all_up` snapshot with `up` of its 3 runners up, the first pool holding the
+/// difference.
 fn with_up(up: u32) -> marshal_cli::agent::snapshot::Snapshot {
-    patched("all_up", |value| value["runners_up"] = up.into())
+    patched("all_up", |value| {
+        value["runners_up"] = up.into();
+        let pools = value["pools"].as_array_mut().unwrap();
+        let mut left = up;
+        for pool in pools {
+            let slots = pool["slots"].as_u64().unwrap() as u32;
+            let here = left.min(slots);
+            pool["runners_up"] = here.into();
+            left -= here;
+        }
+    })
 }
 
 fn step(

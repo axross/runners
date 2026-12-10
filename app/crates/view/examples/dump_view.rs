@@ -9,7 +9,7 @@
 //! - `--pending <stop-all|start-all|build|stop-build>`
 //! - `--editing <owner/name>` and `--removing <owner/name>`: the token forms that are open.
 //! - `--result <owner/name>=<saved|removed|not-removed:<why>|not-answered:<save|removal>|too-long|store|store:<detail>|refused:<words>|lost>`
-//! - `--settled <count>`: the settled count of runners up.
+//! - `--settled <count>`: the settled count of the always-on pools' runners up.
 //! - `--github <github.json>`: the `github` topic's value the window holds, its
 //!   subscription taken at 03:50; `--github none` holds it with no value yet.
 //! - `--github-feed <unavailable|for-now>`: an agent without the topic, or one with no

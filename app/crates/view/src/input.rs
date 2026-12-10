@@ -170,8 +170,8 @@ pub struct Input<'a> {
     pub snapshot: Option<&'a Snapshot>,
     pub pending: Option<Pending>,
     pub clock: Clock,
-    /// the settled count of runners up, from [`crate::Settled`]; without it the
-    /// snapshot's count is shown.
+    /// the settled count of the always-on pools' runners up, from [`crate::Settled`];
+    /// without it the pools' count as it is now is shown.
     pub settled_up: Option<u32>,
     pub tokens: Option<&'a TokenUi>,
     pub settings: Option<&'a SettingsUi>,

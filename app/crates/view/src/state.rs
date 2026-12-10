@@ -140,16 +140,30 @@ pub fn is_rejection(reason: &str) -> bool {
     reason.contains(REJECTED_MARK)
 }
 
+/// the sum of `counts`, held at `u32::MAX` rather than overflowing on a snapshot whose
+/// numbers are absurd.
+fn saturating_sum(counts: impl Iterator<Item = u32>) -> u32 {
+    counts.fold(0, u32::saturating_add)
+}
+
 pub struct Context<'a> {
     pub input: &'a Input<'a>,
     pub snapshot: Option<&'a Snapshot>,
     pub resident: Resident,
     /// when the state began, in milliseconds since the Unix epoch.
     pub since_ms: u64,
-    pub up: u32,
-    pub wanted: u32,
-    /// the count the icon, tooltip, menu and announcement show.
-    pub up_settled: u32,
+    /// every runner up, the on-demand ones included: the agent's total. It answers
+    /// whether a job may be running; the count the summary shows is
+    /// [`Self::always_on_up`] against [`Self::always_on_wanted`].
+    pub up_in_all_pools: u32,
+    /// the runners up in the always-on pools.
+    pub always_on_up: u32,
+    /// the slots of the always-on pools, the target the count is against.
+    pub always_on_wanted: u32,
+    /// the always-on count the icon, tooltip, menu and announcement show.
+    pub always_on_up_settled: u32,
+    /// the runners up in the on-demand pools, which the count leaves out.
+    pub on_demand_up: u32,
     pub configuration_path: String,
     pub image: ImageStatus,
     pub image_name: Option<String>,
@@ -183,16 +197,33 @@ impl<'a> Context<'a> {
                 }
             }
         }
-        let up = snapshot.map_or(0, |snapshot| snapshot.runners_up);
+        let pools = snapshot.map_or(&[][..], |snapshot| snapshot.pools.as_slice());
+        let always_on = || pools.iter().filter(|pool| pool.on_demand.is_none());
+        // an edit that lowers a pool's slots leaves the runners above them running until
+        // they stop, and they are not counted, so a surplus cannot hide a missing runner
+        let always_on_up = saturating_sum(always_on().map(|pool| pool.runners_up.min(pool.slots)));
+        let always_on_wanted = saturating_sum(always_on().map(|pool| pool.slots));
         let image_info = snapshot.and_then(|snapshot| snapshot.images.first());
         Self {
             input,
             snapshot,
             resident,
             since_ms,
-            up,
-            wanted: snapshot.map_or(0, |snapshot| snapshot.runners_wanted),
-            up_settled: input.settled_up.unwrap_or(up),
+            up_in_all_pools: snapshot.map_or(0, |snapshot| snapshot.runners_up),
+            always_on_up,
+            always_on_wanted,
+            // the settle holds the highest count of the last 30 s, and an edit can
+            // lower the slots at once, so the count is held to the slots as they are
+            always_on_up_settled: input
+                .settled_up
+                .unwrap_or(always_on_up)
+                .min(always_on_wanted),
+            on_demand_up: saturating_sum(
+                pools
+                    .iter()
+                    .filter(|pool| pool.on_demand.is_some())
+                    .map(|pool| pool.runners_up),
+            ),
             configuration_path: snapshot
                 .map(|snapshot| plain(&snapshot.configuration.path))
                 .filter(|path| !path.is_empty())
@@ -202,7 +233,7 @@ impl<'a> Context<'a> {
                 .map(|image| plain(&image.name))
                 .filter(|name| !name.is_empty()),
             restart_due: snapshot.and_then(|snapshot| snapshot.agent.restart_due),
-            pools: snapshot.map_or(&[], |snapshot| snapshot.pools.as_slice()),
+            pools,
         }
     }
 
