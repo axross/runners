@@ -2,6 +2,7 @@
 //! the snapshot, the app's own connection, and an action not yet in the snapshot.
 
 use marshal_cli::agent::StopReason;
+use marshal_cli::agent::machine::RESUME_WAITING;
 use marshal_cli::agent::snapshot::{
     ImageInfo, PoolInfo, Reason, RunnerState, Snapshot, WarningKind,
 };
@@ -47,9 +48,14 @@ impl Stop {
     }
 
     /// whether the stop means something went wrong; an unknown code is not taken for
-    /// an error.
-    pub fn is_error(&self) -> bool {
-        !matches!(self, Self::ByYou | Self::Other(_))
+    /// an error. A sleep or a network change is not one while a resume is armed
+    /// (`resume_armed`), because the runners start again on their own.
+    pub fn is_error(&self, resume_armed: bool) -> bool {
+        match self {
+            Self::ByYou | Self::Other(_) => false,
+            Self::Signal(code) if code != StopReason::RESUMED_TOO_OFTEN => !resume_armed,
+            _ => true,
+        }
     }
 
     /// whether the configuration cannot be used, so no image name is known.
@@ -193,6 +199,16 @@ impl<'a> Context<'a> {
             restart_due: snapshot.and_then(|snapshot| snapshot.agent.restart_due),
             pools: snapshot.map_or(&[], |snapshot| snapshot.pools.as_slice()),
         }
+    }
+
+    /// the snapshot's resume after a signal stop: `waiting`, `no_gateway`, or none.
+    pub fn resume(&self) -> Option<&str> {
+        self.snapshot?.lifecycle.as_ref()?.resume.as_deref()
+    }
+
+    /// whether a resume waits for the network the runners stopped on.
+    pub fn resume_armed(&self) -> bool {
+        self.resume() == Some(RESUME_WAITING)
     }
 
     /// whether the agent runs the pools, the time the count is settled.

@@ -290,17 +290,20 @@ the phrase names, with its time where it has one, and then the line's other fact
 `·`. The summary line counts the running jobs; the first line, the tooltip and the
 heading do not.
 
-| State                                           | Context line                                                                                                                 |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Running, with nothing below applying            | `Running since today 03:15 · 3 pools, 1 skipped`, with `· 2 running jobs` last while GitHub reports jobs                     |
-| Running, with a restart of the runtime core due | `Restarting after a failure at 03:52 · running since today 03:15`, with the pools and jobs after it                          |
-| Running, with every pool waiting for the engine | `Waiting for Docker · running since today 03:15 · 3 pools` (`Waiting for Tart`)                                              |
-| Starting, stopping, quitting, building          | `Starting since today 03:52 · 3 pools`, `Stopping since today 03:52`, and the like                                           |
-| Stopped by you                                  | `Stopped by you since today 03:40`                                                                                           |
-| Stopped for a reason the phrase names           | `Stopped since today 03:41 · the runtime core failed 4 times`: the words of the phrase after its comma follow the middle dot |
-| Stopped for another reason                      | `Stopped since today 03:40`                                                                                                  |
-| Draining for an update                          | `Updating to 1.4.0: waiting for 2 runners to finish`, as the phrase, with a capital                                          |
-| Lost contact, or a state this version lacks     | `Last heard from the agent at 03:52`, or `The agent's state is not known to this version`                                    |
+| State                                                   | Context line                                                                                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Running, with nothing below applying                    | `Running since today 03:15 · 3 pools, 1 skipped`, with `· 2 running jobs` last while GitHub reports jobs                     |
+| Running, with a restart of the runtime core due         | `Restarting after a failure at 03:52 · running since today 03:15`, with the pools and jobs after it                          |
+| Running, with every pool waiting for the engine         | `Waiting for Docker · running since today 03:15 · 3 pools` (`Waiting for Tart`)                                              |
+| Starting, stopping, quitting, building                  | `Starting since today 03:52 · 3 pools`, `Stopping since today 03:52`, and the like                                           |
+| Stopped by you                                          | `Stopped by you since today 03:40`                                                                                           |
+| Stopped for a reason the phrase names                   | `Stopped since today 03:41 · the runtime core failed 4 times`: the words of the phrase after its comma follow the middle dot |
+| Stopped by a sleep or a network change, a resume armed  | `Stopped after a sleep since today 03:40 · the runners start again on the network they stopped on`                           |
+| Stopped by a sleep or a network change, no resume armed | `Stopped after a network change since today 03:40`                                                                           |
+| Stopped after resuming too often                        | `Stopped since today 03:40 · the runners resumed too often`                                                                  |
+| Stopped for another reason                              | `Stopped since today 03:40`                                                                                                  |
+| Draining for an update                                  | `Updating to 1.4.0: waiting for 2 runners to finish`, as the phrase, with a capital                                          |
+| Lost contact, or a state this version lacks             | `Last heard from the agent at 03:52`, or `The agent's state is not known to this version`                                    |
 
 A reason that the agent or the system worded, and Marshal did not write, starts a message's
 line, and follows the heading's full stop in the message's announcement, with a capital: a
@@ -324,28 +327,31 @@ has lasted 30 s, so a runner that registers again between jobs does not flip the
 tooltip, the menu or the icon. The phrase for each state is below, with the Mac's
 words in brackets.
 
-| State                                                      | Phrase                                                                                 |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Draining for an update, while the agent's state is running | `updating to <version>: waiting for N runner(s) to finish`, or `updating to <version>` |
-| Running, with a restart of the runtime core due            | `restarting after a failure`                                                           |
-| Running, with every pool waiting for the container engine  | `waiting for Docker` (`waiting for Tart`)                                              |
-| Running, when none of the above applies                    | `N of M runners up`                                                                    |
-| Starting the runners, after Start All or a resume          | `starting, N of M runners up`, or `starting` when no runner is wanted                  |
-| Stopping, or quitting                                      | `stopping` or `quitting`, with `, N of M runners up` when a runner is wanted           |
-| Building the image, or stopping the build                  | `building the runner image` (`building the golden VM`), or `stopping the build`        |
-| Stopped by you                                             | `stopped by you`                                                                       |
-| Stopped with no configuration, or one that is not valid    | `stopped, there is no configuration`, or `stopped, the configuration is not valid`     |
-| Stopped because the image cannot run jobs                  | `stopped, the runner image cannot run jobs` (`stopped, the golden VM cannot run jobs`) |
-| Stopped because no pool could start                        | `stopped, no pool could start`                                                         |
-| Stopped after the runtime core failed four times           | `stopped, the runtime core failed 4 times`                                             |
-| Stopped after a failed build of the image                  | `stopped, the image build failed` (`stopped, the golden VM build failed`)              |
-| Stopped by a sleep, a network change or another reason     | `runners stopped`                                                                      |
-| The app is starting Marshal's agent                        | `starting`                                                                             |
-| No agent, or one that does not answer                      | `agent not reachable`, or `the agent is not answering`                                 |
-| Another Marshal process holds the runner lock              | `another Marshal is running`                                                           |
-| The Mac app is running from outside Applications           | `not in Applications`                                                                  |
-| The app has lost contact with the agent                    | `lost contact with the agent`                                                          |
-| An agent state this version does not know                  | `the agent is in a state this version does not know`                                   |
+| State                                                      | Phrase                                                                                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Draining for an update, while the agent's state is running | `updating to <version>: waiting for N runner(s) to finish`, or `updating to <version>`                                    |
+| Running, with a restart of the runtime core due            | `restarting after a failure`                                                                                              |
+| Running, with every pool waiting for the container engine  | `waiting for Docker` (`waiting for Tart`)                                                                                 |
+| Running, when none of the above applies                    | `N of M runners up`                                                                                                       |
+| Starting the runners, after Start All or a resume          | `starting, N of M runners up`, or `starting` when no runner is wanted                                                     |
+| Stopping, or quitting                                      | `stopping` or `quitting`, with `, N of M runners up` when a runner is wanted                                              |
+| Building the image, or stopping the build                  | `building the runner image` (`building the golden VM`), or `stopping the build`                                           |
+| Stopped by you                                             | `stopped by you`                                                                                                          |
+| Stopped with no configuration, or one that is not valid    | `stopped, there is no configuration`, or `stopped, the configuration is not valid`                                        |
+| Stopped because the image cannot run jobs                  | `stopped, the runner image cannot run jobs` (`stopped, the golden VM cannot run jobs`)                                    |
+| Stopped because no pool could start                        | `stopped, no pool could start`                                                                                            |
+| Stopped after the runtime core failed four times           | `stopped, the runtime core failed 4 times`                                                                                |
+| Stopped after a failed build of the image                  | `stopped, the image build failed` (`stopped, the golden VM build failed`)                                                 |
+| Stopped by a sleep or a network change, a resume armed     | `stopped after a sleep, the runners start again on the network they stopped on`, or `after a network change` in its place |
+| Stopped by a sleep or a network change, no resume armed    | `stopped after a sleep`, or `stopped after a network change`                                                              |
+| Stopped after resuming too often                           | `stopped, the runners resumed too often`                                                                                  |
+| Stopped for another reason                                 | `runners stopped`                                                                                                         |
+| The app is starting Marshal's agent                        | `starting`                                                                                                                |
+| No agent, or one that does not answer                      | `agent not reachable`, or `the agent is not answering`                                                                    |
+| Another Marshal process holds the runner lock              | `another Marshal is running`                                                                                              |
+| The Mac app is running from outside Applications           | `not in Applications`                                                                                                     |
+| The app has lost contact with the agent                    | `lost contact with the agent`                                                                                             |
+| An agent state this version does not know                  | `the agent is in a state this version does not know`                                                                      |
 
 Of the running rows, the first that applies is shown, in the order of the table: the
 drain, then a restart due, then every pool waiting for the container engine. The count
@@ -353,6 +359,19 @@ applies when none of them does.
 
 A stop or a quit asked for during an update's drain shows as stopping or quitting
 instead of the drain.
+
+A sleep or a network change stops every runner, and whether that counts as an error depends on
+whether a resume is armed, which the snapshot's `lifecycle.resume` says: `waiting` is armed, and
+`no_gateway`, no value, or a value this version does not know is not. A stop for resuming too
+often is never armed. With a resume armed the icon shows stopped, the banner is neutral and says the
+runners start again on their own once the network they stopped on has settled, that on another
+network they stay stopped until Start All, and that Start All starts them now. Without one the icon
+shows stopped by an error, the banner is an error, the phrase names the cause, and the banner
+tells the reader to choose Start All to run the runners again. When no gateway hardware address was
+recorded, it first says they will not start again on their own on this network.
+The banner's announcement says the reason and then that sentence, so it says whether the runners
+come back. A stop for a code this version does not know stays stopped, neutral and
+`runners stopped`.
 
 ## Text Size
 

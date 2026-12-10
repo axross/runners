@@ -90,6 +90,34 @@ const contextLineStates = {
       axmc: "Waiting for Tart · running since today 03:15 · 3 pools",
     },
   },
+  // a network stop with a resume armed: its line takes two lines at 880 px, and the header
+  // grows from 104 to 122 px with it
+  "stop-armed": {
+    fixture: "newer_agent_stopped",
+    options: (mac) => [
+      "--stop-reason",
+      `network_changed=${mac ? "the primary network changed (en0 to en1), so every runner was stopped" : "the primary network changed (Wi-Fi 12 to Ethernet 3), so every runner was stopped"}`,
+      "--resume",
+      "waiting",
+    ],
+    line: {
+      axpc: "Stopped after a network change since today 03:40 · the runners start again on the network they stopped on",
+      axmc: "Stopped after a network change since today 03:40 · the runners start again on the network they stopped on",
+    },
+    twoLinesAt880: true,
+  },
+  // a sleep stop with no resume armed: the stopped-by-an-error glyph, and the cause alone
+  "stop-unarmed": {
+    fixture: "newer_agent_stopped",
+    options: (mac) => [
+      "--stop-reason",
+      `slept=${mac ? "the Mac slept, so every runner was stopped" : "Windows slept, so every runner was stopped"}`,
+    ],
+    line: {
+      axpc: "Stopped after a sleep since today 03:40",
+      axmc: "Stopped after a sleep since today 03:40",
+    },
+  },
 };
 const scenarios = [
   "default",
@@ -222,7 +250,10 @@ function recordedViews(profile) {
           ...Object.fromEntries(
             Object.entries(contextLineStates).map(([name, spec]) => [
               name,
-              [...(spec.options ?? []), ...(mac ? ["--host", "macos"] : [])],
+              [
+                ...(spec.options?.(mac) ?? []),
+                ...(mac ? ["--host", "macos"] : []),
+              ],
             ]),
           ),
           // one token form with its error and one removal question, beside a plain row
@@ -1273,12 +1304,35 @@ try {
                   `${label}: the page's context line`,
                 );
                 const geometry = await geometryAndContrast(page);
-                const header = await page.evaluate(
-                  () =>
-                    document.querySelector(".header").getBoundingClientRect()
-                      .height,
-                );
-                await record(page, failures, label, { ...geometry, header });
+                const { header, lines } = await page.evaluate(() => {
+                  const text = document.querySelector(
+                    ".header .summary .description",
+                  );
+                  const range = document.createRange();
+                  range.selectNodeContents(text);
+                  return {
+                    header: document
+                      .querySelector(".header")
+                      .getBoundingClientRect().height,
+                    lines: new Set(
+                      [...range.getClientRects()].map((rect) =>
+                        Math.round(rect.top),
+                      ),
+                    ).size,
+                  };
+                });
+                if (spec.twoLinesAt880 && width === 880) {
+                  assert.equal(lines, 2, `${label}: the context line's lines`);
+                  assert.ok(
+                    header >= 122,
+                    `${label}: the header takes ${header} px, at least 122`,
+                  );
+                }
+                await record(page, failures, label, {
+                  ...geometry,
+                  header,
+                  lines,
+                });
               },
             );
           }

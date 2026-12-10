@@ -21,6 +21,8 @@ export function bridge({ views, scenario }) {
         "build-failed",
         "restart-limit",
         "waiting-for-docker",
+        "stop-armed",
+        "stop-unarmed",
       ].includes(scenario)
         ? scenario
         : "running"

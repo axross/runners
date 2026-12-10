@@ -256,7 +256,10 @@ The two banners' windows also have to say their context line, which names the st
 (`Stopped since today 03:41 · the runtime core failed 4 times`), and a recorded state in which every
 pool waits for the container engine (`waiting_for_docker.json`) renders on both profiles in the
 same themes and widths, for its line, `Waiting for Docker · running since today 03:15 · 3 pools`
-(`Waiting for Tart` on the Mac).
+(`Waiting for Tart` on the Mac), and so do two recorded stops from `newer_agent_stopped.json` that
+`dump_view` gives a reason (`--stop-reason`) and a resume (`--resume`): a network stop with a resume
+armed, whose line takes two lines at 880 px and makes the header at least 122 px tall, and a sleep
+stop with none.
 A running state with no problem, the request budget line shown and the editor offered
 renders on both profiles in the same themes and widths: on Windows from `on_demand.json`
 with the recorded GitHub topic, and on the Mac from `on_demand_mac.json` with the Mac's

@@ -1,10 +1,10 @@
 //! the summary: the heading and the line under it, the menu's first line and the icon's
 //! tooltip, which say what the runners are doing in the same words.
 
+use marshal_cli::agent::StopReason;
 use serde::Serialize;
 
 use crate::github;
-use crate::host::HostWords;
 use crate::state::{Context, Resident, Stop};
 use crate::text::{capitalised, counted, plain};
 
@@ -43,30 +43,55 @@ fn with_count(word: &str, up: u32, wanted: u32) -> String {
     }
 }
 
-/// why a stop that names one is a stop: the clause after "stopped, " in the phrase and
-/// after " · " in the context line.
-fn stop_clause(stop: &Stop, words: &HostWords) -> Option<String> {
-    Some(match stop {
-        Stop::ByYou | Stop::Signal(_) | Stop::Other(_) => return None,
-        Stop::NoConfiguration => "there is no configuration".into(),
-        Stop::InvalidConfiguration => "the configuration is not valid".into(),
-        Stop::ImageUnusable => format!("the {} cannot run jobs", words.image),
-        Stop::NoPoolStarted => "no pool could start".into(),
-        Stop::RestartLimit => format!(
-            "the runtime core failed {} times",
-            crate::text::RESTART_FAILURES
+/// what a stop says of itself: the state's words and, where it has one, the clause that
+/// says why or what follows. The phrase reads "stopped, <clause>" and the context line
+/// "Stopped since <time> · <clause>"; a sleep or a network change names itself in the
+/// state's words, as "stopped after a sleep".
+fn stop_words(stop: &Stop, context: &Context<'_>) -> (String, Option<String>) {
+    let words = &context.input.words;
+    let (state, clause) = match stop {
+        Stop::ByYou => return ("stopped by you".into(), None),
+        Stop::Other(_) => return ("stopped".into(), None),
+        Stop::NoConfiguration => ("stopped", "there is no configuration".to_string()),
+        Stop::InvalidConfiguration => ("stopped", "the configuration is not valid".to_string()),
+        Stop::ImageUnusable => ("stopped", format!("the {} cannot run jobs", words.image)),
+        Stop::NoPoolStarted => ("stopped", "no pool could start".to_string()),
+        Stop::RestartLimit => (
+            "stopped",
+            format!(
+                "the runtime core failed {} times",
+                crate::text::RESTART_FAILURES
+            ),
         ),
-        Stop::ImageBuildFailed => format!("the {} build failed", words.image_short),
-    })
+        Stop::ImageBuildFailed => ("stopped", format!("the {} build failed", words.image_short)),
+        Stop::Signal(code) if code == StopReason::RESUMED_TOO_OFTEN => {
+            ("stopped", "the runners resumed too often".to_string())
+        }
+        Stop::Signal(code) => {
+            let cause = if code == StopReason::NETWORK_CHANGED {
+                "a network change"
+            } else {
+                "a sleep"
+            };
+            let state = format!("stopped after {cause}");
+            return (
+                state,
+                context
+                    .resume_armed()
+                    .then(|| "the runners start again on the network they stopped on".to_string()),
+            );
+        }
+    };
+    (state.to_string(), Some(clause))
 }
 
-fn stop_phrase(stop: &Stop, words: &HostWords) -> String {
-    if let Some(clause) = stop_clause(stop, words) {
-        return format!("stopped, {clause}");
+fn stop_phrase(stop: &Stop, context: &Context<'_>) -> String {
+    if matches!(stop, Stop::Other(_)) {
+        return "runners stopped".into();
     }
-    match stop {
-        Stop::ByYou => "stopped by you".into(),
-        _ => "runners stopped".into(),
+    match stop_words(stop, context) {
+        (state, Some(clause)) => format!("{state}, {clause}"),
+        (state, None) => state,
     }
 }
 
@@ -109,7 +134,7 @@ fn phrase(context: &Context<'_>) -> String {
             format!("building the {}", context.input.words.image)
         }
         Resident::Building { stopping: true } => "stopping the build".to_string(),
-        Resident::Stopped(stop) => stop_phrase(stop, &context.input.words),
+        Resident::Stopped(stop) => stop_phrase(stop, context),
         Resident::StartingMarshal => "starting".to_string(),
         Resident::NoAgent => "agent not reachable".to_string(),
         Resident::NotAnswering => "the agent is not answering".to_string(),
@@ -179,10 +204,10 @@ fn since_line(context: &Context<'_>) -> String {
             since(&format!("Building the {}", context.input.words.image))
         }
         Resident::Building { stopping: true } => since("Stopping the build"),
-        Resident::Stopped(Stop::ByYou) => since("Stopped by you"),
-        Resident::Stopped(stop) => match stop_clause(stop, &context.input.words) {
-            Some(clause) => format!("{} · {clause}", since("Stopped")),
-            None => since("Stopped"),
+        Resident::Stopped(Stop::Other(_)) => since("Stopped"),
+        Resident::Stopped(stop) => match stop_words(stop, context) {
+            (state, Some(clause)) => format!("{} · {clause}", since(&capitalised(&state))),
+            (state, None) => since(&capitalised(&state)),
         },
         Resident::LostContact { last_heard_ms, .. } => {
             format!(

@@ -1,6 +1,7 @@
 //! the banner that leads the list: what the agent is doing or why it is stopped, in
 //! the words of the boards, with the one action that resolves it.
 
+use marshal_cli::agent::StopReason;
 use marshal_cli::agent::machine::{NOT_STARTED_AT_LAUNCH, RESUME_NO_GATEWAY, RESUME_WAITING};
 use marshal_cli::agent::snapshot::WarningKind;
 use serde::Serialize;
@@ -429,32 +430,49 @@ fn stopped(context: &Context<'_>, stop: &Stop) -> Banner {
             } else {
                 crate::text::capitalised(&plain(message))
             };
-            let resume = context
-                .snapshot
-                .and_then(|snapshot| snapshot.lifecycle.as_ref())
-                .and_then(|lifecycle| lifecycle.resume.as_deref());
-            let next = match resume {
-                Some(RESUME_WAITING) => {
+            let too_often =
+                matches!(stop, Stop::Signal(code) if code == StopReason::RESUMED_TOO_OFTEN);
+            let resume = context.resume().filter(|_| !too_often);
+            let (next, said) = match resume {
+                Some(RESUME_WAITING) => (
                     "They start again on their own once the network they stopped on has \
-                     settled; on another network they stay stopped until you choose Start All."
-                }
-                Some(RESUME_NO_GATEWAY) => {
+                     settled; on another network they stay stopped until you choose Start All, \
+                     which also starts them now.",
+                    "They start again on their own once the network they stopped on has settled.",
+                ),
+                Some(RESUME_NO_GATEWAY) => (
                     "They will not start again on their own on this network. Choose Start All \
-                     to run them again."
+                     to run them again.",
+                    "They will not start again on their own on this network.",
+                ),
+                _ => (
+                    "Choose Start All to run them again.",
+                    "Choose Start All to run them again.",
+                ),
+            };
+            // an unknown stop is said as its reason alone, as it always was
+            let announcement = if matches!(stop, Stop::Other(_)) {
+                spoken(heading, &lead)
+            } else {
+                let reason = format!("{}.", lead.trim_end_matches('.'));
+                // the agent's reason for resuming too often already says they stay stopped
+                if too_often {
+                    spoken(heading, &reason)
+                } else {
+                    spoken(heading, &format!("{reason} {said}"))
                 }
-                _ => "Choose Start All to run them again.",
             };
             banner(
                 BannerKind::StoppedForAnotherReason,
-                // a signal stop is W1's stop by an error, as the icon shows it
-                if stop.is_error() {
+                // a sleep or network stop is W1's stop by an error unless a resume is armed
+                if stop.is_error(context.resume_armed()) {
                     Tone::Error
                 } else {
                     Tone::Neutral
                 },
                 heading,
-                vec![lead.clone(), next.to_string()],
-                spoken(heading, &lead),
+                vec![lead, next.to_string()],
+                announcement,
             )
         }
     }
