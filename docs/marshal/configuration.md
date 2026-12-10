@@ -254,7 +254,8 @@ sentence in the live region and leave focus on the link with its outline measure
 window draws the sentence in the header's notice line; the full window draws no notice.
 The two banners' windows also have to say their context line, which names the state and its reason
 (`Stopped since today 03:41 · the runtime core failed 4 times`, each count joined to its word by
-a no-break space). A recorded state in which every
+a no-break space, which the restart limit's window also has to keep on one line when its line is
+narrowed to wrap there). A recorded state in which every
 pool waits for the container engine (`waiting_for_docker.json`) renders on both profiles in the
 same themes and widths, for its line, `Waiting for Docker · running since today 03:15 · 3 pools`
 (`Waiting for Tart` on the Mac). The restarting state (`restarting.json`) and recorded stops built
@@ -304,7 +305,7 @@ document's scroll height does not show a dialog that the window's centring cuts 
 At 880 px the header and the footer of the state with no problem stay within
 [the bound for each host](./window.md#size-scale). The footer's buttons sit beside its text
 at 880 px and under it at 480 px, and its budget line keeps "15 s" on one line when the line
-is narrowed to wrap there. It reports the smallest target and the smallest text with the other
+is narrowed to wrap there, as the context line keeps each count with its word. It reports the smallest target and the smallest text with the other
 measurements.
 Keyboard checks retain focus through held writes, confirmation refusals, token
 removal retries and failed read-back. They keep uneditable Host Settings inert
@@ -320,7 +321,8 @@ confirmation window, a fixed height in the layer), dialog-fit, header-and-footer
 each host), missing-footer-part (the editor's part, one of its two lines, the budget line or
 an image line removed before the bound is measured, on each host), footer-button-place (the
 buttons forced beside the text at 480 px, and under it at 880 px), budget-line-break (a plain
-space where the no-break space is) and path-break (the "Marshal" group's licence notices path
+space where the no-break space is), context-line-break (plain spaces where the no-break
+spaces are) and path-break (the "Marshal" group's licence notices path
 flattened to plain text, which breaks at a hyphen at 480 px) mutations must fail those checks. The job retains screenshots and
 measurements for 14 days. This is browser evidence, not a native Windows or Mac
 app, IPC, contrast-theme or screen-reader run; those stay manual checks on a real

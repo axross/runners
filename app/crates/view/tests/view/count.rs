@@ -362,3 +362,36 @@ fn the_recorded_mac_host_counts_one_of_two_and_names_its_on_demand_runner() {
     assert_eq!(card.runners[0].state, "VM running");
     assert!(card.on_demand.is_some());
 }
+
+#[test]
+fn a_snapshot_that_leaves_pools_out_counts_only_the_listed_ones() {
+    // the agent left a pool of three slots out to fit, so the listed pools are all up
+    // while the agent's own totals still want six: the count does not fall back to them
+    let snapshot = patched("all_up", |value| {
+        value["runners_wanted"] = json!(6);
+        value["omitted"] = json!({ "pools": 1 });
+    });
+    let view = view_of(&snapshot);
+    assert_eq!(view.summary.heading, "All 3 runners up");
+    assert_one_phrase(&view, "all 3 runners up");
+    assert_eq!(view.icon, IconState::AllUp);
+}
+
+#[test]
+fn a_pool_still_marked_on_demand_while_its_cleanup_waits_counts_as_on_demand() {
+    // an edit that removed `scale_set` leaves the pool marked on demand until its
+    // listener's cleanup is confirmed: its slot stays out of the count and its runner
+    // is an on-demand runner
+    let snapshot = patched("all_up", |value| {
+        let mut pool = on_demand_pool("od", 1);
+        pool["on_demand"]["cleanup_incomplete"] = json!(true);
+        add_pool(value, pool);
+    });
+    let view = view_of(&snapshot);
+    assert_eq!(view.summary.heading, "All 3 runners up");
+    assert!(
+        line_of(&view).ends_with(" · 1\u{a0}on-demand runner running"),
+        "{}",
+        line_of(&view)
+    );
+}

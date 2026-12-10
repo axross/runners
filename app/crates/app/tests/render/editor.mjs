@@ -79,6 +79,8 @@ const logFolderStates = {
       axpc: "Stopped since today 03:41 · the runtime core failed 4\u00a0times",
       axmc: "Stopped since today 03:41 · the runtime core failed 4\u00a0times",
     },
+    // the counts its line holds
+    counts: 1,
   },
 };
 // the states that are drawn for their header's context line, each the recorded fixture of
@@ -1474,6 +1476,8 @@ try {
                     spec.line[profile],
                     `${label}: the page's context line`,
                   );
+                if (spec.counts)
+                  await contextLineKeepsItsCounts(page, spec.counts);
                 await page.mouse.move(0, 0);
                 const geometry = await geometryAndContrast(page);
                 const tree = await accessibility(

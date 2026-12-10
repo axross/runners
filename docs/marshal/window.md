@@ -332,9 +332,13 @@ or `Marshal: stopped, the configuration is not valid`.
 The count in a phrase is `N of M runners up`, or `all M runners up` when every runner
 of two or more is up, or `no runners up` when none is wanted, which a running agent
 says. M is the slots of the always-on pools and N the runners up in them, and the
-heading, the icon and the settled count use the same numbers. A pool with `scale_set`
-is an on-demand pool: its running runners are not counted, and its slots are not
-wanted. This is the maintainer's reading of "the target" in
+heading, the icon and the settled count use the same numbers. A pool the snapshot marks
+on-demand, by its `on_demand` entry, is an on-demand pool: its running runners are not
+counted, and its slots are not wanted. A pool whose edit removed `scale_set` keeps that
+mark while its listener's cleanup waits, so until then its slots stay out of the count and
+its runners count as on-demand. When the agent leaves pools out of a snapshot because it
+is too large, the count covers only the listed pools, so it can read all up while a pool
+that is not listed is down. This is the maintainer's reading of "the target" in
 [#72](https://github.com/axross/runners/issues/72#issuecomment-7435029973): the target is
 the always-on slots, and running on-demand runners are not counted against it. A host
 with only on-demand pools has no slots to count, so a running agent says `no runners up`

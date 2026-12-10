@@ -73,11 +73,11 @@ A pool with `scale_set` adds a text line to its existing card:
 subscribed to `github`, it adds "`<n>` assigned" from that pool's `scale_sets`
 entry. The assigned, running and registered-idle counts come from the listener's
 existing session statistics; showing them makes no extra display request. The
-window's count of runners up is of the always-on slots, so it leaves an on-demand
-pool's runners out; the summary line under the heading says how many of them run, as
-"2 on-demand runners running", and leaves the clause out while none does. The entry can exist without a repository display entry, and an unanswered initial
+entry can exist without a repository display entry, and an unanswered initial
 session is not a measured zero. The `repositories` and `budget` scopes keep their
-existing meanings.
+existing meanings. The window's count of runners up leaves an on-demand pool's runners
+out, and the summary line says how many of them run: see
+[the count rule](./window.md#the-icons-click-menu-and-tooltip).
 
 The listener states are listening, another listener, rejected, store error,
 backing off and stopped. The card shows the applicable non-secret reason, HTTP
