@@ -27,6 +27,7 @@ mod summary;
 mod text;
 mod tokens;
 mod tracker;
+mod update_row;
 mod view;
 
 pub use announce::{Announced, Announcer, SUMMARY_INTERVAL_MS};
@@ -57,6 +58,9 @@ pub use tokens::{
     TokenForm, TokenRow, TokenState, TokensTab, discarded_announcement, pools_started_by,
 };
 pub use tracker::{Tracker, Update};
+pub use update_row::{
+    CheckFailureReason, FailedUpdate, UpdateFailureReason, UpdateOutcome, UpdateState,
+};
 pub use view::{
     Attention, Body, FullWindow, Header, ListWindow, Tab, View, Window, build, icon_state, tooltip,
 };

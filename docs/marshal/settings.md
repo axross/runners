@@ -83,14 +83,14 @@ settings have no field there.
   editor, and never sets the chip. Its facts are rows of a term and a value, like
   the settings' rows: Version, the app's own version on both hosts, with "The agent runs
   version `<x>`." under it only when the snapshot's agent version is not empty and
-  differs; Licence notices, the path of `THIRD-PARTY-NOTICES.txt`, which on Windows is
+  differs; Updates, the update state in plain text, which [Signed updates](./updates.md)
+  describes; Licence notices, the path of `THIRD-PARTY-NOTICES.txt`, which on Windows is
   `%LOCALAPPDATA%\Programs\marshal\THIRD-PARTY-NOTICES.txt`, where the installer puts it;
   and Logs, the host's log folder (`HostWords.log_folder`) with an Open Log Folder
   button. The button is an ordinary button, never reported disabled, that calls
   `open_log_folder`; [The Window's Page](./window.md#the-windows-page) says where a
-  failure shows. A path wraps only after a `\` or
-  a `/`, so `THIRD-PARTY-NOTICES.txt` never breaks at a hyphen. The update state is not
-  in the group yet.
+  failure shows. A path wraps only after a `\` or a `/`, so `THIRD-PARTY-NOTICES.txt`
+  never breaks at a hyphen.
 
 The refusal for a changed file departs from the design mock's words, which said the
 tab shows what the file says now: the agent keeps the settings in effect until it
@@ -125,14 +125,16 @@ reason and what Read Again does.
 
 `app/crates/view/tests/view/settings.rs` covers the states, defaults, notes, the chip
 and each unavailable case from recorded snapshots, and the "Marshal" group's rows on both
-hosts, with the agent's version equal, different and absent, and
+hosts, with the agent's version equal, different and absent,
+`app/crates/view/tests/view/update_row.rs` each state of the Updates row, and
 `app/crates/view/tests/view/next_step.rs` that the footer, the tab and the banners
 name the same step in each state. `app/crates/session/tests/session/settings.rs` covers
 the call, the wait, a refusal, the notes an applied Edit or Reload removes and the
 step a refusal's announcement names. `tests/frontend/settings.test.mjs` covers that an
 unavailable or unknown checkbox does not toggle and carries its reason and note in its
-description, and that the "Marshal" group's paths break only after a separator and its
-button stays usable, and `tests/frontend/settings-editor-page.test.mjs` the reasons the editor
+description, that the "Marshal" group's paths break only after a separator and its
+button stays usable, and that the Updates row's note is in the low tone and its other lines
+are in the normal tone and can wrap, and `tests/frontend/settings-editor-page.test.mjs` the reasons the editor
 adds, their precedence, the editor's wait for a setting and the read before a form.
 The agent's side, `[lifecycle]` taken at an Edit or Reload and a setting refused
 while an image is checked, is in `cli/tests/agent_lifecycle.rs` and
@@ -142,7 +144,7 @@ out-of-tree check on axpc. `mise run test:app-render` renders the tab in the
 pinned Chromium while the configuration editor holds unapplied changes and checks
 that each checkbox is disabled, focusable and describes why, and that the "Marshal" group's
 button stays enabled and focusable and calls `open_log_folder` meanwhile and that a
-path wraps only after a separator at 480 px; that is browser evidence, not Narrator or the
+path wraps only after a separator at 480 px, and draws the Updates row's longest states there; that is browser evidence, not Narrator or the
 contrast theme.
 
 ## The Settings Tab on the Mac

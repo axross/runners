@@ -72,6 +72,17 @@ impl Clock {
             _ => self.when(ms),
         }
     }
+
+    /// a time at most a day ahead, to follow a verb: "at 04:15" today, "tomorrow at 00:30" the
+    /// next day.
+    #[must_use]
+    pub fn when_ahead(&self, ms: u64) -> String {
+        let days = self.local(ms).div_euclid(DAY_MS) - self.local(self.now_ms).div_euclid(DAY_MS);
+        match days {
+            1 => format!("tomorrow at {}", self.time_of_day(ms)),
+            _ => format!("at {}", self.time_of_day(ms)),
+        }
+    }
 }
 
 /// the proleptic Gregorian date of a day count since 1970-01-01.
@@ -126,6 +137,15 @@ mod tests {
         assert_eq!(clock.when_with_day(NOW - 20 * 3_600_000), "yesterday 22:52");
         let ahead = Clock::new(NOW, 9 * 60);
         assert_eq!(ahead.when(NOW), "12:52");
+    }
+
+    #[test]
+    fn a_time_ahead_names_tomorrow_across_midnight() {
+        // 23:30 local on the day of NOW, with local time being UTC
+        let clock = Clock::new(NOW + 19 * 3_600_000 + 38 * 60_000, 0);
+        let next = clock.now_ms + 60 * 60_000;
+        assert_eq!(clock.when_ahead(clock.now_ms + 20 * 60_000), "at 23:50");
+        assert_eq!(clock.when_ahead(next), "tomorrow at 00:30");
     }
 
     #[test]

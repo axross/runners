@@ -538,6 +538,10 @@ pub struct Session<D: Dial> {
     /// the update downloaded and verified, until it installs or is dropped.
     verified: Option<Box<dyn Verified>>,
     update_status: UpdateStatus,
+    /// when the check under way began, and when the latest check that finished did, in
+    /// milliseconds since the Unix epoch, for the window.
+    check_began_ms: Option<u64>,
+    checked_ms: Option<u64>,
     /// the drain this app asked for.
     drain: Option<Drain>,
     /// when a drain the agent did not take is asked for again.
@@ -631,6 +635,8 @@ impl<D: Dial> Session<D> {
             checking: false,
             verified: None,
             update_status: UpdateStatus::default(),
+            check_began_ms: None,
+            checked_ms: None,
             drain: None,
             drain_again_at: None,
             told_no_drain: false,
@@ -724,6 +730,19 @@ impl<D: Dial> Session<D> {
             },
         };
         let login_item = self.login_item.as_ref().and_then(LoginItem::state);
+        // the schedule is monotonic, which a sleep may not advance, so the wall-clock time
+        // of the next check is worked out from what is left of it
+        let next_check_ms = self.next_check.map(|at| {
+            let left = at.saturating_duration_since(Instant::now());
+            clock
+                .now_ms
+                .saturating_add(u64::try_from(left.as_millis()).unwrap_or(u64::MAX))
+        });
+        let cannot_drain =
+            (self.link().is_some() && !self.agent.drains).then(|| self.agent.version.clone());
+        let updates = self
+            .update_status
+            .for_view(self.checked_ms, next_check_ms, cannot_drain);
         let input = Input::new(self.connection, self.snapshot.as_ref(), clock)
             .words(self.words)
             .login_item(login_item)
@@ -735,7 +754,8 @@ impl<D: Dial> Session<D> {
             .editor(self.agent.edits)
             .after_moved(self.after_moved)
             .app_version(&self.version)
-            .notices_path(self.notices.as_deref());
+            .notices_path(self.notices.as_deref())
+            .updates(&updates);
         let Update { view, announced } = self.tracker.update(input);
         self.recheck = announced
             .recheck_at_ms
@@ -1685,7 +1705,10 @@ impl<D: Dial> Session<D> {
             }
             Internal::ConfigWritten => self.config_written(),
             Internal::QuitAnswered(outcome) => self.quit_answered(outcome),
-            Internal::Checked(outcome) => self.checked(outcome),
+            Internal::Checked(outcome) => {
+                self.checked(outcome);
+                self.refresh();
+            }
             Internal::DrainAnswered(outcome) => self.drain_answered(outcome),
             Internal::AgentGone(gone) => self.agent_gone(gone),
             Internal::GithubAttempted { generation, found } => {

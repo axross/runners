@@ -139,6 +139,8 @@ function recordedViews(profile) {
       "no-agent",
       "build-failed",
       "restart-limit",
+      "settings-no-entry",
+      ...(profile === "axmc" ? ["settings-cannot-replace"] : []),
     ].map((state) => {
       const mac = profile === "axmc";
       const fixture =
@@ -147,20 +149,29 @@ function recordedViews(profile) {
           stopped: "stopped_by_you",
           busy: "resuming",
           settings: "running_lifecycle",
+          "settings-no-entry": "running_lifecycle",
+          "settings-cannot-replace": "running_lifecycle",
           diagnostics: "diagnostics",
           "diagnostics-other": "diagnostics_other_cases",
           "build-failed": "build_failed",
           "restart-limit": "stopped_restart_limit",
         }[state] ?? "running";
+      const settingsOptions = [
+        "--agent-offers-editor",
+        "--app-version",
+        "0.4.0",
+        ...(mac ? ["--host", "macos"] : []),
+      ];
       const options =
         {
           lost: ["--connection", "dropped", "--keep-snapshot"],
           // the app is at 0.4.0 and the recorded agent at 0.1.0, so the agent's version shows
-          settings: [
-            "--agent-offers-editor",
-            "--app-version",
-            "0.4.0",
-            ...(mac ? ["--host", "macos"] : []),
+          settings: settingsOptions,
+          "settings-no-entry": [...settingsOptions, "--update", "no-entry"],
+          "settings-cannot-replace": [
+            ...settingsOptions,
+            "--update",
+            "failed-cannot-replace",
           ],
           github: [
             "--github",
@@ -335,7 +346,7 @@ async function record(page, failures, label, measured) {
 
 /** brings a view that the editor scenarios do not enter to the part of it the check measures. */
 async function reach(page, scenario) {
-  if (scenario === "settings") {
+  if (scenario.startsWith("settings")) {
     await enter(page, "edit");
     await key(page, "tab:settings").click();
   } else if (scenario === "tokens") {
@@ -604,7 +615,9 @@ async function marshalWhileEditing(page, label, group, width, profile) {
     assert.equal(await rows.nth(index).locator("dt").innerText(), row.term);
     assert.equal(
       await rows.nth(index).locator("dd").innerText(),
-      [row.value, row.note, row.button?.label].filter(Boolean).join("\n"),
+      [row.value, row.note, ...row.after, row.button?.label]
+        .filter(Boolean)
+        .join("\n"),
       `${label}: the ${row.term} row`,
     );
   }
@@ -1143,6 +1156,60 @@ try {
           },
         );
       }
+
+  // the Updates row in its longest states, the second a Mac state: its lines and a wrapped
+  // row at 480 px, measured at the top of the list and pictured with the row in view
+  for (const [scenario, profiles] of [
+    ["settings-no-entry", ["axpc", "axmc"]],
+    ["settings-cannot-replace", ["axmc"]],
+  ])
+    for (const profile of profiles)
+      for (const width of [880, 480])
+        for (const theme of ["light", "dark"])
+          for (const forcedColors of ["none", "active"]) {
+            const label = `${profile}-${scenario}-${width}-${theme}-${forcedColors}`;
+            const row =
+              views[profile][scenario].window.body.settings.marshal.rows[1];
+            assert.equal(row.term, "Updates", `${label}: the view's row`);
+            // the no-entry state is the one that carries a recorded failure
+            if (scenario === "settings-no-entry")
+              assert.equal(
+                row.after.length,
+                1,
+                `${label}: the recorded failure`,
+              );
+            await inState(
+              label,
+              { profile, width, theme, forcedColors, scenario },
+              async ({ page, failures }) => {
+                await reach(page, scenario);
+                await page.mouse.move(0, 0);
+                const fact = page.locator(".set-fact").nth(1);
+                const lines = fact.locator("dd > span");
+                assert.deepEqual(
+                  await lines.allInnerTexts(),
+                  [row.value, row.note, ...row.after],
+                  `${label}: the row's lines`,
+                );
+                if (width === 480) {
+                  const wraps = await lines.evaluateAll((spans) =>
+                    spans.some((span) => {
+                      const range = document.createRange();
+                      range.selectNodeContents(span);
+                      const tops = [...range.getClientRects()].map((rect) =>
+                        Math.round(rect.top),
+                      );
+                      return new Set(tops).size > 1;
+                    }),
+                  );
+                  assert.ok(wraps, `${label}: no line wraps at ${width} px`);
+                }
+                const geometry = await geometryAndContrast(page);
+                await fact.scrollIntoViewIfNeeded();
+                await record(page, failures, label, geometry);
+              },
+            );
+          }
 
   // views the editor scenarios do not reach: the GitHub topic puts a job, and so the
   // Open run link, on a runner row; the Tokens tab shows its rows, a form and a question

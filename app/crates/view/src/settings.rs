@@ -15,6 +15,7 @@ use crate::input::{LoginItemState, SettingResult};
 use crate::next_step::NextStep;
 use crate::state::{Context, Resident, Stop};
 use crate::text::{capitalised, plain};
+use crate::update_row;
 use crate::view::MessageLink;
 
 fn intro(step: NextStep) -> String {
@@ -252,8 +253,10 @@ pub struct MarshalRow {
     pub value: String,
     /// whether the value is a path, which the page lets wrap only after a `\` or a `/`.
     pub path: bool,
-    /// a line under the value.
+    /// a line under the value, in the low tone.
     pub note: Option<String>,
+    /// lines after the note, in the normal tone.
+    pub after: Vec<String>,
     /// the button beside the value.
     pub button: Option<MessageLink>,
 }
@@ -616,6 +619,7 @@ fn marshal_group(context: &Context<'_>) -> MarshalGroup {
         value: value.to_string(),
         path,
         note: None,
+        after: Vec::new(),
         button: None,
     };
     MarshalGroup {
@@ -625,6 +629,7 @@ fn marshal_group(context: &Context<'_>) -> MarshalGroup {
                 note: agent,
                 ..row("Version", input.app_version, false)
             },
+            update_row::row(context),
             MarshalRow {
                 note: words.notices_note.map(str::to_string),
                 ..row(

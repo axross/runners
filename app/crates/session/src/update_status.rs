@@ -2,51 +2,10 @@
 //! found, and the failed update that stays until an update installs or a check finds
 //! this version current.
 
-use crate::seam::{CheckFailureReason, Checked};
+use marshal_view::UpdateState;
+pub use marshal_view::{FailedUpdate, UpdateFailureReason, UpdateOutcome};
 
-/// what the latest check, or the latest install, found.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub enum UpdateOutcome {
-    #[default]
-    NotChecked,
-    UpToDate,
-    /// a verified update is held, until it installs or is dropped.
-    Waiting {
-        version: String,
-    },
-    /// the feed or the download failed; `reason` is there where the failure says why.
-    CheckFailed {
-        reason: Option<CheckFailureReason>,
-    },
-    /// an update did not install; `UpdateStatus::failed` says which and why.
-    UpdateFailed,
-    /// the feed has no entry for this platform.
-    NoEntry,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FailedUpdate {
-    pub version: String,
-    pub reason: UpdateFailureReason,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum UpdateFailureReason {
-    /// the download's signature did not verify, or names no version.
-    SignatureNotVerified,
-    InstallerNotStarted,
-    /// the agent did not end within 60 s, so its installer was not started.
-    AgentNotEnded,
-    /// the agent's end could not be watched, so its installer was not started.
-    AgentNotWatched,
-    /// the Mac app cannot replace itself, so nothing is downloaded: `replaceable`'s reason.
-    CannotReplace(String),
-    /// the Mac's bundle was not exchanged after the drain: the updater's own reason.
-    BundleNotExchanged(String),
-    /// the Mac's bundle was exchanged after the drain, but the new app could not be
-    /// started: the reason, kept as written.
-    NewAppNotStarted(String),
-}
+use crate::seam::Checked;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpdateStatus {
@@ -89,5 +48,23 @@ impl UpdateStatus {
             version: version.to_string(),
             reason,
         });
+    }
+
+    /// the status as the view takes it: `checked_ms` is when the latest check that finished
+    /// began, `next_check_ms` when the next is due, and `cannot_drain` the connected agent's
+    /// version when it does not drain.
+    pub(crate) fn for_view(
+        &self,
+        checked_ms: Option<u64>,
+        next_check_ms: Option<u64>,
+        cannot_drain: Option<String>,
+    ) -> UpdateState {
+        UpdateState {
+            latest: self.latest.clone(),
+            failed: self.failed.clone(),
+            checked_ms,
+            next_check_ms,
+            cannot_drain,
+        }
     }
 }

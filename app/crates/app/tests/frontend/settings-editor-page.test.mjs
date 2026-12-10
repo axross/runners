@@ -30,12 +30,12 @@ const FILE = {
 const MARSHAL = {
   title: "Marshal",
   rows: [
-    { term: "Version", value: "0.4.0", path: false, note: null, button: null },
     {
       term: "Logs",
       value: "%LOCALAPPDATA%\\marshal\\logs\\",
       path: true,
       note: null,
+      after: [],
       button: { label: "Open Log Folder", opens: "log_folder" },
     },
   ],

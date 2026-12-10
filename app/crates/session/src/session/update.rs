@@ -112,6 +112,7 @@ impl<D: Dial> Session<D> {
             return;
         };
         self.checking = true;
+        self.check_began_ms = Some(self.now_ms());
         self.next_check = Some(Instant::now() + CHECK_EVERY);
         let report = self.report.clone();
         tokio::spawn(async move {
@@ -122,6 +123,7 @@ impl<D: Dial> Session<D> {
 
     pub(super) fn checked(&mut self, checked: Checked) {
         self.checking = false;
+        self.checked_ms = self.check_began_ms;
         self.update_status.checked(&checked);
         match checked {
             Checked::Verified(verified) => {

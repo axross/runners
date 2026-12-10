@@ -122,7 +122,7 @@ function marshalRow(row, ctx) {
   const { button } = row;
   const value = row.path
     ? h("span", {}, pathParts(row.value))
-    : h("span", { text: row.value });
+    : h("span", { class: "wrap", text: row.value });
   return h(
     "div",
     { class: "set-row set-fact" },
@@ -134,6 +134,7 @@ function marshalRow(row, ctx) {
       row.note
         ? h("span", { class: "description low wrap", text: row.note })
         : null,
+      row.after.map((line) => h("span", { class: "wrap", text: line })),
       button
         ? h("button", {
             type: "button",

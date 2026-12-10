@@ -22,6 +22,8 @@
 //!   image line a Mac shows.
 //! - `--app-version <version>`: the app's own version, which the Settings tab names; the
 //!   agent of a fixture runs the version its snapshot says.
+//! - `--update <state>`: the update state the Updates row shows, the last check being at
+//!   03:15 and the next at 04:15: `no-entry` or `failed-cannot-replace`.
 //! - `--agent-offers-editor`: the agent serves the configuration methods, so the
 //!   footer, the Settings tab and the banners name Reload config.toml as the step
 //!   while the runners run, as the window does; without it they name Stop All and
@@ -33,8 +35,9 @@ use std::error::Error;
 use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::github_status::GithubStatus;
 use marshal_view::{
-    Cause, Clock, Connection, GithubFeed, Input, MACOS, NotSaved, Pending, PendingKind,
-    TokenResult, TokenUi, WINDOWS, build,
+    Cause, Clock, Connection, FailedUpdate, GithubFeed, Input, MACOS, NotSaved, Pending,
+    PendingKind, TokenResult, TokenUi, UpdateFailureReason, UpdateOutcome, UpdateState, WINDOWS,
+    build,
 };
 use serde_json::Value;
 
@@ -105,6 +108,37 @@ fn result(spec: &str) -> Result<(String, TokenResult), Failure> {
     Ok((repository.to_string(), result))
 }
 
+/// the update state `name` says, for an update to 0.4.1.
+fn update(name: &str) -> Result<UpdateState, Failure> {
+    let failure = |reason| FailedUpdate {
+        version: "0.4.1".to_string(),
+        reason,
+    };
+    let (latest, failed) = match name {
+        // the longest row: a feed with no entry, after an update that did not install
+        "no-entry" => (
+            UpdateOutcome::NoEntry,
+            Some(failure(UpdateFailureReason::SignatureNotVerified)),
+        ),
+        "failed-cannot-replace" => (
+            UpdateOutcome::UpdateFailed,
+            Some(failure(UpdateFailureReason::CannotReplace(
+                "/Users/examplewithalongaccountname/Applications/Marshal.app belongs to another \
+                 user, so it cannot be replaced without a password"
+                    .to_string(),
+            ))),
+        ),
+        other => return Err(format!("unknown update state {other}").into()),
+    };
+    Ok(UpdateState {
+        latest,
+        failed,
+        checked_ms: Some(NOW_MS - 37 * 60_000),
+        next_check_ms: Some(NOW_MS + 23 * 60_000),
+        cannot_drain: None,
+    })
+}
+
 /// the image the Mac builds for macOS pools, `tests/fixtures/images/golden_macos_vm.json`,
 /// which the view's tests read too: the line a Mac shows after its Linux image's.
 fn add_golden_macos_vm(snapshot: &mut Value) -> Result<(), Failure> {
@@ -137,6 +171,7 @@ fn main() -> Result<(), Failure> {
     let mut editor_profile = None;
     let mut words = WINDOWS;
     let mut app_version = String::new();
+    let mut updates = None;
     while let Some(flag) = arguments.next() {
         if flag == "--keep-snapshot" {
             keep_snapshot = true;
@@ -153,6 +188,7 @@ fn main() -> Result<(), Failure> {
         let value = arguments.next().ok_or(format!("{flag} needs a value"))?;
         match flag.as_str() {
             "--app-version" => app_version = value,
+            "--update" => updates = Some(update(&value)?),
             "--connection" => connected = connection(&value)?,
             "--pending" => pending_action = Some(pending(&value)?),
             "--editing" => tokens.editing = Some(value),
@@ -204,6 +240,9 @@ fn main() -> Result<(), Failure> {
         .app_version(&app_version)
         .tokens(&tokens)
         .ended_jobs(&ended);
+    if let Some(updates) = &updates {
+        input = input.updates(updates);
+    }
     input = match (feed_word.as_deref(), &github) {
         (Some("unavailable"), _) => input.github(GithubFeed::Unavailable),
         (Some("for-now"), _) => input.github(GithubFeed::UnavailableForNow),

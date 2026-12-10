@@ -23,8 +23,8 @@ committed key, or a development build at `0.0.0-dev`, never reads the feed.
 
 **Checking.** The app reads
 `https://github.com/axross/runners/releases/latest/download/latest.json` when it
-starts and every hour after, through the app's Rust HTTP client. A check gives up after 30 s; a failed one is logged and changes nothing
-else. For a release newer than its own, the app checks the download address (`https`,
+starts and every hour after, through the app's Rust HTTP client. A check gives up after 30 s; a failed one is logged and shown in the
+Updates row, and changes nothing else. For a release newer than its own, the app checks the download address (`https`,
 `github.com`, under `/axross/runners/releases/download/`), downloads the update file
 (the MSI on Windows, the app archive `marshal-<version>-macos-arm64.app.tar.gz` of the
 feed's `darwin-aarch64` entry on the Mac) within 10 minutes, and verifies the file against the application key. The trusted comment in its signature
@@ -47,6 +47,18 @@ after the prefix `Marshal:` and in lower case, as `Marshal: updating to <version
 waiting for <N> runner(s) to finish`. Start All and Build stay unavailable. Stop all
 stops every runner and the agent ends for the update with the runners stopped by you;
 Quit installs nothing.
+
+**What the window shows.** The Settings tab's Updates row says the latest outcome in
+plain text and raises no chip: not checked, up to date, no feed entry, a failed check, a
+verified update held, the drain as the header says it, or a failed update, each with its
+reason, the time the last check began and the time of the next check, which reads
+"tomorrow at 00:30" on the next day, where one applies. A failed update stays recorded
+until an update installs or a check finds this version current, and the row adds its
+first line after a later outcome, except for a Mac copy that cannot replace itself while
+an update waits or drains. After a Mac bundle was exchanged but the new app did not
+open, the row asks to quit and open Marshal again; from the code, not a device, the Mac
+then refuses to start its agent, so its window may show the full-window message instead.
+A build that never checks, as above, keeps reading "Not checked yet."
 
 **Installing on Windows.** The session waits up to 60 seconds for the agent from
 its own drain to exit, using a Windows process handle. It must then write the

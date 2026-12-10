@@ -62,7 +62,7 @@ fn stop_phrase(stop: &Stop, words: &HostWords) -> String {
 /// while the agent drains for an update, what it is waiting for: "updating to 1.4.0:
 /// waiting for 2 runners to finish", or "updating to 1.4.0" once it waits for none. The
 /// agent's state stays running meanwhile, so a pending stop or quit is shown instead.
-fn updating(context: &Context<'_>) -> Option<String> {
+pub(crate) fn updating(context: &Context<'_>) -> Option<String> {
     if !matches!(context.resident, Resident::Running) {
         return None;
     }
