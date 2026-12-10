@@ -449,18 +449,35 @@ async fn every_tart_call_has_no_auto_prune_the_hosts_path_and_no_terminal_and_no
     }
 }
 
+/// the agent answers only once the fake has recorded two questions: the backend asks
+/// again only after a question that got no answer, so the first got none.
 #[tokio::test(flavor = "current_thread")]
 async fn a_vm_that_is_not_up_yet_is_asked_again_until_its_agent_answers() {
+    const QUESTIONS: usize = 2;
+    const BOUND: Duration = Duration::from_secs(10);
     let rig = Rig::new();
     rig.fake.script("exec_exit", "1");
+    let prepared = std::cell::Cell::new(false);
+    let prepare = async {
+        let wanted = request();
+        let preparation = rig.backend.prepare_job_host(&wanted).await;
+        prepared.set(true);
+        preparation
+    };
+    // a wait on the runtime's own timer, so the backend on this thread keeps running
     let open = async {
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        let started = Instant::now();
+        while rig.tart_calls_of("exec").len() < QUESTIONS
+            && !prepared.get()
+            && started.elapsed() < BOUND
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
         fs::remove_file(rig.fake.dir.path().join("exec_exit")).unwrap();
     };
-    let wanted = request();
-    let (preparation, ()) = tokio::join!(rig.backend.prepare_job_host(&wanted), open);
+    let (preparation, ()) = tokio::join!(prepare, open);
     assert_eq!(preparation, HostPreparation::Ready);
-    assert!(rig.tart_calls_of("exec").len() >= 2);
+    assert!(rig.tart_calls_of("exec").len() >= QUESTIONS);
 }
 
 #[tokio::test(flavor = "current_thread")]
