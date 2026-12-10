@@ -173,8 +173,14 @@ names it.
   [#261 comment 7536777482](https://github.com/axross/runners/issues/261#issuecomment-7536777482),
   and adopted by the maintainer's merge of the pull request for #261.
 - **Scope:** the Claude CI review job.
-- **Reassessment:** when the token, the allowlist, the review plugin's
-  pre-approved tools, or the rule changes, or when the library's entry "Deviation —
+- **Reassessment for the direct assignment:** [#296](https://github.com/axross/runners/issues/296)
+  removes the marketplace command and its additional tool approvals. The
+  declared tool list, token exchange, App grant and posting identity are
+  unchanged. The contents-write exposure therefore remains in the candidate.
+  The change supplies no evidence about the live authors of its inline or
+  summary comments.
+- **Reassess next:** when the token, the allowlist, any additional tool
+  approvals, or the rule changes, or when the library's entry "Deviation —
   Claude App token and the Actions token trial" in its
   `docs/operations/agent-skills.md` changes status: resolved, a blocker or an
   App-token fallback recorded, in the entry or where the entry says to record
@@ -198,6 +204,32 @@ names it.
 - **Upstream status:** no skill defect is claimed. The library's own register
   records its move to the job token as a trial in the entry linked in the
   Rationale, which is the source for the trial's status.
+
+### Deviation - a failed Claude CI inline publication gets a failure notice
+
+- **Scope and status:** active for the [#296 candidate](https://github.com/axross/runners/issues/296)
+  only. Operational adoption awaits the maintainer's comparison decision.
+- **Rule:** Code Review's [Reporting Shape and Summary Scope](../../.claude/skills/code-review/references/posted-review-policy.md#reporting-shape),
+  at installed revision `661af6a305457302c44f40e363387d99d9c2b228`, require an
+  opening tally and reserve summary descriptions for findings without a diff
+  anchor.
+- **Counterexample:** the action can acknowledge an anchored Important as
+  buffered without returning a published comment. A tally alone would leave
+  the requester without the finding or evidence of delivery.
+- **Alternative and rationale:** the
+  [Claude CI publication policy](../../REVIEW.md#claude-ci-publication-failures)
+  preserves the finding in a failure notice and leaves the gate unmet. The
+  reviewer uses its existing top-level comment permission. Successful rounds
+  use the ordinary summary.
+- **Adoption evidence:** the maintainer approved offline implementation of the
+  [#296 plan](https://github.com/axross/runners/issues/296) in the plan-gate
+  exchange for plan SHA-256
+  `988b3e82fdebe64428b8fd42f402a732e4a705c57920604a8a809326635f8b08`.
+  That revision specifies the failed-round notice and the separate operational
+  adoption decision.
+- **Reassessment:** revisit when the action's inline delivery contract, the
+  shared reporting rule or the Claude CI posting arrangement changes. This
+  exception makes no claim of an upstream skill defect.
 
 ### Deviation - a breaking change releases a minor version, not a major
 
