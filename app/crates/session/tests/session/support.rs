@@ -547,6 +547,7 @@ impl Log for MemoryLog {
 struct UpdatesState {
     checks: VecDeque<Checked<String>>,
     checked: Vec<Instant>,
+    check_takes: Duration,
     installed: Vec<String>,
     install_error: Option<InstallError>,
     /// processes by ID: whether each has exited, and when it does
@@ -579,6 +580,10 @@ impl Updates {
     /// the next check finds the update to `version`, downloaded and verified.
     pub fn offer(&self, version: &str) -> &Self {
         self.then(Checked::Verified(version.to_string()))
+    }
+
+    pub fn hold_checks(&self, takes: Duration) {
+        locked(&self.0).check_takes = takes;
     }
 
     pub fn fail_check(&self, why: &str) -> &Self {
@@ -704,13 +709,15 @@ impl Verified for FakeVerified {
 
 impl Updater for Updates {
     fn check(&self) -> Later<Checked> {
-        let found = {
+        let (found, takes) = {
             let mut state = locked(&self.0);
             state.checked.push(Instant::now());
-            state.checks.pop_front().unwrap_or(Checked::UpToDate)
+            let found = state.checks.pop_front().unwrap_or(Checked::UpToDate);
+            (found, state.check_takes)
         };
         let updates = self.clone();
         Box::pin(async move {
+            tokio::time::sleep(takes).await;
             found.map(|version| Box::new(FakeVerified { version, updates }) as Box<dyn Verified>)
         })
     }

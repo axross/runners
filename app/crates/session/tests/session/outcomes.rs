@@ -579,6 +579,26 @@ async fn the_window_shows_each_check_with_its_time_and_the_next_one() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_check_is_dated_when_it_began_and_the_row_keeps_the_last_one_until_it_finishes() {
+    let updates = Updates::default();
+    updates.fail_check_because("unreachable", CheckFailureReason::FeedUnreachable);
+    let (_agent, session) = checked_first(updates.clone()).await;
+    updates.hold_checks(secs(5 * 60));
+    session.wait(CHECK_EVERY).await;
+    session.settle().await;
+    assert_eq!(
+        updates_row(&session)[0],
+        "Could not check for updates today 03:52: the update feed could not be reached."
+    );
+    session.wait(secs(5 * 60)).await;
+    session.settle().await;
+    assert_eq!(
+        updates_row(&session),
+        ["Up to date.", "Last checked today 04:52."]
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn the_window_shows_a_failed_update_with_the_wait_the_session_used() {
     let session = offered_and_ended(Updates::default()).await;
     session.wait(EXIT_WITHIN + secs(1)).await;
@@ -615,5 +635,11 @@ async fn the_window_names_an_agent_that_cannot_drain_by_the_version_it_said_at_t
             "Marshal 1.4.0 is downloaded and verified.",
             "The agent, version 0.3.2, cannot wait for its runners to finish, so nothing installs while it runs."
         ]
+    );
+    agent.close();
+    session.settle().await;
+    assert_eq!(
+        updates_row(&session)[1],
+        "It installs once the running jobs have finished."
     );
 }

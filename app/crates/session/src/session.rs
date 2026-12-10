@@ -730,7 +730,7 @@ impl<D: Dial> Session<D> {
             },
         };
         let login_item = self.login_item.as_ref().and_then(LoginItem::state);
-        // the schedule is monotonic, which a sleep does not advance, so the wall-clock time
+        // the schedule is monotonic, which a sleep may not advance, so the wall-clock time
         // of the next check is worked out from what is left of it
         let next_check_ms = self.next_check.map(|at| {
             let left = at.saturating_duration_since(Instant::now());

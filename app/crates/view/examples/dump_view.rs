@@ -118,13 +118,13 @@ fn update(name: &str) -> Result<UpdateState, Failure> {
         // the longest row: a feed with no entry, after an update that did not install
         "no-entry" => (
             UpdateOutcome::NoEntry,
-            Some(failure(UpdateFailureReason::InstallerNotStarted)),
+            Some(failure(UpdateFailureReason::SignatureNotVerified)),
         ),
         "failed-cannot-replace" => (
             UpdateOutcome::UpdateFailed,
             Some(failure(UpdateFailureReason::CannotReplace(
-                "/Users/example-user-with-a-long-name/Applications/Marshal.app cannot be changed: \
-                 Permission denied (os error 13)"
+                "/Users/examplewithalongaccountname/Applications/Marshal.app belongs to another \
+                 user, so it cannot be replaced without a password"
                     .to_string(),
             ))),
         ),
