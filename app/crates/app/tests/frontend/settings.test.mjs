@@ -305,7 +305,7 @@ test("the Marshal group follows the settings, one labelled row for each fact", (
   );
 });
 
-test("the Updates row draws its note in the low tone and the lines after it in the normal tone", () => {
+test("the Updates row draws its note in the low tone, and its other lines in the normal tone and able to wrap", () => {
   const row = {
     ...MARSHAL.rows[1],
     value: "Could not check for updates today 03:15.",
@@ -321,9 +321,9 @@ test("the Updates row draws its note in the low tone and the lines after it in t
       .find("dd")
       .children.map((span) => [span.textContent, span.getAttribute("class")]),
     [
-      [row.value, null],
+      [row.value, "wrap"],
       [row.note, "description low wrap"],
-      [row.after[0], null],
+      [row.after[0], "wrap"],
     ],
   );
 });

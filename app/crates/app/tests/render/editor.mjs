@@ -140,7 +140,7 @@ function recordedViews(profile) {
       "build-failed",
       "restart-limit",
       "settings-no-entry",
-      "settings-cannot-replace",
+      ...(profile === "axmc" ? ["settings-cannot-replace"] : []),
     ].map((state) => {
       const mac = profile === "axmc";
       const fixture =
@@ -1171,6 +1171,13 @@ try {
             const row =
               views[profile][scenario].window.body.settings.marshal.rows[1];
             assert.equal(row.term, "Updates", `${label}: the view's row`);
+            // the no-entry state is the one that carries a recorded failure
+            if (scenario === "settings-no-entry")
+              assert.equal(
+                row.after.length,
+                1,
+                `${label}: the recorded failure`,
+              );
             await inState(
               label,
               { profile, width, theme, forcedColors, scenario },

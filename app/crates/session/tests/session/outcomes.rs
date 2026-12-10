@@ -568,7 +568,10 @@ async fn the_window_shows_each_check_with_its_time_and_the_next_one() {
             "Marshal checks again at 04:52."
         ]
     );
-    session.wait(CHECK_EVERY + secs(1)).await;
+    // the time is the schedule's, so it does not move as the minutes pass
+    session.wait(secs(20 * 60)).await;
+    assert_eq!(updates_row(&session)[1], "Marshal checks again at 04:52.");
+    session.wait(CHECK_EVERY).await;
     assert_eq!(
         updates_row(&session),
         ["Up to date.", "Last checked today 04:52."]

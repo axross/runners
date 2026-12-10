@@ -123,8 +123,8 @@ fn update(name: &str) -> Result<UpdateState, Failure> {
         "failed-cannot-replace" => (
             UpdateOutcome::UpdateFailed,
             Some(failure(UpdateFailureReason::CannotReplace(
-                "/Applications/Marshal.app belongs to another user, so it cannot be replaced \
-                 without a password."
+                "/Users/example-user-with-a-long-name/Applications/Marshal.app cannot be changed: \
+                 Permission denied (os error 13)"
                     .to_string(),
             ))),
         ),
