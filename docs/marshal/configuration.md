@@ -253,7 +253,7 @@ text. With the bridge rejecting `open_log_folder`, Enter on the link has to put 
 sentence in the live region and leave focus on the link with its outline measured. The banners'
 window draws the sentence in the header's notice line; the full window draws no notice.
 The two banners' windows also have to say their context line, which names the state and its reason
-(`Stopped since today 03:41 · the runtime core failed 4 times`), and a recorded state in which every
+(`Stopped since today 03:41 · the runtime core failed 4 times`). A recorded state in which every
 pool waits for the container engine (`waiting_for_docker.json`) renders on both profiles in the
 same themes and widths, for its line, `Waiting for Docker · running since today 03:15 · 3 pools`
 (`Waiting for Tart` on the Mac). The restarting state (`restarting.json`) and recorded stops built

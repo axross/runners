@@ -48,7 +48,7 @@ impl Stop {
     }
 
     /// whether the stop means something went wrong; an unknown code is not taken for
-    /// an error. A sleep or a network change is not one while a resume is armed
+    /// an error. a sleep or a network change is not one while a resume is armed
     /// (`resume_armed`), because the runners start again on their own.
     pub fn is_error(&self, resume_armed: bool) -> bool {
         match self {

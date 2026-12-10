@@ -44,7 +44,7 @@ fn with_count(word: &str, up: u32, wanted: u32) -> String {
 }
 
 /// what a stop says of itself: the state's words and, where it has one, the clause that
-/// says why or what follows. The phrase reads "stopped, <clause>" and the context line
+/// says why or what follows. the phrase reads "stopped, <clause>" and the context line
 /// "Stopped since <time> · <clause>"; a sleep or a network change names itself in the
 /// state's words, as "stopped after a sleep".
 fn stop_words(stop: &Stop, context: &Context<'_>) -> (String, Option<String>) {
@@ -149,7 +149,7 @@ fn phrase(context: &Context<'_>) -> String {
 
 /// the state the phrase names, with its time where it has one, then the line's other
 /// facts after " · ": "Running since today 03:15 · 3 pools, 1 skipped", "Stopped since
-/// today 03:41 · the runtime core failed 4 times". While the agent drains for an update,
+/// today 03:41 · the runtime core failed 4 times". while the agent drains for an update,
 /// what it waits for instead.
 fn since_line(context: &Context<'_>) -> String {
     if let Some(updating) = updating(context) {
