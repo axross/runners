@@ -50,7 +50,7 @@ Quit installs nothing.
 
 **What the window shows.** The Settings tab's Updates row says the latest outcome in
 plain text and raises no chip: not checked, up to date, no feed entry, a failed check, a
-verified update held, the drain as the header says it, or a failed update, each with its
+verified update held, the drain as the header says it, no-break space included, or a failed update, each with its
 reason, the time the last check began and the time of the next check, which reads
 "tomorrow at 00:30" on the next day, where one applies. A failed update stays recorded
 until an update installs or a check finds this version current, and the row adds its

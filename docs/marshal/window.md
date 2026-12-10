@@ -293,8 +293,9 @@ joined to the word after it by a no-break space (`3 pools`, `1 skipped`,
 `2 on-demand runners running`, `2 running jobs`, `failed 4 times`,
 `waiting for 2 runners`), so a count never breaks from its word where the line wraps.
 The table below writes them with ordinary spaces. The first line, the tooltip and the
-live region's summary keep ordinary spaces. The hyphen in `on-demand` is still a place
-where the line can break, after `on-`.
+live region's summary keep ordinary spaces. The Settings tab's Updates row repeats the
+summary line's drain text, no-break space included. The hyphen in `on-demand` is still a
+place where the line can break, after `on-`.
 
 | State                                                   | Context line                                                                                                                                                  |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
