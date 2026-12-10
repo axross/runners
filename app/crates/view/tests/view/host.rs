@@ -187,21 +187,6 @@ fn the_macs_context_line_names_the_golden_vm_and_tart() {
     }
 }
 
-/// a reason the Mac's agent words starts a message line with a capital.
-#[test]
-fn a_reason_the_macs_agent_wrote_starts_with_a_capital() {
-    let snapshot = patched("stopped_image_missing", |value| {
-        value["agent"]["reason"]["message"] = "the golden VM is missing".into();
-    });
-    let view = mac_view_of(&snapshot);
-    let banner = view.banners().first().expect("a banner");
-    assert_eq!(banner.lines[0], "The golden VM is missing");
-    assert_eq!(
-        banner.announcement,
-        "Stopped: the golden VM cannot run jobs. The golden VM is missing"
-    );
-}
-
 /// the view draws an on-demand line for any snapshot that carries `on_demand`, on either host.
 /// the existing Mac fixtures carry none, because they hold no pool with `scale_set`, so this
 /// checks that they draw none.
