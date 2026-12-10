@@ -91,3 +91,14 @@ pub fn reason(control: &Control) -> &str {
     assert!(!control.available, "{control:?} is available");
     control.reason.as_deref().expect("a reason")
 }
+
+/// the phrase every place that says it uses: the tooltip, the menu's first line and the
+/// spoken summary, the last two with the phrase's first letter capitalised.
+#[track_caller]
+pub fn assert_one_phrase(view: &View, phrase: &str) {
+    let capitalised = format!("{}{}", phrase[..1].to_uppercase(), &phrase[1..]);
+    assert_eq!(view.tooltip, format!("Marshal: {phrase}"));
+    assert_eq!(view.menu.summary, capitalised);
+    assert_eq!(view.summary.menu_line, capitalised);
+    assert_eq!(view.summary.spoken, capitalised);
+}

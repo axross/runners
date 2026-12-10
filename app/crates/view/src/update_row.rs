@@ -5,7 +5,7 @@
 use crate::settings::MarshalRow;
 use crate::state::Context;
 use crate::summary::updating;
-use crate::text::{capitalised, plain};
+use crate::text::{Gap, capitalised, plain};
 
 /// what the latest check, or the latest install, found.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -202,7 +202,7 @@ fn waiting(state: &UpdateState, version: &str) -> Lines {
 pub(crate) fn row(context: &Context<'_>) -> MarshalRow {
     let default = UpdateState::default();
     let info = context.input.updates.unwrap_or(&default);
-    let draining = updating(context);
+    let draining = updating(context, Gap::NoBreak);
     let clock = &context.input.clock;
     let checked = info.checked_ms.map(|at| clock.when_with_day(at));
     let when = checked

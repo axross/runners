@@ -22,9 +22,16 @@ fn draining(waiting: u32) -> Snapshot {
 #[test]
 fn a_drain_says_how_many_runners_it_waits_for() {
     let view = view_of(&draining(2));
-    let text = "Updating to 1.4.0: waiting for 2 runners to finish";
-    assert_eq!(view.summary.line, text);
-    assert_eq!(view.menu.summary, text);
+    // the context line joins the count to its word with a no-break space; the menu's
+    // line and the tooltip keep a plain one
+    assert_eq!(
+        view.summary.line,
+        "Updating to 1.4.0: waiting for 2\u{a0}runners to finish"
+    );
+    assert_eq!(
+        view.menu.summary,
+        "Updating to 1.4.0: waiting for 2 runners to finish"
+    );
     assert_eq!(
         view.tooltip,
         "Marshal: updating to 1.4.0: waiting for 2 runners to finish"

@@ -29,7 +29,10 @@ pub fn shape(context: &Context<'_>) -> IconState {
         | Resident::LostContact { .. }
         | Resident::Unknown(_) => IconState::NotInControl,
         Resident::Running if context.restart_due.is_some() => IconState::SomeNotUp,
-        Resident::Running if context.wanted > 0 && context.up_settled >= context.wanted => {
+        Resident::Running
+            if context.always_on_wanted > 0
+                && context.always_on_up_settled >= context.always_on_wanted =>
+        {
             IconState::AllUp
         }
         Resident::Running | Resident::Resuming | Resident::Stopping | Resident::Quitting => {

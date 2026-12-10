@@ -166,7 +166,7 @@ fn the_macs_context_line_names_the_golden_vm_and_tart() {
         ),
         (
             "waiting_for_docker",
-            "Waiting for Tart · running since today 03:15 · 3 pools",
+            "Waiting for Tart · running since today 03:15 · 3\u{a0}pools",
             "Marshal: waiting for Tart",
         ),
         (
@@ -292,7 +292,10 @@ fn a_mac_linux_pool_draws_its_on_demand_line_with_the_assigned_count_beside_the_
     let baseline = mac_on_demand_view(&without, &mac_on_demand_status());
     assert_eq!(cards[2], list(&baseline).pools[2]);
     assert_eq!(list(&view).header.controls, list(&baseline).header.controls);
-    assert_eq!(view.menu, baseline.menu);
+    // only the count differs: the on-demand pools leave it
+    assert_eq!(view.menu.items, baseline.menu.items);
+    assert_eq!(view.menu.summary, "1 of 2 runners up");
+    assert_eq!(baseline.menu.summary, "2 of 5 runners up");
 }
 
 #[test]

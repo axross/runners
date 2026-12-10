@@ -34,7 +34,7 @@ impl Tracker {
         let context = Context::new(&input);
         let settled = self
             .settled
-            .observe(context.agent_runs(), context.up, now_ms);
+            .observe(context.agent_runs(), context.always_on_up, now_ms);
         let view = build(&input.settled(settled));
         let mut announced = self.announcer.update(&view, now_ms);
         if let Some(falls_at) = self.settled.falls_at_ms() {

@@ -557,7 +557,7 @@ fn building(context: &Context<'_>, stopping: bool) -> Banner {
 
 fn stopping(context: &Context<'_>) -> Banner {
     let heading = "Stopping all runners";
-    let line = if context.up > 0 {
+    let line = if context.up_in_all_pools > 0 {
         "Up to 30 s. Any job running on them fails."
     } else {
         "Up to 30 s."
@@ -574,7 +574,7 @@ fn stopping(context: &Context<'_>) -> Banner {
 fn quitting(context: &Context<'_>) -> Banner {
     let heading = "Quitting Marshal";
     let mut lines = Vec::new();
-    if context.up > 0 {
+    if context.up_in_all_pools > 0 {
         lines.push(
             "Stopping all runners first: up to 30 s. Any job running on them fails.".to_string(),
         );

@@ -461,7 +461,7 @@ fn the_summary_line_counts_running_jobs_and_the_menu_and_tooltip_do_not() {
     let with = view_with(&status);
     assert_eq!(
         list(&with).header.line,
-        format!("{} · 2 running jobs", list(&without).header.line)
+        format!("{} · 2\u{a0}running jobs", list(&without).header.line)
     );
     assert_eq!(
         with.summary.spoken,
@@ -473,7 +473,7 @@ fn the_summary_line_counts_running_jobs_and_the_menu_and_tooltip_do_not() {
     let one = view_with(&github_of(|value| {
         value["repositories"][1]["runners"][0]["github"] = "idle".into();
     }));
-    assert!(list(&one).header.line.ends_with(" · 1 running job"));
+    assert!(list(&one).header.line.ends_with(" · 1\u{a0}running job"));
 }
 
 #[test]
@@ -488,9 +488,13 @@ fn the_summary_line_keeps_counting_running_jobs_while_the_agent_drains() {
         build(&Input::new(Connection::Connected, Some(&snapshot), now()).github(live(&status)));
     assert_eq!(
         list(&view).header.line,
-        "Updating to 1.4.0: waiting for 2 runners to finish · 2 running jobs"
+        "Updating to 1.4.0: waiting for 2\u{a0}runners to finish · 2\u{a0}running jobs"
     );
-    assert_eq!(view.summary.spoken, list(&view).header.line);
+    // the announcement says the same words with plain spaces
+    assert_eq!(
+        view.summary.spoken,
+        list(&view).header.line.replace('\u{a0}', " ")
+    );
 }
 
 #[test]
@@ -657,7 +661,7 @@ fn organisation_rows_match_their_own_group_and_name_without_a_job_link() {
             .all(|row| row.open_run.is_none())
     );
     assert!(notes(&view, 1).is_empty());
-    assert!(list(&view).header.line.ends_with(" · 2 running jobs"));
+    assert!(list(&view).header.line.ends_with(" · 2\u{a0}running jobs"));
     assert_eq!(
         list(&view).pools[0].runners[1].github.as_deref(),
         Some("GitHub: idle")
@@ -950,8 +954,13 @@ fn on_demand_cards_show_all_six_listener_states_and_keep_always_on_controls() {
     assert_eq!(cards[6], list(&baseline).pools[6]);
     assert!(cards[6].on_demand.is_none());
     assert_eq!(list(&view).header.controls, list(&baseline).header.controls);
-    assert_eq!(view.menu, baseline.menu);
-    assert_eq!(view.tooltip, baseline.tooltip);
+    // only the count differs: the on-demand pools leave it, and the baseline, which has
+    // them as always-on pools, counts their slots too
+    assert_eq!(view.menu.items, baseline.menu.items);
+    assert_eq!(view.menu.summary, "1 of 1 runners up");
+    assert_eq!(baseline.menu.summary, "1 of 7 runners up");
+    assert_eq!(view.tooltip, "Marshal: 1 of 1 runners up");
+    assert_eq!(baseline.tooltip, "Marshal: 1 of 7 runners up");
 }
 
 /// the reasons the agent reports are the `Display` of its scale-set client's error, which

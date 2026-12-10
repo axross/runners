@@ -20,7 +20,7 @@ fn question(title: &str, body: &str, confirm: &str) -> Confirmation {
 /// asks its own question, which needs the repository's pools: see
 /// [`crate::tokens`].
 pub fn confirmation(context: &Context<'_>, action: &Action) -> Option<Confirmation> {
-    let jobs_run = context.up > 0;
+    let jobs_run = context.up_in_all_pools > 0;
     match action {
         Action::StopAll => Some(question(
             "Stop all runners?",

@@ -150,7 +150,7 @@ async fn the_value_the_agent_sent_before_the_window_opened_reads_as_checking_and
             .unwrap()
             .header
             .line
-            .ends_with(" · 2 running jobs"),
+            .ends_with(" · 2\u{a0}running jobs"),
         "{}",
         view.list().unwrap().header.line
     );
