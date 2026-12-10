@@ -133,8 +133,9 @@ const contextLineStates = {
   // the runtime core restarting: the time of the restart, then the line a running state has
   restarting: {
     fixture: "restarting",
-    // the editor is unavailable and no pool is listed, so the heading is what shows
-    ready: "heading",
+    // the editor is unavailable and no pool is listed, and the static page already has a
+    // heading and a description, so the page is ready once its own line shows
+    ready: "line",
     line: {
       axpc: "Restarting after a failure at 03:52 · running since today 03:15",
       axmc: "Restarting after a failure at 03:52 · running since today 03:15",
@@ -399,16 +400,20 @@ async function open({
   await (
     confirmation
       ? page.locator(".dialog")
-      : key(
-          page,
-          ["unusable", "missing", "too-large"].includes(scenario)
-            ? "read-config"
-            : scenario === "tokens"
-              ? "tab:tokens"
-              : logFolderStates[scenario]
-                ? logFolderStates[scenario].link
-                : (contextLineStates[scenario]?.ready ?? "edit-pool:0"),
-        )
+      : contextLineStates[scenario]?.ready === "line"
+        ? page.locator(".header .summary .description", {
+            hasText: contextLineStates[scenario].line[profile],
+          })
+        : key(
+            page,
+            ["unusable", "missing", "too-large"].includes(scenario)
+              ? "read-config"
+              : scenario === "tokens"
+                ? "tab:tokens"
+                : logFolderStates[scenario]
+                  ? logFolderStates[scenario].link
+                  : "edit-pool:0",
+          )
   ).waitFor();
   await page.evaluate(() => document.fonts.ready);
   // the page marks the root on the Mac's web view only, which the user agent stands in for
