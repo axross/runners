@@ -150,11 +150,11 @@ const contextLineStates = {
   // to its word.
   "listener-not-listening": {
     fixture: "listener_not_listening",
-    options: (mac) => [
+    options: () => [
       "--github",
       "crates/view/tests/fixtures/github/running.json",
-      ...(mac ? ["--host", "macos"] : []),
     ],
+    icon: "some_not_up",
     line: {
       axpc: "Running since today 03:15 · 4\u00a0pools, 1\u00a0skipped · ci-large not listening · 2\u00a0on-demand runners running · 2\u00a0running jobs",
       axmc: "Running since today 03:15 · 4\u00a0pools, 1\u00a0skipped · ci-large not listening · 2\u00a0on-demand runners running · 2\u00a0running jobs",
@@ -1362,6 +1362,12 @@ try {
               spec.line[profile],
               `${label}: the view's context line`,
             );
+            if (spec.icon)
+              assert.equal(
+                views[profile][scenario].icon,
+                spec.icon,
+                `${label}: the view's icon`,
+              );
             await inState(
               label,
               { profile, width, theme, forcedColors, scenario },
