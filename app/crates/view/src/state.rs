@@ -140,6 +140,12 @@ pub fn is_rejection(reason: &str) -> bool {
     reason.contains(REJECTED_MARK)
 }
 
+/// the sum of `counts`, held at `u32::MAX` rather than overflowing on a snapshot whose
+/// numbers are absurd.
+fn saturating_sum(counts: impl Iterator<Item = u32>) -> u32 {
+    counts.fold(0, u32::saturating_add)
+}
+
 pub struct Context<'a> {
     pub input: &'a Input<'a>,
     pub snapshot: Option<&'a Snapshot>,
@@ -193,7 +199,8 @@ impl<'a> Context<'a> {
         }
         let pools = snapshot.map_or(&[][..], |snapshot| snapshot.pools.as_slice());
         let always_on = || pools.iter().filter(|pool| pool.on_demand.is_none());
-        let always_on_up = always_on().map(|pool| pool.runners_up).sum();
+        let always_on_up = saturating_sum(always_on().map(|pool| pool.runners_up));
+        let always_on_wanted = saturating_sum(always_on().map(|pool| pool.slots));
         let image_info = snapshot.and_then(|snapshot| snapshot.images.first());
         Self {
             input,
@@ -202,13 +209,19 @@ impl<'a> Context<'a> {
             since_ms,
             up_in_all_pools: snapshot.map_or(0, |snapshot| snapshot.runners_up),
             always_on_up,
-            always_on_wanted: always_on().map(|pool| pool.slots).sum(),
-            always_on_up_settled: input.settled_up.unwrap_or(always_on_up),
-            on_demand_up: pools
-                .iter()
-                .filter(|pool| pool.on_demand.is_some())
-                .map(|pool| pool.runners_up)
-                .sum(),
+            always_on_wanted,
+            // the settle holds the highest count of the last 30 s, and an edit can
+            // lower the slots at once, so the count is held to the slots as they are
+            always_on_up_settled: input
+                .settled_up
+                .unwrap_or(always_on_up)
+                .min(always_on_wanted),
+            on_demand_up: saturating_sum(
+                pools
+                    .iter()
+                    .filter(|pool| pool.on_demand.is_some())
+                    .map(|pool| pool.runners_up),
+            ),
             configuration_path: snapshot
                 .map(|snapshot| plain(&snapshot.configuration.path))
                 .filter(|path| !path.is_empty())

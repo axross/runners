@@ -298,8 +298,8 @@ fn the_settled_count_follows_the_always_on_runners_only() {
         let clock = Clock::new(at(3, 52, 0) + offset_s * SECOND, 0);
         tracker.update(Input::new(Connection::Connected, Some(snapshot), clock))
     };
-    // two always-on slots up and none on demand; then one of the two falls while two
-    // on-demand runners start, so the total stays at two and only the always-on count falls
+    // three always-on slots up and none on demand; then two of the three fall while two
+    // on-demand runners start, so the total stays at three and only the always-on count falls
     let both = with_on_demand("all_up", 0);
     let fallen = patched("all_up", |value| {
         value["runners_up"] = json!(1);
@@ -394,4 +394,43 @@ fn a_pool_still_marked_on_demand_while_its_cleanup_waits_counts_as_on_demand() {
         "{}",
         line_of(&view)
     );
+}
+
+#[test]
+fn the_settled_count_never_exceeds_slots_an_edit_took_away() {
+    // the settle holds the highest count of the last 30 s, and removing the pool of two
+    // slots lowers what is wanted at once
+    let both = load("all_up");
+    let fewer = patched("all_up", |value| {
+        value["pools"].as_array_mut().unwrap().remove(0);
+        value["runners_up"] = json!(1);
+        value["runners_wanted"] = json!(1);
+    });
+    let mut tracker = Tracker::new();
+    tracker.update(Input::new(
+        Connection::Connected,
+        Some(&both),
+        Clock::new(at(3, 52, 0), 0),
+    ));
+    for offset_s in [5, 20, 31] {
+        let clock = Clock::new(at(3, 52, 0) + offset_s * SECOND, 0);
+        let view = tracker
+            .update(Input::new(Connection::Connected, Some(&fewer), clock))
+            .view;
+        assert_eq!(view.tooltip, "Marshal: 1 of 1 runners up", "{offset_s} s");
+        assert_eq!(view.menu.summary, "1 of 1 runners up", "{offset_s} s");
+        assert_eq!(view.icon, IconState::AllUp, "{offset_s} s");
+    }
+}
+
+#[test]
+fn absurd_counts_saturate_instead_of_overflowing() {
+    let snapshot = patched("all_up", |value| {
+        for pool in value["pools"].as_array_mut().unwrap() {
+            pool["runners_up"] = json!(u32::MAX);
+            pool["slots"] = json!(u32::MAX);
+        }
+    });
+    let view = view_of(&snapshot);
+    assert_eq!(view.summary.heading, "All 4294967295 runners up");
 }
