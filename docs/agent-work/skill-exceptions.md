@@ -152,6 +152,11 @@ names it.
   both paths and their authors are confirmed on the merged route", meaning the
   summary and the inline comment. The library's entry reads so at `661af6a`
   and was unchanged at the library tip `46d954f`, checked on 2026-12-08 (PST).
+  The [direct assignment for #296](https://github.com/axross/runners/issues/296)
+  removes the marketplace command and its additional tool approvals. The App
+  grant still permits the same contents access. The workflow retains the token
+  exchange, declared tool list and posting identity. An actual review is needed
+  to verify which identity publishes each kind of comment.
 - **Adoption evidence:** the maintainer's answers of 2026-11-27 (PST) in the run's
   question tool, recorded at
   [#182 comment 7230279897](https://github.com/axross/runners/issues/182#issuecomment-7230279897);
@@ -173,8 +178,8 @@ names it.
   [#261 comment 7536777482](https://github.com/axross/runners/issues/261#issuecomment-7536777482),
   and adopted by the maintainer's merge of the pull request for #261.
 - **Scope:** the Claude CI review job.
-- **Reassessment:** when the token, the allowlist, the review plugin's
-  pre-approved tools, or the rule changes, or when the library's entry "Deviation —
+- **Reassessment:** when the token, the allowlist, any additional tool
+  approvals, or the rule changes, or when the library's entry "Deviation —
   Claude App token and the Actions token trial" in its
   `docs/operations/agent-skills.md` changes status: resolved, a blocker or an
   App-token fallback recorded, in the entry or where the entry says to record
@@ -198,6 +203,35 @@ names it.
 - **Upstream status:** no skill defect is claimed. The library's own register
   records its move to the job token as a trial in the entry linked in the
   Rationale, which is the source for the trial's status.
+
+### Deviation - a failed Claude CI inline publication gets a failure notice
+
+- **Status:** Active when the default branch contains the direct assignment.
+- **Rule:** Code Review's [Reporting Shape and Summary Scope](../../.claude/skills/code-review/references/posted-review-policy.md#reporting-shape),
+  at installed revision `661af6a305457302c44f40e363387d99d9c2b228`, require an
+  opening tally and reserve summary descriptions for findings without a diff
+  anchor.
+- **Counterexample:** the action can acknowledge an anchored Important as
+  buffered without returning a published comment. A tally alone would leave
+  the requester without the finding or evidence of delivery.
+- **Alternative behaviour:** when inline delivery is unconfirmed, the reviewer
+  uses its existing top-level comment permission to publish the affected
+  finding in a failure notice, as specified in the
+  [Claude CI publication policy](../../REVIEW.md#claude-ci-publication-failures).
+  A successful round uses the ordinary tally.
+- **Rationale:** the notice gives the requester the finding while keeping the
+  round incomplete until a fresh review meets the delivery requirements.
+- **Adoption evidence:** the maintainer's merge of
+  [PR #297](https://github.com/axross/runners/pull/297) is the adoption event.
+  The approved [#296 plan](https://github.com/axross/runners/issues/296),
+  revision
+  `988b3e82fdebe64428b8fd42f402a732e4a705c57920604a8a809326635f8b08`,
+  specifies the failure notice.
+- **Scope:** Claude CI review rounds with unconfirmed inline delivery.
+- **Reassessment:** revisit when the action's inline delivery contract, the
+  shared reporting rule or the Claude CI posting arrangement changes.
+- **Upstream status:** this exception applies to this repository's Claude CI
+  publication procedure. No upstream change is requested.
 
 ### Deviation - a breaking change releases a minor version, not a major
 

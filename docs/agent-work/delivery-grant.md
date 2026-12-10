@@ -198,10 +198,8 @@ A [Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code) re
 
 - start the GitHub-hosted `claude-review.yaml` job, which runs a third-party
   artificial intelligence action with repository-reading and shell tools
-- let the Anthropic action read pull request content and fetch its review
-  plugin from a marketplace that is not pinned to a commit, an accepted risk that
-  [Security](../security/workflow-permissions.md#the-review-plugin-marketplace-is-not-pinned-accepted-risk)
-  records
+- let the Anthropic action review pull request content under the
+  [default-branch assignment](../security/workflow-permissions.md#the-review-assignment-comes-from-the-default-branch)
 - pass the repository secret `CLAUDE_CODE_OAUTH_TOKEN` to the Anthropic action
 - let the action request a GitHub OpenID Connect identity token through the
   job's `id-token: write` permission

@@ -28,9 +28,11 @@ Use the [security boundaries index](../security/index.md) to choose a control by
 
 [Release authority and signing boundaries](../security/release-authority.md#a-release-is-published-only-from-a-dispatch-on-main).
 
-## The Review Plugin Marketplace Is Not Pinned (Accepted Risk)
+<a id="the-review-plugin-marketplace-is-not-pinned-accepted-risk"></a>
 
-[Permissions for workflows and automated review](../security/workflow-permissions.md#the-review-plugin-marketplace-is-not-pinned-accepted-risk).
+## The Review Assignment Comes From the Default Branch
+
+[Permissions for workflows and automated review](../security/workflow-permissions.md#the-review-assignment-comes-from-the-default-branch).
 
 ## Feed Signing Lifts Ubuntu's User Namespace Restriction
 

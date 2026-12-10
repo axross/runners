@@ -4,7 +4,7 @@ Apply this file when reviewing changes, not when implementing them. It is this
 repository's highest-priority review-only policy and complements the
 [Code Review](./.claude/skills/code-review/SKILL.md) methodology. Where
 posted-report instructions differ, this file governs. The Claude CI review in
-[claude-review.yaml](./.github/workflows/claude-review.yaml) supplies the policy
+[claude-review.yaml](./.github/workflows/claude-review.yaml) directs the reviewer to this default-branch policy
 through its system prompt, the assignment of the Amp review child thread names
 it, and [AGENTS.md](./AGENTS.md) instructs reviewers to read and apply it.
 Check the reviewer-origin result against this policy.
@@ -37,9 +37,10 @@ presentation and reporting-scope defaults in this file and Code Review:
   and disposition; native acceptance never dismisses it. A final thumbs-up
   reaction can confirm a clean round only under Development Workflow's
   request, material, and terminal-result correlation.
-- **Claude** — Claude Code's mapped provider, the Claude CI review, uses
-  diff-anchored inline findings plus exactly one top-level
-  summary, not a single formal review submission. Important/Nit labels,
+- **Claude** — Claude Code's mapped provider, the Claude CI review, publishes
+  each diff-anchored comment separately and posts exactly one top-level summary
+  on successful publication. These separate comments replace Code Review's
+  single formal review submission. Important/Nit labels,
   all-findings reporting, summary scope, and the tally remain required,
   including `0 important, 0 nits` for a clean round. This review is advisory,
   with no APPROVE or REQUEST_CHANGES verdict.
@@ -57,6 +58,20 @@ and Loop Engineering's
 and
 [Ready Gate](./.claude/skills/loop-engineering/references/post-push-review.md#ready-gate)
 state what accepting a native scope establishes and how it bears on readiness.
+
+## Claude CI publication failures
+
+When delivery at a finding's requested diff anchor remains unconfirmed, the
+Claude CI reviewer posts one top-level failure notice in place of the normal
+summary.
+It begins with `Inline delivery unconfirmed` and identifies each affected path
+and line, severity, finding and delivery uncertainty. If the comment is known
+to be published but its original anchor is uncertain, cite its URL and say
+which part of the anchor could not be confirmed. Include any unanchorable
+findings and required coverage gaps. Omit the tally line, trigger phrases and
+descriptions already confirmed inline. If the notice itself cannot be confirmed,
+leave the round incomplete. The [reviewer procedure](./docs/agent-work/claude-ci-review.md#reviewer-procedure)
+defines publication and retry handling. This exception applies only to Claude CI.
 
 ## Severity labels for posted reviews
 

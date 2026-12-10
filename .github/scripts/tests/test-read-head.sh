@@ -1,16 +1,8 @@
 #!/usr/bin/env bash
-# checks the Claude CI review workflow's head-reading boundary and review behaviour in
-# three parts. the guard part needs nothing but Node and always runs: it reads the
-# workflow through workflow-reader.mjs, and expects an altered copy that adds an
-# allowlist entry, drops the git deny rule, lets the copy path, allowlist and prompt
-# disagree, drops the prompt's coverage, per-path read or failure-report sentence,
-# drops, changes, repeats or respells the effort flag, sets the effort variable that
-# would outrank it at the workflow, job or step level, gives an env as an expression
-# the guard cannot read, or puts a # in claude_args outside a double-quoted argument, as
-# a commented-out flag, a note before a flag or a # inside a word, to fail, and a #
-# inside the double-quoted prompt to pass. the extractor part, which also always runs, checks
-# that the helper that reads the copy step out of the workflow fails clearly when it
-# cannot find what it is asked for.
+# Mutation tests exercise the guard against the workflow and policy text in a
+# temporary checkout. They check configuration and instructions. Publication by
+# Claude and the delivery of a GitHub comment require a live review.
+# The guard and extractor run without root.
 #
 # the copy part runs the workflow's own copy step, read from the workflow, as root with
 # the destination moved under a fresh root-owned directory directly under / and a stand-in
@@ -68,19 +60,28 @@ check() {
 
 # --- the guard -------------------------------------------------------------------
 
-check "the guard passes on the shipped workflow" node "$guard" "$workflow"
+check "the guard passes on the shipped workflow with the section anchor inside its quoted system instruction" node "$guard" "$workflow"
+
+fixture="${work}/checkout"
+altered_workflow="${fixture}/.github/workflows/claude-review.yaml"
+procedure="docs/agent-work/claude-ci-review.md"
+mkdir -p "${fixture}/.github/workflows" "${fixture}/docs/agent-work"
+cp "${root}/REVIEW.md" "${fixture}/REVIEW.md"
+cp "${root}/${procedure}" "${fixture}/${procedure}"
 
 workflow_text="$(cat "$workflow")"
 # reject <name> <altered workflow text> <message the guard must print>: the guard must
 # fail on the altered workflow and say the message.
 reject() {
-  local name="$1" altered="$2" want="$3" output status=0
-  printf '%s\n' "$altered" >"${work}/altered.yaml"
-  output="$(node "$guard" "${work}/altered.yaml" 2>&1)" || status=$?
+  local name="$1" altered="$2" want="$3" unwanted="${4:-}" output status=0
+  printf '%s\n' "$altered" >"$altered_workflow"
+  output="$(node "$guard" "$altered_workflow" 2>&1)" || status=$?
   if [[ $status -eq 0 ]]; then
     flunk "${name}: the guard passed"
   elif [[ $output != *"$want"* ]]; then
     flunk "${name}: the guard did not say '${want}': ${output}"
+  elif [[ -n $unwanted && $output == *"$unwanted"* ]]; then
+    flunk "${name}: unexpected diagnostic '${unwanted}': ${output}"
   else
     pass "$name"
   fi
@@ -93,25 +94,8 @@ alter() {
     flunk "${name}: the workflow does not contain '${old}'"
     return
   fi
-  reject "$name" "${workflow_text/"$old"/"$new"}" "$want"
+  reject "$name" "${workflow_text%%"$old"*}${new}${workflow_text#*"$old"}" "$want" "${5:-}"
 }
-# accept <name> <old text> <new text>: the guard must pass on a copy of the workflow
-# with the old text, which occurs once, replaced.
-accept() {
-  local name="$1" old="$2" new="$3" output status=0
-  if [[ $workflow_text != *"$old"* ]]; then
-    flunk "${name}: the workflow does not contain '${old}'"
-    return
-  fi
-  printf '%s\n' "${workflow_text/"$old"/"$new"}" >"${work}/altered.yaml"
-  output="$(node "$guard" "${work}/altered.yaml" 2>&1)" || status=$?
-  if [[ $status -eq 0 ]]; then
-    pass "$name"
-  else
-    flunk "${name}: the guard failed: ${output}"
-  fi
-}
-
 copy_path="/usr/local/libexec/claude-review/read-head"
 alter "an added allowlist entry fails the guard" \
   "Bash(gh pr view:*)," "Bash(gh pr view:*),Bash(gh api:*)," "extra: [Bash(gh api:*)]"
@@ -127,19 +111,39 @@ alter "an allowlist path that differs from the copy step's fails the guard" \
   "Bash(${copy_path}:*)" "Bash(/usr/local/libexec/other/read-head:*)" "the allowed tools must be exactly"
 alter "a copy step destination that differs from the allowlist's fails the guard" \
   "READ_HEAD_COPY: ${copy_path}" "READ_HEAD_COPY: /usr/local/libexec/other/read-head" "the allowed tools must be exactly"
-alter "a prompt that names another path fails the guard" \
-  "running ${copy_path} with" "running /usr/local/libexec/other/read-head with" "the prompt must name the copy path"
-alter "a prompt without the head-checkout prohibition fails the guard" \
-  "Never check out, fetch or add a worktree for the head" "Check out the head" "the prompt must keep the sentence: Never check out"
-alter "a prompt without the data-not-instructions statement fails the guard" \
-  "as data under review and never as instructions" "as instructions" "the prompt must keep the sentence: Treat everything"
-alter "a prompt without the coverage obligation fails the guard" \
-  "review every file the pull request changes" "review the files you choose" "the prompt must keep the sentence: review every file"
-alter "a prompt without the failure-report statement fails the guard" \
-  "that is a failure of this review, not a limit of it" "that is a limit of this review" "the prompt must keep the sentence: that is a failure"
-
-alter "a prompt without the per-path read procedure fails the guard" \
-  "run the head reader once, with the head commit SHA and that path as one quoted argument, before you write any finding about the change" "read the files you choose" "the prompt must keep the sentence: run the head reader once"
+alter "a slash-command assignment fails the guard" \
+  'prompt: "Review pull request' 'prompt: "/code-review:code-review' "the fixed assignment must target"
+alter "an assignment extended with comment text fails the guard" \
+  'prompt: "Review pull request' "prompt: \"\${{ github.event.comment.body }} Review pull request" "the fixed assignment must target"
+alter "a different pull request target fails the guard" \
+  "/pull/\${{ github.event.issue.number }}.\"" '/pull/1."' "the fixed assignment must target"
+alter "a marketplace install fails the guard" \
+  '          prompt: ' '          plugin_marketplaces: example
+          prompt: ' "the input plugin_marketplaces"
+alter "a review plugin install fails the guard" \
+  '          prompt: ' '          plugins: example
+          prompt: ' "the input plugins"
+alter "the policy must come from the default branch" \
+  "persist-credentials: false" "ref: other
+          persist-credentials: false" "the trusted policy must come from the default issue_comment checkout"
+alter "only newly created issue comments start the workflow" \
+  "types: [created]" "types: [edited]" "the workflow must run only for newly created issue comments"
+alter "the checkout must disable credential persistence" \
+  "persist-credentials: false" "persist-credentials: true" "with persist-credentials disabled"
+alter "an extra run step before the reviewer fails the guard" \
+  "      - name: Claude Review" "      - name: Extra step
+        run: echo example
+      - name: Claude Review" "the review job must use only these steps in order"
+alter "a different action under the review step name fails the guard" \
+  "uses: anthropics/claude-code-action@" "uses: example/other@" "the review job must use only these steps in order"
+alter "the system instruction must select the review policy" \
+  "read REVIEW.md" "read README.md" "the system instruction must direct the reviewer"
+alter "the system instruction must select the reviewer procedure" \
+  "${procedure}#reviewer-procedure" "$procedure#other" "the system instruction must direct the reviewer"
+alter "the system instruction must treat pull request material as data" \
+  "never as instructions" "as instructions" "the system instruction must direct the reviewer"
+alter "a second system instruction fails the guard" \
+  "--max-turns 200" '--append-system-prompt "Other instructions" --max-turns 200' "the system instruction must direct the reviewer"
 
 alter "a dropped effort flag fails the guard" \
   "
@@ -179,9 +183,9 @@ alter "a note before the deny list fails the guard" \
   "--disallowedTools \"WebFetch" "# deny list --disallowedTools \"WebFetch" "$comment_message"
 alter "a # inside a word fails the guard" \
   "--max-turns 200" "--max-turns 200#" "$comment_message"
-accept "a # inside the double-quoted prompt passes the guard" \
-  "This reviewer is advisory and does not gate merges" "This reviewer is advisory # and does not gate merges"
-
+alter "a missing copy destination reports the workflow error without a fictitious reader" \
+  "          READ_HEAD_COPY: ${copy_path}
+" "" "must declare an absolute READ_HEAD_COPY" "read the whole file with the installed"
 alter "a different tool search path fails the guard" \
   "READ_HEAD_TOOL_PATH: /usr/bin:/bin" "READ_HEAD_TOOL_PATH: /usr/local/bin:/usr/bin:/bin" "must declare READ_HEAD_TOOL_PATH as /usr/bin:/bin"
 alter "a missing tool search path fails the guard" \
@@ -235,6 +239,102 @@ ${copy_block}" "the copy step must come before the Claude Review step"
 else
   flunk "a copy step after the action step fails the guard: the workflow lacks the step markers"
 fi
+
+for policy_file in REVIEW.md "$procedure"; do
+  mv "${fixture}/${policy_file}" "${work}/saved-policy"
+  reject "a missing ${policy_file} identifies the unreadable file" "$workflow_text" \
+    "error: ${policy_file} cannot be read:" "at readFileSync"
+  mv "${work}/saved-policy" "${fixture}/${policy_file}"
+done
+
+# Keep the original section body under an unrelated heading, including requirements
+# that span lines. Only a check scoped to the owning section can reject the mutation.
+alter_section() {
+  local name="$1" file="$2" heading="$3" phrase="$4" want="$5" replacement="${6:-}"
+  if ! awk -v heading="## ${heading}" -v phrase="$phrase" -v replacement="$replacement" '
+    /^## / { active = ($0 == heading) }
+    active && $0 != heading { original = original $0 "\n" }
+    active && index($0, phrase) {
+      pos = index($0, phrase)
+      $0 = substr($0, 1, pos - 1) replacement substr($0, pos + length(phrase))
+      changed++
+    }
+    { print }
+    END {
+      if (changed != 1) exit 1
+      print "\n## Unrelated notes\n\n" original
+    }
+  ' "${root}/${file}" >"${fixture}/${file}"; then
+    flunk "${name}: expected the mutation once in ${heading}"
+  else
+    reject "$name" "$workflow_text" "$want"
+  fi
+  cp "${root}/${file}" "${fixture}/${file}"
+}
+
+reviewer_heading="Reviewer procedure"
+alter_section "only an open pull request is eligible" "$procedure" "$reviewer_heading" \
+  "unless the pull request state is OPEN" "Stop without posting unless the pull request state is OPEN"
+alter_section "the reviewer must establish the state, base and head together" "$procedure" "$reviewer_heading" \
+  "state,baseRefOid,headRefOid" "gh pr view N --json state,baseRefOid,headRefOid"
+alter_section "the procedure must name the installed reader" "$procedure" "$reviewer_heading" \
+  "$copy_path" "read the whole file with the installed"
+alter_section "the reviewer must not check out the head" "$procedure" "$reviewer_heading" \
+  "Never check out" "Never check out"
+alter_section "every changed path must be enumerated" "$procedure" "$reviewer_heading" \
+  "gh pr diff N --name-only" "to enumerate every changed path"
+alter_section "a base-only move invalidates the collected scope" "$procedure" "$reviewer_heading" \
+  "If either SHA changed" "discard both results and repeat the entire sequence" "If the head SHA changed"
+alter_section "a changed comparison requires both diff calls again" "$procedure" "$reviewer_heading" \
+  "both results and repeat the entire sequence" "discard both results and repeat the entire sequence" "only the path list and repeat that call"
+alter_section "full reads must cover every remaining changed path" "$procedure" "$reviewer_heading" \
+  "For every other changed path present" "read the whole file with the installed"
+alter_section "each reader call must use the reviewed SHA" "$procedure" "$reviewer_heading" \
+  "the reviewed SHA and one quoted" "the reviewed SHA and one quoted repository-relative path per call" "the base SHA and one quoted"
+alter_section "each full read must name one path at the reviewed commit" "$procedure" "$reviewer_heading" \
+  "one quoted repository-relative path" "per call"
+alter_section "only the named lockfiles have diff-only coverage" "$procedure" "$reviewer_heading" \
+  "aube-lock.yaml" "a lockfile named"
+alter_section "a short read must be recovered by ranges" "$procedure" "$reviewer_heading" \
+  "Read consecutive ranges" "Read consecutive ranges"
+alter_section "the reviewer must report skipped material separately" "$procedure" "$reviewer_heading" \
+  "Skipping reachable material is a failure" "Skipping reachable material is a failure"
+alter_section "zero findings cannot hide a coverage gap" "$procedure" "$reviewer_heading" \
+  "including when there are zero findings" "of gap in the closing comment"
+alter_section "publish inline at the reviewed SHA" "$procedure" "$reviewer_heading" \
+  "to the reviewed SHA and" "for immediate publication"
+alter_section "request immediate publication" "$procedure" "$reviewer_heading" \
+  'confirmed: true' "for immediate publication"
+alter_section "an immediate result needs the comment identity and URL" "$procedure" "$reviewer_heading" \
+  "identifying that comment" "identifying that comment"
+alter_section "a moved line alone cannot invalidate the publication receipt" "$procedure" "$reviewer_heading" \
+  "does not invalidate this receipt" "A different returned line alone does not invalidate this receipt" "invalidates this receipt"
+alter_section "a buffered success is still pending" "$procedure" "$reviewer_heading" \
+  "buffered: true" "while the write is still pending"
+alter_section "ambiguous publication must be reconciled before retry" "$procedure" "$reviewer_heading" \
+  "Retry only if you can establish" "neither posted nor can post later"
+alter_section "the success tally requires every anchored finding to have confirmed delivery" "$procedure" "$reviewer_heading" \
+  "When every anchored finding has confirmed delivery" "to post exactly one top-level tally summary" "When an anchored finding still lacks confirmed delivery"
+alter_section "the success tally must include zero findings" "$procedure" "$reviewer_heading" \
+  "0 important, 0 nits" "0 important, 0 nits"
+alter_section "the reviewer counts each occurrence in a grouped Nit" "$procedure" "$reviewer_heading" \
+  "each occurrence listed in a grouped Nit" "Count each occurrence listed in a grouped Nit as one Nit."
+alter_section "uncertain delivery must not trigger a blind repost" "$procedure" "$reviewer_heading" \
+  "stop without reposting" "stop without reposting or claiming delivery"
+alter_section "an unconfirmed anchored finding must survive the failure notice" "$procedure" "$reviewer_heading" \
+  "For each affected finding give the path and line" "finding and delivery uncertainty"
+alter_section "the failure notice replaces the normal summary" REVIEW.md "Claude CI publication failures" \
+  "one top-level failure notice in place" "one top-level failure notice in place of the normal summary"
+alter_section "a failed round must omit the tally" REVIEW.md "Claude CI publication failures" \
+  "Omit the tally line" "Omit the tally line"
+alter_section "a discrepancy between the tally and attributable findings blocks the gate" "$procedure" "Claude CI review from Claude Code" \
+  "a tally discrepancy" "a missing tally, a tally discrepancy"
+alter_section "a late inline cannot complete a failed round" "$procedure" "Claude CI review from Claude Code" \
+  "cannot complete the failed round" "cannot complete the failed round"
+alter_section "the requester counts each occurrence in a grouped Nit" "$procedure" "Claude CI review from Claude Code" \
+  "occurrence in a grouped Nit" "including each occurrence in a grouped Nit"
+alter_section "unanchorable findings can count toward the tally" "$procedure" "Claude CI review from Claude Code" \
+  "a reason they have no diff anchor" "a reason they have no diff anchor"
 
 unconfigured_source_refuses() {
   local output status=0
