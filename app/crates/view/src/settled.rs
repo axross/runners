@@ -1,6 +1,11 @@
-//! the count of runners up that the icon, tooltip, menu and announcement show while
-//! the agent runs: a rise counts at once, a fall once it has lasted 30 s, so a runner
-//! registering again between jobs does not flip them.
+//! the count of runners up, and the listeners that do not listen, that the icon,
+//! tooltip, menu and announcement show while the agent runs: a rise counts at once, a
+//! fall once it has lasted 30 s, so a runner registering again between jobs does not
+//! flip them.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::state::Listener;
 
 /// how long a fall must last before it counts.
 pub const FALL_DELAY_MS: u64 = 30_000;
@@ -57,6 +62,46 @@ impl Settled {
         self.changes
             .get(1)
             .map(|(at, _)| at.saturating_add(FALL_DELAY_MS))
+    }
+}
+
+/// each on-demand pool's listener settled the way the count is: it shows as listening
+/// if it listened at any moment of the last [`FALL_DELAY_MS`].
+#[derive(Debug, Default)]
+pub(crate) struct SettledListeners {
+    pools: BTreeMap<String, Settled>,
+}
+
+impl SettledListeners {
+    /// notes the listeners at `now_ms` and returns the pools to show as not listening.
+    /// A pool that is no longer listed is forgotten, and while the agent does not run
+    /// the listeners are shown as they are.
+    pub fn observe(
+        &mut self,
+        agent_runs: bool,
+        listeners: &[Listener<'_>],
+        now_ms: u64,
+    ) -> BTreeSet<String> {
+        self.pools
+            .retain(|pool, _| listeners.iter().any(|listener| listener.pool == pool));
+        let mut not_listening = BTreeSet::new();
+        for listener in listeners {
+            let shown = self
+                .pools
+                .entry(listener.pool.to_string())
+                .or_default()
+                .observe(agent_runs, u32::from(listener.listening), now_ms);
+            if shown == 0 {
+                not_listening.insert(listener.pool.to_string());
+            }
+        }
+        not_listening
+    }
+
+    /// when the first listener still shown as listening can next show as not.
+    #[must_use]
+    pub fn falls_at_ms(&self) -> Option<u64> {
+        self.pools.values().filter_map(Settled::falls_at_ms).min()
     }
 }
 

@@ -77,7 +77,10 @@ entry can exist without a repository display entry, and an unanswered initial
 session is not a measured zero. The `repositories` and `budget` scopes keep their
 existing meanings. The window's count of runners up leaves an on-demand pool's runners
 out, and the summary line says how many of them run: see
-[the count rule](./window.md#the-icons-click-menu-and-tooltip).
+[the count rule](./window.md#the-icons-click-menu-and-tooltip). On a host with an
+always-on pool, a listener that is not listening also shows in the phrase, the summary
+line and the icon's glyph, by the pool's name or in a count; it has no item of its own
+until a later part of [#239](https://github.com/axross/runners/issues/239).
 
 The listener states are listening, another listener, rejected, store error,
 backing off and stopped. The card shows the applicable non-secret reason, HTTP

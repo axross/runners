@@ -31,7 +31,8 @@ pub fn shape(context: &Context<'_>) -> IconState {
         Resident::Running if context.restart_due.is_some() => IconState::SomeNotUp,
         Resident::Running
             if context.always_on_wanted > 0
-                && context.always_on_up_settled >= context.always_on_wanted =>
+                && context.always_on_up_settled >= context.always_on_wanted
+                && context.not_listening_settled.is_empty() =>
         {
             IconState::AllUp
         }

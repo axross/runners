@@ -146,6 +146,17 @@ fn saturating_sum(counts: impl Iterator<Item = u32>) -> u32 {
     counts.fold(0, u32::saturating_add)
 }
 
+/// the listener of an on-demand pool.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listener<'a> {
+    /// the pool's name as the snapshot has it, which keys the settle.
+    pub pool: &'a str,
+    /// the pool's name as display text.
+    pub name: String,
+    /// whether the listener listens: any other state, and a skipped pool, do not.
+    pub listening: bool,
+}
+
 pub struct Context<'a> {
     pub input: &'a Input<'a>,
     pub snapshot: Option<&'a Snapshot>,
@@ -164,6 +175,12 @@ pub struct Context<'a> {
     pub always_on_up_settled: u32,
     /// the runners up in the on-demand pools, which the count leaves out.
     pub on_demand_up: u32,
+    /// every on-demand pool's listener, in the snapshot's order.
+    pub listeners: Vec<Listener<'a>>,
+    /// the pools whose listener does not listen now.
+    pub not_listening: Vec<String>,
+    /// the pools the icon, tooltip, menu and announcement show as not listening.
+    pub not_listening_settled: Vec<String>,
     pub configuration_path: String,
     pub image: ImageStatus,
     pub image_name: Option<String>,
@@ -203,6 +220,29 @@ impl<'a> Context<'a> {
         // they stop, and they are not counted, so a surplus cannot hide a missing runner
         let always_on_up = saturating_sum(always_on().map(|pool| pool.runners_up.min(pool.slots)));
         let always_on_wanted = saturating_sum(always_on().map(|pool| pool.slots));
+        let listeners: Vec<Listener<'a>> = pools
+            .iter()
+            .filter_map(|pool| {
+                let info = pool.on_demand.as_ref()?;
+                Some(Listener {
+                    pool: &pool.name,
+                    name: plain(&pool.name),
+                    listening: info.state == "listening" && pool.state != "skipped",
+                })
+            })
+            .collect();
+        let names = |keep: &dyn Fn(&Listener<'_>) -> bool| -> Vec<String> {
+            listeners
+                .iter()
+                .filter(|listener| keep(listener))
+                .map(|listener| listener.name.clone())
+                .collect()
+        };
+        let not_listening = names(&|listener| !listener.listening);
+        let not_listening_settled = match input.settled_not_listening {
+            Some(shown) => names(&|listener| shown.contains(listener.pool)),
+            None => not_listening.clone(),
+        };
         let image_info = snapshot.and_then(|snapshot| snapshot.images.first());
         Self {
             input,
@@ -224,6 +264,9 @@ impl<'a> Context<'a> {
                     .filter(|pool| pool.on_demand.is_some())
                     .map(|pool| pool.runners_up),
             ),
+            listeners,
+            not_listening,
+            not_listening_settled,
             configuration_path: snapshot
                 .map(|snapshot| plain(&snapshot.configuration.path))
                 .filter(|path| !path.is_empty())

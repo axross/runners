@@ -1,7 +1,7 @@
 //! what the view is computed from: the latest snapshot from the agent and the app's
 //! own state, which no snapshot carries.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::github_status::GithubStatus;
@@ -173,6 +173,10 @@ pub struct Input<'a> {
     /// the settled count of the always-on pools' runners up, from [`crate::Settled`];
     /// without it the pools' count as it is now is shown.
     pub settled_up: Option<u32>,
+    /// the on-demand pools, by name, whose listener the icon, tooltip, menu and
+    /// announcement show as not listening, from the [`crate::Tracker`]; without it the
+    /// listeners as they are now are shown.
+    pub settled_not_listening: Option<&'a BTreeSet<String>>,
     pub tokens: Option<&'a TokenUi>,
     pub settings: Option<&'a SettingsUi>,
     pub github: GithubFeed<'a>,
@@ -207,6 +211,7 @@ impl<'a> Input<'a> {
             pending: None,
             clock,
             settled_up: None,
+            settled_not_listening: None,
             tokens: None,
             settings: None,
             github: GithubFeed::Off,
@@ -266,6 +271,12 @@ impl<'a> Input<'a> {
     #[must_use]
     pub fn settled(mut self, up: u32) -> Self {
         self.settled_up = Some(up);
+        self
+    }
+
+    #[must_use]
+    pub fn settled_not_listening(mut self, pools: &'a BTreeSet<String>) -> Self {
+        self.settled_not_listening = Some(pools);
         self
     }
 

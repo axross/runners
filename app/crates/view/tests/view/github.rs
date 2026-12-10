@@ -955,11 +955,18 @@ fn on_demand_cards_show_all_six_listener_states_and_keep_always_on_controls() {
     assert!(cards[6].on_demand.is_none());
     assert_eq!(list(&view).header.controls, list(&baseline).header.controls);
     // only the count differs: the on-demand pools leave it, and the baseline, which has
-    // them as always-on pools, counts their slots too
+    // them as always-on pools, counts their slots too; five of the listeners do not
+    // listen, which the phrase says
     assert_eq!(view.menu.items, baseline.menu.items);
-    assert_eq!(view.menu.summary, "1 of 1 runners up");
+    assert_eq!(
+        view.menu.summary,
+        "1 of 1 runners up, 5 on-demand pools not listening"
+    );
     assert_eq!(baseline.menu.summary, "1 of 7 runners up");
-    assert_eq!(view.tooltip, "Marshal: 1 of 1 runners up");
+    assert_eq!(
+        view.tooltip,
+        "Marshal: 1 of 1 runners up, 5 on-demand pools not listening"
+    );
     assert_eq!(baseline.tooltip, "Marshal: 1 of 7 runners up");
 }
 
