@@ -43,8 +43,12 @@ Read these guides before making a change:
 - [Development setup](./docs/operations/development-setup.md) — install the
   pinned tools and the Rust toolchain.
 - [Contributor agreement](./AGENTS.md) — working rules for agent sessions.
-- [Development workflow](./docs/agent-work/change-delivery.md) — plan,
-  verify, review, and deliver a change; the same gates apply without an agent.
+- [Development workflow](./docs/agent-work/change-delivery.md) — independent
+  review of the current plan before ordinary approval, pre-push review before
+  the first push, and a completed posted post-push review of the current
+  change before ready. The guide covers verification and delivery, including
+  the separately authorized draft exception; the same gates apply without an
+  agent.
 - [Testing](./docs/conventions/testing.md) — the check commands and what CI runs.
 - [Directory structure and technologies](./docs/conventions/directory-structure.md)
   — where runner material lives and what it is built with.

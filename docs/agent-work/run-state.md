@@ -47,6 +47,12 @@ Record the host-specific confirmation for [Claude Code delivery](./host-permissi
 
 What each checkpoint preserves follows Loop Engineering's
 [Semantic Run State](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md).
+The checkpoint records all three review statuses and the supporting evidence
+for a phase report or handoff under
+[Phase Reporting](../../.claude/skills/loop-engineering/references/phase-reporting.md).
+Report a recorded refusal or terminal disposition first. Otherwise, report
+reviews not yet due or inapplicable from the current phase and policy without
+reading their later-stage procedures.
 Pre-push finding durability follows its
 [Durable Parks](../../.claude/skills/loop-engineering/references/pre-push-review.md#durable-parks)
 restrictions. This project adds no schema, adapter, or mandatory local state
