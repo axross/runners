@@ -500,7 +500,7 @@ fn state_note(
                     NoteTone::Warning,
                 );
             }
-            match lifecycle.resume.as_deref() {
+            match context.resume() {
                 Some(RESUME_WAITING) => note(
                     "Waiting for the network the runners stopped on.".to_string(),
                     NoteTone::Info,

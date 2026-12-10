@@ -68,10 +68,13 @@ fn stop_words(stop: &Stop, context: &Context<'_>) -> (String, Option<String>) {
             ("stopped", "the runners resumed too often".to_string())
         }
         Stop::Signal(code) => {
+            // a signal code this version lacks says only "stopped", not "after a sleep"
             let cause = if code == StopReason::NETWORK_CHANGED {
                 "a network change"
-            } else {
+            } else if code == StopReason::SLEPT {
                 "a sleep"
+            } else {
+                return ("stopped".into(), None);
             };
             let state = format!("stopped after {cause}");
             return (
