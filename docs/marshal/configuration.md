@@ -317,7 +317,14 @@ document's scroll height does not show a dialog that the window's centring cuts 
 At 880 px the header and the footer of the state with no banner or warning stay within
 [the bound for each host](./window.md#size-scale). The footer's buttons sit beside its text
 at 880 px and under it at 480 px, and its budget line keeps "15 s" on one line when the line
-is narrowed to wrap there, as the context line keeps each count with its word. It reports the
+is narrowed to wrap there, as the context line keeps each count with its word. The `labels-*` states
+render the labels line of the always-on cards on both profiles in the same themes and widths,
+from recorded lists to which `dump_view --labels` adds the labels they predate: running, skipped,
+stopped and backing-off cards, the longest list and the Mac's macOS and Linux pools, an agent that
+does not report them beside on-demand cards that have no line, and one label wider than the line.
+Each card's line has to be the view's words; every other label has to stay on one line, the
+labels' lead has to be in another tone than the labels, and the long list has to wrap at 480 px.
+It reports the
 smallest target and the smallest text with the other measurements.
 Keyboard checks retain focus through held writes, confirmation refusals, token
 removal retries and failed read-back. They keep uneditable Host Settings inert
@@ -334,7 +341,9 @@ each host), missing-footer-part (the editor's part, one of its two lines, the bu
 an image line removed before the bound is measured, on each host), footer-button-place (the
 buttons forced beside the text at 480 px, and under it at 880 px), budget-line-break (a plain
 space where the no-break space is), context-line-break (plain spaces where the no-break
-spaces are) and path-break (the "Marshal" group's licence notices path
+spaces are), label-break (a label that may break at its hyphen in a line too narrow for it),
+over-wide-label (a label wider than the line that may not break inside it, so it runs past the
+card) and path-break (the "Marshal" group's licence notices path
 flattened to plain text, which breaks at a hyphen at 480 px) mutations must fail those checks. The job retains screenshots and
 measurements for 14 days. This is browser evidence, not a native Windows or Mac
 app, IPC, contrast-theme or screen-reader run; those stay manual checks on a real

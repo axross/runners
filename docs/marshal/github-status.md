@@ -128,7 +128,7 @@ under the runner-group line, if it has one, and above the card's note:
 `Labels: self-hosted, linux, x64, axpc`. The list is in the order the agent reports them,
 the platform's labels and then the routing label or the pool's own, and "Labels: " is in
 the low tone. Each label is kept whole with its comma, so the line breaks between labels
-and never inside one. A Mac draws its native macOS pool's
+and never at a hyphen; only a label wider than the line breaks inside it. A Mac draws its native macOS pool's
 `Labels: self-hosted, macOS, ARM64, axmc` and its Linux pool's
 `Labels: self-hosted, linux, ARM64, axmc` the same way. A pool that reports an empty list
 reads `Labels: none`.
@@ -136,7 +136,7 @@ reads `Labels: none`.
 The line is on every always-on card the list shows, whatever its state: a Stopped or
 Skipped card shows the labels its runners register with when they run, and a card under
 lost contact shows the labels of the last list heard. An agent that does not report the
-labels of a pool, which has neither `labels` nor `on_demand` in its snapshot, gets
+labels of a pool, which [CLI](../marshal-cli/agent-protocol.md) says how a reader tells, gets
 "Labels unavailable: the running agent does not report them." in the low tone, as the
 footer says of GitHub status. An on-demand card has no labels line and keeps its
 scale-set name, and none is drawn while the runtime core restarts, in a full-window
