@@ -81,7 +81,8 @@ pub enum PoolLabels {
 struct LabelsLine {
     /// "Labels: ", or the whole sentence of an agent that does not report them.
     lead: &'static str,
-    /// "self-hosted,", "linux,", ..., "axpc": each is kept whole when the line wraps.
+    /// "self-hosted,", "linux,", ..., "axpc": each is kept whole when the line wraps, and
+    /// the page draws one space between them.
     items: Vec<String>,
 }
 
