@@ -484,6 +484,61 @@ async fn a_repository_without_a_registered_runner_or_a_token_is_not_asked() {
     assert!(status_rx.borrow().repositories.is_empty());
 }
 
+#[tokio::test(flavor = "current_thread", start_paused = true)]
+async fn a_runner_waiting_for_its_vms_deletion_is_not_looked_up_under_the_vms_name() {
+    const VM: &str = "marshal-job-app-2-20261112000000000";
+    const REGISTERED: &str = "app-1-20261112000000000";
+    let rows = format!(
+        r#"{{"slot":1,"state":"running","workload":"marshal-job-app-1-x","registered_name":"{REGISTERED}","since":{START_MS}}},
+           {{"slot":2,"state":"waiting_for_vm_deletion","workload":"{VM}","workload_kind":"vm","since":{START_MS}}}"#
+    );
+    let waiting: Arc<Snapshot> = Arc::new(
+        serde_json::from_str(&format!(
+            r#"{{"pools":[{{"name":"app","repository":"owner/app","state":"running","has_token":true,
+                "runners":[{rows}]}}]}}"#
+        ))
+        .unwrap(),
+    );
+    // GitHub lists the VM's name too, as it would for a runner that was left registered
+    let world = World::new(|path, _, _| match path {
+        RUNNERS => Ok(json(
+            &runners(&[(REGISTERED, "online", false), (VM, "online", false)]),
+            "\"p1\"",
+        )),
+        other => panic!("unexpected request {other:?}"),
+    });
+    let (_s, snapshot_rx, _a, active_rx, status_tx, status_rx) = channels(waiting, true);
+    drive(&world, snapshot_rx, active_rx, status_tx, async {
+        sleep(Duration::from_secs(1)).await;
+    })
+    .await;
+    let status = status_rx.borrow().clone();
+    let listed: Vec<&str> = status
+        .repositories
+        .iter()
+        .flat_map(|repository| &repository.runners)
+        .map(|runner| runner.name.as_str())
+        .collect();
+    assert_eq!(listed, [REGISTERED]);
+
+    // a pool whose only runner waits for a deletion is not asked about at all
+    let only_waiting: Arc<Snapshot> = Arc::new(
+        serde_json::from_str(&format!(
+            r#"{{"pools":[{{"name":"app","repository":"owner/app","state":"running","has_token":true,
+                "runners":[{{"slot":1,"state":"waiting_for_vm_deletion","workload":"{VM}","workload_kind":"vm","since":{START_MS}}}]}}]}}"#
+        ))
+        .unwrap(),
+    );
+    let world = World::new(idle_runner);
+    let (_s, snapshot_rx, _a, active_rx, status_tx, status_rx) = channels(only_waiting, true);
+    drive(&world, snapshot_rx, active_rx, status_tx, async {
+        sleep(Duration::from_secs(60)).await;
+    })
+    .await;
+    assert!(world.fetch.seen().is_empty());
+    assert!(status_rx.borrow().repositories.is_empty());
+}
+
 /// the collector's read of a token is a single one: a miss fails that turn, and the
 /// next turn reads again.
 #[tokio::test(flavor = "current_thread", start_paused = true)]

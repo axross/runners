@@ -52,7 +52,9 @@ repository and budget fields keep their meanings.
 **The checks.** A repository is checked while one of its pools has a runner with a
 name to look up, its `registered_name` or else its `workload`, and the token store held
 its token at the last look; the token is read from the store at each check by the
-repository's key, as a registration reads it.
+repository's key, as a registration reads it. A runner waiting for its VM's deletion has
+none, since the slot holds no registration, so the agent never asks GitHub about that
+VM's name.
 A check reads the runner list in full, then, while a busy runner's job is not known,
 sends up to two lookup requests: the repository's in-progress runs, newest first, then
 the jobs (`filter=latest`) of those runs, continuing where it stopped at the next
@@ -132,7 +134,7 @@ Actions: read shows the next job's name without a restart.
 | `budget`                                              | `null` until a display request is answered, then `limit`, `remaining`, `resets_at`, `seen_at` and `level`                                                                                 |
 | `repositories`                                        | Each repository with a registered runner and a stored token, by its key, with what the agent last learned of it                                                                           |
 | `repositories[]`                                      | `repository`, `checked_at`, `status`, `retry_at`, `job_names`, `job_names_cause`, `job_names_retry_at`, `runners`                                                                         |
-| `repositories[].runners`                              | This host's runners GitHub lists: `name` (the snapshot's `registered_name`, else its `workload`), `github` (`offline`, `idle` or `busy`) and `job`                                        |
+| `repositories[].runners`                              | This host's runners GitHub lists: `name` (the snapshot's `registered_name`, else its `workload`; see **The checks**), `github` (`offline`, `idle` or `busy`) and `job`                    |
 | `repositories[].runners[].job`                        | `workflow`, `name`, `run_id` and `job_id`, once a busy runner's job is known                                                                                                              |
 | `organizations`                                       | One entry per configured organisation group, as the text above describes: `organization`, `runner_group`, `checked_at`, `status` and `runners`, each runner with `name` and `github` only |
 | `scale_sets`                                          | One entry per on-demand pool, independent of the repository display scope                                                                                                                 |

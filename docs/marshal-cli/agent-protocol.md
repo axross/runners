@@ -184,11 +184,12 @@ a reader ignores one it does not know.
 | `runners_up`, `runners_wanted`                           | Totals over the listed pools, kept when rows are left out; 0 while `restart_due` is set                                                                     |
 | `repositories`                                           | Each repository (`owner/name` in lower case), `has_token` and its pools                                                                                     |
 | `organizations`                                          | Each organisation login in lower case, `has_token` and its pools                                                                                            |
-| `pools`                                                  | `name`, `repository`, `state`, `reason`, `has_token`, `runners_up`, `slots`, `runners`, `diagnostics`                                                       |
+| `pools`                                                  | `name`, `repository`, `state`, `reason`, `has_token`, `runners_up`, `slots`, `runners`, `labels`, `diagnostics`                                             |
 | `pools[].organization`, `pools[].runner_group`           | Present only for an organisation pool, which has no `repository` field                                                                                      |
+| `pools[].labels`                                         | Always-on pools: the labels the runners register with, in order; see below                                                                                  |
 | `pools[].runners`                                        | `slot`, `state`, `workload`, `workload_kind`, `registered_name`, `reason`, `since`                                                                          |
 | `pools[].diagnostics`                                    | `limit`, `written`, `in_sink`, `containers`, `findings`, `manual_recovery`                                                                                  |
-| `pools[].on_demand`                                      | On-demand pools only: `name`, `state`, `status`, `refused_host`, `reason`, `store_error_kind`, `store_error_code`, `cleanup_incomplete`, `registrations`    |
+| `pools[].on_demand`                                      | On-demand (see below): `name`, `state`, `status`, `refused_host`, `reason`, `store_error_kind`, `store_error_code`, `cleanup_incomplete`, `registrations`   |
 | `pools[].on_demand.name`                                 | The configured scale-set name, not the logical pool name                                                                                                    |
 | `pools[].on_demand.state`                                | `listening`, `another_listener`, `rejected`, `store_error`, `backing_off` or `stopped`                                                                      |
 | `pools[].on_demand.status`, `refused_host`, `reason`     | Non-secret HTTP status, refused host or explanation where applicable; label mismatch has a reason, not a fabricated status                                  |
@@ -220,8 +221,9 @@ is present for a `running` runner, and absent for a slot with no registered runn
 including a `waiting_for_vm_deletion` one, whose `workload` is a VM waiting to be deleted. It
 equals the `workload` of a container and differs from the `workload` of a macOS job VM,
 which is named apart from its runner. A reader looks a runner up at GitHub by its
-`registered_name`, and by its `workload` where a row has none. The field is an addition
-within version 2. A backing-off runner gives the reason it backs off: a token store
+`registered_name`, and by its `workload` where a row has none, but a `waiting_for_vm_deletion`
+row under neither, since the slot holds no registration. The field is an addition within
+version 2. A backing-off runner gives the reason it backs off: a token store
 failure's kind and code, or what GitHub answered, scrubbed of any token and never a
 command. A `held` runner is one whose job host a host prerequisite refuses, with
 that prerequisite's reason, scrubbed the same way and cut to 500 characters; it
@@ -236,6 +238,19 @@ stale, so a `start_all` that stops for a missing image or an invalid configurati
 keeps them. A `vm_unconfigured_pool` entry is not a failed removal: it follows the
 latest count of macOS VMs, which `start` never deletes, and stays listed until a
 count no longer finds it.
+
+The `labels` of a pool are the labels its runners register with: the platform's labels,
+then the pool's own labels or, when it has none, the routing label. The agent lists them
+for an always-on pool in every state the pool is listed in, a skipped, stopped or leaving
+pool included, because it knows them from the configuration and the platform, not from a
+running runner. An on-demand pool registers under its scale set's name alone and has no
+`labels`, and nor has a pool listed only for a listener's pending cleanup. An always-on
+pool still listed with its old listener's `on_demand` block, after an edit from on-demand
+while that cleanup is incomplete, carries both. A reader lists the labels of a pool that
+has `labels`, reads a pool without `labels` that has `on_demand` as an on-demand pool, and
+reads a pool with neither as one from an agent that does not report labels, not as a pool
+with none. The field is an addition within version 2. A cut never separates labels from
+their pool; the paragraph on the snapshot's size, below, says what a cut leaves out.
 
 An agent may add a runner state, an image and an image warning within version 2, so
 a reader MUST treat a state word it does not know as an unknown state and show the

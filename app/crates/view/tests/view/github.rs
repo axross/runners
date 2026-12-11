@@ -1313,3 +1313,37 @@ fn a_runner_row_without_a_registered_name_is_matched_by_its_workload_as_before()
         Some("GitHub: not listed")
     );
 }
+
+#[test]
+fn a_runner_waiting_for_its_vms_deletion_gets_no_github_row_label_or_running_job() {
+    // GitHub lists the VM's name as a busy runner, which the row must not borrow: the
+    // slot holds no registration while its VM waits to be deleted
+    let status = native_pool_status(MAC_VM, "busy");
+    let running = load("on_demand_mac");
+    let waiting = patched("on_demand_mac", |value| {
+        value["pools"][2]["runners"][0]["state"] = "waiting_for_vm_deletion".into();
+    });
+    let view_of = |snapshot: &Snapshot| {
+        build(&Input::new(Connection::Connected, Some(snapshot), now()).github(live(&status)))
+    };
+
+    let before = view_of(&running);
+    let row = &list(&before).pools[2].runners[0];
+    assert_eq!(row.github.as_deref(), Some("GitHub: running a job"));
+    assert!(list(&before).header.line.contains("running job"));
+
+    let after = view_of(&waiting);
+    let row = &list(&after).pools[2].runners[0];
+    assert_eq!(
+        row.state,
+        format!("Waiting for the deletion of VM {MAC_VM}")
+    );
+    assert_eq!(row.github, None);
+    assert_eq!(row.github_checked, None);
+    assert_eq!(row.job, None);
+    assert_eq!(row.open_run, None);
+    assert!(!row.label.contains("GitHub"), "{}", row.label);
+    assert!(!list(&after).header.line.contains("running job"));
+    assert!(!after.summary.spoken.contains("running job"));
+    assert_eq!(job_page(&waiting, &status, "native", MAC_VM), None);
+}

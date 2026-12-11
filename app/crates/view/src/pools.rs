@@ -57,6 +57,17 @@ pub struct RunnerRow {
     pub label: String,
 }
 
+/// the labels a pool's runners register with, as the agent reports them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PoolLabels {
+    /// in the order the agent reports them: the platform's, then the routing label or
+    /// the pool's own.
+    Reported(Vec<String>),
+    /// the snapshot has none for the pool, as one from an agent that does not report them.
+    NotReported,
+}
+
 /// listener health stays visible without the subscribed demand statistics.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OnDemand {
@@ -84,6 +95,9 @@ pub struct PoolCard {
     /// the whole line as the boards write it: "Running · 1 of 2 up · diagnostics on".
     pub line: String,
     pub on_demand: Option<OnDemand>,
+    /// the labels of an always-on pool, reported or marked as not reported; none for an
+    /// on-demand pool, which registers under its scale set's name alone.
+    pub labels: Option<PoolLabels>,
     /// why the pool is skipped, or what its repository's token needs.
     pub note: Option<String>,
     /// Set Token or Replace Token, which opens the Tokens tab on the repository's row.
@@ -266,6 +280,18 @@ fn runner_row(context: &Context<'_>, pool: &PoolInfo, runner: &RunnerInfo) -> Ru
     }
 }
 
+/// reported labels are trusted, so an always-on pool that still carries its old listener's
+/// on-demand block keeps them; without any, an on-demand block marks an on-demand pool.
+fn labels(pool: &PoolInfo) -> Option<PoolLabels> {
+    match (&pool.labels, &pool.on_demand) {
+        (Some(labels), _) => Some(PoolLabels::Reported(
+            labels.iter().map(|label| plain(label)).collect(),
+        )),
+        (None, Some(_)) => None,
+        (None, None) => Some(PoolLabels::NotReported),
+    }
+}
+
 fn card(context: &Context<'_>, repositories: &[TokenOwner], pool: &PoolInfo) -> PoolCard {
     let (state, mark) = pool_state(pool, &context.input.words);
     let diagnostics = section(pool, &context.input.words);
@@ -304,6 +330,7 @@ fn card(context: &Context<'_>, repositories: &[TokenOwner], pool: &PoolInfo) -> 
         from,
         line: line.join(" · "),
         on_demand: on_demand(context, pool),
+        labels: labels(pool),
         note,
         pill,
         github_notes,
