@@ -106,6 +106,34 @@ value or an agent without one, the app's version (`--app-version`), an update st
 image (`--golden-macos-vm`), which the example's header comment lists, so the pages can be rendered
 outside the app.
 
+### Labels on the Card
+
+An always-on pool's card lists the labels its runners register with as one text line
+under the runner-group line, if it has one, and above the card's note:
+`Labels: self-hosted, linux, x64, axpc`. The list is in the order the agent reports them,
+the platform's labels and then the routing label or the pool's own, and "Labels: " is in
+the low tone. Each label is kept whole with its comma, so the line breaks between labels
+and never at a hyphen; only a label wider than the line breaks inside it. A Mac draws its
+native macOS pool's `Labels: self-hosted, macOS, ARM64, axmc` and its Linux pool's
+`Labels: self-hosted, linux, ARM64, axmc` the same way. A pool that reports an empty list
+reads `Labels: none`.
+
+The line is on every always-on card the list shows, whatever its state: a Stopped or
+Skipped card shows the labels its runners register with when they run, and a card under
+lost contact shows the labels of the last list heard. An agent that does not report the
+labels of a pool, which [CLI](../marshal-cli/agent-protocol.md) says how a reader tells, gets
+"Labels unavailable: the running agent does not report them." in the low tone. An on-demand
+card has no labels line and keeps its scale-set name; an always-on pool that still carries
+its old listener's line keeps its labels line beside it, and none is drawn while the runtime
+core restarts, in a full-window state, or with no configuration or an invalid one, since no
+card is listed then.
+
+The view composes the words, the lead and each label with its comma, and the page draws
+them as text with one space between labels; [CLI](../marshal-cli/agent-protocol.md) owns the
+field. `app/crates/view/tests/view/labels.rs` covers the words,
+`app/crates/app/tests/frontend/labels.test.mjs` the drawing, and the render check draws each
+state in both themes, forced colours and at 880 and 480 px, and fails a label that breaks.
+
 ### Fonts and Colours
 
 IBM Plex Sans is bundled as three WOFF2 files under `frontend/fonts/`, so nothing
