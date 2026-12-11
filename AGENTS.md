@@ -102,7 +102,7 @@ prompt.
 This agreement is also the maintainer's standing request that agents delegate
 investigation, implementation, and the plan and pre-push reviews to the
 subagents in `.claude/agents/`, as
-[Loop Engineering's delegation matrix](./.claude/skills/loop-engineering/references/subagent-delegation.md#delegation-matrix)
+[Multiagent Orchestration's delegation matrix](./.claude/skills/multiagent-orchestration/references/subagent-delegation.md#delegation-matrix)
 sets out and qualified under
 [Agent sessions](./docs/agent-work/delegate.md#subagents), wherever the host
 permits; a host that requires the request explicitly obtains it as that host's

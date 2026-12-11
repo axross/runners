@@ -8,7 +8,7 @@ Durable state is whatever a fresh executor cannot safely derive: target, phase, 
 
 **Created resources** are what the run makes outside the delivered material and must later free under [Release a Finished Change](./phase-progression.md#release-a-finished-change): each branch, working copy, process, port forward and install on a shared runtime target, plus the open changes in the same series that still need them. A record names each by an identity release can check against what is there, never by an absolute local path: a branch by name, a working copy by its name relative to the repository, a process by its role, port and the working copy it served, and an install by its target and a build identity. Processes and port forwards end with the session that started them; branches, working copies, installs and series dependencies outlast it.
 
-Keep [checkpoint qualifications](./subagent-delegation.md#checkpoint-qualification) separate for implementation delegation, plan review, and pre-push review. Each review record identifies whether it ran, actual target and required-material coverage, policy, result, and limitations. A relevant change prompts requalification, not rewriting the old determination or restarting its budget.
+Keep [checkpoint qualifications](./implementation-package.md#checkpoint-qualification) separate for the implementation arrangement, plan review, and pre-push review. Each review record identifies whether it ran, actual target and required-material coverage, policy, result, and limitations. A relevant change prompts requalification, not rewriting the old determination or restarting its budget.
 
 For research, plan, or design deliverables, [plan-review.md](./plan-review.md) integrates plan-review identity, consumed rounds, and latest reviewed revision into this existing state; its conduct owner defines the retained review evidence and completion boundary.
 
@@ -21,7 +21,7 @@ Record the selected review route and its instruction grounds. Keep the following
 
 Keep a permitted public result locator with the result and a permitted durable private child handle only on the approved private surface. If no durable identifier is permissible, retain the permitted observations and identify what a resumed driver can still verify.
 
-Record the child’s observed lifecycle outcome separately under [Review Session and Thread Cleanup](./review-workflow.md#review-session-and-thread-cleanup), including any pending operation, permission request or human handoff. For a documented absence of a close operation, retain the observed completion or stop and the documentation locator so recovery leaves the child unused. After an interruption, reconcile actual effects before retrying. Repeated role, round, revision or status cannot identify an instance or prove closure. Carry verified results forward while a required post, exact-child operation or handoff is pending. A verified private return and documented lifecycle outcome can complete pre-push review once its other gates are met.
+Record the review child's observed lifecycle separately from its result, including pending effects, permissions or human handoff. Follow the applicable [cleanup procedure](./review-workflow.md#review-session-and-thread-cleanup) for the evidence a resumed driver can use. Carry verified results forward while a required post, exact-child operation or handoff is pending. A verified private return and documented lifecycle outcome can complete pre-push review once its other gates are met.
 
 For example, a human-dismissed post-push finding can have a verified disposition reply but failed conversation closure. Preserve the actual human decision and its rationale separately from the verified reply and pending closure; resume only the pending effect under its valid grant. Finding disposition is not delivery completion. Pending, failed, and outcome-unknown reply/closure effects retain their own evidence without requiring a new storage schema or result vocabulary.
 
@@ -55,21 +55,6 @@ A **standing grant** is an operation grant a human recorded ahead of the run in 
 ## Phase Reporting
 
 The driver reports each phase result under [Phase Reporting](./phase-reporting.md).
-
-## Model and Effort Certainty
-
-Whether an actor is _capable_ and which model it _ran_ are separate questions, and a host may answer the second only partially. Reporting a configured value as a confirmed one turns an unverified assumption into a claim the human cannot audit, so each is classified rather than asserted:
-
-- `verified` — a runtime, transcript, or telemetry reading confirms the actual value
-- `declared` — configuration or a spawn argument states the value, but what ran could not be independently confirmed
-- `unknown` — the session exposes too little to say
-
-**Guidelines:**
-
-- MUST classify model and effort with one of those three values, independently of each other, for every role the run delegates to, and MUST NOT report a `declared` value as `verified`.
-- MUST treat a spawn-time model argument that overrides an actor definition's pinned value as discarding that pin, and MUST NOT report the pinned value as what that run used — it is not even `declared` for that run. Record the override and its reason.
-- MUST NOT require a runtime-verified value before delegating; a stricter policy than this belongs to a project or host that wants it.
-- MUST fold the classification into the completion report for every role the run delegated to, rather than into a separate activity log beside it.
 
 ## Ready-to-Merge Handoff
 
