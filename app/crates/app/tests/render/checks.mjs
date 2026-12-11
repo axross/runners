@@ -591,25 +591,31 @@ export async function contextLineKeepsItsCounts(page, counts) {
 }
 
 /**
+ * the text of each element `selector` picks on the page and the lines it takes, which
+ * are the distinct tops of its text's boxes.
+ */
+function linesOf(page, selector) {
+  return page.evaluate((picked) => {
+    const range = document.createRange();
+    return [...document.querySelectorAll(picked)].map((element) => {
+      range.selectNodeContents(element);
+      return {
+        text: element.textContent,
+        lines: new Set(
+          [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+        ).size,
+      };
+    });
+  }, selector);
+}
+
+/**
  * each label of an always-on card's labels line, its comma with it, stays on one line
  * where the line wraps, except the labels named in `wider`, which are wider than the
  * line and so break inside; returns how many labels the page draws.
  */
 export async function labelsStayWhole(page, wider = []) {
-  const found = await page.evaluate(() => {
-    const range = document.createRange();
-    return [...document.querySelectorAll(".card-labels .pool-label")].map(
-      (label) => {
-        range.selectNodeContents(label);
-        return {
-          text: label.textContent,
-          lines: new Set(
-            [...range.getClientRects()].map((rect) => Math.round(rect.top)),
-          ).size,
-        };
-      },
-    );
-  });
+  const found = await linesOf(page, ".card-labels .pool-label");
   for (const { text, lines } of found)
     if (!wider.includes(text))
       assert.equal(lines, 1, `a label breaks across lines: ${text}`);
@@ -618,13 +624,7 @@ export async function labelsStayWhole(page, wider = []) {
 
 /** how many lines the `at`th labels line on the page takes. */
 export async function labelsLineLines(page, at) {
-  return page.evaluate((index) => {
-    const range = document.createRange();
-    range.selectNodeContents(document.querySelectorAll(".card-labels")[index]);
-    return new Set(
-      [...range.getClientRects()].map((rect) => Math.round(rect.top)),
-    ).size;
-  }, at);
+  return (await linesOf(page, ".card-labels"))[at].lines;
 }
 
 /** "Labels: " is in another tone than the labels after it, on the page's first labels line. */
