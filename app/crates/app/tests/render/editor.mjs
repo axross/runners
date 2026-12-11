@@ -232,6 +232,13 @@ const longLabels = [
 // a label with no hyphen, wider than the line at either width: it breaks inside, which
 // is the one break a label may take
 const overWideLabel = "overwide".repeat(20);
+// a pair of labels that each fit the 480 px line and do not fit it together, the second
+// made of short hyphen-separated segments: where labels may break at a hyphen the second
+// breaks there, and where each is kept whole it moves to the next line
+const pairedLabels = [
+  "monument".repeat(4) + "mo",
+  "ab-cd-ef-gh-no-pq-rs-uv-wx-yz-ao-bp-cq-dr-ex-fy",
+];
 const labelsSentence =
   "Labels unavailable: the running agent does not report them.";
 const labelStates = {
@@ -252,12 +259,12 @@ const labelStates = {
       },
     },
   },
-  // pools stopped by you, and a skipped one that reports an empty list: the labels they
-  // register with when they run
+  // pools stopped by you, one of them with the pair of labels, and a skipped one that
+  // reports an empty list: the labels they register with when they run
   "labels-stopped": {
     fixture: () => "stopped_by_you",
     cards: {
-      axpc: { app: hostLabels.axpc, site: hostLabels.axpc, docs: [] },
+      axpc: { app: hostLabels.axpc, site: pairedLabels, docs: [] },
       axmc: { app: hostLabels.linux, site: hostLabels.macos, docs: [] },
     },
   },
@@ -2243,19 +2250,27 @@ try {
       880,
       "place",
     ],
-    // a label that breaks at its hyphen where the line is too narrow for it; the state has
-    // no label wider than the line, so only the mutation fails the check
+    // labels that may break at a hyphen: the second of a pair that does not fit the line
+    // together breaks there instead of moving to the next line whole
     [
-      ".card-labels { width: 40px !important; } .pool-label { display: inline !important; }",
+      ".pool-label { display: inline !important; }",
       /a label breaks across lines/,
       "labels-stopped",
       480,
       "labels",
     ],
+    // the lead in the tone of the labels after it
+    [
+      ".card-labels .low { color: inherit !important; }",
+      /is not in the low tone/,
+      "labels-running",
+      480,
+      "tone",
+    ],
     // a label wider than the line, which only breaks inside because it may, runs past the
     // card's edge without that
     [
-      ".pool-label { overflow-wrap: normal !important; max-width: none !important; }",
+      ".pool-label { overflow-wrap: normal !important; }",
       /overflow/,
       "labels-running",
       480,
@@ -2294,6 +2309,8 @@ try {
       await assert.rejects(footerButtonsPlace(page, width === 480), expected);
     else if (measure === "labels")
       await assert.rejects(labelsStayWhole(page), expected);
+    else if (measure === "tone")
+      await assert.rejects(labelsLeadIsLow(page), expected);
     else if (measure === "bands")
       await assert.rejects(
         bandHeights(page, bandBounds[profile], calmImageLines[profile]),
@@ -2387,7 +2404,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run and Open Log Folder links, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place, budget line break, context line break, label break, over-wide label and path break mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run and Open Log Folder links, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place, budget line break, context line break, label break, label tone, over-wide label and path break mutation controls failed as required.`,
   );
 } finally {
   await writeFile(
