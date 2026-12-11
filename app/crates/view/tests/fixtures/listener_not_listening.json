@@ -1,0 +1,114 @@
+{
+  "agent": {
+    "version": "0.1.0",
+    "state": "running",
+    "since": 1793762100000
+  },
+  "configuration": {
+    "path": "C:\\Users\\<user>\\AppData\\Local\\marshal\\config.toml",
+    "problems": []
+  },
+  "runners_up": 5,
+  "runners_wanted": 6,
+  "repositories": [
+    {
+      "repository": "owner/app",
+      "has_token": true,
+      "pools": ["app", "ci-large", "ci-small"]
+    },
+    {
+      "repository": "owner/site",
+      "has_token": true,
+      "pools": ["site"]
+    }
+  ],
+  "pools": [
+    {
+      "name": "app",
+      "repository": "owner/app",
+      "state": "running",
+      "has_token": true,
+      "runners_up": 2,
+      "slots": 2,
+      "runners": [
+        {
+          "slot": 1,
+          "state": "running",
+          "workload": "app-1-20261104031522114",
+          "since": 1793762122000
+        },
+        {
+          "slot": 2,
+          "state": "running",
+          "workload": "app-2-20261104031530871",
+          "since": 1793762130000
+        }
+      ]
+    },
+    {
+      "name": "site",
+      "repository": "owner/site",
+      "state": "running",
+      "has_token": true,
+      "runners_up": 1,
+      "slots": 1,
+      "runners": [
+        {
+          "slot": 1,
+          "state": "running",
+          "workload": "site-1-20261104033907412",
+          "since": 1793763547000
+        }
+      ]
+    },
+    {
+      "name": "ci-large",
+      "repository": "owner/app",
+      "state": "skipped",
+      "reason": "the scale set could not be created",
+      "has_token": true,
+      "slots": 1,
+      "on_demand": {
+        "name": "axpc-large",
+        "state": "stopped"
+      }
+    },
+    {
+      "name": "ci-small",
+      "repository": "owner/app",
+      "state": "running",
+      "has_token": true,
+      "runners_up": 2,
+      "slots": 2,
+      "runners": [
+        {
+          "slot": 1,
+          "state": "running",
+          "workload": "ci-small-1-20261104034011123",
+          "since": 1793763611000
+        },
+        {
+          "slot": 2,
+          "state": "running",
+          "workload": "ci-small-2-20261104034012456",
+          "since": 1793763612000
+        }
+      ],
+      "on_demand": {
+        "name": "axpc-small",
+        "state": "listening"
+      }
+    }
+  ],
+  "images": [
+    {
+      "name": "actions-runner:local",
+      "lines": [
+        {
+          "name": "image-contract",
+          "value": "3"
+        }
+      ]
+    }
+  ]
+}

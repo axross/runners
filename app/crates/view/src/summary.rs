@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use crate::github;
 use crate::state::{Context, Resident, Stop};
-use crate::text::{Gap, capitalised, counted_with, plain};
+use crate::text::{Gap, capitalised, counted_with, list_of, plain};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Summary {
@@ -14,8 +14,8 @@ pub struct Summary {
     pub heading: String,
     /// since when and why: "Running since today 03:15 · 3 pools, 1 skipped".
     pub line: String,
-    /// the menu's first line: the settled count, with the state's word in front of it
-    /// while it changes.
+    /// the menu's first line: the settled count and listeners, with the state's word in
+    /// front of it while it changes.
     pub menu_line: String,
     /// what the live region says of the summary: the menu's line, with the runners
     /// GitHub reports running jobs.
@@ -23,6 +23,14 @@ pub struct Summary {
     /// the icon's tooltip, which is also its accessible name.
     pub tooltip: String,
 }
+
+const TOOLTIP_PREFIX: &str = "Marshal: ";
+
+/// the UTF-16 units of the Windows tooltip's text: it holds 128, the terminating NUL
+/// included, and cuts a longer one.
+const TOOLTIP_UNITS: usize = 127;
+
+const NAMED_AT_MOST: usize = 2;
 
 fn count_phrase(up: u32, wanted: u32) -> String {
     if wanted == 0 {
@@ -32,6 +40,64 @@ fn count_phrase(up: u32, wanted: u32) -> String {
     } else {
         format!("{up} of {wanted} runners up")
     }
+}
+
+/// "ci-large not listening", or "2 on-demand pools not listening" when there are more
+/// than two or the tooltip would be cut: the pools are named only while
+/// [`TOOLTIP_PREFIX`], `count` (the count phrase they follow) and the clause fit in
+/// [`TOOLTIP_UNITS`]. `gap` joins the count to its word. `None` while every listener
+/// listens.
+fn listener_clause(count: &str, not_listening: &[String], gap: Gap) -> Option<String> {
+    if not_listening.is_empty() {
+        return None;
+    }
+    let named = format!("{} not listening", list_of(not_listening));
+    let units = format!("{TOOLTIP_PREFIX}{count}, {named}")
+        .encode_utf16()
+        .count();
+    if not_listening.len() <= NAMED_AT_MOST && units <= TOOLTIP_UNITS {
+        return Some(named);
+    }
+    let pools = u32::try_from(not_listening.len()).unwrap_or(u32::MAX);
+    Some(format!(
+        "{} not listening",
+        counted_with(pools, "on-demand pool", "on-demand pools", gap)
+    ))
+}
+
+/// whether the state is the running one that nothing else qualifies (no restart due,
+/// not waiting for the engine; the callers return a drain's text first), the only state
+/// whose phrase and line say which listeners do not listen. a host with only on-demand
+/// pools has no count for the clause to follow.
+fn plain_running(context: &Context<'_>) -> bool {
+    matches!(context.resident, Resident::Running)
+        && context.restart_due.is_none()
+        && !context.waiting_for_docker()
+        && context.always_on_wanted > 0
+}
+
+/// the running state's phrase: the count, then the pools that do not listen.
+fn running_phrase(context: &Context<'_>) -> String {
+    let count = count_phrase(context.always_on_up_settled, context.always_on_wanted);
+    if !plain_running(context) {
+        return count;
+    }
+    match listener_clause(&count, &context.not_listening_settled, Gap::Plain) {
+        Some(clause) => format!("{count}, {clause}"),
+        None => count,
+    }
+}
+
+/// " · ci-large not listening", for the context line of the running state: it names or
+/// counts the pools as the phrase does, from the count and the listeners as they are
+/// now, so once they settle the two agree.
+fn listeners_not_listening(context: &Context<'_>) -> String {
+    if !plain_running(context) {
+        return String::new();
+    }
+    let count = count_phrase(context.always_on_up, context.always_on_wanted);
+    listener_clause(&count, &context.not_listening, Gap::NoBreak)
+        .map_or_else(String::new, |clause| format!(" · {clause}"))
 }
 
 /// `word` ahead of the count, or alone while there is no target to count against.
@@ -137,7 +203,7 @@ fn phrase(context: &Context<'_>) -> String {
         Resident::Running if context.waiting_for_docker() => {
             format!("waiting for {}", context.input.words.engine)
         }
-        Resident::Running => count_phrase(settled, wanted),
+        Resident::Running => running_phrase(context),
         Resident::Resuming => with_count("starting", settled, wanted),
         Resident::Stopping => with_count("stopping", up, wanted),
         Resident::Quitting => with_count("quitting", up, wanted),
@@ -174,8 +240,9 @@ fn on_demand_running(context: &Context<'_>) -> String {
 }
 
 /// the state the phrase names, with its time where it has one, then the line's other
-/// facts after " · ": "Running since today 03:15 · 3 pools, 1 skipped · 2 on-demand
-/// runners running", "Stopped since today 03:41 · the runtime core failed 4 times".
+/// facts after " · ": "Running since today 03:15 · 3 pools, 1 skipped · ci-large not
+/// listening · 2 on-demand runners running", "Stopped since today 03:41 · the runtime
+/// core failed 4 times".
 /// while the agent drains for an update, what it waits for instead. A count never
 /// breaks from the word after it, so each is joined to it by a no-break space.
 fn since_line(context: &Context<'_>) -> String {
@@ -226,8 +293,9 @@ fn since_line(context: &Context<'_>) -> String {
                 since("Running")
             };
             format!(
-                "{state}{}{}{}",
+                "{state}{}{}{}{}",
                 pools(),
+                listeners_not_listening(context),
                 on_demand_running(context),
                 github::running_jobs_phrase(context, Gap::NoBreak)
             )
@@ -282,6 +350,6 @@ pub fn summary(context: &Context<'_>) -> Summary {
         line: since_line(context),
         menu_line,
         spoken,
-        tooltip: format!("Marshal: {phrase}"),
+        tooltip: format!("{TOOLTIP_PREFIX}{phrase}"),
     }
 }

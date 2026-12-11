@@ -3,7 +3,7 @@
 //!
 //! [`build`] turns an [`Input`], the agent's latest snapshot with the app's own state,
 //! into a [`View`]. [`Tracker`] keeps what changes with time: the settled count of
-//! runners up and what the live region has said.
+//! runners up, the settled listeners and what the live region has said.
 
 mod announce;
 mod banner;

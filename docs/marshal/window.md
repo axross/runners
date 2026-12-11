@@ -288,7 +288,10 @@ added only while the agent runs. The tooltip is also the icon's accessible name.
 window's heading counts runners, and its summary line, the context line, names the state
 the phrase names, with its time where it has one, and then the line's other facts after
 `·`. The summary line counts the running jobs and names the running on-demand runners;
-the first line, the tooltip and the heading do not. Every count in the summary line is
+the first line, the tooltip and the heading do not. The summary line also names or counts
+the pools that do not listen, as the phrase does, as `· ci-large not listening` after the
+pools and before the on-demand runners, and GitHub's `· 2 running jobs` come last while it
+reports jobs. Every count in the summary line is
 joined to the word after it by a no-break space (`3 pools`, `1 skipped`,
 `2 on-demand runners running`, `2 running jobs`, `failed 4 times`,
 `waiting for 2 runners`), so a count never breaks from its word where the line wraps.
@@ -299,7 +302,7 @@ place where the line can break, after `on-`.
 
 | State                                                   | Context line                                                                                                                                                  |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Running, with nothing below applying                    | `Running since today 03:15 · 3 pools, 1 skipped`, then `· 2 on-demand runners running` while any runs, then `· 2 running jobs` last while GitHub reports jobs |
+| Running, with nothing below applying                    | `Running since today 03:15 · 3 pools, 1 skipped`, then the not-listening clause, `· 2 on-demand runners running` while any runs, then `· 2 running jobs` last |
 | Running, with a restart of the runtime core due         | `Restarting after a failure at 03:52 · running since today 03:15`, with the pools, the on-demand clause and jobs after it                                     |
 | Running, with every pool waiting for the engine         | `Waiting for Docker · running since today 03:15 · 3 pools` (`Waiting for Tart`), with the on-demand clause as running has it                                  |
 | Starting, stopping, quitting, building                  | `Starting since today 03:52 · 3 pools`, with the on-demand clause as running has it, `Stopping since today 03:52`, and the like                               |
@@ -352,15 +355,34 @@ while any runner is up, on-demand ones included. The states that put a word befo
 count (starting, stopping, quitting) leave the count out when none is wanted. While the
 runners run or start, the count is the settled one: a rise counts at once, and a fall counts once it
 has lasted 30 s, so a runner that registers again between jobs does not flip the
-tooltip, the menu or the icon. The phrase for each state is below, with the Mac's
-words in brackets.
+tooltip, the menu or the icon. The settle also covers each on-demand pool's listener, by
+the pool's name: a pool shows as listening on those surfaces if it listened at any moment
+of the last 30 s, going not listening counts after 30 s, listening again counts at once, the
+first observation is shown as it is, a pool that leaves the snapshot is forgotten, and a
+stop forgets all of it. The context line follows the listeners at once, and the heading keeps the live count of runners.
+
+A listener does not listen when its state is anything but `listening`, a state this version
+does not know included, or when its pool is skipped. On a host with at least one always-on
+pool, the running phrase and context line, the ones nothing below qualifies, add the pools
+that do not listen after the count: `all 4 runners up, ci-large not listening`,
+`all 4 runners up, ci-large and ci-small not listening`. The pools are named, by the pool
+name in the snapshot's order, only while the tooltip's prefix `Marshal:` and its space, with the whole phrase, fit in the 127
+UTF-16 units that the Windows tooltip shows of its 128. Otherwise, and always from three
+pools, they are counted: `all 4 runners up, 2 on-demand pools not listening`. The rule is
+the same on the Mac, so one state reads the same on both hosts. The context line decides
+between naming and counting from the phrase built from the count and the listeners as they
+are now, so that once they settle the line and the phrase agree. A pool that does not listen
+keeps the icon on some not up, whatever the count, while the agent runs. The drain,
+restarting, waiting for the engine, starting, stopping and quitting phrases and lines name
+none, and a host with only on-demand pools keeps `no runners up`, its icon included. The
+phrase for each state is below, with the Mac's words in brackets.
 
 | State                                                      | Phrase                                                                                                                    |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Draining for an update, while the agent's state is running | `updating to <version>: waiting for N runner(s) to finish`, or `updating to <version>`                                    |
 | Running, with a restart of the runtime core due            | `restarting after a failure`                                                                                              |
 | Running, with every pool waiting for the container engine  | `waiting for Docker` (`waiting for Tart`)                                                                                 |
-| Running, when none of the above applies                    | `N of M runners up`                                                                                                       |
+| Running, when none of the above applies                    | `N of M runners up`, then `, ci-large not listening` or `, 2 on-demand pools not listening` while a pool does not listen  |
 | Starting the runners, after Start All or a resume          | `starting, N of M runners up`, or `starting` when no runner is wanted                                                     |
 | Stopping, or quitting                                      | `stopping` or `quitting`, with `, N of M runners up` when a runner is wanted                                              |
 | Building the image, or stopping the build                  | `building the runner image` (`building the golden VM`), or `stopping the build`                                           |

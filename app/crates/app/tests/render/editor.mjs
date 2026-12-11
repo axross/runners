@@ -84,7 +84,8 @@ const logFolderStates = {
   },
 };
 // the states that are drawn for their header's context line, each the recorded fixture of
-// a state that is not plain running, with the options and the line it says on each host
+// a state whose context line differs from the calm one, with the options and the line it
+// says on each host
 const contextLineStates = {
   "waiting-for-docker": {
     fixture: "waiting_for_docker",
@@ -144,6 +145,24 @@ const contextLineStates = {
       axmc: "Restarting after a failure at 03:52 · running since today 03:15",
     },
   },
+  // the longest running line, on a host whose always-on runners are all up: a skipped
+  // on-demand pool does not listen, two on-demand runners run and GitHub reports jobs. the
+  // line takes two lines at 880 px, the view's icon is some not up, and each of its four
+  // counts holds to its word.
+  "listener-not-listening": {
+    fixture: "listener_not_listening",
+    options: () => [
+      "--github",
+      "crates/view/tests/fixtures/github/running.json",
+    ],
+    icon: "some_not_up",
+    line: {
+      axpc: "Running since today 03:15 · 4\u00a0pools, 1\u00a0skipped · ci-large not listening · 2\u00a0on-demand runners running · 2\u00a0running jobs",
+      axmc: "Running since today 03:15 · 4\u00a0pools, 1\u00a0skipped · ci-large not listening · 2\u00a0on-demand runners running · 2\u00a0running jobs",
+    },
+    twoLinesAt880: true,
+    counts: 4,
+  },
   // a sleep stop with no resume armed: the stopped-by-an-error glyph, and the cause alone
   "stop-unarmed": {
     fixture: "newer_agent_stopped",
@@ -185,14 +204,15 @@ const bandBounds = { axpc: 212, axmc: 248 };
 // the image lines the calm state's footer draws: the Mac adds the golden macOS VM's
 const calmImageLines = { axpc: 1, axmc: 2 };
 // the calm state's context line, read from the view's dump with the state's options. The
-// Windows fixture has six on-demand pools and none runs, so its line has no on-demand
-// clause; the Mac's has one running. Each count is joined to its word by a no-break space.
+// Windows fixture has six on-demand pools and none runs, and five of their listeners do
+// not listen, which its line counts; the Mac's has one on-demand runner running. Each count
+// is joined to its word by a no-break space.
 const calmLine = {
-  axpc: "Running since today 03:15 · 7\u00a0pools · 1\u00a0running job",
+  axpc: "Running since today 03:15 · 7\u00a0pools · 5\u00a0on-demand pools not listening · 1\u00a0running job",
   axmc: "Running since today 03:15 · 3\u00a0pools · 1\u00a0on-demand runner running",
 };
 // the counts that line holds
-const calmCounts = 2;
+const calmCounts = { axpc: 3, axmc: 2 };
 // what the Mac's web view reports, so that the page marks itself as it does there
 const macUserAgent =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
@@ -280,7 +300,7 @@ function recordedViews(profile) {
             "--github",
             "crates/view/tests/fixtures/github/running.json",
           ],
-          // running with no problem and the budget line; the Mac draws its own words and
+          // running with no banner or warning and the budget line; the Mac draws its own words and
           // its second image line, the golden macOS VM
           calm: [
             "--github",
@@ -1343,6 +1363,12 @@ try {
               spec.line[profile],
               `${label}: the view's context line`,
             );
+            if (spec.icon)
+              assert.equal(
+                views[profile][scenario].icon,
+                spec.icon,
+                `${label}: the view's icon`,
+              );
             await inState(
               label,
               { profile, width, theme, forcedColors, scenario },
@@ -1374,6 +1400,8 @@ try {
                     ).size,
                   };
                 });
+                if (spec.counts)
+                  await contextLineKeepsItsCounts(page, spec.counts);
                 if (spec.twoLinesAt880 && width === 880) {
                   assert.equal(lines, 2, `${label}: the context line's lines`);
                   assert.ok(
@@ -1550,7 +1578,7 @@ try {
           }
     }
 
-  // a running state with no problem, the budget line shown and the editor offered, on each
+  // a running state with no banner or warning, the budget line shown and the editor offered, on each
   // host: the header and the footer together stay within the host's bound at the default size.
   // the page lists the bridge's editor document's pools first, a draft card for each one the
   // snapshot lacks, and then the snapshot's pools the document lacks; this state is for the
@@ -1592,7 +1620,7 @@ try {
                 calmLine[profile],
                 `${label}: the page's context line`,
               );
-              await contextLineKeepsItsCounts(page, calmCounts);
+              await contextLineKeepsItsCounts(page, calmCounts[profile]);
               await footerButtonsPlace(page, width === 480);
               const bands =
                 width === 880
@@ -2143,7 +2171,7 @@ try {
       forcedColors: "none",
       scenario: "calm",
     });
-    await contextLineKeepsItsCounts(page, calmCounts);
+    await contextLineKeepsItsCounts(page, calmCounts[profile]);
     await page.locator(".header .summary .description").evaluate((element) => {
       element.firstChild.data = element.firstChild.data.replaceAll(
         "\u00a0",
@@ -2151,7 +2179,7 @@ try {
       );
     });
     await assert.rejects(
-      contextLineKeepsItsCounts(page, calmCounts),
+      contextLineKeepsItsCounts(page, calmCounts[profile]),
       /breaks between the count/,
     );
     await context.close();
