@@ -98,6 +98,7 @@ const POOLS = [
     on_demand: { line: "On demand · axpc-ci-large · Listening", detail: null },
     labels: null,
   }),
+  pool("empty", { labels: { lead: "Labels: ", items: ["none"] } }),
   pool("markup", {
     labels: { lead: "Labels: ", items: ["<img src=x onerror=alert(1)>"] },
   }),
@@ -157,6 +158,10 @@ test("a card with reported labels lists them as text, in the agent's order", () 
     "Labels: self-hosted, linux, x64, axpc",
   );
   assert.equal(labelsLine("reported").tag, "p");
+});
+
+test("a pool that reports an empty list says none", () => {
+  assert.equal(text(labelsLine("empty")), "Labels: none");
 });
 
 test("'Labels: ' is in the low tone and the labels are not", () => {
