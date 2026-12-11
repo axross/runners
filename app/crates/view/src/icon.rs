@@ -29,13 +29,7 @@ pub fn shape(context: &Context<'_>) -> IconState {
         | Resident::LostContact { .. }
         | Resident::Unknown(_) => IconState::NotInControl,
         Resident::Running if context.restart_due.is_some() => IconState::SomeNotUp,
-        Resident::Running
-            if context.always_on_wanted > 0
-                && context.always_on_up_settled >= context.always_on_wanted
-                && context.not_listening_settled.is_empty() =>
-        {
-            IconState::AllUp
-        }
+        Resident::Running if all_up(context) => IconState::AllUp,
         Resident::Running | Resident::Resuming | Resident::Stopping | Resident::Quitting => {
             IconState::SomeNotUp
         }
@@ -45,6 +39,16 @@ pub fn shape(context: &Context<'_>) -> IconState {
         }
         Resident::Stopped(_) => IconState::Stopped,
     }
+}
+
+/// whether the running agent has every runner it counts up and every listener listening,
+/// as the icon shows them: the always-on slots, or on a host with only on-demand pools the
+/// listeners alone.
+fn all_up(context: &Context<'_>) -> bool {
+    context.not_listening_settled.is_empty()
+        && (context.only_on_demand()
+            || (context.always_on_wanted > 0
+                && context.always_on_up_settled >= context.always_on_wanted))
 }
 
 /// whether the taskbar is dark or light.

@@ -290,6 +290,30 @@ impl<'a> Context<'a> {
         self.resume() == Some(RESUME_WAITING)
     }
 
+    /// whether the host has only on-demand pools: at least one pool is listed and every
+    /// listed pool is on-demand. It has no slots to count, so its summary counts the
+    /// listeners that listen.
+    pub fn only_on_demand(&self) -> bool {
+        !self.pools.is_empty() && self.listeners.len() == self.pools.len()
+    }
+
+    /// how many on-demand pools there are.
+    pub fn on_demand_pools(&self) -> u32 {
+        u32::try_from(self.listeners.len()).unwrap_or(u32::MAX)
+    }
+
+    /// the listeners that listen now.
+    pub fn listening(&self) -> u32 {
+        self.on_demand_pools()
+            .saturating_sub(u32::try_from(self.not_listening.len()).unwrap_or(u32::MAX))
+    }
+
+    /// the listeners the icon, tooltip, menu and announcement show as listening.
+    pub fn listening_settled(&self) -> u32 {
+        self.on_demand_pools()
+            .saturating_sub(u32::try_from(self.not_listening_settled.len()).unwrap_or(u32::MAX))
+    }
+
     /// whether the agent runs the pools, the time the count is settled.
     pub fn agent_runs(&self) -> bool {
         matches!(self.resident, Resident::Running | Resident::Resuming)

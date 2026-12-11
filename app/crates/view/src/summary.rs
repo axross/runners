@@ -44,15 +44,15 @@ fn count_phrase(up: u32, wanted: u32) -> String {
 
 /// "ci-large not listening", or "2 on-demand pools not listening" when there are more
 /// than two or the tooltip would be cut: the pools are named only while
-/// [`TOOLTIP_PREFIX`], `count` (the count phrase they follow) and the clause fit in
-/// [`TOOLTIP_UNITS`]. `gap` joins the count to its word. `None` while every listener
-/// listens.
-fn listener_clause(count: &str, not_listening: &[String], gap: Gap) -> Option<String> {
+/// [`TOOLTIP_PREFIX`], `lead` (the text the clause follows, with its separator) and the
+/// clause fit in [`TOOLTIP_UNITS`]. `gap` joins the count to its word. `None` while every
+/// listener listens.
+fn listener_clause(lead: &str, not_listening: &[String], gap: Gap) -> Option<String> {
     if not_listening.is_empty() {
         return None;
     }
     let named = format!("{} not listening", list_of(not_listening));
-    let units = format!("{TOOLTIP_PREFIX}{count}, {named}")
+    let units = format!("{TOOLTIP_PREFIX}{lead}{named}")
         .encode_utf16()
         .count();
     if not_listening.len() <= NAMED_AT_MOST && units <= TOOLTIP_UNITS {
@@ -65,26 +65,85 @@ fn listener_clause(count: &str, not_listening: &[String], gap: Gap) -> Option<St
     ))
 }
 
+/// what the listener clause follows: the count and a comma, or nothing on a host with
+/// only on-demand pools, whose clause stands alone.
+fn clause_lead(context: &Context<'_>, up: u32) -> String {
+    if context.only_on_demand() {
+        String::new()
+    } else {
+        format!("{}, ", count_phrase(up, context.always_on_wanted))
+    }
+}
+
+/// "1 of 2 on-demand pools listening": what a host with only on-demand pools counts.
+fn listening_count(listening: u32, pools: u32) -> String {
+    format!("{listening} of {pools} on-demand pools listening")
+}
+
+/// the phrase of a state, and whether it keeps its case on the menu's first line and in
+/// the announcement: a phrase that starts with a pool's name keeps the name as written, and
+/// one that starts with a count has no letter for a capital to change.
+struct Phrase {
+    text: String,
+    keeps_case: bool,
+}
+
+impl Phrase {
+    fn named(text: String) -> Self {
+        Self {
+            text,
+            keeps_case: true,
+        }
+    }
+
+    /// the phrase with a capital, as the menu's first line and the announcement say it.
+    fn sentence(&self) -> String {
+        if self.keeps_case {
+            self.text.clone()
+        } else {
+            capitalised(&self.text)
+        }
+    }
+}
+
+impl From<String> for Phrase {
+    fn from(text: String) -> Self {
+        Self {
+            text,
+            keeps_case: false,
+        }
+    }
+}
+
 /// whether the state is the running one that nothing else qualifies (no restart due,
 /// not waiting for the engine; the callers return a drain's text first), the only state
-/// whose phrase and line say which listeners do not listen. a host with only on-demand
-/// pools has no count for the clause to follow.
+/// whose phrase and line say which listeners do not listen. a host with neither always-on
+/// slots nor on-demand pools has nothing for the clause to follow.
 fn plain_running(context: &Context<'_>) -> bool {
     matches!(context.resident, Resident::Running)
         && context.restart_due.is_none()
         && !context.waiting_for_docker()
-        && context.always_on_wanted > 0
+        && (context.always_on_wanted > 0 || context.only_on_demand())
 }
 
-/// the running state's phrase: the count, then the pools that do not listen.
-fn running_phrase(context: &Context<'_>) -> String {
+/// the running state's phrase: the count, then the pools that do not listen. on a host
+/// with only on-demand pools the listeners are the count, and the pools that do not
+/// listen replace it; its caller has returned the drain, a restart and a wait first.
+fn running_phrase(context: &Context<'_>) -> Phrase {
+    if context.only_on_demand() {
+        return match listener_clause("", &context.not_listening_settled, Gap::Plain) {
+            Some(clause) => Phrase::named(clause),
+            None => "all on-demand pools listening".to_string().into(),
+        };
+    }
     let count = count_phrase(context.always_on_up_settled, context.always_on_wanted);
     if !plain_running(context) {
-        return count;
+        return count.into();
     }
-    match listener_clause(&count, &context.not_listening_settled, Gap::Plain) {
-        Some(clause) => format!("{count}, {clause}"),
-        None => count,
+    let lead = clause_lead(context, context.always_on_up_settled);
+    match listener_clause(&lead, &context.not_listening_settled, Gap::Plain) {
+        Some(clause) => format!("{count}, {clause}").into(),
+        None => count.into(),
     }
 }
 
@@ -95,8 +154,8 @@ fn listeners_not_listening(context: &Context<'_>) -> String {
     if !plain_running(context) {
         return String::new();
     }
-    let count = count_phrase(context.always_on_up, context.always_on_wanted);
-    listener_clause(&count, &context.not_listening, Gap::NoBreak)
+    let lead = clause_lead(context, context.always_on_up);
+    listener_clause(&lead, &context.not_listening, Gap::NoBreak)
         .map_or_else(String::new, |clause| format!(" · {clause}"))
 }
 
@@ -186,40 +245,81 @@ pub(crate) fn updating(context: &Context<'_>, gap: Gap) -> Option<String> {
     })
 }
 
+/// `word` ahead of what the state counts: the always-on runners up, or on a host with only
+/// on-demand pools the listeners that listen, which `settled` takes as the icon and the
+/// tooltip show them.
+fn counting(word: &str, context: &Context<'_>, settled: bool) -> String {
+    if !context.only_on_demand() {
+        let up = if settled {
+            context.always_on_up_settled
+        } else {
+            context.always_on_up
+        };
+        return with_count(word, up, context.always_on_wanted);
+    }
+    let listening = if settled {
+        context.listening_settled()
+    } else {
+        context.listening()
+    };
+    format!(
+        "{word}, {}",
+        listening_count(listening, context.on_demand_pools())
+    )
+}
+
 /// what the tooltip says after "Marshal: ".
-fn phrase(context: &Context<'_>) -> String {
-    let (up, settled, wanted) = (
-        context.always_on_up,
-        context.always_on_up_settled,
-        context.always_on_wanted,
-    );
+fn phrase(context: &Context<'_>) -> Phrase {
     if let Some(updating) = updating(context, Gap::Plain) {
-        return updating;
+        return updating.into();
     }
     match &context.resident {
         Resident::Running if context.restart_due.is_some() => {
-            "restarting after a failure".to_string()
+            "restarting after a failure".to_string().into()
         }
         Resident::Running if context.waiting_for_docker() => {
-            format!("waiting for {}", context.input.words.engine)
+            format!("waiting for {}", context.input.words.engine).into()
         }
         Resident::Running => running_phrase(context),
-        Resident::Resuming => with_count("starting", settled, wanted),
-        Resident::Stopping => with_count("stopping", up, wanted),
-        Resident::Quitting => with_count("quitting", up, wanted),
-        Resident::Building { stopping: false } => {
-            format!("building the {}", context.input.words.image)
+        Resident::Resuming => counting("starting", context, true).into(),
+        Resident::Stopping => counting("stopping", context, false).into(),
+        Resident::Quitting => {
+            with_count("quitting", context.always_on_up, context.always_on_wanted).into()
         }
-        Resident::Building { stopping: true } => "stopping the build".to_string(),
-        Resident::Stopped(stop) => stop_phrase(stop, context),
-        Resident::StartingMarshal => "starting".to_string(),
-        Resident::NoAgent => "agent not reachable".to_string(),
-        Resident::NotAnswering => "the agent is not answering".to_string(),
-        Resident::LockHeld => "another Marshal is running".to_string(),
-        Resident::OutsideApplications => "not in Applications".to_string(),
-        Resident::LostContact { .. } => "lost contact with the agent".to_string(),
-        Resident::Unknown(_) => "the agent is in a state this version does not know".to_string(),
+        Resident::Building { stopping: false } => {
+            format!("building the {}", context.input.words.image).into()
+        }
+        Resident::Building { stopping: true } => "stopping the build".to_string().into(),
+        Resident::Stopped(stop) => stop_phrase(stop, context).into(),
+        Resident::StartingMarshal => "starting".to_string().into(),
+        Resident::NoAgent => "agent not reachable".to_string().into(),
+        Resident::NotAnswering => "the agent is not answering".to_string().into(),
+        Resident::LockHeld => "another Marshal is running".to_string().into(),
+        Resident::OutsideApplications => "not in Applications".to_string().into(),
+        Resident::LostContact { .. } => "lost contact with the agent".to_string().into(),
+        Resident::Unknown(_) => "the agent is in a state this version does not know"
+            .to_string()
+            .into(),
     }
+}
+
+/// the heading counts what the summary counts, as it is now: "3 of 6 runners up", or on a
+/// host with only on-demand pools "1 of 2 on-demand pools listening", which reads "All
+/// on-demand pools listening" while the agent runs and every listener listens.
+fn heading(context: &Context<'_>) -> String {
+    if !context.only_on_demand() {
+        return capitalised(&count_phrase(
+            context.always_on_up,
+            context.always_on_wanted,
+        ));
+    }
+    if matches!(context.resident, Resident::Running) && context.not_listening.is_empty() {
+        return "All on-demand pools listening".to_string();
+    }
+    capitalised(&listening_count(
+        context.listening(),
+        context.on_demand_pools(),
+    ))
 }
 
 /// " · 2 on-demand runners running", or nothing while none runs. It leaves the zero out,
@@ -332,7 +432,7 @@ pub fn summary(context: &Context<'_>) -> Summary {
     let menu_line = if no_target {
         "No runners up".to_string()
     } else {
-        capitalised(&phrase)
+        phrase.sentence()
     };
     let spoken = if context.agent_runs() {
         format!(
@@ -343,13 +443,10 @@ pub fn summary(context: &Context<'_>) -> Summary {
         menu_line.clone()
     };
     Summary {
-        heading: capitalised(&count_phrase(
-            context.always_on_up,
-            context.always_on_wanted,
-        )),
+        heading: heading(context),
         line: since_line(context),
         menu_line,
         spoken,
-        tooltip: format!("{TOOLTIP_PREFIX}{phrase}"),
+        tooltip: format!("{TOOLTIP_PREFIX}{}", phrase.text),
     }
 }
