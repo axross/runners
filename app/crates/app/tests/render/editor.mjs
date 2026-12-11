@@ -163,6 +163,31 @@ const contextLineStates = {
     twoLinesAt880: true,
     counts: 4,
   },
+  // a host with only on-demand pools whose listeners all listen: its heading says so, the
+  // glyph is all up, and the line counts its pools and the one on-demand runner running
+  "on-demand-only": {
+    fixture: "on_demand_only",
+    heading: "All on-demand pools listening",
+    icon: "all_up",
+    line: {
+      axpc: "Running since today 03:15 · 2\u00a0pools · 1\u00a0on-demand runner running",
+      axmc: "Running since today 03:15 · 2\u00a0pools · 1\u00a0on-demand runner running",
+    },
+    counts: 2,
+  },
+  // the same host after Stop All: the longest of the headings that count listeners
+  "on-demand-only-stopping": {
+    fixture: "on_demand_only",
+    options: () => ["--pending", "stop-all"],
+    // the page's own readiness is the line, as for the restarting state
+    ready: "line",
+    heading: "2 of 2 on-demand pools listening",
+    icon: "some_not_up",
+    line: {
+      axpc: "Stopping since today 03:52",
+      axmc: "Stopping since today 03:52",
+    },
+  },
   // a sleep stop with no resume armed: the stopped-by-an-error glyph, and the cause alone
   "stop-unarmed": {
     fixture: "newer_agent_stopped",
@@ -1369,6 +1394,12 @@ try {
                 spec.icon,
                 `${label}: the view's icon`,
               );
+            if (spec.heading)
+              assert.equal(
+                views[profile][scenario].window.body.header.heading,
+                spec.heading,
+                `${label}: the view's heading`,
+              );
             await inState(
               label,
               { profile, width, theme, forcedColors, scenario },
@@ -1382,6 +1413,12 @@ try {
                   spec.line[profile],
                   `${label}: the page's context line`,
                 );
+                if (spec.heading)
+                  assert.equal(
+                    await page.locator(".header .summary .heading").innerText(),
+                    spec.heading,
+                    `${label}: the page's heading`,
+                  );
                 const geometry = await geometryAndContrast(page);
                 const { header, lines } = await page.evaluate(() => {
                   const text = document.querySelector(

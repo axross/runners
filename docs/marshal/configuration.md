@@ -267,7 +267,13 @@ a network stop with no gateway hardware address. The longest running line
 skipped on-demand pool not listening, two on-demand runners running and two running jobs, so
 its line takes two lines at 880 px and makes the header at least 122 px tall, the view's icon
 is asserted to be some not up, and each of its four counts is joined to its word by a no-break
-space and held there when the line is narrowed to wrap.
+space and held there when the line is narrowed to wrap. A host with only on-demand pools
+(`on_demand_only.json`, whose two listeners both listen and one on-demand runner runs) renders on
+both profiles as well: its heading is asserted to read `All on-demand pools listening`, in the view
+and in the page, its icon all up, and each count of its line is held to its word. The same fixture
+after Stop All (`--pending stop-all`) is the longest heading that counts listeners,
+`2 of 2 on-demand pools listening`, with the line `Stopping since today 03:52` and the icon some
+not up.
 A running state with no banner or warning, the request budget line shown and the editor offered
 renders on both profiles in the same themes and widths: on Windows from `on_demand.json`
 with the recorded GitHub topic, and on the Mac from `on_demand_mac.json` with the Mac's

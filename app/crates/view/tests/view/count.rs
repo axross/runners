@@ -1,13 +1,14 @@
 //! what the count of runners up counts: the slots of the always-on pools. A running
 //! on-demand runner is not in the count and appears in the context line, and a count in
 //! that line never breaks from the word after it; a listener that does not listen is
-//! named or counted after it, and settles over 30 s as the count does.
+//! named or counted after it, and settles over 30 s as the count does. A host with only
+//! on-demand pools counts its listeners instead.
 
 use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::github_status::GithubStatus;
 use marshal_view::{
-    Action, BannerKind, Clock, Connection, GithubFeed, IconState, Input, MACOS, Tracker, Update,
-    View, build,
+    Action, BannerKind, Cause, Clock, Connection, GithubFeed, IconState, Input, MACOS, Tracker,
+    Update, View, build,
 };
 use serde_json::{Value, json};
 
@@ -232,28 +233,6 @@ fn every_count_in_the_context_line_holds_to_its_word() {
         assert!(line.contains(NO_BREAK), "{name}: {line}");
         assert_counts_held(line);
         assert_plain_spaces(&view);
-    }
-}
-
-#[test]
-fn a_host_with_only_on_demand_pools_reads_no_runners_up() {
-    for up in [0, 1] {
-        let view = view_of(&only_on_demand("running", up));
-        assert_eq!(view.summary.heading, "No runners up");
-        assert_one_phrase(&view, "no runners up");
-        // nothing is counted, so the glyph is not all up
-        assert_eq!(view.icon, IconState::SomeNotUp);
-    }
-    let view = view_of(&only_on_demand("running", 1));
-    assert!(line_of(&view).ends_with(" · 1\u{a0}on-demand runner running"));
-    // its starting, stopping and quitting phrases follow the rule for nothing to count
-    for (fixture, phrase) in [
-        ("resuming", "starting"),
-        ("stopping", "stopping"),
-        ("quitting", "quitting"),
-    ] {
-        let view = view_of(&only_on_demand(fixture, 1));
-        assert_one_phrase(&view, phrase);
     }
 }
 
@@ -860,27 +839,6 @@ fn only_the_plain_running_state_takes_the_clause() {
 }
 
 #[test]
-fn a_host_with_only_on_demand_pools_keeps_its_reading() {
-    let snapshot = patched("running", |value| {
-        value["pools"] = json!([pool("ci-large", "stopped"), pool("ci-small", "listening")]);
-        value["runners_up"] = json!(0);
-        value["runners_wanted"] = json!(2);
-    });
-    let view = view_of(&snapshot);
-    assert_eq!(view.summary.heading, "No runners up");
-    assert_one_phrase(&view, "no runners up");
-    assert_eq!(view.icon, IconState::SomeNotUp);
-    assert_line(&view, 2, "");
-    // with every listener listening the glyph is the same
-    let listening = patched("running", |value| {
-        value["pools"] = json!([pool("ci-large", "listening")]);
-        value["runners_up"] = json!(0);
-        value["runners_wanted"] = json!(1);
-    });
-    assert_eq!(view_of(&listening).icon, IconState::SomeNotUp);
-}
-
-#[test]
 fn the_glyphs_are_the_same_five() {
     // adding a sixth shape fails to compile here
     for icon in [
@@ -1123,4 +1081,512 @@ fn the_line_names_or_counts_by_the_count_as_it_is_now_and_the_phrase_by_the_sett
         "3 of 4 runners up, 2 on-demand pools not listening",
     );
     assert_line(&settled.view, 4, "2\u{a0}on-demand pools not listening");
+}
+
+/// the fixture's pools replaced by on-demand pools with no runner up, each with its
+/// listener in the state given: a host with only on-demand pools.
+fn on_demand_host(fixture: &str, listeners: &[(&str, &str)]) -> Snapshot {
+    on_demand_host_with(fixture, listeners, |_| {})
+}
+
+/// [`on_demand_host`], with `change` made to the snapshot after its pools.
+fn on_demand_host_with(
+    fixture: &str,
+    listeners: &[(&str, &str)],
+    change: impl FnOnce(&mut Value),
+) -> Snapshot {
+    patched(fixture, |value| {
+        value["pools"] = json!(
+            listeners
+                .iter()
+                .map(|(name, state)| pool(name, state))
+                .collect::<Vec<_>>()
+        );
+        value["runners_up"] = json!(0);
+        value["runners_wanted"] = json!(listeners.len());
+        change(value);
+    })
+}
+
+/// the running view of a host with only on-demand pools whose listeners, one per name,
+/// do not listen.
+fn none_listening(names: &[&str]) -> View {
+    let listeners: Vec<(&str, &str)> = names.iter().map(|name| (*name, "stopped")).collect();
+    view_of(&on_demand_host("running", &listeners))
+}
+
+/// two pools whose listeners listen, then the same with `ci-large` not listening.
+const BOTH_LISTEN: [(&str, &str); 2] = [("ci-large", "listening"), ("ci-small", "listening")];
+const LARGE_DOWN: [(&str, &str); 2] = [("ci-large", "stopped"), ("ci-small", "listening")];
+const BOTH_DOWN: [(&str, &str); 2] = [("ci-large", "stopped"), ("ci-small", "stopped")];
+
+/// the phrase of a state that starts with a pool's name: the tooltip, the menu's first
+/// line and the announcement say it as written, without a capital.
+#[track_caller]
+fn assert_named_phrase(view: &View, phrase: &str) {
+    assert_eq!(view.tooltip, format!("Marshal: {phrase}"));
+    assert_eq!(view.menu.summary, phrase);
+    assert_eq!(view.summary.menu_line, phrase);
+    assert_eq!(view.summary.spoken, phrase);
+}
+
+#[test]
+fn a_host_with_only_on_demand_pools_is_one_whose_every_listed_pool_is_on_demand() {
+    let only = view_of(&on_demand_host("running", &BOTH_LISTEN));
+    assert_eq!(only.summary.heading, "All on-demand pools listening");
+    // a pool that is not on demand puts the always-on count back, the recorded host
+    // among them
+    for snapshot in [load("on_demand"), mixed_host(&[], &["ci-large"])] {
+        let view = view_of(&snapshot);
+        assert!(view.summary.heading.contains("runners up"), "{view:?}");
+        assert!(!view.tooltip.contains("on-demand pools listening"));
+    }
+    // and a host with no pool listed has nothing to count
+    let none = patched("running", |value| {
+        value["pools"] = json!([]);
+        value["runners_up"] = json!(0);
+        value["runners_wanted"] = json!(0);
+    });
+    let view = view_of(&none);
+    assert_eq!(view.summary.heading, "No runners up");
+    assert_one_phrase(&view, "no runners up");
+    assert_eq!(view.icon, IconState::SomeNotUp);
+}
+
+#[test]
+fn the_recorded_windows_host_with_only_on_demand_pools_reads_all_listening() {
+    let snapshot = load("on_demand_only");
+    for view in [view_of(&snapshot), on_mac(&snapshot)] {
+        assert_eq!(view.summary.heading, "All on-demand pools listening");
+        assert_one_phrase(&view, "all on-demand pools listening");
+        assert_eq!(
+            line_of(&view),
+            "Running since today 03:15 · 2\u{a0}pools · 1\u{a0}on-demand runner running"
+        );
+        assert_eq!(view.icon, IconState::AllUp);
+        assert_plain_spaces(&view);
+    }
+}
+
+#[test]
+fn each_state_of_a_host_with_only_on_demand_pools_reads_as_settled() {
+    // (fixture, listeners, heading, line, phrase, icon)
+    let rows = [
+        (
+            "stopped_by_you",
+            BOTH_DOWN,
+            "0 of 2 on-demand pools listening",
+            "Stopped by you since today 03:40",
+            "stopped by you",
+            IconState::Stopped,
+        ),
+        (
+            "resuming",
+            LARGE_DOWN,
+            "1 of 2 on-demand pools listening",
+            "Starting since today 03:52 · 2\u{a0}pools",
+            "starting, 1 of 2 on-demand pools listening",
+            IconState::SomeNotUp,
+        ),
+        (
+            "stopping",
+            LARGE_DOWN,
+            "1 of 2 on-demand pools listening",
+            "Stopping since today 03:52",
+            "stopping, 1 of 2 on-demand pools listening",
+            IconState::SomeNotUp,
+        ),
+    ];
+    for (fixture, listeners, heading, line, phrase, icon) in rows {
+        let view = view_of(&on_demand_host(fixture, &listeners));
+        assert_eq!(view.summary.heading, heading, "{fixture}");
+        assert_eq!(line_of(&view), line, "{fixture}");
+        assert_one_phrase(&view, phrase);
+        assert_eq!(view.icon, icon, "{fixture}");
+        assert_plain_spaces(&view);
+    }
+}
+
+#[test]
+fn one_pool_not_listening_is_named_first_and_keeps_its_name_as_written() {
+    let snapshot = on_demand_host("running", &LARGE_DOWN);
+    let view = view_of(&snapshot);
+    assert_eq!(view.summary.heading, "1 of 2 on-demand pools listening");
+    assert_named_phrase(&view, "ci-large not listening");
+    assert_line(&view, 2, "ci-large not listening");
+    assert_eq!(view.icon, IconState::SomeNotUp);
+    // the Mac reads the same
+    let mac = on_mac(&snapshot);
+    assert_eq!(mac.tooltip, view.tooltip);
+    assert_eq!(mac.summary.menu_line, view.summary.menu_line);
+    assert_eq!(mac.summary.spoken, view.summary.spoken);
+    // a name that starts in upper case, or with a digit, is as written too
+    for name in ["CI-Large", "9-large"] {
+        let view = view_of(&on_demand_host("running", &[(name, "stopped")]));
+        assert_named_phrase(&view, &format!("{name} not listening"));
+    }
+}
+
+#[test]
+fn two_pools_not_listening_are_named_and_a_single_pool_has_the_same_heading_form() {
+    let view = view_of(&on_demand_host("running", &BOTH_DOWN));
+    assert_eq!(view.summary.heading, "0 of 2 on-demand pools listening");
+    assert_named_phrase(&view, "ci-large and ci-small not listening");
+    assert_line(&view, 2, "ci-large and ci-small not listening");
+    assert_eq!(view.icon, IconState::SomeNotUp);
+    // a single pool has the same heading form
+    let one = view_of(&on_demand_host("running", &[("ci-large", "stopped")]));
+    assert_eq!(one.summary.heading, "0 of 1 on-demand pools listening");
+    assert_named_phrase(&one, "ci-large not listening");
+}
+
+#[test]
+fn pools_are_counted_from_three_and_when_the_tooltip_would_be_cut() {
+    // two 64-character names would be 156 units with "Marshal: " and the clause
+    let (first, second) = ("a".repeat(64), "b".repeat(64));
+    let view = none_listening(&[&first, &second]);
+    assert_one_phrase(&view, "2 on-demand pools not listening");
+    assert_line(&view, 2, "2\u{a0}on-demand pools not listening");
+    assert_eq!(
+        format!("Marshal: {first} and {second} not listening")
+            .encode_utf16()
+            .count(),
+        156
+    );
+
+    let view = none_listening(&["a", "b", "c"]);
+    assert_eq!(view.summary.heading, "0 of 3 on-demand pools listening");
+    assert_one_phrase(&view, "3 on-demand pools not listening");
+    assert_line(&view, 3, "3\u{a0}on-demand pools not listening");
+    assert_one_phrase(
+        &none_listening(&["a", "b", "c", "d"]),
+        "4 on-demand pools not listening",
+    );
+}
+
+#[test]
+fn the_clause_alone_is_measured_against_127_units() {
+    // "Marshal: " and " not listening" take 23 units, with no count in front
+    let at_the_limit = "a".repeat(104);
+    let view = none_listening(&[&at_the_limit]);
+    assert_eq!(units(&view), TOOLTIP_UNITS);
+    assert_named_phrase(&view, &format!("{at_the_limit} not listening"));
+    let view = none_listening(&[&"a".repeat(105)]);
+    assert_one_phrase(&view, "1 on-demand pool not listening");
+    assert_eq!(
+        line_of(&view),
+        "Running since today 03:15 · 1\u{a0}pool · 1\u{a0}on-demand pool not listening"
+    );
+
+    let (first, at_the_limit) = ("a".repeat(64), "b".repeat(35));
+    let view = none_listening(&[&first, &at_the_limit]);
+    assert_eq!(units(&view), TOOLTIP_UNITS);
+    assert_named_phrase(&view, &format!("{first} and {at_the_limit} not listening"));
+    let view = none_listening(&[&first, &"b".repeat(36)]);
+    assert_one_phrase(&view, "2 on-demand pools not listening");
+
+    // a character outside the Basic Multilingual Plane is two units
+    let fits = format!("{}😀", "a".repeat(102));
+    let view = none_listening(&[&fits]);
+    assert_eq!(units(&view), TOOLTIP_UNITS);
+    assert_named_phrase(&view, &format!("{fits} not listening"));
+    let over = format!("{}😀", "a".repeat(103));
+    assert_one_phrase(&none_listening(&[&over]), "1 on-demand pool not listening");
+}
+
+#[test]
+fn the_line_decides_between_naming_and_counting_by_the_listeners_as_they_are_now() {
+    // two names that fit, then a third pool falls: the line counts at once, and the phrase
+    // follows once the fall settles
+    let (first, second) = ("a".repeat(64), "b".repeat(35));
+    let listening = on_demand_host(
+        "running",
+        &[
+            (&first, "stopped"),
+            (&second, "stopped"),
+            ("ci-small", "listening"),
+        ],
+    );
+    let fallen = listener_in(&listening, "ci-small", "stopped");
+    let mut tracker = Tracker::new();
+    let first_look = step(&mut tracker, &listening, 0);
+    assert_named_phrase(
+        &first_look.view,
+        &format!("{first} and {second} not listening"),
+    );
+    assert_line(
+        &first_look.view,
+        3,
+        &format!("{first} and {second} not listening"),
+    );
+    let held = step(&mut tracker, &fallen, 10);
+    assert_named_phrase(&held.view, &format!("{first} and {second} not listening"));
+    assert_line(&held.view, 3, "3\u{a0}on-demand pools not listening");
+}
+
+#[test]
+fn every_listener_state_but_listening_and_a_skipped_pool_do_not_listen() {
+    for state in [
+        "another_listener",
+        "rejected",
+        "store_error",
+        "backing_off",
+        "stopped",
+        "a_state_this_version_does_not_know",
+    ] {
+        let view = view_of(&on_demand_host(
+            "running",
+            &[("ci-large", state), ("ci-small", "listening")],
+        ));
+        assert_named_phrase(&view, "ci-large not listening");
+        assert_eq!(view.icon, IconState::SomeNotUp, "{state}");
+    }
+    let mut skipped = pool("ci-large", "listening");
+    skipped["state"] = json!("skipped");
+    let snapshot = patched("running", |value| {
+        value["pools"] = json!([skipped, pool("ci-small", "listening")]);
+    });
+    let view = view_of(&snapshot);
+    assert_eq!(view.summary.heading, "1 of 2 on-demand pools listening");
+    assert_named_phrase(&view, "ci-large not listening");
+    assert_eq!(
+        line_of(&view),
+        "Running since today 03:15 · 2\u{a0}pools, 1\u{a0}skipped · ci-large not listening"
+    );
+}
+
+#[test]
+fn the_heading_counts_the_listeners_in_every_state_but_a_healthy_running_one() {
+    let heading = |fixture: &str| {
+        view_of(&on_demand_host(fixture, &LARGE_DOWN))
+            .summary
+            .heading
+    };
+    for fixture in [
+        "running",
+        "resuming",
+        "stopping",
+        "quitting",
+        "building",
+        "stopped_by_you",
+        "stopped_restart_limit",
+        "unknown_agent_state",
+    ] {
+        assert_eq!(
+            heading(fixture),
+            "1 of 2 on-demand pools listening",
+            "{fixture}"
+        );
+    }
+    // a state outside the agent's control that still has a snapshot
+    let lost = Connection::LostContact {
+        last_heard_ms: at(3, 50, 0),
+        cause: Cause::Dropped,
+    };
+    let view = view_in(lost, Some(&on_demand_host("running", &BOTH_LISTEN)));
+    assert_eq!(view.summary.heading, "2 of 2 on-demand pools listening");
+    // every listener listening reads the heading's healthy form only while running
+    for fixture in ["resuming", "stopping", "stopped_by_you"] {
+        let view = view_of(&on_demand_host(fixture, &BOTH_LISTEN));
+        assert_eq!(
+            view.summary.heading, "2 of 2 on-demand pools listening",
+            "{fixture}"
+        );
+    }
+    let running = view_of(&on_demand_host("running", &BOTH_LISTEN));
+    assert_eq!(running.summary.heading, "All on-demand pools listening");
+}
+
+#[test]
+fn a_running_state_that_is_not_plain_keeps_its_phrase_and_the_healthy_heading() {
+    let drain = |listeners: &[(&str, &str)]| {
+        on_demand_host_with("running", listeners, |value| {
+            value["agent"]["update"] = json!({
+                "version": "1.4.0", "waiting": 2, "deadline": at(9, 15, 0), "pid": 4242
+            });
+        })
+    };
+    // a drain comes before the listener clause, in the phrase and in the line, and keeps
+    // the glyph of the listeners
+    let healthy = view_of(&drain(&BOTH_LISTEN));
+    assert_eq!(healthy.summary.heading, "All on-demand pools listening");
+    assert_one_phrase(
+        &healthy,
+        "updating to 1.4.0: waiting for 2 runners to finish",
+    );
+    assert_eq!(healthy.icon, IconState::AllUp);
+    let down = view_of(&drain(&LARGE_DOWN));
+    assert_eq!(down.summary.heading, "1 of 2 on-demand pools listening");
+    assert_one_phrase(&down, "updating to 1.4.0: waiting for 2 runners to finish");
+    assert_eq!(
+        line_of(&down),
+        "Updating to 1.4.0: waiting for 2\u{a0}runners to finish"
+    );
+    assert_eq!(down.icon, IconState::SomeNotUp);
+
+    // a restart after a failure is some not up, whatever the listeners. the agent lists no
+    // pools while a restart is due, so these snapshots pin the rule, not a state it sends
+    let restarting = patched("running", |value| {
+        value["pools"] = json!([pool("ci-large", "stopped"), pool("ci-small", "listening")]);
+        value["agent"]["restart_due"] = json!(at(3, 52, 0));
+    });
+    let view = view_of(&restarting);
+    assert_eq!(view.summary.heading, "1 of 2 on-demand pools listening");
+    assert_one_phrase(&view, "restarting after a failure");
+    assert!(!line_of(&view).contains("not listening"));
+    let restarting = patched("running", |value| {
+        value["pools"] = json!([pool("ci-large", "listening")]);
+        value["agent"]["restart_due"] = json!(at(3, 52, 0));
+    });
+    let view = view_of(&restarting);
+    assert_eq!(view.summary.heading, "All on-demand pools listening");
+    assert_eq!(view.icon, IconState::SomeNotUp);
+
+    // every pool waiting for the engine
+    let waiting = patched("waiting_for_docker", |value| {
+        value["pools"] = json!([pool("ci-large", "stopped"), pool("ci-small", "stopped")]);
+        for pool in value["pools"].as_array_mut().unwrap() {
+            pool["state"] = json!("waiting_for_docker");
+        }
+    });
+    let view = view_of(&waiting);
+    assert_eq!(view.summary.heading, "0 of 2 on-demand pools listening");
+    assert_one_phrase(&view, "waiting for Docker");
+    assert!(!line_of(&view).contains("not listening"));
+}
+
+#[test]
+fn quitting_building_and_a_stop_keep_their_phrases_on_a_host_with_only_on_demand_pools() {
+    let view = view_of(&on_demand_host("quitting", &LARGE_DOWN));
+    assert_one_phrase(&view, "quitting");
+    for fixture in [
+        "building",
+        "stopped_by_you",
+        "stopped_restart_limit",
+        "stopped_no_pool_started",
+        "stopped_image_missing",
+        "newer_agent_stopped",
+    ] {
+        let view = view_of(&on_demand_host(fixture, &LARGE_DOWN));
+        assert_eq!(view.tooltip, view_of(&load(fixture)).tooltip, "{fixture}");
+        assert!(!view.tooltip.contains("listening"), "{}", view.tooltip);
+    }
+}
+
+#[test]
+fn one_phrase_serves_every_state_of_a_host_with_only_on_demand_pools() {
+    for fixture in [
+        "running",
+        "resuming",
+        "stopping",
+        "quitting",
+        "building",
+        "stopped_by_you",
+        "stopped_restart_limit",
+    ] {
+        for listeners in [BOTH_LISTEN, LARGE_DOWN, BOTH_DOWN] {
+            let view = view_of(&on_demand_host(fixture, &listeners));
+            let phrase = view
+                .tooltip
+                .strip_prefix("Marshal: ")
+                .unwrap_or_else(|| panic!("{}", view.tooltip));
+            // the menu and the announcement say the phrase with a capital, unless it starts
+            // with a pool's name
+            let named = phrase.starts_with("ci-");
+            let said = if named {
+                phrase.to_string()
+            } else {
+                format!("{}{}", phrase[..1].to_uppercase(), &phrase[1..])
+            };
+            assert_eq!(view.menu.summary, said, "{fixture}");
+            assert_eq!(view.summary.menu_line, said, "{fixture}");
+            assert_eq!(view.summary.spoken, said, "{fixture}");
+        }
+    }
+}
+
+#[test]
+fn a_listener_that_stops_listening_on_a_host_with_only_on_demand_pools_settles_over_30_s() {
+    let listening = on_demand_host("running", &BOTH_LISTEN);
+    let fallen = listener_in(&listening, "ci-large", "backing_off");
+    let mut tracker = Tracker::new();
+    let first = step(&mut tracker, &listening, 0);
+    assert_one_phrase(&first.view, "all on-demand pools listening");
+    assert_eq!(first.view.icon, IconState::AllUp);
+
+    // the window follows at once; the icon, tooltip, menu and announcement hold
+    let held = step(&mut tracker, &fallen, 10);
+    assert_eq!(
+        held.view.summary.heading,
+        "1 of 2 on-demand pools listening"
+    );
+    assert_line(&held.view, 2, "ci-large not listening");
+    assert_one_phrase(&held.view, "all on-demand pools listening");
+    assert_eq!(held.view.icon, IconState::AllUp);
+    assert_eq!(
+        held.announced.recheck_at_ms,
+        Some(at(3, 52, 0) + 40 * SECOND)
+    );
+    let before = step(&mut tracker, &fallen, 40 - 1);
+    assert_one_phrase(&before.view, "all on-demand pools listening");
+    assert_eq!(before.view.icon, IconState::AllUp);
+
+    let settled = step(&mut tracker, &fallen, 40);
+    assert_named_phrase(&settled.view, "ci-large not listening");
+    assert_eq!(settled.view.icon, IconState::SomeNotUp);
+    assert_eq!(settled.announced.recheck_at_ms, None);
+    assert!(
+        settled
+            .announced
+            .messages
+            .contains(&"ci-large not listening".to_string()),
+        "{:?}",
+        settled.announced.messages
+    );
+
+    // listening again counts at once
+    let back = step(&mut tracker, &listening, 45);
+    assert_eq!(back.view.summary.heading, "All on-demand pools listening");
+    assert_one_phrase(&back.view, "all on-demand pools listening");
+    assert_eq!(back.view.icon, IconState::AllUp);
+    assert_line(&back.view, 2, "");
+}
+
+#[test]
+fn a_fall_that_ends_within_30_s_never_shows_on_a_host_with_only_on_demand_pools() {
+    let listening = on_demand_host("running", &BOTH_LISTEN);
+    let fallen = listener_in(&listening, "ci-small", "stopped");
+    let mut tracker = Tracker::new();
+    step(&mut tracker, &listening, 0);
+    step(&mut tracker, &fallen, 10);
+    step(&mut tracker, &listening, 20);
+    for offset in [30, 45, 120] {
+        let update = step(&mut tracker, &listening, offset);
+        assert_one_phrase(&update.view, "all on-demand pools listening");
+        assert_eq!(update.view.icon, IconState::AllUp);
+        assert_eq!(update.announced.recheck_at_ms, None, "{offset} s");
+    }
+}
+
+#[test]
+fn starting_counts_the_settled_listeners_and_stopping_the_live_ones() {
+    let listening = on_demand_host("running", &BOTH_LISTEN);
+    let starting = on_demand_host("resuming", &LARGE_DOWN);
+    let mut tracker = Tracker::new();
+    step(&mut tracker, &listening, 0);
+    // the listener that fell is still shown as listening on the surfaces that settle
+    let held = step(&mut tracker, &starting, 10);
+    assert_eq!(
+        held.view.summary.heading,
+        "1 of 2 on-demand pools listening"
+    );
+    assert_one_phrase(&held.view, "starting, 2 of 2 on-demand pools listening");
+    let settled = step(&mut tracker, &starting, 40);
+    assert_one_phrase(&settled.view, "starting, 1 of 2 on-demand pools listening");
+
+    // a stop forgets the history and shows the listeners as they are
+    let mut tracker = Tracker::new();
+    step(&mut tracker, &listening, 0);
+    let stopping = step(&mut tracker, &on_demand_host("stopping", &LARGE_DOWN), 10);
+    assert_one_phrase(&stopping.view, "stopping, 1 of 2 on-demand pools listening");
 }

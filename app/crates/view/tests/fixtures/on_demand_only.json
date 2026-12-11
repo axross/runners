@@ -1,0 +1,53 @@
+{
+  "agent": {
+    "version": "0.1.0",
+    "state": "running",
+    "since": 1793762100000
+  },
+  "configuration": {
+    "path": "C:\\Users\\<user>\\AppData\\Local\\marshal\\config.toml",
+    "problems": []
+  },
+  "runners_up": 1,
+  "runners_wanted": 3,
+  "repositories": [
+    {
+      "repository": "owner/app",
+      "has_token": true,
+      "pools": ["ci-large", "ci-small"]
+    }
+  ],
+  "pools": [
+    {
+      "name": "ci-large",
+      "repository": "owner/app",
+      "state": "running",
+      "has_token": true,
+      "slots": 1,
+      "on_demand": { "name": "axpc-large", "state": "listening" }
+    },
+    {
+      "name": "ci-small",
+      "repository": "owner/app",
+      "state": "running",
+      "has_token": true,
+      "runners_up": 1,
+      "slots": 2,
+      "runners": [
+        {
+          "slot": 1,
+          "state": "running",
+          "workload": "ci-small-1-20261104034011123",
+          "since": 1793763611000
+        }
+      ],
+      "on_demand": { "name": "axpc-small", "state": "listening" }
+    }
+  ],
+  "images": [
+    {
+      "name": "actions-runner:local",
+      "lines": [{ "name": "image-contract", "value": "3" }]
+    }
+  ]
+}
