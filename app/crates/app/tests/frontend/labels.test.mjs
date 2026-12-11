@@ -98,6 +98,12 @@ const POOLS = [
     on_demand: { line: "On demand · axpc-ci-large · Listening", detail: null },
     labels: null,
   }),
+  // a pool that still carries its old listener's block keeps its labels
+  pool("both", {
+    on_demand: { line: "On demand · axpc-ci · Stopped", detail: null },
+    labels: REPORTED,
+    note: "A note.",
+  }),
   pool("empty", { labels: { lead: "Labels: ", items: ["none"] } }),
   pool("markup", {
     labels: { lead: "Labels: ", items: ["<img src=x onerror=alert(1)>"] },
@@ -224,4 +230,17 @@ test("a label from the agent is set as text, never as markup", () => {
   const [item] = labelsLine("markup").querySelectorAll("[class=pool-label]");
   assert.equal(item.textContent, "<img src=x onerror=alert(1)>");
   assert.equal(item.children.length, 0);
+});
+
+test("a card that still carries its old listener's line draws the labels after it and before the note", () => {
+  const classes = card("both").children.map((child) =>
+    child.getAttribute("class"),
+  );
+  assert.deepEqual(classes.slice(1), [
+    "card-note",
+    "caption card-line card-labels",
+    "card-note",
+  ]);
+  assert.match(text(card("both").children[1]), /On demand · axpc-ci · Stopped/);
+  assert.match(text(card("both").children[3]), /A note\./);
 });

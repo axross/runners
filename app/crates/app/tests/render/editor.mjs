@@ -252,20 +252,13 @@ const labelStates = {
       },
     },
   },
-  // pools stopped by you, and a skipped one: the labels they register with when they run
+  // pools stopped by you, and a skipped one that reports an empty list: the labels they
+  // register with when they run
   "labels-stopped": {
     fixture: () => "stopped_by_you",
     cards: {
-      axpc: {
-        app: hostLabels.axpc,
-        site: hostLabels.axpc,
-        docs: hostLabels.axpc,
-      },
-      axmc: {
-        app: hostLabels.linux,
-        site: hostLabels.macos,
-        docs: hostLabels.macos,
-      },
+      axpc: { app: hostLabels.axpc, site: hostLabels.axpc, docs: [] },
+      axmc: { app: hostLabels.linux, site: hostLabels.macos, docs: [] },
     },
   },
   "labels-backing-off": {
@@ -286,7 +279,7 @@ const labelOptions = (state, profile) =>
 /** the line a card with these labels says: null where it says none. */
 const labelsLineOf = (labels) =>
   Array.isArray(labels)
-    ? `Labels: ${labels.join(", ")}`
+    ? `Labels: ${labels.length > 0 ? labels.join(", ") : "none"}`
     : labels === notReported
       ? labelsSentence
       : null;
@@ -2250,11 +2243,12 @@ try {
       880,
       "place",
     ],
-    // a label that breaks at its hyphen where the line is too narrow for it
+    // a label that breaks at its hyphen where the line is too narrow for it; the state has
+    // no label wider than the line, so only the mutation fails the check
     [
-      ".card-labels { width: 90px !important; } .pool-label { display: inline !important; }",
+      ".card-labels { width: 40px !important; } .pool-label { display: inline !important; }",
       /a label breaks across lines/,
-      "labels-running",
+      "labels-stopped",
       480,
       "labels",
     ],
