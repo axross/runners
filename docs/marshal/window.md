@@ -418,7 +418,7 @@ brackets.
 | Running on any other host, when none of the above applies  | `N of M runners up`, then `, ci-large not listening` or `, 2 on-demand pools not listening` while a pool does not listen  |
 | Starting, on a host with only on-demand pools              | `starting, N of M on-demand pools listening`                                                                              |
 | Starting on any other host, after Start All or a resume    | `starting, N of M runners up`, or `starting` when no runner is wanted                                                     |
-| Stopping, on a host with only on-demand pools              | `stopping, N of M on-demand pools listening`, and `quitting` alone                                                        |
+| Stopping or quitting, on a host with only on-demand pools  | `stopping, N of M on-demand pools listening`, and `quitting` alone                                                        |
 | Stopping or quitting, on any other host                    | `stopping` or `quitting`, with `, N of M runners up` when a runner is wanted                                              |
 | Building the image, or stopping the build                  | `building the runner image` (`building the golden VM`), or `stopping the build`                                           |
 | Stopped by you                                             | `stopped by you`                                                                                                          |

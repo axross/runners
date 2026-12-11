@@ -270,37 +270,34 @@ fn counting(word: &str, context: &Context<'_>, settled: bool) -> String {
 }
 
 /// what the tooltip says after "Marshal: ".
-fn phrase(context: &Context<'_>) -> Phrase {
+fn phrase(context: &Context<'_>) -> String {
+    let (up, wanted) = (context.always_on_up, context.always_on_wanted);
     if let Some(updating) = updating(context, Gap::Plain) {
-        return updating.into();
+        return updating;
     }
     match &context.resident {
         Resident::Running if context.restart_due.is_some() => {
-            "restarting after a failure".to_string().into()
+            "restarting after a failure".to_string()
         }
         Resident::Running if context.waiting_for_docker() => {
-            format!("waiting for {}", context.input.words.engine).into()
+            format!("waiting for {}", context.input.words.engine)
         }
-        Resident::Running => running_phrase(context),
-        Resident::Resuming => counting("starting", context, true).into(),
-        Resident::Stopping => counting("stopping", context, false).into(),
-        Resident::Quitting => {
-            with_count("quitting", context.always_on_up, context.always_on_wanted).into()
-        }
+        Resident::Running => running_phrase(context).text,
+        Resident::Resuming => counting("starting", context, true),
+        Resident::Stopping => counting("stopping", context, false),
+        Resident::Quitting => with_count("quitting", up, wanted),
         Resident::Building { stopping: false } => {
-            format!("building the {}", context.input.words.image).into()
+            format!("building the {}", context.input.words.image)
         }
-        Resident::Building { stopping: true } => "stopping the build".to_string().into(),
-        Resident::Stopped(stop) => stop_phrase(stop, context).into(),
-        Resident::StartingMarshal => "starting".to_string().into(),
-        Resident::NoAgent => "agent not reachable".to_string().into(),
-        Resident::NotAnswering => "the agent is not answering".to_string().into(),
-        Resident::LockHeld => "another Marshal is running".to_string().into(),
-        Resident::OutsideApplications => "not in Applications".to_string().into(),
-        Resident::LostContact { .. } => "lost contact with the agent".to_string().into(),
-        Resident::Unknown(_) => "the agent is in a state this version does not know"
-            .to_string()
-            .into(),
+        Resident::Building { stopping: true } => "stopping the build".to_string(),
+        Resident::Stopped(stop) => stop_phrase(stop, context),
+        Resident::StartingMarshal => "starting".to_string(),
+        Resident::NoAgent => "agent not reachable".to_string(),
+        Resident::NotAnswering => "the agent is not answering".to_string(),
+        Resident::LockHeld => "another Marshal is running".to_string(),
+        Resident::OutsideApplications => "not in Applications".to_string(),
+        Resident::LostContact { .. } => "lost contact with the agent".to_string(),
+        Resident::Unknown(_) => "the agent is in a state this version does not know".to_string(),
     }
 }
 
@@ -425,7 +422,13 @@ fn since_line(context: &Context<'_>) -> String {
 }
 
 pub fn summary(context: &Context<'_>) -> Summary {
-    let phrase = phrase(context);
+    // only the plain running phrase can start with a pool's name and keep its case; a
+    // drain's phrase comes before it
+    let phrase = if plain_running(context) && updating(context, Gap::Plain).is_none() {
+        running_phrase(context)
+    } else {
+        Phrase::from(phrase(context))
+    };
     let no_target = context.always_on_wanted == 0
         && matches!(&context.resident, Resident::Stopped(stop) if stop.lacks_configuration());
     let menu_line = if no_target {
