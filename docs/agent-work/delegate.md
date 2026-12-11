@@ -15,7 +15,7 @@ This repository checks in subagent definitions for Claude Code only: no
 `.codex/` role definitions exist, and the Amp configuration is the
 [quality-hooks plugin](./quality-hooks.md#amp-quality-hooks), which defines no roles. A Codex or Amp session qualifies whatever
 its host exposes under
-[Loop Engineering's delegation contract](../../.claude/skills/loop-engineering/references/subagent-delegation.md)
+[Multiagent Orchestration's delegation contract](../../.claude/skills/multiagent-orchestration/references/subagent-delegation.md)
 and records an unavailable role as below.
 
 ### Use Claude Code subagents
@@ -107,7 +107,7 @@ as declared, not measured. A declaration alone does not verify
 what a worker ran; report declared settings separately from evidence of it under
 [Loop Engineering's Model and Effort Certainty contract](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md).
 
-[Loop Engineering's delegation contract](../../.claude/skills/loop-engineering/references/subagent-delegation.md) states how a
+[Multiagent Orchestration's delegation contract](../../.claude/skills/multiagent-orchestration/references/subagent-delegation.md) states how a
 configured actor qualifies and when delegating to it is the default. Parent
 implementation is valid only when delegation is unavailable or disallowed.
 Loop Engineering's [Phase Progression](../../.claude/skills/loop-engineering/SKILL.md#phase-progression),
@@ -142,7 +142,7 @@ to summarize it.
 An investigator assignment MUST name a bounded target that may widen when the
 answer requires it, one question answerable as an enumeration or yes/no, and the
 required answer shape; the
-[Delegation Matrix](../../.claude/skills/loop-engineering/references/subagent-delegation.md#delegation-matrix) states what a
+[Delegation Matrix](../../.claude/skills/multiagent-orchestration/references/subagent-delegation.md#delegation-matrix) states what a
 reader returns. Include a quotation only when the conclusion needs exact
 wording. Do not ask for a source
 dump, a full summary, further-investigation proposals, or exploration outside
@@ -172,7 +172,7 @@ Distinguish these cases:
 - No role matches the assignment.
 - Assignment material is missing.
 
-[Loop Engineering's delegation contract](../../.claude/skills/loop-engineering/references/subagent-delegation.md) and
+[Multiagent Orchestration's delegation contract](../../.claude/skills/multiagent-orchestration/references/subagent-delegation.md) and
 [assignment contracts](../../.claude/skills/loop-engineering/references/implementation-package.md) state how a generic worker
 qualifies and what the caller does otherwise. On Claude Code, a missing or
 refused `reviewer` does not determine the qualification of a later checkpoint.
@@ -184,6 +184,6 @@ agent or persistent thread MUST NOT be used to bypass a missing role or a
 prohibited purpose. For unavailable research, plan, or design review, the driver
 MUST use
 [Loop Engineering's non-complete human handoff](../../.claude/skills/loop-engineering/references/plan-review.md).
-Loop Engineering's [Integration Boundary](../../.claude/skills/loop-engineering/references/subagent-delegation.md#integration-boundary) covers
+Multiagent Orchestration's [Integration Boundary](../../.claude/skills/multiagent-orchestration/references/coordination-and-recovery.md#integration-boundary) covers
 delivery responsibility, and the post-push review follows
 [the host mapping for post-push review](./independent-review.md#the-post-push-review).
