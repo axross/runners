@@ -15,6 +15,7 @@ mod count;
 mod diagnostics;
 mod github;
 mod host;
+mod labels;
 mod newer_agent;
 mod next_step;
 mod privacy;

@@ -1,0 +1,118 @@
+//! the labels a pool card carries: the reported ones in the agent's order, a marker for
+//! a snapshot that has none for the pool, and nothing for an on-demand pool. The window
+//! does not show them yet.
+
+use marshal_view::{PoolCard, PoolLabels};
+use serde_json::json;
+
+use crate::support::*;
+
+fn cards(snapshot: &marshal_cli::agent::snapshot::Snapshot) -> Vec<PoolCard> {
+    list(&view_of(snapshot)).pools.clone()
+}
+
+fn reported(labels: &[&str]) -> Option<PoolLabels> {
+    Some(PoolLabels::Reported(
+        labels.iter().map(ToString::to_string).collect(),
+    ))
+}
+
+#[test]
+fn an_always_on_pool_carries_the_reported_labels_in_the_agents_order() {
+    let snapshot = patched("running", |value| {
+        value["pools"][0]["labels"] = json!(["self-hosted", "linux", "x64", "axpc"]);
+        value["pools"][1]["labels"] = json!(["self-hosted", "linux", "x64", "big", "alpha"]);
+    });
+    let cards = cards(&snapshot);
+    assert_eq!(
+        cards[0].labels,
+        reported(&["self-hosted", "linux", "x64", "axpc"])
+    );
+    assert_eq!(
+        cards[1].labels,
+        reported(&["self-hosted", "linux", "x64", "big", "alpha"])
+    );
+}
+
+#[test]
+fn a_pool_stopped_or_skipped_still_carries_the_labels_it_reports() {
+    for fixture in ["stopped_no_pool_started", "waiting_for_docker", "held"] {
+        let snapshot = patched(fixture, |value| {
+            for pool in value["pools"].as_array_mut().unwrap() {
+                pool["labels"] = json!(["self-hosted", "linux", "x64", "axpc"]);
+            }
+        });
+        let cards = cards(&snapshot);
+        assert!(!cards.is_empty(), "{fixture}");
+        for card in cards {
+            assert_eq!(
+                card.labels,
+                reported(&["self-hosted", "linux", "x64", "axpc"]),
+                "{fixture}: {}",
+                card.state
+            );
+        }
+    }
+}
+
+#[test]
+fn a_snapshot_without_labels_reads_as_from_an_agent_that_does_not_report_them() {
+    for fixture in [
+        "running",
+        "stopped_no_pool_started",
+        "all_up",
+        "on_demand_mac",
+    ] {
+        for card in cards(&load(fixture)) {
+            let expected = card.on_demand.is_none().then_some(PoolLabels::NotReported);
+            assert_eq!(card.labels, expected, "{fixture}: {}", card.name);
+        }
+    }
+    // an empty list is a report: the agent said the pool has none
+    let empty = patched("running", |value| value["pools"][0]["labels"] = json!([]));
+    assert_eq!(cards(&empty)[0].labels, reported(&[]));
+}
+
+#[test]
+fn an_on_demand_pool_carries_no_labels_even_when_the_agent_sends_some() {
+    let snapshot = patched("on_demand_mac", |value| {
+        for pool in value["pools"].as_array_mut().unwrap() {
+            pool["labels"] = json!(["self-hosted", "macOS", "ARM64"]);
+        }
+    });
+    let cards = cards(&snapshot);
+    assert_eq!(cards[0].labels, None, "{}", cards[0].name);
+    assert_eq!(cards[1].labels, None, "{}", cards[1].name);
+    assert_eq!(
+        cards[2].labels,
+        reported(&["self-hosted", "macOS", "ARM64"]),
+        "the always-on pool beside them"
+    );
+}
+
+#[test]
+fn a_label_is_cleaned_as_the_agents_other_text_is() {
+    let token = format!("ghp_{}", "Q".repeat(36));
+    let labelled = patched("running", |value| {
+        value["pools"][0]["labels"] = json!(["self-hosted", token]);
+    });
+    assert_eq!(
+        cards(&labelled)[0].labels,
+        reported(&["self-hosted", "<token>"])
+    );
+}
+
+#[test]
+fn the_window_says_nothing_of_the_labels_yet() {
+    let labelled = patched("running", |value| {
+        value["pools"][0]["labels"] = json!(["self-hosted", "linux", "x64", "axpc"]);
+    });
+    let mut with = serde_json::to_value(view_of(&labelled)).unwrap();
+    let mut without = serde_json::to_value(view_of(&load("running"))).unwrap();
+    for view in [&mut with, &mut without] {
+        for card in view["window"]["body"]["pools"].as_array_mut().unwrap() {
+            card.as_object_mut().unwrap().remove("labels");
+        }
+    }
+    assert_eq!(with, without);
+}
