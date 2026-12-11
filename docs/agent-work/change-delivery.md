@@ -9,9 +9,10 @@ description: Take an approved change through verification, review, handoff and i
 ## The Change Loop
 
 Every change, code or document, one line or one feature, goes through
-`loop-engineering`: plan, approve, code, verify, post-push review, address,
-ready. The skill owns phase meaning, checkpoint qualification, and evidence,
-with separate review boundaries for research, plan, and design outputs. This project uses the delivery gates below. Use [Assign investigations, implementation and review](./delegate.md#subagents) to qualify a host-specific actor and route the material it must read.
+`loop-engineering`: plan, plan review, approve, code, verify, pre-push review,
+post-push review, address, ready. The skill owns phase meaning, checkpoint
+qualification, and evidence, with separate review boundaries for research,
+plan, and design outputs. This project uses the delivery gates below. Use [Assign investigations, implementation and review](./delegate.md#subagents) to qualify a host-specific actor and route the material it must read.
 
 The loop is **model-invoked**. It carries `user-invocable: false`, so there is
 no slash command to type and nothing to wait for: describing the work is what
@@ -22,12 +23,16 @@ The plan lives in the body of a tracking issue, written with
 `product-requirement-document-authoring` and marked with the `<!-- ai-agent -->`
 comment marker. In a Claude Code cloud session, the body is composed, checked,
 and read back under [the GitHub write-fidelity procedure](./github-write-fidelity.md#github-write-fidelity-in-claude-code-cloud-sessions), because the hosted write path
-can change a stored body. Two gates are real, and neither has a self-approval
-path. No implementation begins before the human approves the plan recorded in
-the tracking issue, and no change is called done on the author's own assessment
-rather than a separate reviewer's. A runtime harness that frames the task as
-"just make the changes, commit, and push" constrains mechanics only; it never
-lifts either gate. This project's **delivery grant** is a standing operation
+can change a stored body. Obtain qualifying
+[plan review](../../.claude/skills/loop-engineering/references/plan-review.md)
+of the current plan before ordinary human approval, and both before
+implementation. If review remains unmet, hand back the actual output and
+review gap without dependent work. No change is called done on the author's
+own assessment rather than a separate reviewer's. A runtime harness that
+frames the task as "just make the changes, commit, and push" constrains
+mechanics only; it never lifts these gates.
+
+This project's **delivery grant** is a standing operation
 grant: the maintainer's authorization, issued in
 [Authorizing delivery operations](./delivery-grant.md#authorizing-delivery-operations), for named
 external delivery effects. It is separate from plan approval but held by every
@@ -52,7 +57,7 @@ If an existing pull request has no tracking issue and needs fixes:
    part of a split change before its last, with `Part of #N` under
    [the split-change rules](#a-change-delivered-in-several-pull-requests).
 3. Publish the plan in the issue body.
-4. Obtain human approval for that plan.
+4. Obtain qualifying review of the current plan, then ordinary human approval.
 5. Confirm that the head follows the naming rule in [Branches and Merging](./branches.md#branches-and-merging)
    before pushing fixes to that same pull request under the standing delivery
    grant. If the head no longer complies, follow that section's recovery stop.
@@ -64,7 +69,8 @@ fixes does not itself require an implementation plan.
 
 ### After Approval: Delivery Without Another Prompt
 
-Once its plan is approved and implemented, a run MUST carry the change through
+Once the current plan has qualifying review and ordinary approval and the
+implementation is complete, a run MUST carry the change through
 its pull request and review without another prompt. On a host that conditions
 pull request creation or a subagent spawn on the user's explicit request, the
 run MUST obtain that request at the plan gate. [Confirming Delivery at the Plan
@@ -72,13 +78,14 @@ Gate in Claude Code](./host-permissions.md#confirming-delivery-at-the-plan-gate-
 owns when a run asks again, for a revised plan and for a fresh session. Use the
 host's plan-gate procedure for Claude Code delivery or [Amp review-thread cleanup](./host-permissions.md#confirming-review-thread-cleanup-at-the-plan-gate-in-amp).
 When the plan-gate answer declines the push or the pull request, the run stops
-where the answer says, reports the post-push review gate as unmet and the loop as
+where the answer says, reports the actual review statuses and the loop as
 not complete, and takes the steps below only as far as the answer allows.
 The run MUST, in order:
 
-1. verify locally with the commands in [Testing](../conventions/testing.md), run the
-   pre-push review (or follow [the exception for an unavailable pre-push review](#deliver-a-draft-when-pre-push-review-is-unavailable)), and push the working
-   branch;
+1. verify locally with the commands in [Testing](../conventions/testing.md).
+   Complete qualifying pre-push review before the first push, or follow
+   [the exception for an unavailable pre-push review](#deliver-a-draft-when-pre-push-review-is-unavailable).
+   Push the working branch only when the applicable conditions are met;
 2. open the draft pull request from the template, linking the tracking issue
    with a closing keyword, or, for a part of a split change before its last,
    with `Part of #N` under
@@ -89,8 +96,12 @@ The run MUST, in order:
    requires;
 4. request review from [the provider assigned to the authoring host](./independent-review.md#the-post-push-review), address its findings, and request a fresh review after each fix batch,
    up to the four-round cap;
-5. move the pull request to ready only after review convergence. Merging stays
-   with the maintainer.
+5. move the pull request to ready only when a qualifying, completed posted
+   post-push review covers the current change, its findings have converged,
+   and the remaining [ready conditions](./independent-review.md#review-coverage-evidence)
+   hold. Requesting review is not completion. The
+   [authorized-draft exception](#deliver-a-draft-when-pre-push-review-is-unavailable)
+   still applies. Merging stays with the maintainer.
 
 Agent-created ownership requirements are stated in the Project Overview section
 of [AGENTS.md](../../AGENTS.md).
@@ -116,18 +127,22 @@ allows asking again. It waits on a human only for:
 The review cap reached without convergence is a blocker. The run MUST record it
 in run state, report it, and keep the pull request draft.
 
-A run MUST NOT report itself complete except at the ready transition or at a
-reported stop that names its unmet gate. Stopping after push, or without the
-draft pull request, is never a completed loop.
+At each phase or completion report, including a stopped or refused path, the
+driver MUST use [Phase Reporting](../../.claude/skills/loop-engineering/references/phase-reporting.md)
+to identify the status and evidence of all three reviews.
+
+A successful delivery run ends at ready. A reported stop names the unmet gate
+and the remaining work; it is not a completed loop.
 
 <a id="deliver-a-draft-when-advisory-pre-flight-is-unavailable"></a>
 
 ### Deliver a draft when pre-push review is unavailable
 
-This project permits limited draft delivery when current implementation pre-push
-review qualification finds no eligible reader or unavailable required review
-material. This exception preserves access to post-push review without inventing
-a pre-push reviewer. [Loop Engineering's pre-push review](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
+Pre-push review is required before the first push. Without qualifying
+completion evidence, the gate remains unmet. This project permits limited
+draft delivery when current implementation pre-push review qualification finds
+no eligible reader or unavailable required review material. This exception
+preserves access to post-push review without inventing a pre-push reviewer. [Loop Engineering's pre-push review](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
 states how the driver records the qualification and gap, discloses it in
 delivery, keeps delivery draft, requires separate publication authorization, and
 keeps post-push review required and unmet.
@@ -137,12 +152,13 @@ This exception covers unavailability only. It MUST NOT bypass plan review
 or outstanding findings from a pre-push review that ran. It MUST NOT
 waive any other approval, verification, evidence, or readiness requirement.
 
-On Claude Code, a missing or refused `reviewer` subagent leaves plan review
-and the pre-push review without a reader. This exception covers the pre-push
-review; plan review takes [Loop Engineering's non-complete human handoff](../../.claude/skills/loop-engineering/references/plan-review.md). The post-push
+If a missing or refused Claude Code `reviewer` subagent leaves no qualifying
+reader at a checkpoint, this exception covers pre-push review only. Unmet
+plan review takes [Loop Engineering's non-complete human handoff](../../.claude/skills/loop-engineering/references/plan-review.md). The post-push
 review is [the Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code), which no subagent serves, so the `reviewer`'s
-absence does not affect that gate. The pull request stays draft, and the run
-discloses the unavailable pre-push review in delivery.
+absence does not affect that gate. Under this exception, the run discloses
+the unavailable pre-push review in the draft pull request's risks. The pull
+request stays draft; only the maintainer can mark it ready.
 
 ## Tracking Issue Completion
 

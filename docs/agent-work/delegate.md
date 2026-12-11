@@ -117,10 +117,10 @@ sections state that neither parent implementation nor an unavailable role, such
 as one whose definition was deleted, weakens a gate, verification and the
 post-push review included.
 Without the implementer, the loop delegates to a generic agent or runs
-single-agent. Without the reviewer, the pre-push review stage is skipped rather
-than performed by the main actor:
-[Loop Engineering](../../.claude/skills/loop-engineering/SKILL.md) never makes
-the driver its own reviewer.
+single-agent. If no qualifying reviewer is available at the pre-push checkpoint,
+the review gate remains unmet rather than being skipped or satisfied by the
+main actor. [Loop Engineering](../../.claude/skills/loop-engineering/SKILL.md)
+never makes the driver its own reviewer.
 Without the investigator, the main actor reads the payload itself.
 
 [Loop Engineering's pre-push review contract](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
@@ -150,6 +150,14 @@ what the question requires. The reader MUST read as much as settling the answer
 takes. Callers MUST NOT impose arbitrary read budgets, token caps, or tool-call
 caps; unresolved material is reported, not guessed at to fit a budget.
 
+A routine update, exact locator or ordinary review finding can return without
+another review. Before handing back a substantive investigation conclusion,
+plan, option set or comparable requested non-code deliverable, or using it
+for dependent work, obtain qualifying independent review of the current output under
+[Professional Behavior's Reviewing Deliverables](../../.claude/skills/professional-behavior/references/reviewing-deliverables.md).
+The handoff's substance, not the name of the role, determines whether the
+review applies.
+
 ### Record an unavailable role
 
 Report role or tool unavailability and its evidence using
@@ -166,9 +174,11 @@ Distinguish these cases:
 
 [Loop Engineering's delegation contract](../../.claude/skills/loop-engineering/references/subagent-delegation.md) and
 [assignment contracts](../../.claude/skills/loop-engineering/references/implementation-package.md) state how a generic worker
-qualifies and what the caller does otherwise. On Claude Code, a `reviewer` that is missing,
-or whose spawn the host refuses, leaves plan review and the pre-push review
-without a reader. The pre-push review then falls under [the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable). The
+qualifies and what the caller does otherwise. On Claude Code, a missing or
+refused `reviewer` does not determine the qualification of a later checkpoint.
+If no qualifying reader remains at the pre-push checkpoint, apply
+[the draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable)
+under its separate publication conditions. The
 [Claude CI review](./claude-ci-review.md#claude-ci-review-from-claude-code) proceeds independently. A CLI
 agent or persistent thread MUST NOT be used to bypass a missing role or a
 prohibited purpose. For unavailable research, plan, or design review, the driver

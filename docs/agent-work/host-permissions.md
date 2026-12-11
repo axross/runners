@@ -85,11 +85,17 @@ recorded in run state.
 - MUST, once a pre-gate answer exists, ask the delivery question below only
   about the roles that come after the gate: the implementer and the pre-push
   review.
-- MUST, when the human declines the request, run the investigation single-agent
-  and report the plan review gate as unmet. The plan-approval question then
-  offers "approve with plan review unmet", "revise" or "decline". Record the
-  answer as the human's disposition of the unmet review, never as a clean
-  review.
+- MUST, when the human declines the request, run the investigation single-agent.
+  Qualify plan review separately at its checkpoint: a qualifying current review
+  may be reusable, or another independently permitted route may qualify, as
+  [Plan Review](../../.claude/skills/loop-engineering/references/plan-review.md)
+  states.
+- MUST, if plan review remains unmet, hand back the actual output and review
+  gap without dependent work. If a plan exists, offer "approve with plan
+  review unmet", "revise" or "decline". Approval with review unmet records the
+  human's non-complete disposition of the plan's content, not a clean review,
+  ordinary plan approval or permission to implement. If no plan exists, do
+  not ask for plan approval.
 
 ### The confirmation
 
@@ -107,22 +113,28 @@ consent and its four watch states (declined, unanswered, withdrawn, discarded)
 in [Waiting and Watching](./independent-review.md#waiting-and-watching),
 on the decisions recorded in
 [the decision comment](https://github.com/axross/runners/issues/260#issuecomment-7493223307).
-That adoption takes effect on that merge. Every plan-approval exchange collects
-the explicit requests the rest of the run needs and lacks a standing answer for,
-in one `AskUserQuestion` call of at most three questions. The wording of
-questions 2 and 3 says which answer each depends on:
+That adoption takes effect on that merge. Ordinary plan approval follows
+qualifying current plan review. The plan-approval exchange collects the
+explicit requests the rest of the run needs and lacks a standing answer for,
+in one `AskUserQuestion` call of at most three questions. Questions 2 and 3
+take effect only with ordinary approval of the current reviewed plan. The
+wording of the questions states their dependencies:
 
-1. **Plan approval.** "Do you approve this revision of the plan for
-   implementation?" It offers approval, revision and decline, including the
-   review disposition when plan review is unmet.
+1. **Plan approval.** When the current plan has qualifying review, ask "Do
+   you approve this revision of the plan for implementation?" Offer approval,
+   revision and decline. If a plan exists but review remains unmet, ask for
+   disposition of the plan's content without permission to implement. Offer
+   only the choices under
+   [Subagents before the plan gate](#subagents-before-the-plan-gate).
 2. **Delivery of the run's draft pull request, including subagent use.** "If you
-   approve this revision, do you request a draft pull request with subagents, a
-   draft pull request without subagents, or neither?" It names the implementer
-   and the pre-push review, and says that without subagents pre-push review is
-   unmet, the pull request stays draft, and the run ends with that gate reported
-   unmet.
-3. **Watching the pull request's activity.** "If you request a pull request, may
-   I watch its activity until the ready transition or a reported stop?"
+   give ordinary approval after qualifying plan review, do you request a draft
+   pull request with subagents, a draft pull request without subagents, or
+   neither?" It names the implementer and the pre-push review, and says that
+   without subagents pre-push review is unmet, the pull request stays draft,
+   and the run ends with that gate reported unmet.
+3. **Watching the pull request's activity.** "If you request a pull request
+   under ordinary plan approval, may I watch its activity until the ready
+   transition or a reported stop?"
 
 [Asking again](#asking-again) says which of these a revised plan or a fresh
 session asks again. The confirmation asks nothing about the post-push review.
@@ -132,19 +144,26 @@ says how a human declines it.
 
 ### What each answer means
 
-A "pull request with subagents" answer is the user's explicit request for that
-run's pull request and for the subagents the run spawns after the gate. While
-that answer stands in the conversation, the run follows the change loop to ready
-without asking again. The other answers narrow the request:
+After ordinary plan approval, a "pull request with subagents" answer is the
+user's explicit request for that run's pull request and for the subagents the
+run spawns after the gate. While that answer stands in the conversation, the
+run follows the change loop to ready without asking again. The other answers
+narrow the request:
 
 - **Approval not given (declined, revised or not answered).** Implementation, the push,
   the pull request and every subagent spawn after the gate stay pending,
   whatever the later answers say. A declined plan is revised and asked again;
   nothing is implemented in the meantime. On "revise" or no answer, the delivery
   and watch answers given in the same exchange are held and take effect only
-  with approval, and [Asking again](#asking-again) says when the revision asks
-  them again. A "decline" discards them, and the revised plan's prompt asks them
-  afresh.
+  with ordinary approval, and [Asking again](#asking-again) says when the
+  revision asks them again. A "decline" discards them, and the revised plan's
+  prompt asks them afresh.
+- **Approval with plan review unmet.** No dependent work starts, and answers
+  to questions 2 and 3 do not take effect. These answers cannot satisfy the
+  review gate. Retain only compatible scoped grants in their original scope,
+  subject to the prompt's conditions. Obtain qualifying review of the
+  current plan within its remaining round budget and ordinary approval
+  before implementation.
 - **Delivery unanswered.** Delivery and watching stay pending, even when the
   watch question was answered. The run asks as [Asking again](#asking-again) says. The pre-push
   review needs the delivery request and precedes the push, so the push waits for
@@ -158,9 +177,10 @@ without asking again. The other answers narrow the request:
   stays draft and the run never marks it ready: it ends with the pre-push review
   gate reported unmet, and readying the pull request is then the human's own act.
 - **Neither.** No pull request opens and no subagent runs after the gate.
-  Implementation runs single-agent, the pre-push review gate and the post-push
-  review gate are reported unmet, and the loop is not complete. The branch stays
-  local; pushing it is the human's own act. The watch answer is discarded.
+  Implementation runs single-agent. Report that the pre-push and post-push
+  review gates remain unmet because delivery and post-gate subagents were
+  declined. The loop is not complete. The branch stays local; pushing it is
+  the human's own act. The watch answer is discarded.
 - **The watch answer.** Whether it is declined, unanswered, withdrawn or
   discarded, and what the run does in each state, is stated in
   [Waiting and Watching](./independent-review.md#waiting-and-watching).
@@ -177,8 +197,10 @@ follows the fresh-session rule.
 
 **Guidelines:**
 
-- MUST ask for approval of every revised plan, whatever prompted the revision,
-  and MUST list in that prompt the earlier answers that still hold, as
+- MUST ask for ordinary approval of every revised plan after qualifying
+  current review, whatever prompted the revision. If review remains unmet,
+  use the disposition handoff above instead. MUST list in the prompt the
+  earlier answers that still hold, as
   [Scoped Operation Grants](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md#scoped-operation-grants)
   has them carry forward.
 - MUST re-ask the delivery or the watch question for a revised plan only where
@@ -192,10 +214,13 @@ follows the fresh-session rule.
   for the host's condition. Those effects are opening the pull request and
   spawning the subagents after the gate; question 2 asks for them, and the run
   continues other authorized work meanwhile. The same session does not ask again.
-  When approval is already recorded for the current revision, question 2 is
-  asked without its "If you approve this revision" condition.
-  - Omit plan approval only when approval is recorded for the current revision.
-    At an awaiting-approval boundary the full prompt applies.
+  When qualifying review and ordinary approval are already recorded for the
+  current revision, question 2 is asked without its condition on ordinary
+  approval.
+  - Omit plan approval only when qualifying review and ordinary approval are
+    recorded for the current revision. A disposition with plan review unmet
+    is not ordinary approval. At an awaiting-approval boundary the full
+    prompt applies.
 - MUST, in a fresh session, ask the pre-gate subagent question again only for a
   pre-gate spawn that is still pending and only when the request is absent from
   its own conversation.
