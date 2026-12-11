@@ -80,8 +80,8 @@ out, and the summary line says how many of them run: see
 [the count rule](./window.md#the-icons-click-menu-and-tooltip). A listener that is not
 listening also shows in the phrase, the summary line and the icon's glyph, by the pool's
 name or in a count; on a host with only on-demand pools the listeners are what the
-heading and the phrase count, as `1 of 2 on-demand pools listening`. It has no item of
-its own until a later part of [#239](https://github.com/axross/runners/issues/239).
+heading and the phrase count, as `1 of 2 on-demand pools listening`. A listener has no
+item of its own until a later part of [#239](https://github.com/axross/runners/issues/239).
 
 The listener states are listening, another listener, rejected, store error,
 backing off and stopped. The card shows the applicable non-secret reason, HTTP

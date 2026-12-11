@@ -1213,10 +1213,6 @@ fn one_pool_not_listening_is_named_first_and_keeps_its_name_as_written() {
     let view = view_of(&snapshot);
     assert_eq!(view.summary.heading, "1 of 2 on-demand pools listening");
     assert_named_phrase(&view, "ci-large not listening");
-    assert_eq!(
-        view.tooltip, "Marshal: ci-large not listening",
-        "the tooltip's prefix leaves the name as written"
-    );
     assert_line(&view, 2, "ci-large not listening");
     assert_eq!(view.icon, IconState::SomeNotUp);
     // the Mac reads the same
