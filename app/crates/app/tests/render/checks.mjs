@@ -627,10 +627,13 @@ export async function labelsLineLines(page, at) {
   return (await linesOf(page, ".card-labels"))[at].lines;
 }
 
-/** "Labels: " is in another tone than the labels after it, on the page's first labels line. */
+/** "Labels: " is in another tone than the labels after it, on the page's first labels list. */
 export async function labelsLeadIsLow(page) {
   const [lead, last] = await page.evaluate(() => {
-    const line = document.querySelector(".card-labels");
+    // the not-reported sentence is all lead, so the first line that lists a label
+    const line = [...document.querySelectorAll(".card-labels")].find(
+      (element) => element.querySelector(".pool-label"),
+    );
     return [line.firstElementChild, line.lastElementChild].map(
       (element) => getComputedStyle(element).color,
     );

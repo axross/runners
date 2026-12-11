@@ -1594,10 +1594,13 @@ try {
                   `${overWideLabel},`,
                 ]);
                 // the long list, on the second card, wraps at 480 px, between labels
-                if (scenario === "labels-running" && profile === "axpc") {
+                if (
+                  scenario === "labels-running" &&
+                  profile === "axpc" &&
+                  width === 480
+                ) {
                   const lines = await labelsLineLines(page, 1);
-                  if (width === 480)
-                    assert.ok(lines > 1, `${label}: the long list is one line`);
+                  assert.ok(lines > 1, `${label}: the long list is one line`);
                 }
                 // the sentence is all lead, so only a list has a tone to differ from
                 if (forcedColors === "none" && labels > 0)
