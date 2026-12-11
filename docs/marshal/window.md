@@ -382,8 +382,9 @@ none.
 
 On a host with only on-demand pools the heading, the phrase and the icon count the listeners
 that listen, out of the on-demand pools. While the agent's state is running, whether plain, a
-drain, a restart due or waiting for the engine, and every listener listens now, the heading
-reads `All on-demand pools listening`. In every other state, a stop of any kind, starting,
+drain or waiting for the engine, and every listener listens now, the heading reads
+`All on-demand pools listening`. The agent lists no pools while a restart is due, so such a
+host then reads `No runners up`. In every other state, a stop of any kind, starting,
 stopping, quitting, building and a state outside the agent's control that still has a snapshot,
 and whenever a listener does not listen, it reads `1 of 2 on-demand pools listening`: the
 listeners listening now, out of the on-demand pools, so a single pool reads

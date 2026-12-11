@@ -1428,7 +1428,8 @@ fn a_running_state_that_is_not_plain_keeps_its_phrase_and_the_healthy_heading() 
     );
     assert_eq!(down.icon, IconState::SomeNotUp);
 
-    // a restart after a failure is some not up, whatever the listeners
+    // a restart after a failure is some not up, whatever the listeners. the agent lists no
+    // pools while a restart is due, so these snapshots pin the rule, not a state it sends
     let restarting = patched("running", |value| {
         value["pools"] = json!([pool("ci-large", "stopped"), pool("ci-small", "listening")]);
         value["agent"]["restart_due"] = json!(at(3, 52, 0));
