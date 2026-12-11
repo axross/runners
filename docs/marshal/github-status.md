@@ -144,7 +144,7 @@ labels line beside it, and none is drawn while the runtime core restarts, in a f
 state, or with no configuration or an invalid one, since no card is listed then.
 
 The view composes the words, the lead and each label with its comma, and the page draws
-them as text; [CLI](../marshal-cli/agent-protocol.md) owns the field.
+them as text with one space between labels; [CLI](../marshal-cli/agent-protocol.md) owns the field.
 `app/crates/view/tests/view/labels.rs` covers the words,
-`tests/frontend/labels.test.mjs` the drawing, and the render check draws each state in
+`app/crates/app/tests/frontend/labels.test.mjs` the drawing, and the render check draws each state in
 both themes, forced colours and at 880 and 480 px, and fails a label that breaks.
