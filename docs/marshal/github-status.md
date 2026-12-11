@@ -21,7 +21,9 @@ when the agent's value left the runner out for size. A runner reads as checking 
 its repository was checked after both the window opened and the runner entered its
 current state, so a list read before then never makes it not listed. The window looks a
 runner up under its `registered_name` from the snapshot, which on a native macOS pool is
-not the name of its job VM, and under its `workload` where a row has none. While checks are
+not the name of its job VM, and under its `workload` where a row has none. A runner
+waiting for its VM's deletion holds no registration, so it gets no GitHub column, no
+GitHub words in its accessible label and no place in the running jobs. While checks are
 paused, or GitHub cannot answer for the repository, the last values read since the
 runner entered its state stay, marked with their time, even when they were read before
 the window opened. A busy runner

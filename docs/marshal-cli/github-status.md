@@ -51,7 +51,8 @@ repository and budget fields keep their meanings.
 
 **The checks.** A repository is checked while one of its pools has a runner with a
 name to look up, its `registered_name` or else its `workload`, and the token store held
-its token at the last look; the token is read from the store at each check by the
+its token at the last look. A runner waiting for its VM's deletion has none, since the
+slot holds no registration, so the agent never asks GitHub about that VM's name; the token is read from the store at each check by the
 repository's key, as a registration reads it.
 A check reads the runner list in full, then, while a busy runner's job is not known,
 sends up to two lookup requests: the repository's in-progress runs, newest first, then
@@ -127,21 +128,21 @@ Actions: read shows the next job's name without a restart.
 
 **The `github` value:**
 
-| Field                                                 | Meaning                                                                                                                                                                                   |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `budget`                                              | `null` until a display request is answered, then `limit`, `remaining`, `resets_at`, `seen_at` and `level`                                                                                 |
-| `repositories`                                        | Each repository with a registered runner and a stored token, by its key, with what the agent last learned of it                                                                           |
-| `repositories[]`                                      | `repository`, `checked_at`, `status`, `retry_at`, `job_names`, `job_names_cause`, `job_names_retry_at`, `runners`                                                                         |
-| `repositories[].runners`                              | This host's runners GitHub lists: `name` (the snapshot's `registered_name`, else its `workload`), `github` (`offline`, `idle` or `busy`) and `job`                                        |
-| `repositories[].runners[].job`                        | `workflow`, `name`, `run_id` and `job_id`, once a busy runner's job is known                                                                                                              |
-| `organizations`                                       | One entry per configured organisation group, as the text above describes: `organization`, `runner_group`, `checked_at`, `status` and `runners`, each runner with `name` and `github` only |
-| `scale_sets`                                          | One entry per on-demand pool, independent of the repository display scope                                                                                                                 |
-| `scale_sets[]`                                        | `pool`, `repository`, `name`, `assigned`, `running`, `registered_idle`                                                                                                                    |
-| `scale_sets[].pool`, `repository`, `name`             | Logical pool name, repository key and configured scale-set name                                                                                                                           |
-| `scale_sets[].assigned`, `running`, `registered_idle` | GitHub's assigned-job, running-job and registered-idle-runner counts from the existing session statistics, not local slot counts; null before statistics are available                    |
-| `omitted_runners`                                     | Runner entries left out from the end to keep the value within 64 KiB less the envelope                                                                                                    |
-| `omitted_scale_sets`                                  | Scale-set entries left out from the end after all runner entries, before any organisation group row, when needed to keep the same message bound                                           |
-| `omitted_organizations`                               | Organisation group rows left out from the end after all runner and scale-set entries, when needed to keep the same message bound                                                          |
+| Field                                                 | Meaning                                                                                                                                                                                                     |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `budget`                                              | `null` until a display request is answered, then `limit`, `remaining`, `resets_at`, `seen_at` and `level`                                                                                                   |
+| `repositories`                                        | Each repository with a registered runner and a stored token, by its key, with what the agent last learned of it                                                                                             |
+| `repositories[]`                                      | `repository`, `checked_at`, `status`, `retry_at`, `job_names`, `job_names_cause`, `job_names_retry_at`, `runners`                                                                                           |
+| `repositories[].runners`                              | This host's runners GitHub lists: `name` (the snapshot's `registered_name`, else its `workload`; a runner waiting for its VM's deletion is not looked up), `github` (`offline`, `idle` or `busy`) and `job` |
+| `repositories[].runners[].job`                        | `workflow`, `name`, `run_id` and `job_id`, once a busy runner's job is known                                                                                                                                |
+| `organizations`                                       | One entry per configured organisation group, as the text above describes: `organization`, `runner_group`, `checked_at`, `status` and `runners`, each runner with `name` and `github` only                   |
+| `scale_sets`                                          | One entry per on-demand pool, independent of the repository display scope                                                                                                                                   |
+| `scale_sets[]`                                        | `pool`, `repository`, `name`, `assigned`, `running`, `registered_idle`                                                                                                                                      |
+| `scale_sets[].pool`, `repository`, `name`             | Logical pool name, repository key and configured scale-set name                                                                                                                                             |
+| `scale_sets[].assigned`, `running`, `registered_idle` | GitHub's assigned-job, running-job and registered-idle-runner counts from the existing session statistics, not local slot counts; null before statistics are available                                      |
+| `omitted_runners`                                     | Runner entries left out from the end to keep the value within 64 KiB less the envelope                                                                                                                      |
+| `omitted_scale_sets`                                  | Scale-set entries left out from the end after all runner entries, before any organisation group row, when needed to keep the same message bound                                                             |
+| `omitted_organizations`                               | Organisation group rows left out from the end after all runner and scale-set entries, when needed to keep the same message bound                                                                            |
 
 Times are milliseconds since the Unix epoch. `status` is `ok` or the cause in the table
 above; `job_names` is `unknown` (no in-progress-runs request answered yet), `shown`,
