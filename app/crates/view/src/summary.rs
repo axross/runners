@@ -10,7 +10,8 @@ use crate::text::{Gap, capitalised, counted_with, list_of, plain};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Summary {
-    /// "3 of 6 runners up", the count as it is now.
+    /// the count as it is now: "3 of 6 runners up", or on a host with only on-demand
+    /// pools its listeners, "1 of 2 on-demand pools listening".
     pub heading: String,
     /// since when and why: "Running since today 03:15 · 3 pools, 1 skipped".
     pub line: String,
@@ -31,6 +32,9 @@ const TOOLTIP_PREFIX: &str = "Marshal: ";
 const TOOLTIP_UNITS: usize = 127;
 
 const NAMED_AT_MOST: usize = 2;
+
+/// what a host with only on-demand pools says while every listener listens.
+const ALL_LISTENING: &str = "all on-demand pools listening";
 
 fn count_phrase(up: u32, wanted: u32) -> String {
     if wanted == 0 {
@@ -131,9 +135,10 @@ fn plain_running(context: &Context<'_>) -> bool {
 /// listen replace it; its caller has returned the drain, a restart and a wait first.
 fn running_phrase(context: &Context<'_>) -> Phrase {
     if context.only_on_demand() {
-        return match listener_clause("", &context.not_listening_settled, Gap::Plain) {
+        let lead = clause_lead(context, context.always_on_up_settled);
+        return match listener_clause(&lead, &context.not_listening_settled, Gap::Plain) {
             Some(clause) => Phrase::named(clause),
-            None => "all on-demand pools listening".to_string().into(),
+            None => ALL_LISTENING.to_string().into(),
         };
     }
     let count = count_phrase(context.always_on_up_settled, context.always_on_wanted);
@@ -314,12 +319,10 @@ fn heading(context: &Context<'_>) -> String {
         ));
     }
     if matches!(context.resident, Resident::Running) && context.not_listening.is_empty() {
-        return "All on-demand pools listening".to_string();
+        return capitalised(ALL_LISTENING);
     }
-    capitalised(&listening_count(
-        context.listening(),
-        context.on_demand_pools(),
-    ))
+    // it starts with a number, so it has no letter to capitalise
+    listening_count(context.listening(), context.on_demand_pools())
 }
 
 /// " · 2 on-demand runners running", or nothing while none runs. It leaves the zero out,
