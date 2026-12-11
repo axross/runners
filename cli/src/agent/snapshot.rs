@@ -942,10 +942,10 @@ mod tests {
 
         // pools with long label lists and no rows go from the end, and are counted
         let mut crowded = Snapshot {
-            pools: (0..2000)
+            pools: (0..60)
                 .map(|index| PoolInfo {
                     name: format!("pool-{index}"),
-                    labels: Some((0..20).map(|label| format!("label-{label}")).collect()),
+                    labels: Some((0..100).map(|label| format!("label-{label:03}")).collect()),
                     ..PoolInfo::default()
                 })
                 .collect(),
@@ -954,7 +954,7 @@ mod tests {
         crowded.fit(MAX_SNAPSHOT_BYTES);
         assert!(size(&crowded) <= MAX_SNAPSHOT_BYTES);
         assert!(crowded.omitted.pools > 0);
-        assert_eq!(crowded.pools.len() + crowded.omitted.pools as usize, 2000);
+        assert_eq!(crowded.pools.len() + crowded.omitted.pools as usize, 60);
     }
 
     #[test]
