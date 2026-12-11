@@ -57,7 +57,7 @@ pub struct RunnerRow {
     pub label: String,
 }
 
-/// the labels an always-on pool's runners register with, as the agent reports them.
+/// the labels a pool's runners register with, as the agent reports them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PoolLabels {
@@ -95,8 +95,8 @@ pub struct PoolCard {
     /// the whole line as the boards write it: "Running · 1 of 2 up · diagnostics on".
     pub line: String,
     pub on_demand: Option<OnDemand>,
-    /// the labels of an always-on pool; an on-demand pool registers under its scale set's
-    /// name alone and has none.
+    /// the labels of an always-on pool, reported or marked as not reported; none for an
+    /// on-demand pool, which registers under its scale set's name alone.
     pub labels: Option<PoolLabels>,
     /// why the pool is skipped, or what its repository's token needs.
     pub note: Option<String>,
@@ -280,14 +280,16 @@ fn runner_row(context: &Context<'_>, pool: &PoolInfo, runner: &RunnerInfo) -> Ru
     }
 }
 
+/// reported labels are trusted, so an always-on pool that still carries its old listener's
+/// on-demand block keeps them; without any, an on-demand block marks an on-demand pool.
 fn labels(pool: &PoolInfo) -> Option<PoolLabels> {
-    if pool.on_demand.is_some() {
-        return None;
+    match (&pool.labels, &pool.on_demand) {
+        (Some(labels), _) => Some(PoolLabels::Reported(
+            labels.iter().map(|label| plain(label)).collect(),
+        )),
+        (None, Some(_)) => None,
+        (None, None) => Some(PoolLabels::NotReported),
     }
-    Some(match &pool.labels {
-        Some(labels) => PoolLabels::Reported(labels.iter().map(|label| plain(label)).collect()),
-        None => PoolLabels::NotReported,
-    })
 }
 
 fn card(context: &Context<'_>, repositories: &[TokenOwner], pool: &PoolInfo) -> PoolCard {

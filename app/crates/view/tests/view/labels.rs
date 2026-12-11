@@ -1,6 +1,6 @@
 //! the labels a pool card carries: the reported ones in the agent's order, a marker for
-//! a snapshot that has none for the pool, and nothing for an on-demand pool. The window
-//! does not show them yet.
+//! a snapshot that has none for the pool, and nothing for an on-demand pool without any. The
+//! window does not show them yet.
 
 use marshal_view::{PoolCard, PoolLabels};
 use serde_json::json;
@@ -74,20 +74,32 @@ fn a_snapshot_without_labels_reads_as_from_an_agent_that_does_not_report_them() 
 }
 
 #[test]
-fn an_on_demand_pool_carries_no_labels_even_when_the_agent_sends_some() {
+fn an_on_demand_pool_without_labels_carries_none() {
+    let cards = cards(&load("on_demand_mac"));
+    assert_eq!(cards[0].labels, None, "{}", cards[0].name);
+    assert_eq!(cards[1].labels, None, "{}", cards[1].name);
+    assert_eq!(
+        cards[2].labels,
+        Some(PoolLabels::NotReported),
+        "the always-on pool beside them"
+    );
+}
+
+#[test]
+fn an_always_on_pool_that_still_carries_its_old_listeners_block_keeps_its_reported_labels() {
     let snapshot = patched("on_demand_mac", |value| {
         for pool in value["pools"].as_array_mut().unwrap() {
             pool["labels"] = json!(["self-hosted", "macOS", "ARM64"]);
         }
     });
-    let cards = cards(&snapshot);
-    assert_eq!(cards[0].labels, None, "{}", cards[0].name);
-    assert_eq!(cards[1].labels, None, "{}", cards[1].name);
-    assert_eq!(
-        cards[2].labels,
-        reported(&["self-hosted", "macOS", "ARM64"]),
-        "the always-on pool beside them"
-    );
+    for card in cards(&snapshot) {
+        assert_eq!(
+            card.labels,
+            reported(&["self-hosted", "macOS", "ARM64"]),
+            "{}",
+            card.name
+        );
+    }
 }
 
 #[test]
