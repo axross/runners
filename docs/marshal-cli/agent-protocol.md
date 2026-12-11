@@ -189,7 +189,7 @@ a reader ignores one it does not know.
 | `pools[].labels`                                         | Always-on pools: the labels the runners register with, in order; see below                                                                                  |
 | `pools[].runners`                                        | `slot`, `state`, `workload`, `workload_kind`, `registered_name`, `reason`, `since`                                                                          |
 | `pools[].diagnostics`                                    | `limit`, `written`, `in_sink`, `containers`, `findings`, `manual_recovery`                                                                                  |
-| `pools[].on_demand`                                      | On-demand pools only: `name`, `state`, `status`, `refused_host`, `reason`, `store_error_kind`, `store_error_code`, `cleanup_incomplete`, `registrations`    |
+| `pools[].on_demand`                                      | On-demand (see below): `name`, `state`, `status`, `refused_host`, `reason`, `store_error_kind`, `store_error_code`, `cleanup_incomplete`, `registrations`   |
 | `pools[].on_demand.name`                                 | The configured scale-set name, not the logical pool name                                                                                                    |
 | `pools[].on_demand.state`                                | `listening`, `another_listener`, `rejected`, `store_error`, `backing_off` or `stopped`                                                                      |
 | `pools[].on_demand.status`, `refused_host`, `reason`     | Non-secret HTTP status, refused host or explanation where applicable; label mismatch has a reason, not a fabricated status                                  |
@@ -221,9 +221,9 @@ is present for a `running` runner, and absent for a slot with no registered runn
 including a `waiting_for_vm_deletion` one, whose `workload` is a VM waiting to be deleted. It
 equals the `workload` of a container and differs from the `workload` of a macOS job VM,
 which is named apart from its runner. A reader looks a runner up at GitHub by its
-`registered_name`, and by its `workload` where a row has none. The field is an addition
-within version 2. A reader looks a `waiting_for_vm_deletion` row up under neither, since
-the slot holds no registration. A backing-off runner gives the reason it backs off: a token store
+`registered_name`, and by its `workload` where a row has none, but a `waiting_for_vm_deletion`
+row under neither, since the slot holds no registration. The field is an addition within
+version 2. A backing-off runner gives the reason it backs off: a token store
 failure's kind and code, or what GitHub answered, scrubbed of any token and never a
 command. A `held` runner is one whose job host a host prerequisite refuses, with
 that prerequisite's reason, scrubbed the same way and cut to 500 characters; it
