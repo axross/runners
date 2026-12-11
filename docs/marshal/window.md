@@ -355,7 +355,9 @@ The summary line says how many
 on-demand runners run, and they remain runners that may be running a job: the questions
 before Stop All and Quit and the stopping and quitting banners mention a job that fails
 while any runner is up, on-demand ones included. The states that put a word before the
-count (starting, stopping, quitting) leave the count out when none is wanted. While the
+count (starting, stopping, quitting) leave the count out when none is wanted, except that on
+a host with only on-demand pools starting and stopping count its listeners and quitting stays
+`quitting`. While the
 runners run or start, the count is the settled one: a rise counts at once, and a fall counts once it
 has lasted 30 s, so a runner that registers again between jobs does not flip the
 tooltip, the menu or the icon. The settle also covers each on-demand pool's listener, by
@@ -412,12 +414,12 @@ brackets.
 | Draining for an update, while the agent's state is running | `updating to <version>: waiting for N runner(s) to finish`, or `updating to <version>`                                    |
 | Running, with a restart of the runtime core due            | `restarting after a failure`                                                                                              |
 | Running, with every pool waiting for the container engine  | `waiting for Docker` (`waiting for Tart`)                                                                                 |
-| Running, when none of the above applies                    | `N of M runners up`, then `, ci-large not listening` or `, 2 on-demand pools not listening` while a pool does not listen  |
 | Running on a host with only on-demand pools, plain         | `all on-demand pools listening`, or the pools that do not listen alone: `ci-large not listening`                          |
-| Starting the runners, after Start All or a resume          | `starting, N of M runners up`, or `starting` when no runner is wanted                                                     |
+| Running on any other host, when none of the above applies  | `N of M runners up`, then `, ci-large not listening` or `, 2 on-demand pools not listening` while a pool does not listen  |
 | Starting, on a host with only on-demand pools              | `starting, N of M on-demand pools listening`                                                                              |
-| Stopping, or quitting                                      | `stopping` or `quitting`, with `, N of M runners up` when a runner is wanted                                              |
+| Starting on any other host, after Start All or a resume    | `starting, N of M runners up`, or `starting` when no runner is wanted                                                     |
 | Stopping, on a host with only on-demand pools              | `stopping, N of M on-demand pools listening`, and `quitting` alone                                                        |
+| Stopping or quitting, on any other host                    | `stopping` or `quitting`, with `, N of M runners up` when a runner is wanted                                              |
 | Building the image, or stopping the build                  | `building the runner image` (`building the golden VM`), or `stopping the build`                                           |
 | Stopped by you                                             | `stopped by you`                                                                                                          |
 | Stopped with no configuration, or one that is not valid    | `stopped, there is no configuration`, or `stopped, the configuration is not valid`                                        |
@@ -437,8 +439,8 @@ brackets.
 | An agent state this version does not know                  | `the agent is in a state this version does not know`                                                                      |
 
 Of the running rows, the first that applies is shown, in the order of the table: the
-drain, then a restart due, then every pool waiting for the container engine. The count
-applies when none of them does.
+drain, then a restart due, then every pool waiting for the container engine. The count, or
+on a host with only on-demand pools its listeners, applies when none of them does.
 
 A stop or a quit asked for during an update's drain shows as stopping or quitting
 instead of the drain.
