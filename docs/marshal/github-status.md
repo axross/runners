@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "GitHub status in the window"
-description: "When does the window subscribe to GitHub and what can its indicators establish?"
+description: "When does the window subscribe to GitHub, what can its indicators establish, and what does an always-on pool's card say about its labels?"
 ---
 
 # GitHub status in the window
@@ -139,7 +139,8 @@ lost contact shows the labels of the last list heard. An agent that does not rep
 labels of a pool, which [CLI](../marshal-cli/agent-protocol.md) says how a reader tells, gets
 "Labels unavailable: the running agent does not report them." in the low tone, as the
 footer says of GitHub status. An on-demand card has no labels line and keeps its
-scale-set name, and none is drawn while the runtime core restarts, in a full-window
+scale-set name; an always-on pool that still carries its old listener's line keeps its
+labels line beside it, and none is drawn while the runtime core restarts, in a full-window
 state, or with no configuration or an invalid one, since no card is listed then.
 
 The view composes the words, the lead and each label with its comma, and the page draws
