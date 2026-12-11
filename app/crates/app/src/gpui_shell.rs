@@ -6,6 +6,8 @@ mod bridge;
 #[cfg(any(windows, target_os = "macos"))]
 mod native;
 mod question;
+mod routing;
+mod token;
 
 use std::cell::Cell;
 use std::process::ExitCode;
@@ -105,6 +107,8 @@ fn attach(
         tray,
         handle,
         bridge,
+        routing: routing::Routing::default(),
+        token: token::TokenEditor::default(),
         main: None,
         question: None,
         view: None,
@@ -120,8 +124,7 @@ fn attach(
                 screen.main = None;
                 #[cfg(target_os = "macos")]
                 cx.set_activation_policy(gpui_kit::ActivationPolicy::Accessory);
-                screen.handle.window_shown(false);
-                screen.bridge.send(Effect::ClearSecrets);
+                screen.set_visible(false, cx);
             }
             if screen
                 .question
@@ -210,20 +213,20 @@ fn open(screen: &Entity<Screen>, cx: &mut App) -> Result<(), Box<dyn std::error:
         ..Default::default()
     };
     let (window, _) = gpui_kit::open_window(options, cx, |window, cx| {
-        let handle = screen.read(cx).handle.clone();
-        let bridge = Arc::clone(&screen.read(cx).bridge);
-        let set_visible = move |visible| {
-            handle.window_shown(visible);
-            bridge.send(if visible {
-                Effect::WindowShown
-            } else {
-                Effect::ClearSecrets
-            });
-        };
-        set_visible(window.is_visible());
+        screen.update(cx, |screen, cx| screen.set_visible(window.is_visible(), cx));
+        let observed = screen.downgrade();
         window
-            .observe_window_visibility(move |visibility, _, _| set_visible(visibility.is_visible()))
+            .observe_window_visibility(move |visibility, window, cx| {
+                let _ = observed.update(cx, |screen, cx| {
+                    screen.visibility_changed(visibility.is_visible(), window, cx);
+                });
+            })
             .detach();
+        let closing = screen.downgrade();
+        window.on_window_should_close(cx, move |window, cx| {
+            let _ = closing.update(cx, |screen, cx| screen.token.clear_in(window, cx));
+            true
+        });
         screen.clone()
     })?;
     #[cfg(target_os = "macos")]
@@ -248,6 +251,8 @@ struct Screen {
     tray: native::Tray,
     handle: Handle,
     bridge: Arc<Bridge>,
+    routing: routing::Routing,
+    token: token::TokenEditor,
     main: Option<AnyWindowHandle>,
     question: Option<question::Pending>,
     view: Option<Box<View>>,
@@ -258,11 +263,32 @@ struct Screen {
 }
 
 impl Screen {
+    fn visibility_changed(&mut self, visible: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !visible {
+            self.token.clear_in(window, cx);
+        }
+        self.set_visible(visible, cx);
+    }
+
+    fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
+        self.handle.window_shown(visible);
+        self.deliver(
+            Delivery::Effect(if visible {
+                Effect::WindowShown
+            } else {
+                Effect::ClearSecrets
+            }),
+            cx,
+        );
+    }
+
     fn deliver(&mut self, delivery: Delivery, cx: &mut Context<Self>) {
         match delivery {
             Delivery::Snapshot(view) => {
                 #[cfg(any(windows, target_os = "macos"))]
                 self.tray.show(&view, cx);
+                self.routing.availability(view.window.editor.as_ref());
+                self.token.reconcile(&view);
                 self.view = Some(view);
             }
             Delivery::Effect(Effect::Menu(id)) => self.run_menu_item(&id, cx),
@@ -273,11 +299,15 @@ impl Screen {
             }
             Delivery::Effect(Effect::WindowShown) => self.visible = true,
             Delivery::Effect(Effect::ClearSecrets) => {
+                self.token.clear();
+                self.routing.hidden(cx);
                 self.visible = false;
                 self.announcements.clear();
                 self.announced.clear();
             }
             Delivery::Effect(Effect::Question { question, then }) => {
+                self.routing.hidden(cx);
+                self.token.clear();
                 if let Err(error) = question::ask(self, question, then, cx) {
                     eprintln!("error: Marshal cannot show its question: {error}");
                     #[cfg(windows)]
@@ -367,7 +397,7 @@ fn button(id: &'static str, label: String, colors: &ColorTokens) -> Button {
 impl Render for Screen {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(question::Pending::InMain(_, question)) = &self.question {
-            return div().size_full().child(question.clone());
+            return div().size_full().child(question.clone()).into_any_element();
         }
         let summary = self
             .view
@@ -379,21 +409,58 @@ impl Render for Screen {
             self.announcements.clear();
         }
         let (panel, colors) = panel(window);
+        let mut panel = panel.child(summary.to_owned());
+        if let Some(list) = self.view.as_deref().and_then(View::list) {
+            if let Some(pool) = list.pools.first() {
+                panel = panel.child(pool.name.clone()).child(pool.line.clone());
+            } else if let Some(note) = &list.pools_note {
+                panel = panel.child(note.clone());
+            }
+        }
+        let token = if self.visible {
+            self.token.render(self.view.as_deref(), window, cx)
+        } else {
+            None
+        };
+        let quit_item = self.view.as_ref().and_then(|view| {
+            view.menu
+                .items
+                .iter()
+                .find(|item| item.action == marshal_view::Action::Quit)
+        });
+        let quit_label = quit_item.map_or("Quit Marshal", |item| item.label.as_str());
+        let quit = if quit_item.is_some_and(|item| item.available) {
+            button("quit", quit_label.into(), &colors)
+                .on_click(
+                    cx.listener(|screen, _, _, _| screen.bridge.send(Effect::Menu("quit".into()))),
+                )
+                .into_any_element()
+        } else {
+            token::unavailable(
+                "quit",
+                quit_label,
+                quit_item
+                    .and_then(|item| item.reason.as_deref())
+                    .unwrap_or("Waiting for the agent's state."),
+                &colors,
+                window,
+                cx,
+            )
+            .into_any_element()
+        };
         panel
-            .child(summary.to_owned())
+            .id("marshal-panel")
+            .overflow_y_scroll()
+            .child(routing::controls(self, window, cx))
+            .children(token)
             .child(
                 div()
                     .id(("announcement", self.announcement_id))
                     .role(Role::Status)
                     .child(self.announced.clone()),
             )
-            .child(
-                button("quit", "Quit Marshal".into(), &colors)
-                    .disabled(self.view.is_none())
-                    .on_click(cx.listener(|screen, _, _, _| {
-                        screen.bridge.send(Effect::Menu("quit".into()))
-                    })),
-            )
+            .child(quit)
+            .into_any_element()
     }
 }
 
