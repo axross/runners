@@ -3,7 +3,7 @@
 
 use marshal_cli::agent::snapshot::{OnDemandInfo, PoolInfo, RunnerInfo, RunnerState};
 use marshal_cli::github_status::clean;
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 
 use crate::control::Control;
 use crate::diagnostics::{Diagnostics, section};
@@ -57,15 +57,67 @@ pub struct RunnerRow {
     pub label: String,
 }
 
-/// the labels a pool's runners register with, as the agent reports them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
+/// what an always-on card says before its labels, in the low tone.
+const LABELS_LEAD: &str = "Labels: ";
+
+/// what an always-on card says of an agent that does not report its labels, as the footer
+/// says of one that does not report GitHub status.
+const LABELS_UNAVAILABLE: &str = "Labels unavailable: the running agent does not report them.";
+
+/// the labels a pool's runners register with, as the agent reports them. The card's page
+/// receives the line already composed: a `lead` and the `items` after it, each label with
+/// its comma attached.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PoolLabels {
     /// in the order the agent reports them: the platform's, then the routing label or
     /// the pool's own.
     Reported(Vec<String>),
     /// the snapshot has none for the pool, as one from an agent that does not report them.
     NotReported,
+}
+
+/// the words of the labels line, split where the page's tones and breaks differ.
+#[derive(Serialize)]
+struct LabelsLine {
+    /// "Labels: " in the low tone, or the whole sentence of an agent that reports none.
+    lead: &'static str,
+    /// "self-hosted,", "linux,", ..., "axpc": each is kept whole when the line wraps.
+    items: Vec<String>,
+}
+
+impl PoolLabels {
+    fn line(&self) -> LabelsLine {
+        match self {
+            Self::Reported(labels) if labels.is_empty() => LabelsLine {
+                lead: LABELS_LEAD,
+                items: vec!["none".to_string()],
+            },
+            Self::Reported(labels) => LabelsLine {
+                lead: LABELS_LEAD,
+                items: labels
+                    .iter()
+                    .enumerate()
+                    .map(|(at, label)| {
+                        if at + 1 < labels.len() {
+                            format!("{label},")
+                        } else {
+                            label.clone()
+                        }
+                    })
+                    .collect(),
+            },
+            Self::NotReported => LabelsLine {
+                lead: LABELS_UNAVAILABLE,
+                items: Vec::new(),
+            },
+        }
+    }
+}
+
+impl Serialize for PoolLabels {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.line().serialize(serializer)
+    }
 }
 
 /// listener health stays visible without the subscribed demand statistics.
