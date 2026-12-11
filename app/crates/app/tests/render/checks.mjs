@@ -592,9 +592,10 @@ export async function contextLineKeepsItsCounts(page, counts) {
 
 /**
  * each label of an always-on card's labels line, its comma with it, stays on one line
- * where the line wraps; returns how many labels the page draws.
+ * where the line wraps, except the labels named in `wider`, which are wider than the
+ * line and so break inside; returns how many labels the page draws.
  */
-export async function labelsStayWhole(page) {
+export async function labelsStayWhole(page, wider = []) {
   const found = await page.evaluate(() => {
     const range = document.createRange();
     return [...document.querySelectorAll(".card-labels .pool-label")].map(
@@ -610,8 +611,31 @@ export async function labelsStayWhole(page) {
     );
   });
   for (const { text, lines } of found)
-    assert.equal(lines, 1, `a label breaks across lines: ${text}`);
+    if (!wider.includes(text))
+      assert.equal(lines, 1, `a label breaks across lines: ${text}`);
   return found.length;
+}
+
+/** how many lines the `at`th labels line on the page takes. */
+export async function labelsLineLines(page, at) {
+  return page.evaluate((index) => {
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelectorAll(".card-labels")[index]);
+    return new Set(
+      [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+    ).size;
+  }, at);
+}
+
+/** "Labels: " is in another tone than the labels after it, on the page's first labels line. */
+export async function labelsLeadIsLow(page) {
+  const [lead, last] = await page.evaluate(() => {
+    const line = document.querySelector(".card-labels");
+    return [line.firstElementChild, line.lastElementChild].map(
+      (element) => getComputedStyle(element).color,
+    );
+  });
+  assert.notEqual(lead, last, '"Labels: " is not in the low tone');
 }
 
 /** checks Chromium's names and descriptions against fields and the fixture's pool names. */

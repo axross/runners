@@ -15,6 +15,8 @@ import {
   contextLineKeepsItsCounts,
   footerButtonsPlace,
   geometryAndContrast,
+  labelsLeadIsLow,
+  labelsLineLines,
   labelsStayWhole,
   messageLink,
   settingsAccessibility,
@@ -204,7 +206,7 @@ const contextLineStates = {
 };
 // the labels line of the always-on cards, each state the recorded fixture of a list with
 // the labels the snapshot predates added by `--labels`. `cards` says, per host and pool,
-// the labels the agent reports (an array), that it reports none ("not reported"), or that
+// the labels the agent reports (an array), that it does not report them ("not reported"), or that
 // the card has no line (null, which is also what a pool left out has)
 const notReported = "not reported";
 const hostLabels = {
@@ -227,15 +229,22 @@ const longLabels = [
   "windows-sdk-mirror",
   "release-signing",
 ];
+// a label with no hyphen, wider than the line at either width: it breaks inside, which
+// is the one break a label may take
+const overWideLabel = "overwide".repeat(20);
 const labelsSentence =
   "Labels unavailable: the running agent does not report them.";
 const labelStates = {
-  // a running card, a skipped one and, on the second, the longest list; the Mac draws a
-  // Linux pool and two native macOS pools
+  // a running card, a skipped one and, on the second, the longest list and, on the third,
+  // a label wider than the line; the Mac draws a Linux pool and two native macOS pools
   "labels-running": {
     fixture: () => "running",
     cards: {
-      axpc: { app: hostLabels.axpc, site: longLabels, docs: hostLabels.axpc },
+      axpc: {
+        app: hostLabels.axpc,
+        site: longLabels,
+        docs: [...hostLabels.axpc.slice(0, 3), overWideLabel, "axpc"],
+      },
       axmc: {
         app: hostLabels.linux,
         site: hostLabels.macos,
@@ -263,7 +272,7 @@ const labelStates = {
     fixture: () => "every_runner_backing_off",
     cards: { axpc: { app: hostLabels.axpc }, axmc: { app: hostLabels.linux } },
   },
-  // an agent that reports none, beside the on-demand cards, which have no line
+  // an agent that does not report them, beside the on-demand cards, which have no line
   "labels-not-reported": {
     fixture: (mac) => (mac ? "on_demand_mac" : "on_demand"),
     cards: { axpc: { site: notReported }, axmc: { native: notReported } },
@@ -1581,35 +1590,18 @@ try {
                   );
                 for (const pool of Object.keys(spec.cards[profile]))
                   assert.ok(pool in drawn, `${label}: no card of ${pool}`);
-                const labels = await labelsStayWhole(page);
+                const labels = await labelsStayWhole(page, [
+                  `${overWideLabel},`,
+                ]);
+                // the long list, on the second card, wraps at 480 px, between labels
                 if (scenario === "labels-running" && profile === "axpc") {
-                  // the long list, on the second card: it wraps at 480 px, between labels
-                  const lines = await page.evaluate(() => {
-                    const range = document.createRange();
-                    range.selectNodeContents(
-                      document.querySelectorAll(".card-labels")[1],
-                    );
-                    return new Set(
-                      [...range.getClientRects()].map((rect) =>
-                        Math.round(rect.top),
-                      ),
-                    ).size;
-                  });
+                  const lines = await labelsLineLines(page, 1);
                   if (width === 480)
                     assert.ok(lines > 1, `${label}: the long list is one line`);
                 }
-                if (forcedColors === "none") {
-                  const tones = await page.evaluate(() => {
-                    const line = document.querySelector(".card-labels");
-                    return [
-                      getComputedStyle(line.firstElementChild).color,
-                      getComputedStyle(line.lastElementChild).color,
-                    ];
-                  });
-                  // the sentence is all lead; a list's labels are not in the low tone
-                  if (tones[0] === tones[1] && labels > 0)
-                    assert.fail(`${label}: "Labels: " is not in the low tone`);
-                }
+                // the sentence is all lead, so only a list has a tone to differ from
+                if (forcedColors === "none" && labels > 0)
+                  await labelsLeadIsLow(page);
                 const geometry = await geometryAndContrast(page);
                 await record(page, failures, label, { ...geometry, labels });
               },
@@ -2266,6 +2258,14 @@ try {
       480,
       "labels",
     ],
+    // a label wider than the line, which only breaks inside because it may, runs past the
+    // card's edge without that
+    [
+      ".pool-label { overflow-wrap: normal !important; max-width: none !important; }",
+      /overflow/,
+      "labels-running",
+      480,
+    ],
     // the header and the footer together take more than the host's bound
     [
       ".footer { padding-block: 24px !important; }",
@@ -2393,7 +2393,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run and Open Log Folder links, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place, budget line break, context line break, label break and path break mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run and Open Log Folder links, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place, budget line break, context line break, label break, over-wide label and path break mutation controls failed as required.`,
   );
 } finally {
   await writeFile(
