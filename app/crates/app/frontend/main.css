@@ -609,7 +609,6 @@ svg {
    when the label alone is wider than the line */
 .pool-label {
   display: inline-block;
-  max-width: 100%;
   overflow-wrap: anywhere;
 }
 
