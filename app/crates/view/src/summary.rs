@@ -269,20 +269,21 @@ fn counting(word: &str, context: &Context<'_>, settled: bool) -> String {
     )
 }
 
-/// what the tooltip says after "Marshal: ".
-fn phrase(context: &Context<'_>) -> String {
+/// what the tooltip says after "Marshal: ", and whether the phrase keeps its case.
+fn phrase(context: &Context<'_>) -> Phrase {
     let (up, wanted) = (context.always_on_up, context.always_on_wanted);
     if let Some(updating) = updating(context, Gap::Plain) {
-        return updating;
+        return updating.into();
     }
-    match &context.resident {
+    Phrase::from(match &context.resident {
         Resident::Running if context.restart_due.is_some() => {
             "restarting after a failure".to_string()
         }
         Resident::Running if context.waiting_for_docker() => {
             format!("waiting for {}", context.input.words.engine)
         }
-        Resident::Running => running_phrase(context).text,
+        // the one phrase that can start with a pool's name, so it brings its own case rule
+        Resident::Running => return running_phrase(context),
         Resident::Resuming => counting("starting", context, true),
         Resident::Stopping => counting("stopping", context, false),
         Resident::Quitting => with_count("quitting", up, wanted),
@@ -298,7 +299,7 @@ fn phrase(context: &Context<'_>) -> String {
         Resident::OutsideApplications => "not in Applications".to_string(),
         Resident::LostContact { .. } => "lost contact with the agent".to_string(),
         Resident::Unknown(_) => "the agent is in a state this version does not know".to_string(),
-    }
+    })
 }
 
 /// the heading counts what the summary counts, as it is now: "3 of 6 runners up", or on a
@@ -422,13 +423,7 @@ fn since_line(context: &Context<'_>) -> String {
 }
 
 pub fn summary(context: &Context<'_>) -> Summary {
-    // only the plain running phrase can start with a pool's name and keep its case; a
-    // drain's phrase comes before it
-    let phrase = if plain_running(context) && updating(context, Gap::Plain).is_none() {
-        running_phrase(context)
-    } else {
-        Phrase::from(phrase(context))
-    };
+    let phrase = phrase(context);
     let no_target = context.always_on_wanted == 0
         && matches!(&context.resident, Resident::Stopped(stop) if stop.lacks_configuration());
     let menu_line = if no_target {
