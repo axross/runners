@@ -67,13 +67,12 @@ fn listener_clause(count: &str, not_listening: &[String], gap: Gap) -> Option<St
     ))
 }
 
-/// whether the state is the running one that nothing else qualifies (no drain, no
-/// restart due, not waiting for the engine), the only state whose phrase and line say
-/// which listeners do not listen. A host with only on-demand pools has no count for the
-/// clause to follow.
+/// whether the state is the running one that nothing else qualifies (no restart due,
+/// not waiting for the engine; the callers return a drain's text first), the only state
+/// whose phrase and line say which listeners do not listen. A host with only on-demand
+/// pools has no count for the clause to follow.
 fn plain_running(context: &Context<'_>) -> bool {
     matches!(context.resident, Resident::Running)
-        && updating(context, Gap::Plain).is_none()
         && context.restart_due.is_none()
         && !context.waiting_for_docker()
         && context.always_on_wanted > 0

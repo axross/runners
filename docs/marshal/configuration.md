@@ -262,15 +262,21 @@ same themes and widths, for its line, `Waiting for Docker · running since today
 with `dump_view`'s `--stop-reason` and `--resume` render the same way, each for its context line: a
 network stop with a resume armed, whose line takes two lines at 880 px and makes the header at least
 122 px tall, a sleep stop with none, a stop for resuming too often, and, on the Mac profile only,
-a network stop with no gateway hardware address.
+a network stop with no gateway hardware address. The longest running line
+(`listener_not_listening.json` with the recorded GitHub topic) renders on both profiles too: a
+skipped on-demand pool not listening, two on-demand runners running and two running jobs, so
+its line takes two lines at 880 px and makes the header at least 122 px tall, the view's icon
+is asserted to be some not up, and each of its four counts is joined to its word by a no-break
+space and held there when the line is narrowed to wrap.
 A running state with no problem, the request budget line shown and the editor offered
 renders on both profiles in the same themes and widths: on Windows from `on_demand.json`
 with the recorded GitHub topic, and on the Mac from `on_demand_mac.json` with the Mac's
 words and its second image line, the golden macOS VM, which `dump_view` builds with
 `--host macos` and `--golden-macos-vm` so that the strings come from the view and not
 from a copy. The state's context line has to be the view's and the page's: on Windows
-`Running since today 03:15 · 7 pools · 1 running job`, with no on-demand clause because none of
-the fixture's six on-demand pools runs a runner, and on the Mac
+`Running since today 03:15 · 7 pools · 5 on-demand pools not listening · 1 running job`, with no
+on-demand runner clause because none of the fixture's six on-demand pools runs a runner, and with
+the count of listeners because five of the six do not listen, and on the Mac
 `Running since today 03:15 · 3 pools · 1 on-demand runner running`. The check that follows
 narrows that line to the text through each count's number and requires the count, its
 no-break space and the first letter of its word to stay on one line; a copy of the line with

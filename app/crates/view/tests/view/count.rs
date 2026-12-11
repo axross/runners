@@ -346,9 +346,6 @@ fn the_recorded_windows_host_counts_its_always_on_pool_and_runs_no_on_demand_run
     let view = view_of(&load("on_demand"));
     assert_eq!(view.summary.heading, "1 of 1 runners up");
     assert!(!line_of(&view).contains("on-demand runner"));
-    // the always-on pool is up, and five of the six listeners do not listen
-    assert_one_phrase(&view, "1 of 1 runners up, 5 on-demand pools not listening");
-    assert_eq!(view.icon, IconState::SomeNotUp);
 }
 
 #[test]
@@ -747,6 +744,8 @@ fn the_recorded_windows_host_counts_the_five_listeners_that_do_not_listen() {
         "1 of 1 runners up, 5 on-demand pools not listening",
     );
     assert_line(&windows, 7, "5\u{a0}on-demand pools not listening");
+    // the always-on pool is up, so only the listeners keep the glyph from all up
+    assert_eq!(windows.icon, IconState::SomeNotUp);
     assert_eq!(on_mac(&snapshot).tooltip, windows.tooltip);
 }
 
