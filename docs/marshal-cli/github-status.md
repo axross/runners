@@ -52,7 +52,9 @@ repository and budget fields keep their meanings.
 **The checks.** A repository is checked while one of its pools has a runner with a
 name to look up, its `registered_name` or else its `workload`, and the token store held
 its token at the last look; the token is read from the store at each check by the
-repository's key, as a registration reads it.
+repository's key, as a registration reads it. A runner waiting for its VM's deletion has
+none, since the slot holds no registration, so the agent never asks GitHub about that
+VM's name.
 A check reads the runner list in full, then, while a busy runner's job is not known,
 sends up to two lookup requests: the repository's in-progress runs, newest first, then
 the jobs (`filter=latest`) of those runs, continuing where it stopped at the next
