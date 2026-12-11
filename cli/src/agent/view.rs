@@ -784,6 +784,19 @@ mod tests {
     }
 
     #[test]
+    fn an_always_on_entry_keeps_its_labels_while_its_old_listeners_cleanup_is_pending() {
+        let labels = platform_and_routing_labels();
+        let mut edited = entry();
+        edited.labels.clone_from(&labels);
+        let listeners = BTreeMap::from([("pool".to_string(), listener_of("owner", "repository"))]);
+        let tokens = StoreTokens::new(None, Duration::ZERO);
+        let snapshot = snapshot_with(&Board::default(), None, edited, &listeners, &tokens);
+        let card = &snapshot.pools[0];
+        assert!(card.on_demand.as_ref().unwrap().cleanup_incomplete);
+        assert_eq!(card.labels, Some(labels));
+    }
+
+    #[test]
     fn a_found_golden_macos_vm_is_an_image_entry_with_its_lines_and_a_check_without_one_is_none() {
         let board = Board::default();
         assert!(snapshot(&board, None).images.is_empty());
