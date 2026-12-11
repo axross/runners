@@ -268,7 +268,7 @@ skipped on-demand pool not listening, two on-demand runners running and two runn
 its line takes two lines at 880 px and makes the header at least 122 px tall, the view's icon
 is asserted to be some not up, and each of its four counts is joined to its word by a no-break
 space and held there when the line is narrowed to wrap.
-A running state with no problem, the request budget line shown and the editor offered
+A running state with no banner or warning, the request budget line shown and the editor offered
 renders on both profiles in the same themes and widths: on Windows from `on_demand.json`
 with the recorded GitHub topic, and on the Mac from `on_demand_mac.json` with the Mac's
 words and its second image line, the golden macOS VM, which `dump_view` builds with
@@ -308,7 +308,7 @@ and corner radii of every rendered element against the scale's steps and radii, 
 dialog has to lie wholly inside its window with nothing scrolling, which the confirmation
 window's does with the longest Quit question; the rects are compared, since the
 document's scroll height does not show a dialog that the window's centring cuts off at both ends.
-At 880 px the header and the footer of the state with no problem stay within
+At 880 px the header and the footer of the state with no banner or warning stay within
 [the bound for each host](./window.md#size-scale). The footer's buttons sit beside its text
 at 880 px and under it at 480 px, and its budget line keeps "15 s" on one line when the line
 is narrowed to wrap there, as the context line keeps each count with its word. It reports the

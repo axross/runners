@@ -74,7 +74,7 @@ pub(crate) struct SettledListeners {
 
 impl SettledListeners {
     /// notes the listeners at `now_ms` and returns the pools to show as not listening.
-    /// A pool that is no longer listed is forgotten, and while the agent does not run
+    /// a pool that is no longer listed is forgotten, and while the agent does not run
     /// the listeners are shown as they are.
     pub fn observe(
         &mut self,

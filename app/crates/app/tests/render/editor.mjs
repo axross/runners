@@ -84,7 +84,8 @@ const logFolderStates = {
   },
 };
 // the states that are drawn for their header's context line, each the recorded fixture of
-// a state that is not plain running, with the options and the line it says on each host
+// a state whose context line differs from the calm one, with the options and the line it
+// says on each host
 const contextLineStates = {
   "waiting-for-docker": {
     fixture: "waiting_for_docker",
@@ -145,9 +146,9 @@ const contextLineStates = {
     },
   },
   // the longest running line, on a host whose always-on runners are all up: a skipped
-  // on-demand pool does not listen, two on-demand runners run and GitHub reports jobs. It
-  // takes two lines at 880 px and the some-not-up glyph, and each of its four counts holds
-  // to its word.
+  // on-demand pool does not listen, two on-demand runners run and GitHub reports jobs. the
+  // line takes two lines at 880 px, the view's icon is some not up, and each of its four
+  // counts holds to its word.
   "listener-not-listening": {
     fixture: "listener_not_listening",
     options: () => [
@@ -299,7 +300,7 @@ function recordedViews(profile) {
             "--github",
             "crates/view/tests/fixtures/github/running.json",
           ],
-          // running with no problem and the budget line; the Mac draws its own words and
+          // running with no banner or warning and the budget line; the Mac draws its own words and
           // its second image line, the golden macOS VM
           calm: [
             "--github",
@@ -1577,7 +1578,7 @@ try {
           }
     }
 
-  // a running state with no problem, the budget line shown and the editor offered, on each
+  // a running state with no banner or warning, the budget line shown and the editor offered, on each
   // host: the header and the footer together stay within the host's bound at the default size.
   // the page lists the bridge's editor document's pools first, a draft card for each one the
   // snapshot lacks, and then the snapshot's pools the document lacks; this state is for the

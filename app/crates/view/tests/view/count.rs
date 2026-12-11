@@ -1,6 +1,6 @@
 //! what the count of runners up counts: the slots of the always-on pools. A running
 //! on-demand runner is not in the count and appears in the context line, and a count in
-//! that line never breaks from the word after it. A listener that does not listen is
+//! that line never breaks from the word after it; a listener that does not listen is
 //! named or counted after it, and settles over 30 s as the count does.
 
 use marshal_cli::agent::snapshot::Snapshot;

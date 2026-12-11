@@ -24,14 +24,12 @@ pub struct Summary {
     pub tooltip: String,
 }
 
-/// what the tooltip says before the phrase.
 const TOOLTIP_PREFIX: &str = "Marshal: ";
 
 /// the UTF-16 units of the Windows tooltip's text: it holds 128, the terminating NUL
 /// included, and cuts a longer one.
 const TOOLTIP_UNITS: usize = 127;
 
-/// the most pools a phrase names; more are counted.
 const NAMED_AT_MOST: usize = 2;
 
 fn count_phrase(up: u32, wanted: u32) -> String {
@@ -69,7 +67,7 @@ fn listener_clause(count: &str, not_listening: &[String], gap: Gap) -> Option<St
 
 /// whether the state is the running one that nothing else qualifies (no restart due,
 /// not waiting for the engine; the callers return a drain's text first), the only state
-/// whose phrase and line say which listeners do not listen. A host with only on-demand
+/// whose phrase and line say which listeners do not listen. a host with only on-demand
 /// pools has no count for the clause to follow.
 fn plain_running(context: &Context<'_>) -> bool {
     matches!(context.resident, Resident::Running)
