@@ -79,7 +79,7 @@ pub enum PoolLabels {
 /// the words of the labels line, split where the page's tones and breaks differ.
 #[derive(Serialize)]
 struct LabelsLine {
-    /// "Labels: " in the low tone, or the whole sentence of an agent that does not report them.
+    /// "Labels: ", or the whole sentence of an agent that does not report them.
     lead: &'static str,
     /// "self-hosted,", "linux,", ..., "axpc": each is kept whole when the line wraps.
     items: Vec<String>,

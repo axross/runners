@@ -21,7 +21,8 @@
 //! - `--golden-macos-vm`: add the golden macOS VM to the snapshot's images, the second
 //!   image line a Mac shows.
 //! - `--labels <pool>=<label,label,...>`: the labels the agent reports for an always-on
-//!   pool, which the recorded snapshots predate; repeat it for each pool.
+//!   pool, which the recorded snapshots predate; repeat it for each pool, and an empty
+//!   list is `<pool>=`.
 //! - `--app-version <version>`: the app's own version, which the Settings tab names; the
 //!   agent of a fixture runs the version its snapshot says.
 //! - `--update <state>`: the update state the Updates row shows, the last check being at
@@ -165,7 +166,11 @@ fn set_labels(snapshot: &mut Value, name: &str, labels: &str) -> Result<(), Fail
         .and_then(Value::as_array_mut)
         .and_then(|pools| pools.iter_mut().find(|pool| pool["name"] == name))
         .ok_or(format!("the snapshot has no pool {name}"))?;
-    pool["labels"] = labels.split(',').collect();
+    // an empty value is an empty list, which an agent reports for a pool with none
+    pool["labels"] = labels
+        .split(',')
+        .filter(|label| !label.is_empty())
+        .collect();
     Ok(())
 }
 
