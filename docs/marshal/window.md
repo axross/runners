@@ -120,8 +120,8 @@ reads `Labels: none`.
 
 The line is on every always-on card the list shows, whatever its state: a Stopped or
 Skipped card shows the labels its runners register with when they run, and a card under
-lost contact shows the labels of the last list heard. An agent that does not report the
-labels of a pool, which [CLI](../marshal-cli/agent-protocol.md) says how a reader tells, gets
+lost contact shows the labels of the last list heard. A pool whose agent does not report its
+labels, as [the agent protocol](../marshal-cli/agent-protocol.md) says a reader tells, reads
 "Labels unavailable: the running agent does not report them." in the low tone. An on-demand
 card has no labels line and keeps its scale-set name; an always-on pool that still carries
 its old listener's line keeps its labels line beside it, and none is drawn while the runtime
