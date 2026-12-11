@@ -29,7 +29,7 @@ export function bridge({ views, scenario }) {
         "listener-not-listening",
         "on-demand-only",
         "on-demand-only-stopping",
-      ].includes(scenario)
+      ].includes(scenario) || scenario.startsWith("labels-")
         ? scenario
         : "running"
     ],

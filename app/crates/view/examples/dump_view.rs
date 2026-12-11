@@ -20,6 +20,8 @@
 //!   host (default `windows`).
 //! - `--golden-macos-vm`: add the golden macOS VM to the snapshot's images, the second
 //!   image line a Mac shows.
+//! - `--labels <pool>=<label,label,...>`: the labels the agent reports for an always-on
+//!   pool, which the recorded snapshots predate; repeat it for each pool.
 //! - `--app-version <version>`: the app's own version, which the Settings tab names; the
 //!   agent of a fixture runs the version its snapshot says.
 //! - `--update <state>`: the update state the Updates row shows, the last check being at
@@ -156,6 +158,17 @@ fn add_golden_macos_vm(snapshot: &mut Value) -> Result<(), Failure> {
     Ok(())
 }
 
+/// sets the `labels` the snapshot's pool `name` reports, from a `label,label` list.
+fn set_labels(snapshot: &mut Value, name: &str, labels: &str) -> Result<(), Failure> {
+    let pool = snapshot
+        .get_mut("pools")
+        .and_then(Value::as_array_mut)
+        .and_then(|pools| pools.iter_mut().find(|pool| pool["name"] == name))
+        .ok_or(format!("the snapshot has no pool {name}"))?;
+    pool["labels"] = labels.split(',').collect();
+    Ok(())
+}
+
 /// sets `field` of the snapshot, or of its `parent` object, to `value`.
 fn set_field(
     snapshot: &mut Value,
@@ -211,6 +224,12 @@ fn main() -> Result<(), Failure> {
         let value = arguments.next().ok_or(format!("{flag} needs a value"))?;
         match flag.as_str() {
             "--app-version" => app_version = value,
+            "--labels" => {
+                let (name, labels) = value
+                    .split_once('=')
+                    .ok_or("labels are written <pool>=<label,label>")?;
+                set_labels(&mut snapshot, name, labels)?;
+            }
             "--update" => updates = Some(update(&value)?),
             "--stop-reason" => {
                 let (code, message) = value

@@ -590,6 +590,30 @@ export async function contextLineKeepsItsCounts(page, counts) {
     );
 }
 
+/**
+ * each label of an always-on card's labels line, its comma with it, stays on one line
+ * where the line wraps; returns how many labels the page draws.
+ */
+export async function labelsStayWhole(page) {
+  const found = await page.evaluate(() => {
+    const range = document.createRange();
+    return [...document.querySelectorAll(".card-labels .pool-label")].map(
+      (label) => {
+        range.selectNodeContents(label);
+        return {
+          text: label.textContent,
+          lines: new Set(
+            [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+          ).size,
+        };
+      },
+    );
+  });
+  for (const { text, lines } of found)
+    assert.equal(lines, 1, `a label breaks across lines: ${text}`);
+  return found.length;
+}
+
 /** checks Chromium's names and descriptions against fields and the fixture's pool names. */
 export async function accessibility(page, poolNames = ["app", "site", "docs"]) {
   const session = await page.context().newCDPSession(page);
