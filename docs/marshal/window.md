@@ -395,7 +395,7 @@ counted by the rule above, measuring `Marshal:` and its space and the clause alo
 64-character names are counted. Starting says `starting, 1 of 2 on-demand pools listening`
 with the settled listeners, and stopping says `stopping, 1 of 2 on-demand pools listening`
 with the live ones. Quitting, the drain, a restart due, waiting for the engine, building and
-every stop keep their phrases. The icon is all up while the agent runs, no restart is due and
+every stop keep their phrases. The icon is all up while the agent's state is running, no restart is due and
 every listener listens, as the settle shows it. The context line names or counts the pools that
 do not listen as a running line does, from the listeners as they are now, and the starting,
 stopping and stopped lines are the ones above.

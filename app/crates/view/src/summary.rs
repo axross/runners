@@ -85,15 +85,14 @@ fn listening_count(listening: u32, pools: u32) -> String {
 }
 
 /// the phrase of a state, and whether it keeps its case on the menu's first line and in
-/// the announcement: a phrase that starts with a pool's name keeps the name as written, and
-/// one that starts with a count has no letter for a capital to change.
+/// the announcement, as a phrase that starts with a pool's name keeps the name as written.
 struct Phrase {
     text: String,
     keeps_case: bool,
 }
 
 impl Phrase {
-    fn named(text: String) -> Self {
+    fn as_written(text: String) -> Self {
         Self {
             text,
             keeps_case: true,
@@ -134,21 +133,17 @@ fn plain_running(context: &Context<'_>) -> bool {
 /// with only on-demand pools the listeners are the count, and the pools that do not
 /// listen replace it; its caller has returned the drain, a restart and a wait first.
 fn running_phrase(context: &Context<'_>) -> Phrase {
-    if context.only_on_demand() {
-        let lead = clause_lead(context, context.always_on_up_settled);
-        return match listener_clause(&lead, &context.not_listening_settled, Gap::Plain) {
-            Some(clause) => Phrase::named(clause),
-            None => ALL_LISTENING.to_string().into(),
-        };
-    }
     let count = count_phrase(context.always_on_up_settled, context.always_on_wanted);
     if !plain_running(context) {
         return count.into();
     }
     let lead = clause_lead(context, context.always_on_up_settled);
-    match listener_clause(&lead, &context.not_listening_settled, Gap::Plain) {
-        Some(clause) => format!("{count}, {clause}").into(),
-        None => count.into(),
+    let clause = listener_clause(&lead, &context.not_listening_settled, Gap::Plain);
+    match (context.only_on_demand(), clause) {
+        (true, Some(clause)) => Phrase::as_written(clause),
+        (true, None) => ALL_LISTENING.to_string().into(),
+        (false, Some(clause)) => format!("{count}, {clause}").into(),
+        (false, None) => count.into(),
     }
 }
 
@@ -252,7 +247,8 @@ pub(crate) fn updating(context: &Context<'_>, gap: Gap) -> Option<String> {
 
 /// `word` ahead of what the state counts: the always-on runners up, or on a host with only
 /// on-demand pools the listeners that listen, which `settled` takes as the icon and the
-/// tooltip show them.
+/// tooltip show them. only a state in which the agent runs is settled, so for stopping the
+/// two are the same, and stopping asks for the live count as it always has.
 fn counting(word: &str, context: &Context<'_>, settled: bool) -> String {
     if !context.only_on_demand() {
         let up = if settled {
@@ -310,7 +306,7 @@ fn phrase(context: &Context<'_>) -> Phrase {
 
 /// the heading counts what the summary counts, as it is now: "3 of 6 runners up", or on a
 /// host with only on-demand pools "1 of 2 on-demand pools listening", which reads "All
-/// on-demand pools listening" while the agent runs and every listener listens.
+/// on-demand pools listening" while the agent's state is running and every listener listens.
 fn heading(context: &Context<'_>) -> String {
     if !context.only_on_demand() {
         return capitalised(&count_phrase(

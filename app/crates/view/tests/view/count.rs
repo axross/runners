@@ -1086,6 +1086,15 @@ fn the_line_names_or_counts_by_the_count_as_it_is_now_and_the_phrase_by_the_sett
 /// the fixture's pools replaced by on-demand pools with no runner up, each with its
 /// listener in the state given: a host with only on-demand pools.
 fn on_demand_host(fixture: &str, listeners: &[(&str, &str)]) -> Snapshot {
+    on_demand_host_with(fixture, listeners, |_| {})
+}
+
+/// [`on_demand_host`], with `change` made to the snapshot after its pools.
+fn on_demand_host_with(
+    fixture: &str,
+    listeners: &[(&str, &str)],
+    change: impl FnOnce(&mut Value),
+) -> Snapshot {
     patched(fixture, |value| {
         value["pools"] = json!(
             listeners
@@ -1095,7 +1104,15 @@ fn on_demand_host(fixture: &str, listeners: &[(&str, &str)]) -> Snapshot {
         );
         value["runners_up"] = json!(0);
         value["runners_wanted"] = json!(listeners.len());
+        change(value);
     })
+}
+
+/// the running view of a host with only on-demand pools whose listeners, one per name,
+/// do not listen.
+fn none_listening(names: &[&str]) -> View {
+    let listeners: Vec<(&str, &str)> = names.iter().map(|name| (*name, "stopped")).collect();
+    view_of(&on_demand_host("running", &listeners))
 }
 
 /// two pools whose listeners listen, then the same with `ci-large` not listening.
@@ -1229,13 +1246,9 @@ fn two_pools_not_listening_are_named_and_a_single_pool_has_the_same_heading_form
 
 #[test]
 fn pools_are_counted_from_three_and_when_the_tooltip_would_be_cut() {
-    let down = |names: &[&str]| {
-        let listeners: Vec<(&str, &str)> = names.iter().map(|name| (*name, "stopped")).collect();
-        view_of(&on_demand_host("running", &listeners))
-    };
     // two 64-character names would be 156 units with "Marshal: " and the clause
     let (first, second) = ("a".repeat(64), "b".repeat(64));
-    let view = down(&[&first, &second]);
+    let view = none_listening(&[&first, &second]);
     assert_one_phrase(&view, "2 on-demand pools not listening");
     assert_line(&view, 2, "2\u{a0}on-demand pools not listening");
     assert_eq!(
@@ -1245,12 +1258,12 @@ fn pools_are_counted_from_three_and_when_the_tooltip_would_be_cut() {
         156
     );
 
-    let view = down(&["a", "b", "c"]);
+    let view = none_listening(&["a", "b", "c"]);
     assert_eq!(view.summary.heading, "0 of 3 on-demand pools listening");
     assert_one_phrase(&view, "3 on-demand pools not listening");
     assert_line(&view, 3, "3\u{a0}on-demand pools not listening");
     assert_one_phrase(
-        &down(&["a", "b", "c", "d"]),
+        &none_listening(&["a", "b", "c", "d"]),
         "4 on-demand pools not listening",
     );
 }
@@ -1258,15 +1271,11 @@ fn pools_are_counted_from_three_and_when_the_tooltip_would_be_cut() {
 #[test]
 fn the_clause_alone_is_measured_against_127_units() {
     // "Marshal: " and " not listening" take 23 units, with no count in front
-    let down = |names: &[&str]| {
-        let listeners: Vec<(&str, &str)> = names.iter().map(|name| (*name, "stopped")).collect();
-        view_of(&on_demand_host("running", &listeners))
-    };
     let at_the_limit = "a".repeat(104);
-    let view = down(&[&at_the_limit]);
+    let view = none_listening(&[&at_the_limit]);
     assert_eq!(units(&view), TOOLTIP_UNITS);
     assert_named_phrase(&view, &format!("{at_the_limit} not listening"));
-    let view = down(&[&"a".repeat(105)]);
+    let view = none_listening(&[&"a".repeat(105)]);
     assert_one_phrase(&view, "1 on-demand pool not listening");
     assert_eq!(
         line_of(&view),
@@ -1274,19 +1283,19 @@ fn the_clause_alone_is_measured_against_127_units() {
     );
 
     let (first, at_the_limit) = ("a".repeat(64), "b".repeat(35));
-    let view = down(&[&first, &at_the_limit]);
+    let view = none_listening(&[&first, &at_the_limit]);
     assert_eq!(units(&view), TOOLTIP_UNITS);
     assert_named_phrase(&view, &format!("{first} and {at_the_limit} not listening"));
-    let view = down(&[&first, &"b".repeat(36)]);
+    let view = none_listening(&[&first, &"b".repeat(36)]);
     assert_one_phrase(&view, "2 on-demand pools not listening");
 
     // a character outside the Basic Multilingual Plane is two units
     let fits = format!("{}😀", "a".repeat(102));
-    let view = down(&[&fits]);
+    let view = none_listening(&[&fits]);
     assert_eq!(units(&view), TOOLTIP_UNITS);
     assert_named_phrase(&view, &format!("{fits} not listening"));
     let over = format!("{}😀", "a".repeat(103));
-    assert_one_phrase(&down(&[&over]), "1 on-demand pool not listening");
+    assert_one_phrase(&none_listening(&[&over]), "1 on-demand pool not listening");
 }
 
 #[test]
@@ -1395,13 +1404,7 @@ fn the_heading_counts_the_listeners_in_every_state_but_a_healthy_running_one() {
 #[test]
 fn a_running_state_that_is_not_plain_keeps_its_phrase_and_the_healthy_heading() {
     let drain = |listeners: &[(&str, &str)]| {
-        patched("running", |value| {
-            value["pools"] = json!(
-                listeners
-                    .iter()
-                    .map(|(name, state)| pool(name, state))
-                    .collect::<Vec<_>>()
-            );
+        on_demand_host_with("running", listeners, |value| {
             value["agent"]["update"] = json!({
                 "version": "1.4.0", "waiting": 2, "deadline": at(9, 15, 0), "pid": 4242
             });
