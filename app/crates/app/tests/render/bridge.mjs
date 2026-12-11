@@ -27,6 +27,8 @@ export function bridge({ views, scenario }) {
         "stop-no-gateway",
         "restarting",
         "listener-not-listening",
+        "on-demand-only",
+        "on-demand-only-stopping",
       ].includes(scenario)
         ? scenario
         : "running"
