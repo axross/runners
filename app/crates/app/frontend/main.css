@@ -605,6 +605,14 @@ svg {
   padding: 0 16px 8px;
 }
 
+/* a label and its comma stay whole: the line breaks between labels, and inside one only
+   when the label alone is wider than the line */
+.pool-label {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .card-state {
   display: inline-flex;
   align-items: center;
