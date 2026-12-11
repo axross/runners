@@ -64,9 +64,9 @@ const LABELS_LEAD: &str = "Labels: ";
 /// says of one that does not report GitHub status.
 const LABELS_UNAVAILABLE: &str = "Labels unavailable: the running agent does not report them.";
 
-/// the labels a pool's runners register with, as the agent reports them. The card's page
-/// receives the line already composed: a `lead` and the `items` after it, each label with
-/// its comma attached.
+/// the labels a pool's runners register with, as the agent reports them. The page receives
+/// the words composed, through this type's serialization: a `lead` and the `items` after
+/// it, each label with its comma attached.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PoolLabels {
     /// in the order the agent reports them: the platform's, then the routing label or
@@ -79,14 +79,14 @@ pub enum PoolLabels {
 /// the words of the labels line, split where the page's tones and breaks differ.
 #[derive(Serialize)]
 struct LabelsLine {
-    /// "Labels: " in the low tone, or the whole sentence of an agent that reports none.
+    /// "Labels: " in the low tone, or the whole sentence of an agent that does not report them.
     lead: &'static str,
     /// "self-hosted,", "linux,", ..., "axpc": each is kept whole when the line wraps.
     items: Vec<String>,
 }
 
 impl PoolLabels {
-    fn line(&self) -> LabelsLine {
+    fn words(&self) -> LabelsLine {
         match self {
             Self::Reported(labels) if labels.is_empty() => LabelsLine {
                 lead: LABELS_LEAD,
@@ -116,7 +116,7 @@ impl PoolLabels {
 
 impl Serialize for PoolLabels {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.line().serialize(serializer)
+        self.words().serialize(serializer)
     }
 }
 

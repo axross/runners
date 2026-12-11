@@ -1,8 +1,8 @@
-//! the labels a pool card carries: the reported ones in the agent's order, a marker for
-//! a snapshot that has none for the pool, and nothing for an on-demand pool without any, and the
+//! the labels a pool card carries: the reported ones in the agent's order, a marker for a
+//! snapshot that has none for the pool, nothing for an on-demand pool without any, and the
 //! line of words the page draws from them.
 
-use marshal_view::{PoolCard, PoolLabels};
+use marshal_view::{Cause, Connection, PoolCard, PoolLabels};
 use serde_json::json;
 
 use crate::support::*;
@@ -174,4 +174,25 @@ fn a_pool_that_reports_an_empty_list_says_none() {
 #[test]
 fn an_on_demand_card_carries_no_line() {
     assert_eq!(line_of(&load("on_demand_mac"), 0), serde_json::Value::Null);
+}
+
+#[test]
+fn under_lost_contact_the_cards_keep_the_labels_of_the_last_list_heard() {
+    let snapshot = patched("running", |value| {
+        value["pools"][0]["labels"] = json!(["self-hosted", "linux", "x64", "axpc"]);
+    });
+    let view = view_in(
+        Connection::LostContact {
+            last_heard_ms: at(3, 50, 0),
+            cause: Cause::Dropped,
+        },
+        Some(&snapshot),
+    );
+    let cards = &list(&view).pools;
+    assert_eq!(
+        cards[0].labels,
+        reported(&["self-hosted", "linux", "x64", "axpc"])
+    );
+    assert!(cards[0].from.is_some(), "the card says it is the last list");
+    assert_eq!(cards[1].labels, Some(PoolLabels::NotReported));
 }
