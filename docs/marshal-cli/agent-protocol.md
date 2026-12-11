@@ -250,7 +250,7 @@ while that cleanup is incomplete, carries both. A reader lists the labels of a p
 has `labels`, reads a pool without `labels` that has `on_demand` as an on-demand pool, and
 reads a pool with neither as one from an agent that does not report labels, not as a pool
 with none. The field is an addition within version 2. A cut never separates labels from
-their pool; [the snapshot's size](#the-snapshot) says what a cut leaves out.
+their pool; the paragraph on the snapshot's size, below, says what a cut leaves out.
 
 An agent may add a runner state, an image and an image warning within version 2, so
 a reader MUST treat a state word it does not know as an unknown state and show the
