@@ -418,6 +418,8 @@ impl View<'_> {
             ),
             slots: entry.slots,
             runners,
+            // an on-demand pool registers under its scale set's name alone
+            labels: entry.scale_set.is_none().then(|| entry.labels.clone()),
             diagnostics: self.diagnostics(entry),
             on_demand: self.on_demand(
                 &entry.name,
@@ -656,8 +658,14 @@ mod tests {
         listeners: &BTreeMap<String, ListenerView>,
         tokens: &StoreTokens,
     ) -> Snapshot {
-        let mut inner = Inner::new(Phase::Running);
+        let mut inner = running_with(vec![entry]);
         inner.macos_golden = macos_golden;
+        snapshot_of(&inner, board, listeners, tokens)
+    }
+
+    /// a running agent whose configuration in use holds `entries`.
+    fn running_with(entries: Vec<Entry>) -> Inner {
+        let mut inner = Inner::new(Phase::Running);
         inner.loaded = Some(Loaded {
             file: FileStatus::Valid,
             in_use: Some(crate::host_config::InUse {
@@ -665,7 +673,7 @@ mod tests {
                 plan: Plan {
                     profile: Profile::Axmc,
                     image_name: None,
-                    entries: vec![entry],
+                    entries,
                     budget: None,
                     settings: None,
                 },
@@ -674,10 +682,19 @@ mod tests {
             migration: Migration::None,
             problems: Vec::new(),
         });
+        inner
+    }
+
+    fn snapshot_of(
+        inner: &Inner,
+        board: &Board,
+        listeners: &BTreeMap<String, ListenerView>,
+        tokens: &StoreTokens,
+    ) -> Snapshot {
         let retained = Retained::default();
         View {
             version: "test",
-            inner: &inner,
+            inner,
             config_path: "config.toml",
             board,
             retained: &retained,
@@ -940,5 +957,147 @@ mod tests {
                 .iter()
                 .all(|runner| runner.registered_name.is_none())
         );
+    }
+
+    fn platform_and_routing_labels() -> Vec<String> {
+        ["self-hosted", "macOS", "ARM64", "axmc"]
+            .map(str::to_string)
+            .to_vec()
+    }
+
+    #[test]
+    fn an_always_on_pool_reports_its_labels_in_every_state_it_is_listed_in() {
+        let labels = platform_and_routing_labels();
+        let mut always_on = entry();
+        always_on.labels.clone_from(&labels);
+        let states = [
+            ("running", Some(PoolState::Running)),
+            ("preparing", Some(PoolState::Preparing)),
+            (
+                "waiting_for_docker",
+                Some(PoolState::WaitingForEngine("not up")),
+            ),
+            ("skipped", Some(PoolState::Skipped("no token".to_string()))),
+            ("stopped", None),
+        ];
+        for (word, state) in states {
+            let board = Board::default();
+            if let Some(state) = state {
+                board.set_pool("pool", state);
+            }
+            let snapshot = snapshot_with(
+                &board,
+                None,
+                always_on.clone(),
+                &BTreeMap::new(),
+                &StoreTokens::new(None, Duration::ZERO),
+            );
+            assert_eq!(snapshot.pools[0].state, word);
+            assert_eq!(snapshot.pools[0].labels.as_ref(), Some(&labels), "{word}");
+        }
+    }
+
+    #[test]
+    fn a_pool_reports_the_labels_a_validated_configuration_gave_it_after_the_platform_labels() {
+        use crate::validate::validate_toml;
+        let config = r#"schema_version = 1
+routing_label = "axmc"
+[budget]
+cpus = 8
+memory_gb = 32
+disk_gb = 300
+[[pool]]
+name = "mac"
+repository = "o/mac"
+os = "macos"
+runners = 1
+disk_gb = 60
+[[pool]]
+name = "own"
+repository = "o/own"
+os = "linux"
+labels = ["big", "gpu"]
+runners = 1
+disk_gb = 40
+[[pool]]
+name = "default"
+repository = "o/default"
+os = "linux"
+runners = 1
+disk_gb = 40
+"#;
+        let plan = validate_toml(config.as_bytes(), Profile::Axmc, None)
+            .outcome
+            .unwrap_or_else(|failure| panic!("the configuration is valid: {failure:?}"));
+        let inner = running_with(plan.entries);
+        let snapshot = snapshot_of(
+            &inner,
+            &Board::default(),
+            &BTreeMap::new(),
+            &StoreTokens::new(None, Duration::ZERO),
+        );
+        let labels = |name: &str| {
+            snapshot
+                .pools
+                .iter()
+                .find(|pool| pool.name == name)
+                .and_then(|pool| pool.labels.clone())
+                .unwrap()
+        };
+        assert_eq!(labels("mac"), ["self-hosted", "macOS", "ARM64", "axmc"]);
+        assert_eq!(
+            labels("own"),
+            ["self-hosted", "linux", "ARM64", "big", "gpu"]
+        );
+        assert_eq!(labels("default"), ["self-hosted", "linux", "ARM64", "axmc"]);
+    }
+
+    #[test]
+    fn an_on_demand_pool_and_a_listeners_cleanup_alone_report_no_labels() {
+        let mut on_demand = entry();
+        on_demand.scale_set = Some("axmc-pool".to_string());
+        on_demand.labels = vec!["axmc-pool".to_string()];
+        let tokens = StoreTokens::new(None, Duration::ZERO);
+        let snapshot = snapshot_with(
+            &Board::default(),
+            None,
+            on_demand,
+            &BTreeMap::new(),
+            &tokens,
+        );
+        assert!(snapshot.pools[0].on_demand.is_some());
+        assert_eq!(snapshot.pools[0].labels, None);
+
+        // a listener that still cleans up a pool the file no longer names
+        let mut other = entry();
+        other.name = "other".to_string();
+        let listeners = BTreeMap::from([("pool".to_string(), listener_of("owner", "repository"))]);
+        let snapshot = snapshot_with(&Board::default(), None, other, &listeners, &tokens);
+        let cleanup = snapshot
+            .pools
+            .iter()
+            .find(|pool| pool.name == "pool")
+            .unwrap();
+        assert!(cleanup.on_demand.is_some());
+        assert_eq!(cleanup.labels, None);
+    }
+
+    #[test]
+    fn a_pool_an_apply_removes_still_reports_its_labels_while_it_is_listed() {
+        let labels = platform_and_routing_labels();
+        let mut leaving = entry();
+        leaving.labels.clone_from(&labels);
+        let mut inner = running_with(Vec::new());
+        inner.leaving.push(leaving);
+        let board = Board::default();
+        board.set_slot("pool slot 1", SlotState::Leaving(LEAVING.to_string()));
+        let snapshot = snapshot_of(
+            &inner,
+            &board,
+            &BTreeMap::new(),
+            &StoreTokens::new(None, Duration::ZERO),
+        );
+        assert_eq!(snapshot.pools[0].reason.as_deref(), Some(LEAVING));
+        assert_eq!(snapshot.pools[0].labels, Some(labels));
     }
 }

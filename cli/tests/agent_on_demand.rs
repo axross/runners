@@ -711,6 +711,17 @@ async fn a_sleep_stops_an_on_demand_pool_beside_an_always_on_one_and_cleans_exac
                 snapshot.pools[0].on_demand.as_ref().unwrap().state,
                 "stopped"
             );
+            // the on-demand pool registers under its scale set's name alone and reports no
+            // labels, and the always-on pool beside it reports its own also while stopped
+            assert_eq!(snapshot.pools[0].labels, None);
+            assert_eq!(
+                snapshot.pools[1].labels.as_deref(),
+                Some(
+                    ["self-hosted", "linux", "x64", "axpc"]
+                        .map(str::to_string)
+                        .as_slice()
+                )
+            );
             conn.ok("quit").await;
             took
         })

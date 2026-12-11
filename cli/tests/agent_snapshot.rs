@@ -55,6 +55,63 @@ async fn the_snapshot_shows_the_runners_pools_repositories_and_the_image() {
         .await;
 }
 
+/// two pools, one with the routing label by default and one with a label of its own, of
+/// repositories whose tokens a test stores or leaves out.
+const LABELLED_POOLS_TOML: &str = r#"schema_version = 1
+routing_label = "axpc"
+image_name = "actions-runner:local"
+
+[[pool]]
+name = "r"
+repository = "o/r"
+runners = 1
+
+[[pool]]
+name = "d"
+repository = "o/d"
+labels = ["big"]
+runners = 1
+"#;
+
+#[tokio::test(flavor = "current_thread")]
+async fn an_always_on_pool_reports_its_labels_running_skipped_and_stopped() {
+    let rig = Rig::new(ONE_POOL);
+    rig.remove("config.json");
+    rig.write_toml(LABELLED_POOLS_TOML);
+    // no token for `o/d`, so its pool is skipped
+    rig.store_token("o", "r", TOKEN);
+    rig.hold_jobs();
+    let rig = &rig;
+    let (_, ()) = rig
+        .drive(Launch::Running, |conn| async move {
+            let labels_of = |snapshot: &marshal_cli::agent::snapshot::Snapshot| {
+                snapshot
+                    .pools
+                    .iter()
+                    .map(|pool| pool.labels.clone().unwrap())
+                    .collect::<Vec<_>>()
+            };
+            let routing: Vec<String> = ["self-hosted", "linux", "x64", "axpc"]
+                .map(str::to_string)
+                .to_vec();
+            let own: Vec<String> = ["self-hosted", "linux", "x64", "big"]
+                .map(str::to_string)
+                .to_vec();
+            let running = conn.until_runner_runs().await;
+            assert_eq!(running.pools[0].state, "running");
+            assert_eq!(running.pools[1].state, "skipped");
+            assert_eq!(labels_of(&running), [routing.clone(), own.clone()]);
+
+            rig.mark_running();
+            conn.ok("stop_all").await;
+            let stopped = conn.status().await;
+            assert_eq!(stopped.pools[0].state, "stopped", "{stopped:#?}");
+            assert_eq!(labels_of(&stopped), [routing, own]);
+            conn.ok("quit").await;
+        })
+        .await;
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn showing_the_state_makes_no_call_to_docker_or_github() {
     let rig = Rig::new(ONE_POOL);

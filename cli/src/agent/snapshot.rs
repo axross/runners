@@ -256,9 +256,13 @@ impl RunnerInfo {
 
     /// the name to look the runner up under at GitHub: its registered name, or, from an
     /// agent that reports none, its workload, which every runner but a macOS one
-    /// registers under.
+    /// registers under. a runner waiting for its VM's deletion has none: its workload
+    /// is the VM that waits to be deleted, and the slot holds no registration.
     #[must_use]
     pub fn github_name(&self) -> Option<&str> {
+        if self.kind() == RunnerState::WaitingForVmDeletion {
+            return None;
+        }
         self.registered_name.as_deref().or(self.workload.as_deref())
     }
 
@@ -349,6 +353,12 @@ pub struct PoolInfo {
     pub slots: u32,
     #[serde(default)]
     pub runners: Vec<RunnerInfo>,
+    /// the labels the pool's runners register with, in registration order: the
+    /// platform's, then the routing label or the pool's own. present for an always-on
+    /// pool in every state the agent lists it, also while no runner runs; absent for
+    /// an on-demand pool and from an agent that does not report labels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labels: Option<Vec<String>>,
     /// present for a pool with diagnostics on.
     #[serde(default)]
     pub diagnostics: Option<DiagnosticsInfo>,
@@ -760,6 +770,33 @@ mod tests {
     }
 
     #[test]
+    fn a_runner_waiting_for_its_vms_deletion_has_no_name_to_look_up() {
+        let mut waiting = RunnerInfo {
+            state: "waiting_for_vm_deletion".to_string(),
+            workload: Some("marshal-job-pool-1-x".to_string()),
+            workload_kind: Some("vm".to_string()),
+            ..RunnerInfo::default()
+        };
+        assert_eq!(waiting.github_name(), None);
+        // a registered name from another agent does not make the VM a registration
+        waiting.registered_name = Some("pool-1-x".to_string());
+        assert_eq!(waiting.github_name(), None);
+        for state in [
+            "waiting_for_vm_limit",
+            "registering",
+            "held",
+            "future_state",
+        ] {
+            let other = RunnerInfo {
+                state: state.to_string(),
+                workload: Some("pool-1-x".to_string()),
+                ..RunnerInfo::default()
+            };
+            assert_eq!(other.github_name(), Some("pool-1-x"), "{state}");
+        }
+    }
+
+    #[test]
     fn an_absent_registered_name_is_left_out_and_an_older_agents_row_still_reads() {
         let absent = serde_json::to_value(RunnerInfo::default()).unwrap();
         assert!(absent.get("registered_name").is_none(), "{absent}");
@@ -767,6 +804,38 @@ mod tests {
             serde_json::from_str(r#"{"slot":1,"state":"running","workload":"a-1-x"}"#).unwrap();
         assert_eq!(older.registered_name, None);
         assert_eq!(older.github_name(), Some("a-1-x"));
+    }
+
+    #[test]
+    fn a_pools_labels_read_in_order_and_an_agent_that_reports_none_reads_as_absent() {
+        let reported: PoolInfo =
+            serde_json::from_str(r#"{"name":"a","labels":["self-hosted","linux","x64","axpc"]}"#)
+                .unwrap();
+        assert_eq!(
+            reported.labels,
+            Some(vec![
+                "self-hosted".to_string(),
+                "linux".to_string(),
+                "x64".to_string(),
+                "axpc".to_string()
+            ])
+        );
+        let older: PoolInfo = serde_json::from_str(r#"{"name":"a","state":"running"}"#).unwrap();
+        assert_eq!(older.labels, None);
+        let empty: PoolInfo = serde_json::from_str(r#"{"name":"a","labels":[]}"#).unwrap();
+        assert_eq!(empty.labels, Some(Vec::new()));
+    }
+
+    #[test]
+    fn labels_that_are_not_reported_are_left_out_when_the_pool_is_written() {
+        let absent = serde_json::to_value(PoolInfo::default()).unwrap();
+        assert!(absent.get("labels").is_none(), "{absent}");
+        let present = serde_json::to_value(PoolInfo {
+            labels: Some(vec!["self-hosted".to_string()]),
+            ..PoolInfo::default()
+        })
+        .unwrap();
+        assert_eq!(present["labels"], serde_json::json!(["self-hosted"]));
     }
 
     fn pool(name: &str, runners: usize) -> PoolInfo {
@@ -839,6 +908,53 @@ mod tests {
             size(&one_more) > MAX_SNAPSHOT_BYTES || kept == 1200,
             "one more row would not fit"
         );
+    }
+
+    #[test]
+    fn labels_stay_with_their_pool_so_a_cut_snapshot_still_fits_and_counts_what_it_left_out() {
+        let labelled = |name: &str, runners: usize| PoolInfo {
+            labels: Some(
+                (0..40)
+                    .map(|index| format!("label-{index:02}-{name}"))
+                    .collect(),
+            ),
+            ..pool(name, runners)
+        };
+        let mut snapshot = Snapshot {
+            pools: vec![labelled("first", 600), labelled("second", 600)],
+            runners_up: 1200,
+            runners_wanted: 1200,
+            ..Snapshot::default()
+        };
+        assert!(size(&snapshot) > MAX_SNAPSHOT_BYTES);
+        snapshot.fit(MAX_SNAPSHOT_BYTES);
+        assert!(size(&snapshot) <= MAX_SNAPSHOT_BYTES);
+        let shown: usize = snapshot.pools.iter().map(|pool| pool.runners.len()).sum();
+        assert_eq!(shown + snapshot.omitted.runners as usize, 1200);
+        assert!(snapshot.omitted.runners > 0);
+        assert!(
+            snapshot.pools.iter().all(|pool| pool
+                .labels
+                .as_ref()
+                .is_some_and(|labels| labels.len() == 40)),
+            "a pool that stays keeps every label"
+        );
+
+        // pools with long label lists and no rows go from the end, and are counted
+        let mut crowded = Snapshot {
+            pools: (0..2000)
+                .map(|index| PoolInfo {
+                    name: format!("pool-{index}"),
+                    labels: Some((0..20).map(|label| format!("label-{label}")).collect()),
+                    ..PoolInfo::default()
+                })
+                .collect(),
+            ..Snapshot::default()
+        };
+        crowded.fit(MAX_SNAPSHOT_BYTES);
+        assert!(size(&crowded) <= MAX_SNAPSHOT_BYTES);
+        assert!(crowded.omitted.pools > 0);
+        assert_eq!(crowded.pools.len() + crowded.omitted.pools as usize, 2000);
     }
 
     #[test]
