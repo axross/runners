@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 /// the `running` fixture with the golden macOS VM after its Linux image, as the agent
 /// sends it, with `extra_lines` after the fixture's lines and `warnings`.
-fn with_golden_macos_vm(extra_lines: Value, warnings: Value) -> Snapshot {
+fn with_golden_entry(extra_lines: Value, warnings: Value) -> Snapshot {
     patched("running", |value| {
         let mut image = load_json("images/golden_macos_vm");
         let lines = image["lines"].as_array_mut().unwrap();
@@ -28,15 +28,15 @@ const OLD: &str = "Warning: the golden macOS VM is 7 days old and should be rebu
 
 #[test]
 fn from_7_days_of_build_age_the_footer_adds_one_warning_and_under_7_nothing() {
-    let (baseline_lines, baseline) = footer_of(&with_golden_macos_vm(json!([]), json!([])));
+    let (baseline_lines, baseline) = footer_of(&with_golden_entry(json!([]), json!([])));
     let built = |days: u64| json!([{"name": "image-built", "value": format!("{days} days ago")}]);
 
-    let (lines, warnings) = footer_of(&with_golden_macos_vm(built(6), json!([])));
+    let (lines, warnings) = footer_of(&with_golden_entry(built(6), json!([])));
     assert_eq!(warnings, baseline);
     assert_eq!(lines, baseline_lines);
 
     let old = json!([{"code": "image_old", "days": 7}]);
-    let (lines, warnings) = footer_of(&with_golden_macos_vm(built(7), old));
+    let (lines, warnings) = footer_of(&with_golden_entry(built(7), old));
     assert_eq!(lines, baseline_lines);
     let new: Vec<_> = warnings
         .iter()
@@ -48,10 +48,10 @@ fn from_7_days_of_build_age_the_footer_adds_one_warning_and_under_7_nothing() {
 
 #[test]
 fn the_build_age_line_adds_nothing_to_the_golden_vm_image_line() {
-    let (baseline, _) = footer_of(&with_golden_macos_vm(json!([]), json!([])));
+    let (baseline, _) = footer_of(&with_golden_entry(json!([]), json!([])));
     for value in ["0 days ago", "3 days ago", "unknown"] {
         let lines = json!([{"name": "image-built", "value": value}]);
-        let (image_lines, _) = footer_of(&with_golden_macos_vm(lines, json!([])));
+        let (image_lines, _) = footer_of(&with_golden_entry(lines, json!([])));
         assert_eq!(image_lines, baseline, "{value}");
     }
 }

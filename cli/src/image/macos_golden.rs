@@ -1,6 +1,7 @@
 //! what `status` and the agent's snapshot say about the golden macOS VM: its name,
-//! golden VM version and runner, the pinned base's publication, and the warnings
-//! about the runner's and the base's ages; see `docs/marshal-cli/macos-pools.md`.
+//! golden VM version, build age and runner, the pinned base's publication, and the
+//! warnings about its own, its runner's and the base's ages; see
+//! `docs/marshal-cli/macos-pools.md`.
 
 use std::time::SystemTime;
 
@@ -428,7 +429,7 @@ mod tests {
     }
 
     #[test]
-    fn status_and_the_log_word_the_age_as_for_the_linux_golden_vm_and_add_no_line() {
+    fn status_words_the_age_as_for_the_linux_golden_vm_and_adds_no_line() {
         let now = built_days_ago(7);
         let fields = status_fields(Some(BUILT_GOLDEN), &BASE, now);
         assert!(fields.contains(&(

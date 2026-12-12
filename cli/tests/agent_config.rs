@@ -273,7 +273,7 @@ fn image_names(snapshot: &marshal_cli::agent::snapshot::Snapshot) -> Vec<&str> {
         .images
         .iter()
         .map(|image| image.name.as_str())
-        .filter(|name| *name != "golden macOS VM")
+        .filter(|name| *name != marshal_cli::image::macos_golden::IMAGE_NAME)
         .collect()
 }
 
