@@ -727,6 +727,41 @@ async fn a_build_the_exit_deadline_abandons_settles_its_golden_vms_as_cancelled_
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn a_build_records_the_golden_macos_vm_it_leaves_so_the_snapshot_drops_the_old_one() {
+    let rig = Rig::new(ONE_POOL);
+    let golden_name = |snapshot: &marshal_cli::agent::snapshot::Snapshot| {
+        let image = snapshot
+            .images
+            .iter()
+            .find(|image| image.name == "golden macOS VM")
+            .expect("the golden macOS VM's entry");
+        image
+            .lines
+            .iter()
+            .find(|line| line.name == "name")
+            .unwrap()
+            .value
+            .clone()
+    };
+    let (old, new) = (
+        "marshal-golden-macos-g1-r2.337.0-20260101000000",
+        "marshal-golden-macos-g1-r2.337.0-20260110000000",
+    );
+    let rig = &rig;
+    let (_, ()) = rig
+        .drive(Launch::Stopped, |conn| async move {
+            rig.backend.state.borrow_mut().golden_macos = Some(Some(old.to_string()));
+            conn.ok("build").await;
+            assert_eq!(golden_name(&conn.until_state("stopped").await), old);
+            rig.backend.state.borrow_mut().golden_macos = Some(Some(new.to_string()));
+            conn.ok("build").await;
+            assert_eq!(golden_name(&conn.until_state("stopped").await), new);
+            conn.ok("quit").await;
+        })
+        .await;
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn a_build_that_reports_no_golden_vms_puts_no_key_for_them_in_its_snapshot() {
     let rig = Rig::new(ONE_POOL);
     let rig = &rig;

@@ -107,6 +107,9 @@ pub struct FakeState {
     /// the answers to `check_image`; when they run out, every check matches, with
     /// [`matching_labels`] as the image's labels.
     pub image_answers: VecDeque<ImageCheck>,
+    /// what `golden_macos` reports: the newest golden macOS VM's name, `Some(None)` for
+    /// none, or `None` for a backend without macOS pools.
+    pub golden_macos: Option<Option<String>>,
     /// when set, a `check_image` waits for a permit of this before it answers, which
     /// holds an agent in its resume.
     pub image_gate: Option<Rc<Notify>>,
@@ -282,6 +285,10 @@ impl Backend for FakeBackend {
 
     fn release_budget(&self) -> Duration {
         self.release_budget
+    }
+
+    fn golden_macos(&self) -> Option<Option<String>> {
+        self.state.borrow().golden_macos.clone()
     }
 
     async fn check_image(&self, image: &str) -> ImageCheck {
