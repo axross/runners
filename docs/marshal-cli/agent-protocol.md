@@ -258,25 +258,25 @@ the build makes them (the Linux golden VM first), from the build's start, so a r
 knows which VMs a build is on before any has ended. Each entry's `name` equals that
 golden VM's `images[].name` when the snapshot lists it, which joins the two: the
 configured image name for the Linux golden VM and `golden macOS VM` for the golden macOS
-VM. Its
-`outcome` is `building` while the VM is being built and while it waits behind the VM
-that is, `ready` once it is built, `failed` with `message` holding that VM's own error,
-`cancelled` when a stop was asked for while it was being built, and `not_started` when
-a stop was asked for before its build began. A build that ends with a VM still
-`building`, because it failed before that VM reported or the exit deadline ended it, settles
-it: after a failure each such VM is `failed` with the build's message, and after a stop the
-first is `cancelled` and the later ones `not_started`. The build's own `outcome` and its joined
-`message` are as they were. A Docker build, such as Windows', has no `golden_vms` and
-writes no such key, and a client reads a snapshot without it as a build that names
-none. The field is an addition within version 2.
+VM. Its `outcome` is `building` while the VM is being built and while it waits behind
+the VM that is, `ready` once it is built, `failed` with `message` holding that VM's own
+error, `cancelled` when a stop was asked for while it was being built, and `not_started`
+when a stop was asked for before its build began. A build that ends with a VM still
+`building`, because it failed before that VM reported or the exit deadline ended it,
+settles it: after a failure each such VM is `failed` with the build's message, and after
+a stop the first is `cancelled` and the later ones `not_started`. The build's own
+`outcome` and its joined `message` are as they were. A Docker build, such as Windows',
+has no `golden_vms` and writes no such key, and a client reads a snapshot without it as
+a build that names none. The field is an addition within version 2.
 
-On axmc, with no macOS pool configured, once the image check has run, `images` lists
-the golden macOS VM after the Linux image with the single line
+On axmc, with no macOS pool configured, once the image check has run, `images` lists the
+golden macOS VM after the Linux image with the single line
 `golden-vm-version: not used, no macOS pool` and no warnings, as the Linux image reads
-`not used, no Linux pool` with no Linux pool. A host with a macOS pool, and a Docker
-host, are unchanged. The entry is an addition within version 2. The golden macOS VM's entry also has an `image-built` line and an
-`image_old` warning; [macOS Status](./macos-pools.md#macos-status) says what they
-hold, and they too are additions within version 2.
+`not used, no Linux pool` with no Linux pool. A host with a macOS pool and a Docker host
+get no such entry. The entry is an addition within version 2. The golden macOS VM's entry
+on a host with a macOS pool also has an `image-built` line and an `image_old` warning;
+[macOS Status](./macos-pools.md#macos-status) says what they hold, and they too are
+additions within version 2.
 
 An agent may add a runner state, an image and an image warning within version 2, so
 a reader MUST treat a state word it does not know as an unknown state and show the
