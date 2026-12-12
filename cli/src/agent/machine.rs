@@ -161,14 +161,20 @@ fn ticker() -> tokio::time::Interval {
     ticker
 }
 
+const BUILDING: &str = "building";
+const READY: &str = "ready";
+const FAILED: &str = "failed";
+const CANCELLED: &str = "cancelled";
+const NOT_STARTED: &str = "not_started";
+
 /// a golden VM's build as the snapshot words it, its error scrubbed as the build's is.
 fn golden_vm_build(progress: &GoldenVmProgress) -> GoldenVmBuild {
     let (outcome, message) = match &progress.outcome {
-        GoldenVmOutcome::Building => ("building", None),
-        GoldenVmOutcome::Built => ("ready", None),
-        GoldenVmOutcome::Failed(error) => ("failed", Some(scrub_error_text(error, ""))),
-        GoldenVmOutcome::Cancelled => ("cancelled", None),
-        GoldenVmOutcome::NotStarted => ("not_started", None),
+        GoldenVmOutcome::Building => (BUILDING, None),
+        GoldenVmOutcome::Built => (READY, None),
+        GoldenVmOutcome::Failed(error) => (FAILED, Some(scrub_error_text(error, ""))),
+        GoldenVmOutcome::Cancelled => (CANCELLED, None),
+        GoldenVmOutcome::NotStarted => (NOT_STARTED, None),
     };
     GoldenVmBuild {
         name: progress.name.clone(),
@@ -183,19 +189,19 @@ fn golden_vm_build(progress: &GoldenVmProgress) -> GoldenVmBuild {
 fn settle_golden_vms(golden_vms: &mut [GoldenVmBuild], word: &str, message: Option<&str>) {
     let mut open = golden_vms
         .iter_mut()
-        .filter(|golden| golden.outcome == "building");
+        .filter(|golden| golden.outcome == BUILDING);
     match word {
-        "cancelled" => {
+        CANCELLED => {
             if let Some(first) = open.next() {
-                first.outcome = "cancelled".to_string();
+                first.outcome = CANCELLED.to_string();
             }
             for golden in open {
-                golden.outcome = "not_started".to_string();
+                golden.outcome = NOT_STARTED.to_string();
             }
         }
-        "failed" => {
+        FAILED => {
             for golden in open {
-                golden.outcome = "failed".to_string();
+                golden.outcome = FAILED.to_string();
                 golden.message = message.map(str::to_string);
             }
         }
@@ -1607,12 +1613,15 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
             }
         };
         if word == "ready" && !cancelled {
-            self.serve(
-                requests,
-                true,
-                check_image(self.backend, &self.board, image),
-            )
-            .await;
+            // the build may have replaced the golden macOS VM too, so its record follows
+            // the check, as `start`'s check records it
+            let check = async {
+                check_image(self.backend, &self.board, image).await;
+                if let Some(golden) = self.backend.golden_macos() {
+                    self.board.record_macos_golden(golden);
+                }
+            };
+            self.serve(requests, true, check).await;
         }
         if let Some(build) = self.inner.borrow_mut().build.as_mut() {
             build.outcome = word.to_string();

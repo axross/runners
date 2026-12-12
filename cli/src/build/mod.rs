@@ -601,6 +601,50 @@ mod tests {
 
     const NO_STEP: Option<Ready<Result<(), String>>> = None;
 
+    fn pools(oses: &[Os]) -> Vec<ConfiguredPool> {
+        oses.iter()
+            .map(|os| ConfiguredPool {
+                name: "pool".to_string(),
+                os: *os,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_golden_vms_a_build_covers_follow_its_pools_in_build_order() {
+        let named = |oses: &[Os]| -> Vec<String> {
+            covered_golden_vms(LINUX, &pools(oses))
+                .into_iter()
+                .map(|vm| {
+                    assert_eq!(vm.outcome, Building);
+                    vm.name
+                })
+                .collect()
+        };
+        assert_eq!(named(&[Os::Linux]), [LINUX]);
+        assert_eq!(named(&[Os::Macos]), [IMAGE_NAME]);
+        assert_eq!(named(&[Os::Macos, Os::Linux]), [LINUX, IMAGE_NAME]);
+        assert_eq!(named(&[]), Vec::<String>::new());
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_first_report_of_the_sequence_is_what_the_pools_cover() {
+        for oses in [&[Os::Linux][..], &[Os::Macos], &[Os::Linux, Os::Macos], &[]] {
+            let all = pools(oses);
+            let reports = Reports::default();
+            let (_stop_sender, stop) = watch::channel(None);
+            let linux = needs_linux(&all).then(|| (LINUX, ready(Ok(()))));
+            let macos = needs_macos(&all).then(|| ready(Ok(())));
+            let result = run_in_order(linux, macos, &stop, &|covered| reports.tell(covered)).await;
+            assert_eq!(result, Ok(()));
+            assert_eq!(
+                reports.0.borrow().first().cloned().unwrap_or_default(),
+                covered_golden_vms(LINUX, &all),
+                "{oses:?}"
+            );
+        }
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn a_one_vm_build_names_its_vm_from_the_start_and_ends_it_built() {
         let reports = Reports::default();
