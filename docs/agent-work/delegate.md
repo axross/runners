@@ -113,16 +113,15 @@ role, report the model and effort independently as `verified`, `declared` or
 [Model and Effort Certainty](../../.claude/skills/multiagent-orchestration/references/role-reporting.md#model-and-effort-certainty).
 
 [Multiagent Orchestration's delegation contract](../../.claude/skills/multiagent-orchestration/references/subagent-delegation.md) states how a
-configured actor qualifies and when delegating to it is the default. The
-matrix covers exact lookups, small edits and an unavailable writer.
+configured actor qualifies for an assignment.
 Loop Engineering's [Phase Progression](../../.claude/skills/loop-engineering/SKILL.md#phase-progression),
 [Execute and Verify](../../.claude/skills/loop-engineering/references/phase-progression.md#execute-and-verify),
 and [Independence](../../.claude/skills/loop-engineering/references/post-push-review.md#independence)
 sections state that neither parent implementation nor an unavailable role, such
 as one whose definition was deleted, weakens a gate, verification and the
 post-push review included.
-If the implementer is unavailable, qualify a generic writer. When delegation
-is unavailable or disallowed, the driver can implement directly. If no
+If the implementer is unavailable, qualify a generic writer. The driver may
+implement directly only when delegation is unavailable or disallowed. If no
 qualifying reviewer is available at the pre-push checkpoint,
 the review gate remains unmet rather than being skipped or satisfied by the
 main actor. [Loop Engineering](../../.claude/skills/loop-engineering/SKILL.md)

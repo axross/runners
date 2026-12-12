@@ -60,8 +60,8 @@ the child even if a sibling also contains an AGENTS.md.
   prerequisites, answer the question directly.
 
 The shell walkthrough captured the working directory and initial task passed to
-a stand-in for Codex, then traced the project links. Startup by a live host and
-an actor receiving and following the guidance were unobserved.
+a stand-in for Codex, then traced the project links. That walkthrough did not
+exercise live host startup or observe an actor receiving and following the guidance.
 
 ## Amp Environment Provisioning
 
