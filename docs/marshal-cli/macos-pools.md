@@ -389,16 +389,14 @@ In the agent's snapshot these are the runner states `waiting_for_vm_limit` and
 `waiting_for_vm_deletion`, the runner field `workload_kind: "vm"`, the runner field
 `registered_name` (a job VM is named apart from its runner, so this gives the
 runner's own name), an `images` entry
-named `golden macOS VM` with the lines `name`, `golden-vm-version`, `runner-version`
-and `base-published` and the warnings `runner_may_be_newer` from 7 to 20 days and
-`runner_old` from 21 days, each with `days` and `version`, `runner_age_unknown`, and
-`base_old` with `days`, and `leftovers` of kind `vm_unconfigured_pool`.
-
-The entry also has an `image-built` line, `<d> days ago` as the Linux image's, or
-`unknown` for a missing golden macOS VM or a name with no readable build time, and
-the warning `image_old` with `days` from 7 days of build age. With no macOS pool on
-this Mac, once the image check has run, the entry is `golden-vm-version: not used,
-no macOS pool` alone, with no warnings and no line in `status`. The build's
-`agent.build.golden_vms` names the golden macOS VM under the same name, with its own
-outcome, as [the protocol](./agent-protocol.md#the-snapshot) says. Each of these is an
-addition within protocol version 2.
+named `golden macOS VM` with the lines `name`, `golden-vm-version`, `image-built`
+(`<d> days ago` as the Linux image's, or `unknown` for a missing golden macOS VM or a
+name with no readable build time), `runner-version` and `base-published` and the
+warnings `image_old` with `days` from 7 days of build age, `runner_may_be_newer` from 7
+to 20 days and `runner_old` from 21 days, each with `days` and `version`,
+`runner_age_unknown`, and `base_old` with `days`, and `leftovers` of kind
+`vm_unconfigured_pool`. With no macOS pool on this Mac, once the image check has run,
+the entry is `golden-vm-version: not used, no macOS pool` alone, with no warnings and no
+line in `status`. The build's `agent.build.golden_vms` names the golden macOS VM under the
+same name, with its own outcome, as [the protocol](./agent-protocol.md#the-snapshot)
+says. Each of these is an addition within protocol version 2.
