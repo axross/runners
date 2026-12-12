@@ -27,8 +27,8 @@ reviewer, an Amp review child thread, may post under the same GitHub operator
 account and runs on the same infrastructure as its author. The maintainer
 accepts context independence for that route, a fresh Amp thread that carries
 none of the author's conversation, as the
-[Routes That Create a Review Child](../../.claude/skills/loop-engineering/references/review-workflow.md#routes-that-create-a-review-child)
-section of Loop Engineering's review workflow allows. The mapped provider's review, a Claude CI review, a Codex review, or on
+[post-push child assignment](../../.claude/skills/multiagent-orchestration/references/review-sessions.md#post-push-routes-that-create-a-review-child)
+allows. The mapped provider's review, a Claude CI review, a Codex review, or on
 Amp a fresh review child thread, is the post-push review for its route when
 the run requests or starts it after the draft pull request exists and it posts
 its own review. A run MUST NOT count any other review as satisfying or
@@ -44,8 +44,8 @@ the mapped provider and the Amp review child threads the run creates. A review
 session the maintainer instructs for a run counts as that run's post-push
 review only when it meets
 [the qualification in Loop Engineering's Post-Push Review Route](../../.claude/skills/loop-engineering/references/review-workflow.md#post-push-review-route)
-and is given a neutral assignment that carries no implementation receipt,
-pre-push findings, or claimed verdicts. The run records the maintainer's instruction, with its
+and receives [Multiagent Orchestration’s neutral child brief](../../.claude/skills/multiagent-orchestration/references/review-sessions.md#post-push-routes-that-create-a-review-child)
+without claimed verdicts. The run records the maintainer's instruction, with its
 locator, in run state. A decision another session relays without that
 instruction is not one. Reviews already completed that way are unaffected.
 
@@ -71,7 +71,9 @@ pull request description before requesting review and keep that record current
 across rounds. Before each later request, confirm that the recorded host and
 provider remain unchanged; if the maintainer explicitly changes the provider,
 append that decision to the run state or pull request description and update the
-selection first. Each round invokes exactly one provider. A failed, silent, or
+selection first. Before requesting a new round, recover any pending request or
+valid current result under [Loop Engineering’s checkpoint qualification](../../.claude/skills/loop-engineering/references/implementation-package.md#checkpoint-qualification).
+Each round invokes exactly one provider. A failed, silent, or
 unavailable selected route blocks the review gate; it never causes an automatic
 request to another provider.
 

@@ -8,15 +8,16 @@ description: Qualify the actor and assignment for the host, route evidence to it
 
 ## Subagents
 
-Role selection depends on the actual host and assignment.
-[Loop Engineering](../../.claude/skills/loop-engineering/SKILL.md) defines the
-loop driver and owns checkpoint qualification, handoff and result contracts.
-This repository checks in subagent definitions for Claude Code only: no
-`.codex/` role definitions exist, and the Amp configuration is the
-[quality-hooks plugin](./quality-hooks.md#amp-quality-hooks), which defines no roles. A Codex or Amp session qualifies whatever
-its host exposes under
-[Multiagent Orchestration's delegation contract](../../.claude/skills/multiagent-orchestration/references/subagent-delegation.md)
-and records an unavailable role as below.
+For a change, [Loop Engineering](../../.claude/skills/loop-engineering/SKILL.md) selects the
+checkpoint and review route. Use [Multiagent Orchestration](../../.claude/skills/multiagent-orchestration/SKILL.md)
+for the assignment and return. Standalone investigations and reviews use the
+active host's actor and read routing.
+
+Only Claude Code has repository-defined roles. Amp’s repository configuration
+is its [quality-hooks plugin](./quality-hooks.md#amp-quality-hooks). At a change
+checkpoint, Codex and Amp qualify the actors their host exposes under
+[Checkpoint Qualification](../../.claude/skills/multiagent-orchestration/references/subagent-delegation.md#checkpoint-qualification).
+[Record an unavailable role](#record-an-unavailable-role) when none qualifies.
 
 ### Use Claude Code subagents
 
@@ -25,15 +26,19 @@ Code definitions, and it is the only home for any of them: an agent definition
 is not a skill, so the skills CLI never carries it, and it never appears in
 `skills-lock.json`. Their frontmatter configures Claude Code, not Amp.
 
-`implementer.md` is the implementation-capable actor `loop-engineering`
-delegates Code and Verify to. It pins `model: sonnet`, because a worker
-inheriting the session's model runs at the main actor's cost and defeats the
-point of delegating. Local results return to the parent; publication is not
-delegated merely by choosing this actor. It states its delivery boundary, that
-commits stay local and pushing and publishing belong to whoever asked, in its
-own prose rather than by withdrawing a tool.
+For an approved change, give `implementer.md` the
+[approved plan and its evidence](../../.claude/skills/loop-engineering/references/implementation-package.md#assignment)
+in its [assignment brief](../../.claude/skills/multiagent-orchestration/references/implementation-package.md#assignment).
+Use [Writing Coordination](../../.claude/skills/multiagent-orchestration/references/coordination-and-recovery.md#writing-coordination)
+for the workspace and permitted writes. The implementer verifies the change,
+self-reviews the diff and returns its local commits. The driver checks the
+[integrated result](../../.claude/skills/multiagent-orchestration/references/coordination-and-recovery.md#integration-boundary)
+before delivery. The definition reserves publication to the driver through its
+instructions.
 
-`reviewer.md` is the reader for the plan and pre-push reviews. It denies
+`reviewer.md` is the reader for the plan and pre-push reviews. Use the
+[pre-push child brief](../../.claude/skills/multiagent-orchestration/references/review-sessions.md#pre-push-review-child)
+for its private review of the verified implementation. It denies
 exactly two things, editing and spawning, which are the Edit, Write, and
 NotebookEdit tools and the Agent tool, and nothing else. Widening that deny-list
 is the tempting mistake and MUST be resisted: judging a change means confirming
@@ -97,42 +102,43 @@ Each of these exists to keep some context out of the main actor's own: the
 implementer so it does not inherit the planning phase's accumulated context, the
 reviewer so it does not inherit the implementer's reasoning state, and the
 investigator so a large payload never enters the main actor's context at all.
-All three run Sonnet. The implementer and the investigator declare
-`effort: high` and the reviewer declares `effort: xhigh`. The investigator runs
-at `high` rather than a lower level because its output is a judgment the main
-actor cannot check without re-reading the payload it delegated away; the
-maintainer approved that default in the plan for
-[issue #1](https://github.com/axross/runners/issues/1). Each level is reported
-as declared, not measured. A declaration alone does not verify
-what a worker ran; report declared settings separately from evidence of it under
-[Loop Engineering's Model and Effort Certainty contract](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md).
+All three definitions declare Sonnet. The implementer and the investigator declare
+`effort: high` and the reviewer declares `effort: xhigh`. The investigator’s
+high default reflects the judgment its return requires. The main
+actor would have to reread the payload to check it. The maintainer approved
+that default in the plan for
+[issue #1](https://github.com/axross/runners/issues/1). For each delegated
+role, report the model and effort independently as `verified`, `declared` or
+`unknown` under
+[Model and Effort Certainty](../../.claude/skills/multiagent-orchestration/references/role-reporting.md#model-and-effort-certainty).
 
-[Multiagent Orchestration's delegation contract](../../.claude/skills/multiagent-orchestration/references/subagent-delegation.md) states how a
-configured actor qualifies and when delegating to it is the default. Parent
-implementation is valid only when delegation is unavailable or disallowed.
+Multiagent Orchestration applies its [delegation defaults](../../.claude/skills/multiagent-orchestration/references/subagent-delegation.md#conditional-host-defaults)
+where the host has no applicable guidance. In this project's Claude Code
+sessions, an eligible writer takes the edit even when the brief would be longer
+than the diff. If the implementer is unavailable, qualify a generic writer.
+The driver may implement directly only when delegation is unavailable or
+disallowed.
 Loop Engineering's [Phase Progression](../../.claude/skills/loop-engineering/SKILL.md#phase-progression),
 [Execute and Verify](../../.claude/skills/loop-engineering/references/phase-progression.md#execute-and-verify),
 and [Independence](../../.claude/skills/loop-engineering/references/post-push-review.md#independence)
 sections state that neither parent implementation nor an unavailable role, such
 as one whose definition was deleted, weakens a gate, verification and the
 post-push review included.
-Without the implementer, the loop delegates to a generic agent or runs
-single-agent. If no qualifying reviewer is available at the pre-push checkpoint,
+If no qualifying reviewer is available at the pre-push checkpoint,
 the review gate remains unmet rather than being skipped or satisfied by the
 main actor. [Loop Engineering](../../.claude/skills/loop-engineering/SKILL.md)
 never makes the driver its own reviewer.
 Without the investigator, the main actor reads the payload itself.
 
 [Loop Engineering's pre-push review contract](../../.claude/skills/loop-engineering/references/pre-push-review.md#checkpoint-qualification)
-states when the review applies, what a qualifying reader needs, and what to
-record when none qualifies. Its
+states when the review applies and what to record if no reader qualifies. Its
 [Finding Ledger](../../.claude/skills/loop-engineering/references/pre-push-review.md#finding-ledger) and
 [Round Cap](../../.claude/skills/loop-engineering/references/pre-push-review.md#round-cap) sections state how the reader's
 findings and the round limits are handled.
 [The draft-delivery exception](./change-delivery.md#deliver-a-draft-when-pre-push-review-is-unavailable)
 states what delivery the no-qualifying-reader outcome permits.
 
-Loop Engineering's [Material Fidelity](../../.claude/skills/loop-engineering/references/implementation-package.md#material-fidelity)
+Multiagent Orchestration's [Material Fidelity](../../.claude/skills/multiagent-orchestration/references/implementation-package.md#material-fidelity)
 section covers what the judging actor reads itself. Route large material wanted
 only for one conclusion to the investigator when its invocation is permitted;
 otherwise read it directly. When only part of a payload is needed at exact
@@ -161,8 +167,8 @@ review applies.
 ### Record an unavailable role
 
 Report role or tool unavailability and its evidence using
-[Loop Engineering's assignment result contract](../../.claude/skills/loop-engineering/references/implementation-package.md).
-For an active change loop, also use its
+[Multiagent Orchestration's execution result](../../.claude/skills/multiagent-orchestration/references/implementation-package.md#execution-result).
+For an active change loop, also use Loop Engineering’s
 [recoverable run-state contract](../../.claude/skills/loop-engineering/references/run-state-and-reporting.md).
 Distinguish these cases:
 
@@ -173,7 +179,7 @@ Distinguish these cases:
 - Assignment material is missing.
 
 [Multiagent Orchestration's delegation contract](../../.claude/skills/multiagent-orchestration/references/subagent-delegation.md) and
-[assignment contracts](../../.claude/skills/loop-engineering/references/implementation-package.md) state how a generic worker
+[assignment contract](../../.claude/skills/multiagent-orchestration/references/implementation-package.md#assignment) state how a generic worker
 qualifies and what the caller does otherwise. On Claude Code, a missing or
 refused `reviewer` does not determine the qualification of a later checkpoint.
 If no qualifying reader remains at the pre-push checkpoint, apply
@@ -184,6 +190,4 @@ agent or persistent thread MUST NOT be used to bypass a missing role or a
 prohibited purpose. For unavailable research, plan, or design review, the driver
 MUST use
 [Loop Engineering's non-complete human handoff](../../.claude/skills/loop-engineering/references/plan-review.md).
-Multiagent Orchestration's [Integration Boundary](../../.claude/skills/multiagent-orchestration/references/coordination-and-recovery.md#integration-boundary) covers
-delivery responsibility, and the post-push review follows
-[the host mapping for post-push review](./independent-review.md#the-post-push-review).
+Post-push review follows [the host mapping](./independent-review.md#the-post-push-review).

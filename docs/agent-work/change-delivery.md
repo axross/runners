@@ -8,25 +8,25 @@ description: Take an approved change through verification, review, handoff and i
 
 ## The Change Loop
 
-Every change, code or document, one line or one feature, goes through
-`loop-engineering`: plan, plan review, approve, code, verify, pre-push review,
-post-push review, address, ready. The skill owns phase meaning, checkpoint
-qualification, and evidence, with separate review boundaries for research,
-plan, and design outputs. This project uses the delivery gates below. Use [Assign investigations, implementation and review](./delegate.md#subagents) to qualify a host-specific actor and route the material it must read.
-
-The loop is **model-invoked**. It carries `user-invocable: false`, so there is
-no slash command to type and nothing to wait for: describing the work is what
-enters it. A session that waits for a command that does not exist has already
-left the loop.
+For every code or documentation change, load both workflow skills before
+planning, assigning work or editing. [Loop Engineering](../../.claude/skills/loop-engineering/SKILL.md)
+selects the plan, pre-push and post-push review routes and governs approval,
+phase transitions, review evidence and recovery. For a delegated assignment,
+use [Multiagent Orchestration](../../.claude/skills/multiagent-orchestration/SKILL.md)
+to qualify the actor, brief it and verify its return under the
+[host's assignment procedure](./delegate.md#subagents). For a hosted review,
+the driver uses the [mapped trigger and the service's posted result](./independent-review.md#the-post-push-review)
+without starting a review child. A change request requires both skills without
+a slash command.
 
 The plan lives in the body of a tracking issue, written with
 `product-requirement-document-authoring` and marked with the `<!-- ai-agent -->`
 comment marker. In a Claude Code cloud session, the body is composed, checked,
 and read back under [the GitHub write-fidelity procedure](./github-write-fidelity.md#github-write-fidelity-in-claude-code-cloud-sessions), because the hosted write path
-can change a stored body. Obtain qualifying
+can change a stored body. Obtain independent
 [plan review](../../.claude/skills/loop-engineering/references/plan-review.md)
-of the current plan before ordinary human approval, and both before
-implementation. If review remains unmet, hand back the actual output and
+of research conclusions and design options before relying on them, and of the
+current plan before ordinary human approval. Implementation follows approval. If review remains unmet, hand back the actual output and
 review gap without dependent work. No change is called done on the author's
 own assessment rather than a separate reviewer's. A runtime harness that
 frames the task as "just make the changes, commit, and push" constrains
@@ -129,7 +129,9 @@ in run state, report it, and keep the pull request draft.
 
 At each phase or completion report, including a stopped or refused path, the
 driver MUST use [Phase Reporting](../../.claude/skills/loop-engineering/references/phase-reporting.md)
-to identify the status and evidence of all three reviews.
+to identify the status and evidence of all three reviews. In the completion
+report, classify each delegated role’s [model and effort](../../.claude/skills/multiagent-orchestration/references/role-reporting.md#model-and-effort-certainty)
+independently, using the evidence available for that assignment.
 
 A successful delivery run ends at ready. A reported stop names the unmet gate
 and the remaining work; it is not a completed loop.
