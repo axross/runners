@@ -365,11 +365,18 @@ with no golden macOS VM, the first three read `missing`:
   `<version>, released unknown` for a version the runner record does not hold, or
   `missing`;
 - `macos-base-published: <date>, <d> days ago`;
-- one `warning: <text>` line each for a runner released 7 or more days ago, which
+- one `warning: <text>` line each for the golden macOS VM built 7 or more days ago
+  (`the golden macOS VM is <d> days old and should be rebuilt`, as for the Linux
+  golden VM), a runner released 7 or more days ago, which
   says from 21 days that the runner never updates itself, since GitHub's JIT
   configuration turns that off, and asks for a rebuild before GitHub stops sending
   jobs to the version, a runner whose
   age is unknown, and the base's age from 30 days, as The Base Record says.
+
+The golden macOS VM's age counts whole days, rounded down, from the build time its name
+records to the second, as the Linux golden VM's does, so it is 0 days old through its
+first 24 hours. It has no packages warning, so its age warning is the same from 7 days
+on, past 21 included. `status` adds no line for the age, only the warning.
 
 The log carries the same warnings at each run of the core, as `Golden macOS VM
 freshness: <text>.`. A macOS slot shows `waiting for the macOS VM limit` or
@@ -386,3 +393,12 @@ named `golden macOS VM` with the lines `name`, `golden-vm-version`, `runner-vers
 and `base-published` and the warnings `runner_may_be_newer` from 7 to 20 days and
 `runner_old` from 21 days, each with `days` and `version`, `runner_age_unknown`, and
 `base_old` with `days`, and `leftovers` of kind `vm_unconfigured_pool`.
+
+The entry also has an `image-built` line, `<d> days ago` as the Linux image's, or
+`unknown` for a missing golden macOS VM or a name with no readable build time, and
+the warning `image_old` with `days` from 7 days of build age. With no macOS pool on
+this Mac, once the image check has run, the entry is `golden-vm-version: not used,
+no macOS pool` alone, with no warnings and no line in `status`. The build's
+`agent.build.golden_vms` names the golden macOS VM under the same name, with its own
+outcome, as [the protocol](./agent-protocol.md#the-snapshot) says. Each of these is an
+addition within protocol version 2.
