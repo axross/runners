@@ -82,8 +82,7 @@ fn image_built(golden: Option<&str>, now: SystemTime) -> String {
 }
 
 /// the lines that describe the golden macOS VM, under the snapshot's names: `name`,
-/// `golden-vm-version`, `image-built`, `runner-version` and `base-published`. `status`
-/// shows each but `image-built` under `golden-macos-<name>`.
+/// `golden-vm-version`, `image-built`, `runner-version` and `base-published`.
 #[must_use]
 pub fn lines(
     golden: Option<&str>,
@@ -138,8 +137,7 @@ pub fn status_fields(
 ) -> Vec<(&'static str, String)> {
     let mut fields: Vec<_> = lines(golden, base, now)
         .into_iter()
-        .filter(|(name, _)| *name != "image-built")
-        .map(|(name, value)| (status_name(name), value))
+        .filter_map(|(name, value)| Some((status_name(name)?, value)))
         .collect();
     for finding in findings(golden, base, now) {
         match finding {
@@ -175,12 +173,14 @@ pub fn status_fields(
     fields
 }
 
-fn status_name(line: &str) -> &'static str {
+/// the `status` field of a snapshot line; `status` shows no line for the build age.
+fn status_name(line: &str) -> Option<&'static str> {
     match line {
-        "name" => "golden-macos-vm",
-        "golden-vm-version" => "golden-macos-vm-version",
-        "runner-version" => "golden-macos-runner",
-        _ => "macos-base-published",
+        "name" => Some("golden-macos-vm"),
+        "golden-vm-version" => Some("golden-macos-vm-version"),
+        "runner-version" => Some("golden-macos-runner"),
+        "base-published" => Some("macos-base-published"),
+        _ => None,
     }
 }
 
@@ -365,6 +365,45 @@ mod tests {
                 .count(),
             0
         );
+    }
+
+    /// built at 23:00 on 2026-01-01, so a calendar-date count and a 24-hour count differ.
+    const BUILT_AT_23: &str = "marshal-golden-macos-g1-r2.337.0-20260101230000";
+
+    fn after_23h_build(seconds: u64) -> SystemTime {
+        built_days_ago(0) + Duration::from_secs(23 * 3600 + seconds)
+    }
+
+    #[test]
+    fn a_day_is_24_hours_from_the_build_second_not_a_calendar_date() {
+        // 01:00 the next calendar day is 2 hours after the build
+        assert_eq!(
+            image_built(
+                Some(BUILT_AT_23),
+                built_days_ago(1) + Duration::from_secs(3600)
+            ),
+            "0 days ago"
+        );
+        assert_eq!(
+            image_built(Some(BUILT_AT_23), after_23h_build(DAY - 1)),
+            "0 days ago"
+        );
+        assert_eq!(
+            image_built(Some(BUILT_AT_23), after_23h_build(DAY)),
+            "1 days ago"
+        );
+    }
+
+    #[test]
+    fn the_age_finding_is_counted_from_the_build_second_to_the_second() {
+        let old = |seconds| {
+            findings(Some(BUILT_AT_23), &BASE, after_23h_build(seconds))
+                .into_iter()
+                .filter(|finding| matches!(finding, MacosFreshness::ImageOld { .. }))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(old(7 * DAY - 1), []);
+        assert_eq!(old(7 * DAY), [MacosFreshness::ImageOld { days: 7 }]);
     }
 
     /// the golden VM's own age finding `days` after its build, as the only finding

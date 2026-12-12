@@ -919,7 +919,12 @@ mod tests {
     /// the golden macOS VM's entry of a view whose clock is `days` after the build
     /// time its name records, 2026-01-01.
     fn golden_entry_after(golden: Option<&str>, days: u64) -> ImageInfo {
-        let built = date_seconds("2026-01-01").unwrap();
+        let midnight = date_seconds("2026-01-01").unwrap();
+        golden_entry_at(golden, midnight + days * 86_400)
+    }
+
+    /// the golden macOS VM's entry of a view whose clock reads `now` Unix seconds.
+    fn golden_entry_at(golden: Option<&str>, now: u64) -> ImageInfo {
         let mut inner = Inner::new(Phase::Running);
         inner.macos_golden = Some(golden.map(str::to_string));
         let board = Board::default();
@@ -934,7 +939,7 @@ mod tests {
             tokens: &tokens,
             listeners: &BTreeMap::new(),
             left: &[],
-            now: UNIX_EPOCH + Duration::from_secs(built + days * 86_400),
+            now: UNIX_EPOCH + Duration::from_secs(now),
         }
         .snapshot();
         let [image] = snapshot.images.as_slice() else {
@@ -964,6 +969,18 @@ mod tests {
             image_built(&golden_entry_after(Some(unreadable), 5)),
             Some("unknown")
         );
+    }
+
+    #[test]
+    fn the_snapshots_build_age_counts_24_hour_days_from_the_name_not_calendar_dates() {
+        // built at 23:00 on 2026-01-01
+        let golden = Some("marshal-golden-macos-g1-r2.337.0-20260101230000");
+        let built = date_seconds("2026-01-01").unwrap() + 23 * 3600;
+        let after =
+            |seconds| image_built(&golden_entry_at(golden, built + seconds)).map(str::to_string);
+        assert_eq!(after(2 * 3600).as_deref(), Some("0 days ago"));
+        assert_eq!(after(86_400 - 1).as_deref(), Some("0 days ago"));
+        assert_eq!(after(86_400).as_deref(), Some("1 days ago"));
     }
 
     #[test]
