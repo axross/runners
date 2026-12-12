@@ -177,6 +177,32 @@ fn golden_vm_build(progress: &GoldenVmProgress) -> GoldenVmBuild {
     }
 }
 
+/// ends the golden VMs a finished build left `building`, as when the exit deadline
+/// abandoned it: after a stop the first one was the one being built and any later one
+/// never started, and after a failure each failed with the build's own message.
+fn settle_golden_vms(golden_vms: &mut [GoldenVmBuild], word: &str, message: Option<&str>) {
+    let mut open = golden_vms
+        .iter_mut()
+        .filter(|golden| golden.outcome == "building");
+    match word {
+        "cancelled" => {
+            if let Some(first) = open.next() {
+                first.outcome = "cancelled".to_string();
+            }
+            for golden in open {
+                golden.outcome = "not_started".to_string();
+            }
+        }
+        "failed" => {
+            for golden in open {
+                golden.outcome = "failed".to_string();
+                golden.message = message.map(str::to_string);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn refused(message: impl Into<String>) -> ApiResult {
     Err(ApiError::new(ErrorCode::Refused, message))
 }
@@ -1456,7 +1482,12 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
             outcome: "building".to_string(),
             finished: None,
             message: None,
-            golden_vms: Vec::new(),
+            golden_vms: self
+                .builder
+                .golden_vms(&image, &pools)
+                .iter()
+                .map(golden_vm_build)
+                .collect(),
         });
         self.log.info(&format!("Building {image}."));
         self.set_phase(Phase::Building);
@@ -1586,8 +1617,36 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
         if let Some(build) = self.inner.borrow_mut().build.as_mut() {
             build.outcome = word.to_string();
             build.finished = finished;
+            settle_golden_vms(&mut build.golden_vms, word, message.as_deref());
             build.message = message;
         }
         reason
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_golden_vm_outcome_has_its_wire_word_and_only_a_failure_has_a_message() {
+        let words = [
+            (GoldenVmOutcome::Building, "building", None),
+            (GoldenVmOutcome::Built, "ready", None),
+            (
+                GoldenVmOutcome::Failed("no  disk".to_string()),
+                "failed",
+                Some("no disk".to_string()),
+            ),
+            (GoldenVmOutcome::Cancelled, "cancelled", None),
+            (GoldenVmOutcome::NotStarted, "not_started", None),
+        ];
+        for (outcome, word, message) in words {
+            let wire = golden_vm_build(&GoldenVmProgress {
+                name: "vm".to_string(),
+                outcome,
+            });
+            assert_eq!((wire.outcome.as_str(), wire.message), (word, message));
+        }
     }
 }

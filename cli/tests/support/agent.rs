@@ -96,9 +96,18 @@ pub struct FakeBuilder {
     pub golden_at_start: RefCell<Vec<GoldenVmProgress>>,
     /// the golden VMs the build reports once released, as it ends.
     pub golden_at_end: RefCell<Vec<GoldenVmProgress>>,
+    /// the golden VMs the builder says a build covers, before it runs.
+    pub covers: RefCell<Vec<GoldenVmProgress>>,
+    /// the hold ends only when released, whatever a stop asks, as a build that does not
+    /// answer a stop.
+    pub ignore_stop: Cell<bool>,
 }
 
 impl ImageBuilder for FakeBuilder {
+    fn golden_vms(&self, _image: &str, _pools: &[ConfiguredPool]) -> Vec<GoldenVmProgress> {
+        self.covers.borrow().clone()
+    }
+
     async fn build(
         &self,
         image: &str,
@@ -120,7 +129,7 @@ impl ImageBuilder for FakeBuilder {
         if self.hold.get() {
             tokio::select! {
                 () = self.release.notified() => {}
-                _ = stop.wait_for(Option::is_some) => {
+                _ = stop.wait_for(Option::is_some), if !self.ignore_stop.get() => {
                     self.stopped.set(true);
                     if self.ok_after_stop.get() {
                         return Ok(());

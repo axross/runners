@@ -600,6 +600,132 @@ async fn a_build_of_two_golden_vms_names_both_from_its_start_and_ends_each_with_
         .await;
 }
 
+fn golden(name: &str, outcome: GoldenVmOutcome) -> GoldenVmProgress {
+    GoldenVmProgress {
+        name: name.to_string(),
+        outcome,
+    }
+}
+
+/// each golden VM of a snapshot's build as `(name, outcome, message)`.
+fn golden_vms(snapshot: marshal_cli::agent::snapshot::Snapshot) -> Vec<(String, String, String)> {
+    snapshot
+        .agent
+        .build
+        .unwrap()
+        .golden_vms
+        .into_iter()
+        .map(|golden| {
+            (
+                golden.name,
+                golden.outcome,
+                golden.message.unwrap_or_default(),
+            )
+        })
+        .collect()
+}
+
+fn named(name: &str, outcome: &str, message: &str) -> (String, String, String) {
+    (name.to_string(), outcome.to_string(), message.to_string())
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_one_vm_build_names_its_golden_vm_building_and_then_ready() {
+    let rig = Rig::new(ONE_POOL);
+    rig.builder.hold.set(true);
+    let linux = "actions-runner:local";
+    *rig.builder.golden_at_start.borrow_mut() = vec![golden(linux, GoldenVmOutcome::Building)];
+    *rig.builder.golden_at_end.borrow_mut() = vec![golden(linux, GoldenVmOutcome::Built)];
+    let rig = &rig;
+    let (_, ()) = rig
+        .drive(Launch::Stopped, |conn| async move {
+            conn.ok("build").await;
+            assert_eq!(
+                golden_vms(conn.status().await),
+                [named(linux, "building", "")]
+            );
+            rig.builder.release.notify_one();
+            let ended = golden_vms(conn.until_state("stopped").await);
+            assert_eq!(ended, [named(linux, "ready", "")]);
+            conn.ok("quit").await;
+        })
+        .await;
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn the_first_snapshot_of_a_build_names_its_golden_vms_and_a_build_that_fails_before_any_report_fails_each_with_its_message()
+ {
+    let rig = Rig::new(ONE_POOL);
+    rig.builder.hold.set(true);
+    let (linux, macos) = ("actions-runner:local", "golden macOS VM");
+    *rig.builder.covers.borrow_mut() = vec![
+        golden(linux, GoldenVmOutcome::Building),
+        golden(macos, GoldenVmOutcome::Building),
+    ];
+    rig.builder
+        .results
+        .borrow_mut()
+        .push_back(Err("the definition cannot be read".to_string()));
+    let rig = &rig;
+    let (_, ()) = rig
+        .drive(Launch::Stopped, |conn| async move {
+            conn.ok("build").await;
+            // the builder has reported nothing: the list is the seed the agent made
+            let first = conn.until_state("building").await;
+            assert_eq!(
+                golden_vms(first),
+                [named(linux, "building", ""), named(macos, "building", "")]
+            );
+            rig.builder.release.notify_one();
+            let ended = conn.until_state("stopped").await;
+            let message = "the definition cannot be read";
+            assert_eq!(
+                golden_vms(ended),
+                [
+                    named(linux, "failed", message),
+                    named(macos, "failed", message)
+                ]
+            );
+            conn.ok("quit").await;
+        })
+        .await;
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_build_the_exit_deadline_abandons_settles_its_golden_vms_as_cancelled_and_not_started() {
+    let rig = Rig::new(ONE_POOL);
+    rig.builder.hold.set(true);
+    rig.builder.ignore_stop.set(true);
+    rig.times.set(marshal_cli::instance::lifecycle::StopTimes {
+        exit_deadline: Duration::from_millis(300),
+        ..marshal_cli::instance::lifecycle::StopTimes::default()
+    });
+    let (linux, macos) = ("actions-runner:local", "golden macOS VM");
+    let both = vec![
+        golden(linux, GoldenVmOutcome::Building),
+        golden(macos, GoldenVmOutcome::Building),
+    ];
+    *rig.builder.covers.borrow_mut() = both.clone();
+    *rig.builder.golden_at_start.borrow_mut() = both;
+    let rig = &rig;
+    let (_, ()) = rig
+        .drive(Launch::Stopped, |conn| async move {
+            conn.ok("build").await;
+            conn.ok("stop_all").await;
+            let snapshot = conn.status().await;
+            assert_eq!(snapshot.agent.build.as_ref().unwrap().outcome, "cancelled");
+            assert_eq!(
+                golden_vms(snapshot),
+                [
+                    named(linux, "cancelled", ""),
+                    named(macos, "not_started", "")
+                ]
+            );
+            conn.ok("quit").await;
+        })
+        .await;
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn a_build_that_reports_no_golden_vms_puts_no_key_for_them_in_its_snapshot() {
     let rig = Rig::new(ONE_POOL);

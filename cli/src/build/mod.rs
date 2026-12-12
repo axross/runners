@@ -232,6 +232,34 @@ pub struct GoldenVms<'a> {
     pub progress: &'a dyn Fn(&[GoldenVmProgress]),
 }
 
+/// whether `pools` call for the golden Linux VM.
+fn needs_linux(pools: &[ConfiguredPool]) -> bool {
+    pools.iter().any(|pool| pool.os == Os::Linux)
+}
+
+/// whether `pools` call for the golden macOS VM.
+fn needs_macos(pools: &[ConfiguredPool]) -> bool {
+    pools.iter().any(|pool| pool.os == Os::Macos)
+}
+
+/// the golden VMs a build of `image` for `pools` covers, in build order, each as it
+/// stands before anything has run; [`GoldenVms::run`] chooses its steps by the same
+/// rules.
+#[must_use]
+pub fn covered_golden_vms(image: &str, pools: &[ConfiguredPool]) -> Vec<GoldenVmProgress> {
+    [
+        needs_linux(pools).then_some(image),
+        needs_macos(pools).then_some(IMAGE_NAME),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|name| GoldenVmProgress {
+        name: name.to_string(),
+        outcome: GoldenVmOutcome::Building,
+    })
+    .collect()
+}
+
 impl GoldenVms<'_> {
     pub async fn run(self) -> Result<(), String> {
         let Self {
@@ -244,7 +272,7 @@ impl GoldenVms<'_> {
             stop,
             progress,
         } = self;
-        let linux = pools.iter().any(|pool| pool.os == Os::Linux).then(|| {
+        let linux = needs_linux(&pools).then(|| {
             let linux = GoldenBuild {
                 client: client.clone(),
                 launcher: launcher.clone(),
@@ -258,14 +286,11 @@ impl GoldenVms<'_> {
             };
             (image, async move { linux.run().await })
         });
-        let macos = pools
-            .iter()
-            .any(|pool| pool.os == Os::Macos)
-            .then_some(async {
-                macos_build(client, launcher, pools, log, stop.clone())?
-                    .run()
-                    .await
-            });
+        let macos = needs_macos(&pools).then_some(async {
+            macos_build(client, launcher, pools, log, stop.clone())?
+                .run()
+                .await
+        });
         run_in_order(linux, macos, &stop, progress).await
     }
 }
@@ -279,26 +304,18 @@ async fn run_in_order(
     stop: &watch::Receiver<Option<Instant>>,
     progress: &dyn Fn(&[GoldenVmProgress]),
 ) -> Result<(), String> {
-    let building = |name: &str| GoldenVmProgress {
-        name: name.to_string(),
-        outcome: GoldenVmOutcome::Building,
-    };
     let mut report = Report {
-        covered: linux
-            .iter()
-            .map(|(name, _)| building(name))
-            .chain(macos.iter().map(|_| building(IMAGE_NAME)))
-            .collect(),
+        covered: Vec::new(),
         failures: Vec::new(),
         progress,
     };
+    let linux = linux.map(|(name, step)| (report.add(name), step));
+    let macos = macos.map(|step| (report.add(IMAGE_NAME), step));
     report.tell();
-    let mut at = 0;
-    if let Some((_, linux)) = linux {
+    if let Some((at, linux)) = linux {
         report.settle(at, linux.await, stop);
-        at += 1;
     }
-    if let Some(macos) = macos {
+    if let Some((at, macos)) = macos {
         if stop.borrow().is_none() {
             report.settle(at, macos.await, stop);
         } else {
@@ -321,6 +338,15 @@ struct Report<'a> {
 }
 
 impl Report<'_> {
+    /// covers a golden VM that has not started, and says where it is.
+    fn add(&mut self, name: &str) -> usize {
+        self.covered.push(GoldenVmProgress {
+            name: name.to_string(),
+            outcome: GoldenVmOutcome::Building,
+        });
+        self.covered.len() - 1
+    }
+
     fn tell(&self) {
         (self.progress)(&self.covered);
     }

@@ -10,7 +10,7 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use crate::build::steps::{BuildLimits, BuildOutput, Steps};
-use crate::build::{GoldenVmProgress, GoldenVms};
+use crate::build::{GoldenVmProgress, GoldenVms, covered_golden_vms};
 use crate::image::archive::context_archive;
 use crate::image::definition::resolve_definition;
 use crate::macos::count::ConfiguredPool;
@@ -23,6 +23,12 @@ use crate::runtime::tart::{TartClient, TartConfig, VmLauncher};
 /// and `progress` is told how each of them stands, from the build's start; a build of
 /// one image has none to tell.
 pub trait ImageBuilder {
+    /// the golden VMs a build of `image` for `pools` covers, each still building, so the
+    /// snapshot names them from the build's first moment; none for a build of one image.
+    fn golden_vms(&self, _image: &str, _pools: &[ConfiguredPool]) -> Vec<GoldenVmProgress> {
+        Vec::new()
+    }
+
     fn build(
         &self,
         image: &str,
@@ -80,6 +86,10 @@ pub struct GoldenImageBuilder {
 }
 
 impl ImageBuilder for GoldenImageBuilder {
+    fn golden_vms(&self, image: &str, pools: &[ConfiguredPool]) -> Vec<GoldenVmProgress> {
+        covered_golden_vms(image, pools)
+    }
+
     async fn build(
         &self,
         image: &str,

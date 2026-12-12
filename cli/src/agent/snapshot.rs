@@ -710,12 +710,6 @@ impl Snapshot {
                     .message
                     .take()
                     .map(|text| text.chars().take(TEXT_CHARS).collect());
-                for golden in &mut build.golden_vms {
-                    golden.message = golden
-                        .message
-                        .take()
-                        .map(|text| text.chars().take(TEXT_CHARS).collect());
-                }
             }
         }
     }
