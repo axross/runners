@@ -117,10 +117,13 @@ rest.
 After a `build` that succeeds the agent checks the image once more, as part of the
 build's own outcome: the check refreshes the snapshot's `images` entry with the new
 image's labels and warnings, and it does not change the `outcome`, which is the
-build's. The check runs while the agent is still `building` and answering: `status`
-shows the build, `start_all` and `build` are `busy`, and a `stop_all` or a `quit`
-taken during the build or during the check skips or abandons the check, which leaves
-the `images` entry as it was; a build that still commits after the stop stays `ready`.
+build's. On a Mac with a macOS pool the same check also records the golden macOS VM it
+finds, so that entry is refreshed too; [macOS Status](./macos-pools.md#macos-status)
+says what it holds. The check runs while the agent is still `building` and answering:
+`status` shows the build, `start_all` and `build` are `busy`, and a `stop_all` or a
+`quit` taken during the build or during the check skips or abandons the check, which
+leaves the `images` entries as they were; a build that still commits after the stop
+stays `ready`.
 A `build` that succeeds and is not cancelled leaves the agent stopped by you
 (`by_you`), whatever it was stopped for before; the build reads no file, so the
 snapshot's problems and pools are those of the file's latest read, at the start, a `start_all`, a
