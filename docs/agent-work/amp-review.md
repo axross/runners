@@ -12,9 +12,8 @@ Select the provider under [the post-push review gate](./independent-review.md#th
 
 The Amp route follows
 [Loop Engineering's review workflow](../../.claude/skills/loop-engineering/references/review-workflow.md)
-with this project's choices. Recover a pending request or a valid current
-posted review before starting a round. Each new round uses one fresh Amp
-thread that the run starts and owns.
+with this project's choices. When the post-push review gate calls for a new
+round, the run starts and owns one fresh Amp thread.
 
 1. Start the child with the neutral assignment that the
    [post-push child brief](../../.claude/skills/multiagent-orchestration/references/review-sessions.md#post-push-routes-that-create-a-review-child)

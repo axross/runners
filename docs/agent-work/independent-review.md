@@ -71,8 +71,9 @@ pull request description before requesting review and keep that record current
 across rounds. Before each later request, confirm that the recorded host and
 provider remain unchanged; if the maintainer explicitly changes the provider,
 append that decision to the run state or pull request description and update the
-selection first. Before requesting a round, recover any pending request or valid result for
-the current change. Each round invokes exactly one provider. A failed, silent, or
+selection first. Before requesting a new round, recover any pending request or
+valid current result under [Loop Engineering’s checkpoint qualification](../../.claude/skills/loop-engineering/references/implementation-package.md#checkpoint-qualification).
+Each round invokes exactly one provider. A failed, silent, or
 unavailable selected route blocks the review gate; it never causes an automatic
 request to another provider.
 

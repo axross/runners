@@ -11,13 +11,13 @@ description: Take an approved change through verification, review, handoff and i
 For every code or documentation change, load both workflow skills before
 planning, assigning work or editing. [Loop Engineering](../../.claude/skills/loop-engineering/SKILL.md)
 selects the plan, pre-push and post-push review routes and governs approval,
-phase transitions, review evidence and recovery. At each checkpoint, use
-[Multiagent Orchestration](../../.claude/skills/multiagent-orchestration/SKILL.md) to qualify the
-assignment, brief the actor and verify its return. [Assign investigations,
-implementation and review](./delegate.md#subagents) gives the host-specific
-routes. Recover any pending request or valid current result for the checkpoint
-before starting a new review. A change request requires both skills without a
-slash command.
+phase transitions, review evidence and recovery. For a delegated assignment,
+use [Multiagent Orchestration](../../.claude/skills/multiagent-orchestration/SKILL.md)
+to qualify the actor, brief it and verify its return under the
+[host's assignment procedure](./delegate.md#subagents). For a hosted review,
+the driver uses the [mapped trigger and the service's posted result](./independent-review.md#the-post-push-review)
+without starting a review child. A change request requires both skills without
+a slash command.
 
 The plan lives in the body of a tracking issue, written with
 `product-requirement-document-authoring` and marked with the `<!-- ai-agent -->`
