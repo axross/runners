@@ -15,6 +15,9 @@ import {
   contextLineKeepsItsCounts,
   footerButtonsPlace,
   geometryAndContrast,
+  labelsLeadIsLow,
+  labelsLineLines,
+  labelsStayWhole,
   messageLink,
   settingsAccessibility,
 } from "./checks.mjs";
@@ -201,6 +204,92 @@ const contextLineStates = {
     },
   },
 };
+// the labels line of the always-on cards, each state the recorded fixture of a list with
+// the labels the snapshot predates added by `--labels`. `cards` says, per host and pool,
+// the labels the agent reports (an array), that it does not report them ("not reported"), or that
+// the card has no line (null, which is also what a pool left out has)
+const notReported = "not reported";
+const hostLabels = {
+  axpc: ["self-hosted", "linux", "x64", "axpc"],
+  // a native macOS pool's and a Linux pool's, as cli/src/profile.rs registers them
+  macos: ["self-hosted", "macOS", "ARM64", "axmc"],
+  linux: ["self-hosted", "linux", "ARM64", "axmc"],
+};
+const longLabels = [
+  "self-hosted",
+  "linux",
+  "x64",
+  "gpu",
+  "cuda-12",
+  "docker-layer-cache",
+  "large-disk",
+  "owner-app-integration",
+  "nightly",
+  "arm-cross-compile",
+  "windows-sdk-mirror",
+  "release-signing",
+];
+// a label with no hyphen, wider than the line at either width: it breaks inside, which
+// is the one break a label may take
+const overWideLabel = "overwide".repeat(20);
+// a pair of labels that each fit the 480 px line and do not fit it together, the second
+// made of short hyphen-separated segments: where labels may break at a hyphen the second
+// breaks there, and where each is kept whole it moves to the next line
+const pairedLabels = [
+  "monument".repeat(4) + "mo",
+  "ab-cd-ef-gh-no-pq-rs-uv-wx-yz-ao-bp-cq-dr-ex-fy",
+];
+const labelsSentence =
+  "Labels unavailable: the running agent does not report them.";
+const labelStates = {
+  // a running card, a skipped one and, on the second, the longest list and, on the third,
+  // a label wider than the line; the Mac draws a Linux pool and two native macOS pools
+  "labels-running": {
+    fixture: () => "running",
+    cards: {
+      axpc: {
+        app: hostLabels.axpc,
+        site: longLabels,
+        docs: [...hostLabels.axpc.slice(0, 3), overWideLabel, "axpc"],
+      },
+      axmc: {
+        app: hostLabels.linux,
+        site: hostLabels.macos,
+        docs: hostLabels.macos,
+      },
+    },
+  },
+  // pools stopped by you, one of them with the pair of labels, and a skipped one that
+  // reports an empty list: the labels they register with when they run
+  "labels-stopped": {
+    fixture: () => "stopped_by_you",
+    cards: {
+      axpc: { app: hostLabels.axpc, site: pairedLabels, docs: [] },
+      axmc: { app: hostLabels.linux, site: hostLabels.macos, docs: [] },
+    },
+  },
+  "labels-backing-off": {
+    fixture: () => "every_runner_backing_off",
+    cards: { axpc: { app: hostLabels.axpc }, axmc: { app: hostLabels.linux } },
+  },
+  // an agent that does not report them, beside the on-demand cards, which have no line
+  "labels-not-reported": {
+    fixture: (mac) => (mac ? "on_demand_mac" : "on_demand"),
+    cards: { axpc: { site: notReported }, axmc: { native: notReported } },
+  },
+};
+/** the options that give each pool of a labels state its labels. */
+const labelOptions = (state, profile) =>
+  Object.entries(labelStates[state].cards[profile])
+    .filter(([, labels]) => Array.isArray(labels))
+    .flatMap(([pool, labels]) => ["--labels", `${pool}=${labels.join(",")}`]);
+/** the line a card with these labels says: null where it says none. */
+const labelsLineOf = (labels) =>
+  Array.isArray(labels)
+    ? `Labels: ${labels.length > 0 ? labels.join(", ") : "none"}`
+    : labels === notReported
+      ? labelsSentence
+      : null;
 const scenarios = [
   "default",
   "edit",
@@ -282,6 +371,7 @@ function recordedViews(profile) {
       ...Object.entries(contextLineStates)
         .filter(([, spec]) => (spec.profiles ?? [profile]).includes(profile))
         .map(([name]) => name),
+      ...Object.keys(labelStates),
       ...(profile === "axmc" ? ["settings-cannot-replace"] : []),
     ].map((state) => {
       const mac = profile === "axmc";
@@ -301,6 +391,12 @@ function recordedViews(profile) {
             Object.entries(contextLineStates).map(([name, spec]) => [
               name,
               spec.fixture,
+            ]),
+          ),
+          ...Object.fromEntries(
+            Object.entries(labelStates).map(([name, spec]) => [
+              name,
+              spec.fixture(mac),
             ]),
           ),
         }[state] ?? "running";
@@ -346,6 +442,15 @@ function recordedViews(profile) {
               name,
               [
                 ...(spec.options?.(mac) ?? []),
+                ...(mac ? ["--host", "macos"] : []),
+              ],
+            ]),
+          ),
+          ...Object.fromEntries(
+            Object.keys(labelStates).map((name) => [
+              name,
+              [
+                ...labelOptions(name, profile),
                 ...(mac ? ["--host", "macos"] : []),
               ],
             ]),
@@ -545,7 +650,8 @@ async function reach(page, scenario) {
     assert.equal(await page.locator("#app .dialog").count(), 0);
   } else if (
     !["calm", "confirmation"].includes(scenario) &&
-    !contextLineStates[scenario]
+    !contextLineStates[scenario] &&
+    !labelStates[scenario]
   )
     await enter(page, scenario);
 }
@@ -1455,6 +1561,56 @@ try {
             );
           }
 
+  // each state drawn for the labels line of its always-on cards: the line is the view's
+  // words, a label never breaks across lines, and the line wraps between labels
+  for (const [scenario, spec] of Object.entries(labelStates))
+    for (const profile of ["axpc", "axmc"])
+      for (const width of [880, 480])
+        for (const theme of ["light", "dark"])
+          for (const forcedColors of ["none", "active"]) {
+            const label = `${profile}-${scenario}-${width}-${theme}-${forcedColors}`;
+            await inState(
+              label,
+              { profile, width, theme, forcedColors, scenario },
+              async ({ page, failures }) => {
+                await page.mouse.move(0, 0);
+                const drawn = await page.evaluate(() =>
+                  Object.fromEntries(
+                    [...document.querySelectorAll(".card")].map((card) => [
+                      card.querySelector("h2").textContent,
+                      card.querySelector(".card-labels")?.textContent ?? null,
+                    ]),
+                  ),
+                );
+                for (const [pool, line] of Object.entries(drawn))
+                  assert.equal(
+                    line,
+                    labelsLineOf(spec.cards[profile][pool] ?? null),
+                    `${label}: the line of ${pool}`,
+                  );
+                for (const pool of Object.keys(spec.cards[profile]))
+                  assert.ok(pool in drawn, `${label}: no card of ${pool}`);
+                const labels = await labelsStayWhole(page, [
+                  `${overWideLabel},`,
+                ]);
+                // the long list, on the second card, wraps at 480 px, between labels
+                if (
+                  scenario === "labels-running" &&
+                  profile === "axpc" &&
+                  width === 480
+                ) {
+                  const lines = await labelsLineLines(page, 1);
+                  assert.ok(lines > 1, `${label}: the long list is one line`);
+                }
+                // the sentence is all lead, so only a list has a tone to differ from
+                if (forcedColors === "none" && labels > 0)
+                  await labelsLeadIsLow(page);
+                const geometry = await geometryAndContrast(page);
+                await record(page, failures, label, { ...geometry, labels });
+              },
+            );
+          }
+
   // views the editor scenarios do not reach: the GitHub topic puts a job, and so the
   // Open run link, on a runner row; the Tokens tab shows its rows, a form and a question
   // (hidden unless selected); the diagnostics lists carry the problem icon and the dot
@@ -2097,6 +2253,31 @@ try {
       880,
       "place",
     ],
+    // labels that may break at a hyphen: the second of a pair that does not fit the line
+    // together breaks there instead of moving to the next line whole
+    [
+      ".pool-label { display: inline !important; }",
+      /a label breaks across lines/,
+      "labels-stopped",
+      480,
+      "labels",
+    ],
+    // the lead in the tone of the labels after it
+    [
+      ".card-labels .low { color: inherit !important; }",
+      /is not in the low tone/,
+      "labels-running",
+      480,
+      "tone",
+    ],
+    // a label wider than the line, which only breaks inside because it may, runs past the
+    // card's edge without that
+    [
+      ".pool-label { overflow-wrap: normal !important; }",
+      /overflow/,
+      "labels-running",
+      480,
+    ],
     // the header and the footer together take more than the host's bound
     [
       ".footer { padding-block: 24px !important; }",
@@ -2129,6 +2310,10 @@ try {
     await reach(page, scenario);
     if (measure === "place")
       await assert.rejects(footerButtonsPlace(page, width === 480), expected);
+    else if (measure === "labels")
+      await assert.rejects(labelsStayWhole(page), expected);
+    else if (measure === "tone")
+      await assert.rejects(labelsLeadIsLow(page), expected);
     else if (measure === "bands")
       await assert.rejects(
         bandHeights(page, bandBounds[profile], calmImageLines[profile]),
@@ -2222,7 +2407,7 @@ try {
     await context.close();
   }
   console.log(
-    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run and Open Log Folder links, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place, budget line break, context line break and path break mutation controls failed as required.`,
+    `Chromium ${browser.version()}: ${results.length} rendered states passed; overflow, contrast, label, removed-pool heading, control height, minimum height, row height, token row height, target height and width, text pair, target hit area on labels and the Open run and Open Log Folder links, checkbox size and clearance, labels and Open run link keeping their rows, diagnostics mark size, text size, scale radius, scale spacing, dialog button height, dialog fit, header and footer height, missing footer part, footer button place, budget line break, context line break, label break, label tone, over-wide label and path break mutation controls failed as required.`,
   );
 } finally {
   await writeFile(

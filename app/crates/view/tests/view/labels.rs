@@ -1,8 +1,8 @@
-//! the labels a pool card carries: the reported ones in the agent's order, a marker for
-//! a snapshot that has none for the pool, and nothing for an on-demand pool without any. The
-//! window does not show them yet.
+//! the labels a pool card carries: the reported ones in the agent's order, a marker for a
+//! snapshot that has none for the pool, nothing for an on-demand pool without any, and the
+//! line of words the page draws from them.
 
-use marshal_view::{PoolCard, PoolLabels};
+use marshal_view::{Cause, Connection, PoolCard, PoolLabels};
 use serde_json::json;
 
 use crate::support::*;
@@ -115,7 +115,7 @@ fn a_label_is_cleaned_as_the_agents_other_text_is() {
 }
 
 #[test]
-fn the_window_says_nothing_of_the_labels_yet() {
+fn the_labels_change_nothing_of_the_window_but_the_cards_line() {
     let labelled = patched("running", |value| {
         value["pools"][0]["labels"] = json!(["self-hosted", "linux", "x64", "axpc"]);
     });
@@ -127,4 +127,72 @@ fn the_window_says_nothing_of_the_labels_yet() {
         }
     }
     assert_eq!(with, without);
+}
+
+/// the card's `labels` as the page receives it.
+fn line_of(snapshot: &marshal_cli::agent::snapshot::Snapshot, pool: usize) -> serde_json::Value {
+    serde_json::to_value(view_of(snapshot)).unwrap()["window"]["body"]["pools"][pool]["labels"]
+        .clone()
+}
+
+#[test]
+fn the_page_receives_the_line_with_each_label_and_its_comma_kept_whole() {
+    let snapshot = patched("running", |value| {
+        value["pools"][0]["labels"] = json!(["self-hosted", "linux", "x64", "axpc"]);
+        value["pools"][1]["labels"] = json!(["self-hosted"]);
+    });
+    assert_eq!(
+        line_of(&snapshot, 0),
+        json!({ "lead": "Labels: ", "items": ["self-hosted,", "linux,", "x64,", "axpc"] })
+    );
+    assert_eq!(
+        line_of(&snapshot, 1),
+        json!({ "lead": "Labels: ", "items": ["self-hosted"] })
+    );
+}
+
+#[test]
+fn an_agent_that_does_not_report_them_gets_the_sentence_and_no_items() {
+    assert_eq!(
+        line_of(&load("running"), 0),
+        json!({
+            "lead": "Labels unavailable: the running agent does not report them.",
+            "items": []
+        })
+    );
+}
+
+#[test]
+fn a_pool_that_reports_an_empty_list_says_none() {
+    let empty = patched("running", |value| value["pools"][0]["labels"] = json!([]));
+    assert_eq!(
+        line_of(&empty, 0),
+        json!({ "lead": "Labels: ", "items": ["none"] })
+    );
+}
+
+#[test]
+fn an_on_demand_card_carries_no_line() {
+    assert_eq!(line_of(&load("on_demand_mac"), 0), serde_json::Value::Null);
+}
+
+#[test]
+fn under_lost_contact_the_cards_keep_the_labels_of_the_last_list_heard() {
+    let snapshot = patched("running", |value| {
+        value["pools"][0]["labels"] = json!(["self-hosted", "linux", "x64", "axpc"]);
+    });
+    let view = view_in(
+        Connection::LostContact {
+            last_heard_ms: at(3, 50, 0),
+            cause: Cause::Dropped,
+        },
+        Some(&snapshot),
+    );
+    let cards = &list(&view).pools;
+    assert_eq!(
+        cards[0].labels,
+        reported(&["self-hosted", "linux", "x64", "axpc"])
+    );
+    assert!(cards[0].from.is_some(), "the card says it is the last list");
+    assert_eq!(cards[1].labels, Some(PoolLabels::NotReported));
 }

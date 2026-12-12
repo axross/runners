@@ -590,6 +590,57 @@ export async function contextLineKeepsItsCounts(page, counts) {
     );
 }
 
+/**
+ * the text of each element `selector` picks on the page and the lines it takes, which
+ * are the distinct tops of its text's boxes.
+ */
+function linesOf(page, selector) {
+  return page.evaluate((picked) => {
+    const range = document.createRange();
+    return [...document.querySelectorAll(picked)].map((element) => {
+      range.selectNodeContents(element);
+      return {
+        text: element.textContent,
+        lines: new Set(
+          [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+        ).size,
+      };
+    });
+  }, selector);
+}
+
+/**
+ * each label of an always-on card's labels line, its comma with it, stays on one line
+ * where the line wraps, except the labels named in `wider`, which are wider than the
+ * line and so break inside; returns how many labels the page draws.
+ */
+export async function labelsStayWhole(page, wider = []) {
+  const found = await linesOf(page, ".card-labels .pool-label");
+  for (const { text, lines } of found)
+    if (!wider.includes(text))
+      assert.equal(lines, 1, `a label breaks across lines: ${text}`);
+  return found.length;
+}
+
+/** how many lines the `at`th labels line on the page takes. */
+export async function labelsLineLines(page, at) {
+  return (await linesOf(page, ".card-labels"))[at].lines;
+}
+
+/** "Labels: " is in another tone than the labels after it, on the page's first labels list. */
+export async function labelsLeadIsLow(page) {
+  const [lead, last] = await page.evaluate(() => {
+    // the not-reported sentence is all lead, so the first line that lists a label
+    const line = [...document.querySelectorAll(".card-labels")].find(
+      (element) => element.querySelector(".pool-label"),
+    );
+    return [line.firstElementChild, line.lastElementChild].map(
+      (element) => getComputedStyle(element).color,
+    );
+  });
+  assert.notEqual(lead, last, '"Labels: " is not in the low tone');
+}
+
 /** checks Chromium's names and descriptions against fields and the fixture's pool names. */
 export async function accessibility(page, poolNames = ["app", "site", "docs"]) {
   const session = await page.context().newCDPSession(page);

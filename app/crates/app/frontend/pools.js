@@ -232,6 +232,27 @@ function diagnostics(section) {
   );
 }
 
+/**
+ * an always-on card's labels line: the view's words, drawn with the lead in the low tone
+ * and each label, comma attached, kept whole. A card with none (an on-demand pool, or a
+ * page that was handed no field) draws no line.
+ */
+function labelsLine(labels) {
+  if (!labels) {
+    return null;
+  }
+  const items = labels.items.flatMap((item, at) => [
+    at === 0 ? null : " ",
+    h("span", { class: "pool-label", text: item }),
+  ]);
+  return h(
+    "p",
+    { class: "caption card-line card-labels" },
+    h("span", { class: "low", text: labels.lead }),
+    items,
+  );
+}
+
 function card(poolCard, ctx) {
   const headingId = nextId("pool");
   const tokenKey = poolCard.organization ?? poolCard.repository;
@@ -294,6 +315,7 @@ function card(poolCard, ctx) {
             text: `Runs jobs for the repositories that the runner group ${poolCard.runner_group} admits`,
           })
         : null,
+    labelsLine(poolCard.labels),
     note,
     poolCard.github_notes.map((githubNote) =>
       h(
