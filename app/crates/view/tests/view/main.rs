@@ -14,6 +14,7 @@ mod configuration;
 mod count;
 mod diagnostics;
 mod github;
+mod golden_macos_image;
 mod host;
 mod labels;
 mod newer_agent;

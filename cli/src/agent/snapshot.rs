@@ -44,6 +44,27 @@ pub struct BuildInfo {
     /// why a build failed or was cancelled.
     #[serde(default)]
     pub message: Option<String>,
+    /// each golden VM an axmc build covers, in build order and from the build's start;
+    /// absent for a Docker build and from an agent that does not report it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub golden_vms: Vec<GoldenVmBuild>,
+}
+
+/// how the build of one golden VM stands.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GoldenVmBuild {
+    /// the name of the golden VM's entry in `images`, which joins the two.
+    #[serde(default)]
+    pub name: String,
+    /// `building` (being built, or waiting behind the VM that is), `ready`, `failed`,
+    /// `cancelled` (a stop was asked for while it was being built) or `not_started` (a
+    /// stop was asked for before it started).
+    #[serde(default)]
+    pub outcome: String,
+    /// why the VM's build failed, as that VM's own error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -836,6 +857,44 @@ mod tests {
         })
         .unwrap();
         assert_eq!(present["labels"], serde_json::json!(["self-hosted"]));
+    }
+
+    #[test]
+    fn a_build_without_golden_vms_is_written_without_the_key_and_one_with_them_reads_back() {
+        let docker = serde_json::to_value(BuildInfo {
+            outcome: "ready".to_string(),
+            ..BuildInfo::default()
+        })
+        .unwrap();
+        assert!(docker.get("golden_vms").is_none(), "{docker}");
+        let golden = |name: &str, outcome: &str, message: Option<&str>| GoldenVmBuild {
+            name: name.to_string(),
+            outcome: outcome.to_string(),
+            message: message.map(str::to_string),
+        };
+        let build = BuildInfo {
+            outcome: "failed".to_string(),
+            golden_vms: vec![
+                golden("actions-runner:local", "ready", None),
+                golden("golden macOS VM", "failed", Some("no disk space")),
+            ],
+            ..BuildInfo::default()
+        };
+        let wire = serde_json::to_value(&build).unwrap();
+        assert!(wire["golden_vms"][0].get("message").is_none(), "{wire}");
+        assert_eq!(serde_json::from_value::<BuildInfo>(wire).unwrap(), build);
+    }
+
+    #[test]
+    fn a_snapshot_without_the_golden_macos_values_still_reads() {
+        let older = r#"{"agent":{"state":"stopped","build":{"started":1,"outcome":"ready"}},
+            "images":[{"name":"golden macOS VM","lines":[
+                {"name":"name","value":"marshal-golden-macos-g1-r2.337.0-20260101000000"},
+                {"name":"golden-vm-version","value":"1"}],"warnings":[]}]}"#;
+        let snapshot: Snapshot = serde_json::from_str(older).unwrap();
+        assert_eq!(snapshot.agent.build.unwrap().golden_vms, []);
+        let lines = &snapshot.images[0].lines;
+        assert!(lines.iter().all(|line| line.name != "image-built"));
     }
 
     fn pool(name: &str, runners: usize) -> PoolInfo {

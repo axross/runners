@@ -175,7 +175,8 @@ a reader ignores one it does not know.
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `agent`                                                  | `version`, `state`, `reason` (`code`, `message`), `since`, `build`, `restart_due`, `update`                                                                 |
 | `agent.update`                                           | While a drain for an update runs: `version`, `waiting`, `deadline`, `pid`                                                                                   |
-| `agent.build`                                            | `started`, `outcome` (`building`, `ready`, `failed`, `cancelled`), `finished`, `message`                                                                    |
+| `agent.build`                                            | `started`, `outcome` (`building`, `ready`, `failed`, `cancelled`), `finished`, `message`, and on axmc `golden_vms`                                          |
+| `agent.build.golden_vms[]`                               | On axmc, each golden VM the build covers, in build order: `name`, `outcome` (`building`, `ready`, `failed`, `cancelled`, `not_started`), `message`          |
 | `configuration`                                          | `path`, `problems` (at most 100), `status`, `in_use`, `migration` and `last_apply`                                                                          |
 | `configuration.last_apply`                               | Absent until an edit applies; else `revision`, `at`, `outcome` (`applying`, `applied`, `abandoned`, `failed`) and `reason`                                  |
 | `configuration.status`                                   | What the latest read of `config.toml` found: `valid`, `invalid`, `missing` or `unreadable`                                                                  |
@@ -251,6 +252,31 @@ has `labels`, reads a pool without `labels` that has `on_demand` as an on-demand
 reads a pool with neither as one from an agent that does not report labels, not as a pool
 with none. The field is an addition within version 2. A cut never separates labels from
 their pool; the paragraph on the snapshot's size, below, says what a cut leaves out.
+
+On axmc, `agent.build.golden_vms` names each golden VM the build covers, in the order
+the build makes them (the Linux golden VM first), from the build's start, so a reader
+knows which VMs a build is on before any has ended. Each entry's `name` equals that
+golden VM's `images[].name` when the snapshot lists it, which joins the two: the
+configured image name for the Linux golden VM and `golden macOS VM` for the golden macOS
+VM. Its `outcome` is `building` while the VM is being built and while it waits behind
+the VM that is, `ready` once it is built, `failed` with `message` holding that VM's own
+error, `cancelled` when a stop was asked for while it was being built, and `not_started`
+when a stop was asked for before its build began. A build that ends with a VM still
+`building`, because it failed before that VM reported or the exit deadline ended it,
+settles it: after a failure each such VM is `failed` with the build's message, and after
+a stop the first is `cancelled` and the later ones `not_started`. The build's own
+`outcome` and its joined `message` are as they were. A Docker build, such as Windows',
+has no `golden_vms` and writes no such key, and a client reads a snapshot without it as
+a build that names none. The field is an addition within version 2.
+
+On axmc, with no macOS pool configured, once the image check has run, `images` lists the
+golden macOS VM after the Linux image with the single line
+`golden-vm-version: not used, no macOS pool` and no warnings, as the Linux image reads
+`not used, no Linux pool` with no Linux pool. A host with a macOS pool and a Docker host
+get no such entry. The entry is an addition within version 2. The golden macOS VM's entry
+on a host with a macOS pool also has an `image-built` line and an `image_old` warning;
+[macOS Status](./macos-pools.md#macos-status) says what they hold, and they too are
+additions within version 2.
 
 An agent may add a runner state, an image and an image warning within version 2, so
 a reader MUST treat a state word it does not know as an unknown state and show the

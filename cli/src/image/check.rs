@@ -24,7 +24,7 @@ pub const MAX_INSPECT_BYTES: usize = 64 * 1024;
 
 const SECONDS_PER_DAY: u64 = 86_400;
 
-const FIRST_WARNING_DAYS: u64 = 7;
+pub(crate) const FIRST_WARNING_DAYS: u64 = 7;
 
 const SECOND_WARNING_DAYS: u64 = 21;
 

@@ -9,6 +9,7 @@ use crate::host_config::{FileStatus, Loaded, Migration, MigrationFailure, Origin
 use crate::image::check::{Freshness, freshness_findings, status_fields};
 use crate::image::macos_base::MACOS_BASE;
 use crate::image::macos_golden::{self, MacosFreshness};
+use crate::profile::{Os, Profile};
 use crate::runtime::backend::{ExportOutcome, HostWait};
 use crate::runtime::board::{Board, PoolState, Row, SlotState};
 use crate::runtime::diagnostic::BUNDLE_QUOTA;
@@ -529,9 +530,20 @@ impl View<'_> {
     }
 
     /// the golden macOS VM's entry, after the Linux one, once a check found it or
-    /// found none.
+    /// found none, or, once the image check has run on a host with no macOS pool,
+    /// the entry that says it is not used.
     fn macos_image(&self) -> Option<ImageInfo> {
-        let golden = self.inner.macos_golden.as_ref()?.as_deref();
+        let Some(golden) = self.inner.macos_golden.as_ref() else {
+            return self.macos_not_used().then(|| ImageInfo {
+                name: macos_golden::IMAGE_NAME.to_string(),
+                lines: vec![ImageLine {
+                    name: "golden-vm-version".to_string(),
+                    value: "not used, no macOS pool".to_string(),
+                }],
+                warnings: Vec::new(),
+            });
+        };
+        let golden = golden.as_deref();
         let lines = macos_golden::lines(golden, &MACOS_BASE, self.now)
             .into_iter()
             .map(|(name, value)| ImageLine {
@@ -542,6 +554,11 @@ impl View<'_> {
         let warnings = macos_golden::findings(golden, &MACOS_BASE, self.now)
             .into_iter()
             .map(|finding| match finding {
+                MacosFreshness::ImageOld { days } => ImageWarning {
+                    code: "image_old".to_string(),
+                    days: Some(days),
+                    version: None,
+                },
                 MacosFreshness::RunnerMayBeNewer { version, days } => ImageWarning {
                     code: "runner_may_be_newer".to_string(),
                     days: Some(days),
@@ -568,6 +585,17 @@ impl View<'_> {
             lines,
             warnings,
         })
+    }
+
+    /// whether the host runs its pools on Tart with none of them macOS, and its image
+    /// check has run, so the golden macOS VM is not used.
+    fn macos_not_used(&self) -> bool {
+        let checked = matches!(&self.inner.image, Some((_, Some(_))));
+        checked
+            && self.inner.plan().is_some_and(|plan| {
+                plan.profile == Profile::Axmc
+                    && !plan.entries.iter().any(|entry| entry.os == Some(Os::Macos))
+            })
     }
 
     fn image(&self) -> Option<ImageInfo> {
@@ -602,7 +630,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::image::check::date_seconds;
+    use crate::image::check::{ImageCheck, date_seconds};
     use crate::image::runner::release;
     use crate::profile::Profile;
     use crate::token_store::TokenStore;
@@ -817,6 +845,7 @@ mod tests {
             [
                 "name",
                 "golden-vm-version",
+                "image-built",
                 "runner-version",
                 "base-published"
             ]
@@ -885,6 +914,153 @@ mod tests {
         assert_eq!(warnings(10), [warning("runner_may_be_newer", 10)]);
         assert_eq!(warnings(20), [warning("runner_may_be_newer", 20)]);
         assert_eq!(warnings(21), [warning("runner_old", 21)]);
+    }
+
+    /// the golden macOS VM's entry of a view whose clock is `days` after the build
+    /// time its name records, 2026-01-01.
+    fn golden_entry_after(golden: Option<&str>, days: u64) -> ImageInfo {
+        let midnight = date_seconds("2026-01-01").unwrap();
+        golden_entry_at(golden, midnight + days * 86_400)
+    }
+
+    /// the golden macOS VM's entry of a view whose clock reads `now` Unix seconds.
+    fn golden_entry_at(golden: Option<&str>, now: u64) -> ImageInfo {
+        let mut inner = Inner::new(Phase::Running);
+        inner.macos_golden = Some(golden.map(str::to_string));
+        let board = Board::default();
+        let retained = Retained::default();
+        let tokens = StoreTokens::new(None, Duration::ZERO);
+        let snapshot = View {
+            version: "test",
+            inner: &inner,
+            config_path: "config.toml",
+            board: &board,
+            retained: &retained,
+            tokens: &tokens,
+            listeners: &BTreeMap::new(),
+            left: &[],
+            now: UNIX_EPOCH + Duration::from_secs(now),
+        }
+        .snapshot();
+        let [image] = snapshot.images.as_slice() else {
+            panic!("{:?}", snapshot.images)
+        };
+        image.clone()
+    }
+
+    fn image_built(image: &ImageInfo) -> Option<&str> {
+        image
+            .lines
+            .iter()
+            .find(|line| line.name == "image-built")
+            .map(|line| line.value.as_str())
+    }
+
+    const BUILT_2026_01_01: &str = "marshal-golden-macos-g1-r2.337.0-20260101000000";
+
+    #[test]
+    fn the_golden_macos_vm_entry_reports_its_build_age_in_the_words_of_the_linux_entry() {
+        let after = |days| golden_entry_after(Some(BUILT_2026_01_01), days);
+        assert_eq!(image_built(&after(0)), Some("0 days ago"));
+        assert_eq!(image_built(&after(5)), Some("5 days ago"));
+        assert_eq!(image_built(&golden_entry_after(None, 5)), Some("unknown"));
+        let unreadable = "marshal-golden-macos-g1-r2.337.0-20261301000000";
+        assert_eq!(
+            image_built(&golden_entry_after(Some(unreadable), 5)),
+            Some("unknown")
+        );
+    }
+
+    #[test]
+    fn the_snapshots_build_age_counts_24_hour_days_from_the_name_not_calendar_dates() {
+        // built at 23:00 on 2026-01-01
+        let golden = Some("marshal-golden-macos-g1-r2.337.0-20260101230000");
+        let built = date_seconds("2026-01-01").unwrap() + 23 * 3600;
+        let after =
+            |seconds| image_built(&golden_entry_at(golden, built + seconds)).map(str::to_string);
+        assert_eq!(after(2 * 3600).as_deref(), Some("0 days ago"));
+        assert_eq!(after(86_400 - 1).as_deref(), Some("0 days ago"));
+        assert_eq!(after(86_400).as_deref(), Some("1 days ago"));
+    }
+
+    #[test]
+    fn the_golden_macos_vm_entry_warns_image_old_from_7_days_of_build_age_with_its_days() {
+        let old = |days| -> Vec<Option<u64>> {
+            golden_entry_after(Some(BUILT_2026_01_01), days)
+                .warnings
+                .iter()
+                .filter(|warning| warning.code == "image_old")
+                .map(|warning| warning.days)
+                .collect()
+        };
+        assert_eq!(old(6), []);
+        for days in [7, 20, 21] {
+            assert_eq!(old(days), [Some(days)]);
+        }
+    }
+
+    /// the snapshot's images of an agent on `profile` that runs `os` pools and whose
+    /// image check found `check`, or has not run.
+    fn images_of(profile: Profile, os: Os, check: Option<ImageCheck>) -> Vec<ImageInfo> {
+        let mut pool = entry();
+        pool.os = Some(os);
+        let mut inner = running_with(vec![pool]);
+        if let Some(loaded) = &mut inner.loaded
+            && let Some(in_use) = &mut loaded.in_use
+        {
+            in_use.plan.profile = profile;
+        }
+        inner.image = Some(("image".to_string(), check));
+        snapshot_of(
+            &inner,
+            &Board::default(),
+            &BTreeMap::new(),
+            &StoreTokens::new(None, Duration::ZERO),
+        )
+        .images
+    }
+
+    #[test]
+    fn a_tart_host_with_no_macos_pool_lists_its_golden_macos_vm_as_not_used_once_checked() {
+        let images = images_of(Profile::Axmc, Os::Linux, Some(ImageCheck::Missing));
+        let [linux, macos] = images.as_slice() else {
+            panic!("{images:?}")
+        };
+        assert_eq!(linux.name, "image");
+        assert_eq!(macos.name, "golden macOS VM");
+        assert_eq!(
+            macos.lines,
+            [ImageLine {
+                name: "golden-vm-version".to_string(),
+                value: "not used, no macOS pool".to_string(),
+            }]
+        );
+        assert_eq!(macos.warnings, []);
+    }
+
+    #[test]
+    fn the_golden_macos_vm_is_not_called_unused_before_the_check_or_with_a_macos_pool_or_on_docker()
+    {
+        let names = |images: Vec<ImageInfo>| -> Vec<String> {
+            images.into_iter().map(|image| image.name).collect()
+        };
+        assert_eq!(names(images_of(Profile::Axmc, Os::Linux, None)), ["image"]);
+        assert_eq!(
+            names(images_of(
+                Profile::Axmc,
+                Os::Macos,
+                Some(ImageCheck::Missing)
+            )),
+            ["image"]
+        );
+        assert_eq!(
+            names(images_of(
+                Profile::Axpc,
+                Os::Linux,
+                Some(ImageCheck::Missing)
+            )),
+            ["image"]
+        );
     }
 
     #[test]

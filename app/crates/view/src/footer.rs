@@ -84,6 +84,7 @@ fn golden_vm_line(image: &ImageInfo) -> String {
     let known = [
         "name",
         "golden-vm-version",
+        "image-built",
         "runner-version",
         "base-published",
     ];
@@ -109,6 +110,12 @@ fn golden_vm_line(image: &ImageInfo) -> String {
         crate::text::capitalised(&plain(&image.name)),
         parts.join(" · ")
     )
+}
+
+/// the golden macOS VM's entry on a host with no macOS pool, which the footer does not
+/// list: its line says only that the VM is not used.
+fn is_unused_golden_vm(image: &ImageInfo) -> bool {
+    value(&image.lines, "golden-vm-version").is_some_and(|version| version.starts_with("not used"))
 }
 
 /// the lines whose names the reader does not know, as "name value".
@@ -243,10 +250,13 @@ fn configuration_warnings(context: &Context<'_>) -> Vec<String> {
 }
 
 pub fn footer(context: &Context<'_>) -> Footer {
-    let images = context
+    let images: Vec<&ImageInfo> = context
         .snapshot
         .map(|snapshot| snapshot.images.as_slice())
-        .unwrap_or_default();
+        .unwrap_or_default()
+        .iter()
+        .filter(|image| !is_unused_golden_vm(image))
+        .collect();
     let image_lines = if images.is_empty() {
         vec![format!(
             "{}: not checked",
