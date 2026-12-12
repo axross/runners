@@ -25,6 +25,7 @@ use crate::golden::pins::RETIRED_BASE_PINS;
 use crate::image::archive::context_archive;
 use crate::image::definition::resolve_definition;
 use crate::image::macos_base::MACOS_BASE;
+use crate::image::macos_golden::IMAGE_NAME;
 use crate::image::runner::{TEST_RUNNER_VARIABLE, declared_runner};
 use crate::instance::channel::{ChannelServer, exchange};
 use crate::instance::lock::{InstanceLock, LockError};
@@ -171,9 +172,19 @@ pub fn build(request: &BuildRequest<'_>, err: &mut dyn Write) -> u8 {
             // boxed: the whole golden build is a large future, which `block_on` would
             // otherwise hold on the main thread's stack
             runtime.block_on(build.run(|stop| {
-                Box::pin(golden_vms(
-                    client, launcher, image, context, pools, log, stop,
-                ))
+                Box::pin(
+                    GoldenVms {
+                        client,
+                        launcher,
+                        image,
+                        context,
+                        pools,
+                        log,
+                        stop,
+                        progress: &|_| {},
+                    }
+                    .run(),
+                )
             }))
         }
     };
@@ -183,46 +194,164 @@ pub fn build(request: &BuildRequest<'_>, err: &mut dyn Write) -> u8 {
     }
 }
 
-/// builds the golden VMs `pools` run on axmc, as `build` and the agent's Build do: the
+/// how one golden VM's build stands, as the agent's snapshot reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GoldenVmOutcome {
+    /// the VM is being built, or waits behind the one that is.
+    Building,
+    Built,
+    /// the VM's build failed with this error.
+    Failed(String),
+    /// a stop was asked for while the VM was being built.
+    Cancelled,
+    /// a stop was asked for before the VM's build started.
+    NotStarted,
+}
+
+/// one golden VM a build covers, under the name its entry in the snapshot's `images`
+/// has, and how its build stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GoldenVmProgress {
+    pub name: String,
+    pub outcome: GoldenVmOutcome,
+}
+
+/// the golden VMs `pools` run on axmc, as `build` and the agent's Build make them: the
 /// golden Linux VM named `image` when a Linux pool is configured, then the golden macOS
 /// VM when a macOS pool is and no stop was asked for. Both are tried, and the error
-/// joins what each said.
-pub async fn golden_vms(
-    client: TartClient,
-    launcher: VmLauncher,
-    image: &str,
-    context: Vec<u8>,
-    pools: Vec<ConfiguredPool>,
-    log: &dyn Log,
-    stop: watch::Receiver<Option<Instant>>,
-) -> Result<(), String> {
-    let mut failures = Vec::new();
-    if pools.iter().any(|pool| pool.os == Os::Linux) {
-        let linux = GoldenBuild {
-            client: client.clone(),
-            launcher: launcher.clone(),
+/// joins what each said. `progress` is told each VM's outcome from the start and at
+/// each change.
+pub struct GoldenVms<'a> {
+    pub client: TartClient,
+    pub launcher: VmLauncher,
+    pub image: &'a str,
+    pub context: Vec<u8>,
+    pub pools: Vec<ConfiguredPool>,
+    pub log: &'a dyn Log,
+    pub stop: watch::Receiver<Option<Instant>>,
+    pub progress: &'a dyn Fn(&[GoldenVmProgress]),
+}
+
+impl GoldenVms<'_> {
+    pub async fn run(self) -> Result<(), String> {
+        let Self {
+            client,
+            launcher,
             image,
             context,
+            pools,
             log,
-            timings: GoldenTimings::default(),
-            retired: RETIRED_BASE_PINS,
-            softnet_owner_mode: None,
-            stop: stop.clone(),
-        };
-        if let Err(error) = linux.run().await {
-            failures.push(error);
+            stop,
+            progress,
+        } = self;
+        let linux = pools.iter().any(|pool| pool.os == Os::Linux).then(|| {
+            let linux = GoldenBuild {
+                client: client.clone(),
+                launcher: launcher.clone(),
+                image,
+                context,
+                log,
+                timings: GoldenTimings::default(),
+                retired: RETIRED_BASE_PINS,
+                softnet_owner_mode: None,
+                stop: stop.clone(),
+            };
+            (image, async move { linux.run().await })
+        });
+        let macos = pools
+            .iter()
+            .any(|pool| pool.os == Os::Macos)
+            .then_some(async {
+                macos_build(client, launcher, pools, log, stop.clone())?
+                    .run()
+                    .await
+            });
+        run_in_order(linux, macos, &stop, progress).await
+    }
+}
+
+/// runs the golden Linux VM's build, then the golden macOS VM's unless a stop was asked
+/// for, reporting each one's outcome to `progress`; each step is a future, so the
+/// sequence runs without Tart.
+async fn run_in_order(
+    linux: Option<(&str, impl Future<Output = Result<(), String>>)>,
+    macos: Option<impl Future<Output = Result<(), String>>>,
+    stop: &watch::Receiver<Option<Instant>>,
+    progress: &dyn Fn(&[GoldenVmProgress]),
+) -> Result<(), String> {
+    let building = |name: &str| GoldenVmProgress {
+        name: name.to_string(),
+        outcome: GoldenVmOutcome::Building,
+    };
+    let mut report = Report {
+        covered: linux
+            .iter()
+            .map(|(name, _)| building(name))
+            .chain(macos.iter().map(|_| building(IMAGE_NAME)))
+            .collect(),
+        failures: Vec::new(),
+        progress,
+    };
+    report.tell();
+    let mut at = 0;
+    if let Some((_, linux)) = linux {
+        report.settle(at, linux.await, stop);
+        at += 1;
+    }
+    if let Some(macos) = macos {
+        if stop.borrow().is_none() {
+            report.settle(at, macos.await, stop);
+        } else {
+            report.set(at, GoldenVmOutcome::NotStarted);
         }
     }
-    if pools.iter().any(|pool| pool.os == Os::Macos) && stop.borrow().is_none() {
-        let macos = macos_build(client, launcher, pools, log, stop);
-        if let Err(error) = async { macos?.run().await }.await {
-            failures.push(error);
-        }
-    }
-    if failures.is_empty() {
+    if report.failures.is_empty() {
         Ok(())
     } else {
-        Err(failures.join("; "))
+        Err(report.failures.join("; "))
+    }
+}
+
+/// the golden VMs a build covers and what each has come to, and the errors that
+/// ended some of them.
+struct Report<'a> {
+    covered: Vec<GoldenVmProgress>,
+    failures: Vec<String>,
+    progress: &'a dyn Fn(&[GoldenVmProgress]),
+}
+
+impl Report<'_> {
+    fn tell(&self) {
+        (self.progress)(&self.covered);
+    }
+
+    fn set(&mut self, at: usize, outcome: GoldenVmOutcome) {
+        if let Some(entry) = self.covered.get_mut(at) {
+            entry.outcome = outcome;
+        }
+        self.tell();
+    }
+
+    /// records how the VM at `at` ended; an error after a stop was asked for is the
+    /// stop's, as the agent's Build reads it.
+    fn settle(
+        &mut self,
+        at: usize,
+        result: Result<(), String>,
+        stop: &watch::Receiver<Option<Instant>>,
+    ) {
+        let outcome = match result {
+            Ok(()) => GoldenVmOutcome::Built,
+            Err(error) => {
+                self.failures.push(error.clone());
+                if stop.borrow().is_some() {
+                    GoldenVmOutcome::Cancelled
+                } else {
+                    GoldenVmOutcome::Failed(error)
+                }
+            }
+        };
+        self.set(at, outcome);
     }
 }
 
@@ -415,6 +544,163 @@ impl Build<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use std::cell::{Cell, RefCell};
+    use std::future::{Ready, ready};
+
+    use super::GoldenVmOutcome::{Building, Built, Cancelled, Failed, NotStarted};
+
+    const LINUX: &str = "actions-runner:local";
+
+    fn vm(name: &str, outcome: GoldenVmOutcome) -> GoldenVmProgress {
+        GoldenVmProgress {
+            name: name.to_string(),
+            outcome,
+        }
+    }
+
+    /// every report a build made, the latest last.
+    #[derive(Default)]
+    struct Reports(RefCell<Vec<Vec<GoldenVmProgress>>>);
+
+    impl Reports {
+        fn tell(&self, covered: &[GoldenVmProgress]) {
+            self.0.borrow_mut().push(covered.to_vec());
+        }
+
+        fn latest(&self) -> Vec<GoldenVmProgress> {
+            self.0.borrow().last().cloned().unwrap_or_default()
+        }
+    }
+
+    const NO_STEP: Option<Ready<Result<(), String>>> = None;
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_one_vm_build_names_its_vm_from_the_start_and_ends_it_built() {
+        let reports = Reports::default();
+        let (_stop_sender, stop) = watch::channel(None);
+        let during = RefCell::new(Vec::new());
+        let linux = async {
+            during.replace(reports.latest());
+            Ok(())
+        };
+        let result = run_in_order(Some((LINUX, linux)), NO_STEP, &stop, &|covered| {
+            reports.tell(covered);
+        })
+        .await;
+        assert_eq!(result, Ok(()));
+        assert_eq!(during.take(), [vm(LINUX, Building)]);
+        assert_eq!(reports.latest(), [vm(LINUX, Built)]);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_two_vm_build_names_both_from_the_start_and_each_one_ends_built_in_turn() {
+        let reports = Reports::default();
+        let (_stop_sender, stop) = watch::channel(None);
+        let (during_linux, during_macos) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
+        let linux = async {
+            during_linux.replace(reports.latest());
+            Ok(())
+        };
+        let macos = async {
+            during_macos.replace(reports.latest());
+            Ok(())
+        };
+        let result = run_in_order(Some((LINUX, linux)), Some(macos), &stop, &|covered| {
+            reports.tell(covered);
+        })
+        .await;
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            during_linux.take(),
+            [vm(LINUX, Building), vm(IMAGE_NAME, Building)]
+        );
+        assert_eq!(
+            during_macos.take(),
+            [vm(LINUX, Built), vm(IMAGE_NAME, Building)]
+        );
+        assert_eq!(reports.latest(), [vm(LINUX, Built), vm(IMAGE_NAME, Built)]);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_failed_linux_vm_keeps_its_own_error_while_the_macos_vm_builds() {
+        let reports = Reports::default();
+        let (_stop_sender, stop) = watch::channel(None);
+        let during_macos = RefCell::new(Vec::new());
+        let linux = ready(Err("the Linux build broke".to_string()));
+        let macos = async {
+            during_macos.replace(reports.latest());
+            Ok(())
+        };
+        let result = run_in_order(Some((LINUX, linux)), Some(macos), &stop, &|covered| {
+            reports.tell(covered);
+        })
+        .await;
+        assert_eq!(result, Err("the Linux build broke".to_string()));
+        assert_eq!(
+            during_macos.take(),
+            [
+                vm(LINUX, Failed("the Linux build broke".to_string())),
+                vm(IMAGE_NAME, Building)
+            ]
+        );
+        assert_eq!(
+            reports.latest(),
+            [
+                vm(LINUX, Failed("the Linux build broke".to_string())),
+                vm(IMAGE_NAME, Built)
+            ]
+        );
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_stop_during_the_linux_build_cancels_it_and_does_not_start_the_macos_vm() {
+        let reports = Reports::default();
+        let (stop_sender, stop) = watch::channel(None);
+        let macos_started = Cell::new(false);
+        let linux = async {
+            stop_sender.send_replace(Some(Instant::now()));
+            Err("the build was aborted".to_string())
+        };
+        let macos = async {
+            macos_started.set(true);
+            Ok(())
+        };
+        let result = run_in_order(Some((LINUX, linux)), Some(macos), &stop, &|covered| {
+            reports.tell(covered);
+        })
+        .await;
+        assert_eq!(result, Err("the build was aborted".to_string()));
+        assert!(!macos_started.get());
+        assert_eq!(
+            reports.latest(),
+            [vm(LINUX, Cancelled), vm(IMAGE_NAME, NotStarted)]
+        );
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_stop_during_the_macos_build_leaves_the_linux_vm_built_and_cancels_the_macos_vm() {
+        let reports = Reports::default();
+        let (stop_sender, stop) = watch::channel(None);
+        let macos = async {
+            stop_sender.send_replace(Some(Instant::now()));
+            Err("the build was aborted".to_string())
+        };
+        let result = run_in_order(
+            Some((LINUX, ready(Ok(())))),
+            Some(macos),
+            &stop,
+            &|covered| {
+                reports.tell(covered);
+            },
+        )
+        .await;
+        assert_eq!(result, Err("the build was aborted".to_string()));
+        assert_eq!(
+            reports.latest(),
+            [vm(LINUX, Built), vm(IMAGE_NAME, Cancelled)]
+        );
+    }
 
     #[test]
     fn a_stop_in_the_rename_finishes_its_cleanup_inside_the_exit_deadline() {

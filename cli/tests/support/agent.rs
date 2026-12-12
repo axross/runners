@@ -23,6 +23,7 @@ use marshal_cli::agent::server::Limits;
 use marshal_cli::agent::snapshot::Snapshot;
 use marshal_cli::agent::wire::ClientInfo;
 use marshal_cli::agent::{CallError, Client, Push, RawStream, Resident, connect, run_resident};
+use marshal_cli::build::GoldenVmProgress;
 use marshal_cli::github_status::http::GitHubReader;
 use marshal_cli::instance::lifecycle::StopTimes;
 use marshal_cli::instance::lock::InstanceLock;
@@ -91,6 +92,10 @@ pub struct FakeBuilder {
     /// a stop that interrupts the hold ends the build ready, as a retag that commits
     /// within the grace of a stop.
     pub ok_after_stop: Cell<bool>,
+    /// the golden VMs the build reports from its start, as an axmc build does.
+    pub golden_at_start: RefCell<Vec<GoldenVmProgress>>,
+    /// the golden VMs the build reports once released, as it ends.
+    pub golden_at_end: RefCell<Vec<GoldenVmProgress>>,
 }
 
 impl ImageBuilder for FakeBuilder {
@@ -100,8 +105,12 @@ impl ImageBuilder for FakeBuilder {
         pools: &[ConfiguredPool],
         _log: &dyn Log,
         mut stop: watch::Receiver<Option<tokio::time::Instant>>,
+        progress: &dyn Fn(&[GoldenVmProgress]),
     ) -> Result<(), String> {
         self.images.borrow_mut().push(image.to_string());
+        if !self.golden_at_start.borrow().is_empty() {
+            progress(&self.golden_at_start.borrow());
+        }
         self.pools.borrow_mut().push(
             pools
                 .iter()
@@ -119,6 +128,9 @@ impl ImageBuilder for FakeBuilder {
                     return Err("the build was aborted".to_string());
                 }
             }
+        }
+        if !self.golden_at_end.borrow().is_empty() {
+            progress(&self.golden_at_end.borrow());
         }
         self.results.borrow_mut().pop_front().unwrap_or(Ok(()))
     }

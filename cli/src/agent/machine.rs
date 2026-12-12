@@ -15,6 +15,7 @@ use serde_json::json;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until, timeout};
 
+use crate::build::{GoldenVmOutcome, GoldenVmProgress};
 use crate::checkout;
 use crate::edit::CONFIG_FILE_NAME;
 use crate::host_config::{
@@ -49,7 +50,7 @@ use super::api::{ApiError, ApiResult, Call, Method};
 use super::builder::ImageBuilder;
 use super::core::{AgentCore, ApplyOrder};
 use super::on_demand::{SessionRecovery, View as ListenerView};
-use super::snapshot::{BuildInfo, MAX_SNAPSHOT_BYTES, Snapshot};
+use super::snapshot::{BuildInfo, GoldenVmBuild, MAX_SNAPSHOT_BYTES, Snapshot};
 use super::state::{Action, Drain, Inner, Phase, Reason};
 use super::tokens::StoreTokens;
 use super::view::{View, migration_failure_text, millis};
@@ -158,6 +159,22 @@ fn ticker() -> tokio::time::Interval {
     let mut ticker = interval(REFRESH_EVERY);
     ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
     ticker
+}
+
+/// a golden VM's build as the snapshot words it, its error scrubbed as the build's is.
+fn golden_vm_build(progress: &GoldenVmProgress) -> GoldenVmBuild {
+    let (outcome, message) = match &progress.outcome {
+        GoldenVmOutcome::Building => ("building", None),
+        GoldenVmOutcome::Built => ("ready", None),
+        GoldenVmOutcome::Failed(error) => ("failed", Some(scrub_error_text(error, ""))),
+        GoldenVmOutcome::Cancelled => ("cancelled", None),
+        GoldenVmOutcome::NotStarted => ("not_started", None),
+    };
+    GoldenVmBuild {
+        name: progress.name.clone(),
+        outcome: outcome.to_string(),
+        message,
+    }
 }
 
 fn refused(message: impl Into<String>) -> ApiResult {
@@ -1439,6 +1456,7 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
             outcome: "building".to_string(),
             finished: None,
             message: None,
+            golden_vms: Vec::new(),
         });
         self.log.info(&format!("Building {image}."));
         self.set_phase(Phase::Building);
@@ -1447,7 +1465,11 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
         ));
 
         let (stop, stop_receiver) = watch::channel(None::<Instant>);
-        let mut work = pin!(self.builder.build(&image, &pools, self.log, stop_receiver));
+        let progress = |covered: &[GoldenVmProgress]| self.golden_vms_progress(covered);
+        let mut work = pin!(
+            self.builder
+                .build(&image, &pools, self.log, stop_receiver, &progress)
+        );
         let mut waiting: Vec<Reply> = Vec::new();
         let mut cancelled = false;
         let mut ticker = ticker();
@@ -1490,6 +1512,14 @@ impl<'a, B: Backend, K: Clock, R: Registrar, D: ImageBuilder, M: Monitor> Agent<
             let _ = reply.send(Ok(self.state_result()));
         }
         next
+    }
+
+    /// records how each golden VM of the build stands, for the snapshot.
+    fn golden_vms_progress(&self, covered: &[GoldenVmProgress]) {
+        if let Some(build) = self.inner.borrow_mut().build.as_mut() {
+            build.golden_vms = covered.iter().map(golden_vm_build).collect();
+        }
+        self.publish();
     }
 
     /// asks the build to stop; true when this asked.

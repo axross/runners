@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use marshal_cli::agent::machine::{EXECUTABLE_CHANGED, Launch, QUIT};
 use marshal_cli::agent::{AgentOptions, run};
+use marshal_cli::build::{GoldenVmOutcome, GoldenVmProgress};
 use marshal_cli::instance::lifecycle::StopTimes;
 use marshal_cli::profile::{Os, Profile};
 use marshal_cli::runtime::fake::Call;
@@ -535,6 +536,85 @@ async fn build_reports_building_with_its_start_and_ends_ready() {
         })
         .await;
     assert_eq!(*rig.builder.images.borrow(), ["actions-runner:local"]);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_build_of_two_golden_vms_names_both_from_its_start_and_ends_each_with_its_own_outcome() {
+    let rig = Rig::new(ONE_POOL);
+    rig.builder.hold.set(true);
+    let vm = |name: &str, outcome| GoldenVmProgress {
+        name: name.to_string(),
+        outcome,
+    };
+    *rig.builder.golden_at_start.borrow_mut() = vec![
+        vm("actions-runner:local", GoldenVmOutcome::Building),
+        vm("golden macOS VM", GoldenVmOutcome::Building),
+    ];
+    *rig.builder.golden_at_end.borrow_mut() = vec![
+        vm("actions-runner:local", GoldenVmOutcome::Built),
+        vm(
+            "golden macOS VM",
+            GoldenVmOutcome::Failed("no disk space".to_string()),
+        ),
+    ];
+    let rig = &rig;
+    let (_, ()) = rig
+        .drive(Launch::Stopped, |conn| async move {
+            conn.ok("build").await;
+            let golden = |snapshot: marshal_cli::agent::snapshot::Snapshot| {
+                snapshot
+                    .agent
+                    .build
+                    .unwrap()
+                    .golden_vms
+                    .into_iter()
+                    .map(|golden| (golden.name, golden.outcome, golden.message))
+                    .collect::<Vec<_>>()
+            };
+            let (linux, macos) = (
+                "actions-runner:local".to_string(),
+                "golden macOS VM".to_string(),
+            );
+            assert_eq!(
+                golden(conn.status().await),
+                [
+                    (linux.clone(), "building".to_string(), None),
+                    (macos.clone(), "building".to_string(), None)
+                ]
+            );
+            rig.builder.release.notify_one();
+            let ended = golden(conn.until_state("stopped").await);
+            assert_eq!(
+                ended,
+                [
+                    (linux, "ready".to_string(), None),
+                    (
+                        macos,
+                        "failed".to_string(),
+                        Some("no disk space".to_string())
+                    )
+                ]
+            );
+            conn.ok("quit").await;
+        })
+        .await;
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_build_that_reports_no_golden_vms_puts_no_key_for_them_in_its_snapshot() {
+    let rig = Rig::new(ONE_POOL);
+    let rig = &rig;
+    let (_, ()) = rig
+        .drive(Launch::Stopped, |conn| async move {
+            conn.ok("build").await;
+            let snapshot = conn.until_state("stopped").await;
+            let build = snapshot.agent.build.unwrap();
+            assert_eq!(build.outcome, "ready");
+            let wire = serde_json::to_value(&build).unwrap();
+            assert!(wire.get("golden_vms").is_none(), "{wire}");
+            conn.ok("quit").await;
+        })
+        .await;
 }
 
 #[tokio::test(flavor = "current_thread")]
