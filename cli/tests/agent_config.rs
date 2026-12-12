@@ -266,12 +266,14 @@ async fn raising_runners_starts_the_new_slot_alone_and_keeps_the_comments() {
         .await;
 }
 
-/// the image the board expects, as the snapshot names it.
+/// the image the board expects, as the snapshot names it; the golden macOS VM's entry,
+/// which a Mac with no macOS pool lists as not used, is another image.
 fn image_names(snapshot: &marshal_cli::agent::snapshot::Snapshot) -> Vec<&str> {
     snapshot
         .images
         .iter()
         .map(|image| image.name.as_str())
+        .filter(|name| *name != "golden macOS VM")
         .collect()
 }
 
