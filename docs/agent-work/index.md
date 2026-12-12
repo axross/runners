@@ -1,6 +1,8 @@
 # Agent work
 
-Deliver a change, operate an agent session and maintain the skills it runs.
+For a project change, start with [the change loop](./change-delivery.md#the-change-loop)
+to select the review checkpoints and [the assignment procedure](./delegate.md#subagents)
+to choose the actor and hand off its work.
 
 ## Change delivery
 

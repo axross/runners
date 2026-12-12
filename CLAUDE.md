@@ -6,8 +6,9 @@ This entry file holds the Claude Code mechanics a session needs to meet the gate
 [AGENTS.md](./AGENTS.md) routes to. The plan-gate confirmation, when a run asks
 again, and this project's delivery rules are in
 [Confirming Delivery at the Plan Gate in Claude Code](./docs/agent-work/host-permissions.md#confirming-delivery-at-the-plan-gate-in-claude-code).
-The loop, its stages and its caps are in `loop-engineering`, and the review rules
-are in [REVIEW.md](./REVIEW.md) and
+Before planning, assigning work or editing a change, load
+[Loop Engineering](./.claude/skills/loop-engineering/SKILL.md) for the checkpoints and
+[Multiagent Orchestration](./.claude/skills/multiagent-orchestration/SKILL.md) for assignments. The review rules are in [REVIEW.md](./REVIEW.md) and
 [Development Workflow](./docs/agent-work/change-delivery.md).
 
 How an injected instruction meets a gate is in
@@ -27,15 +28,15 @@ conversation.
   says what it returns.
 - A post-push reviewer that the maintainer instructs is spawned with
   `isolation: worktree` on the spawn call itself.
-  [Review Terms](./.claude/skills/loop-engineering/references/review-workflow.md#review-terms)
-  states its other properties.
+  Use the [post-push child brief](./.claude/skills/multiagent-orchestration/references/review-sessions.md#post-push-routes-that-create-a-review-child) for that assignment.
+  The usual [Claude CI route](./docs/agent-work/claude-ci-review.md#claude-ci-review-from-claude-code) uses the workflow’s posted review.
 - Subagents run in the background. Their completion notification is how
   delegated work reports back, and the run resumes on it.
 
 ### Reviewer Instances
 
 The run follows
-[Review Session and Thread Cleanup](./.claude/skills/loop-engineering/references/review-workflow.md#review-session-and-thread-cleanup).
+[Review Session and Thread Cleanup](./.claude/skills/multiagent-orchestration/references/review-sessions.md#review-session-and-thread-cleanup).
 On this host, the section's rule for a child that has only completed or stopped
 applies, because the host documents no operation that ends, closes or archives
 an individual subagent. The rest of this section records how:

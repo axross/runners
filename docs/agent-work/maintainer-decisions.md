@@ -97,10 +97,8 @@ hierarchy to resolve.
   tool request the host conditions on the user's own request, and MUST ask when
   unsure whether it settles a decision.
 - MUST return the question and its partial results to the launcher only when no
-  mechanism is eligible and the session cannot reach the maintainer, as the
-  Execution Result section of
-  [Loop Engineering's assignment contracts](../../.claude/skills/loop-engineering/references/implementation-package.md)
-  states.
+  mechanism is eligible and the session cannot reach the maintainer, under
+  [Multiagent Orchestration's execution result contract](../../.claude/skills/multiagent-orchestration/references/implementation-package.md#execution-result).
 
 ### Launch a session
 

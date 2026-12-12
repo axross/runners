@@ -84,7 +84,7 @@ work:
 - MUST load [Professional Behavior](./.claude/skills/professional-behavior/SKILL.md) first in every session, including read-only questions and investigations.
 - MUST load [Software Development](./.claude/skills/software-development/SKILL.md) when a task touches the project.
 - MUST load [Code Maintainability](./.claude/skills/code-maintainability/SKILL.md) before a comment or a doc-comment is written or kept, rather than relying on the skill's own trigger words to fire for a session that is only writing a comment.
-- For code or document changes, MUST load [Loop Engineering](./.claude/skills/loop-engineering/SKILL.md) before planning or making changes and follow its change gates. Read-only work stays outside the change loop.
+- For code or documentation changes, MUST load [Loop Engineering](./.claude/skills/loop-engineering/SKILL.md) and [Multiagent Orchestration](./.claude/skills/multiagent-orchestration/SKILL.md) before planning, assigning work or editing. Loop Engineering selects the checkpoints and review routes. Multiagent Orchestration qualifies and briefs the actors at those checkpoints. Standalone read-only work follows the host’s actor and read routing.
 - MUST read [Development Workflow](./docs/agent-work/change-delivery.md) for project changes or tracking issue management, including integration reports.
 - MUST load each matching skill's body, not act from its discovery description alone. Domain skills govern their subject, not host tool selection.
 - MUST read [README.md](./README.md) and the relevant command guide it links before running project commands. Software Development owns the procedure when a command is undocumented.
@@ -99,16 +99,13 @@ deliver through its required verification and the
 then reach ready or a reported stop naming an unmet gate, without a further
 prompt.
 
-This agreement is also the maintainer's standing request that agents delegate
-investigation, implementation, and the plan and pre-push reviews to the
-subagents in `.claude/agents/`, as
+This agreement is also the maintainer's standing request that each change run delegate
+investigation, implementation, and the plan and pre-push reviews as
 [Multiagent Orchestration's delegation matrix](./.claude/skills/multiagent-orchestration/references/subagent-delegation.md#delegation-matrix)
-sets out and qualified under
-[Agent sessions](./docs/agent-work/delegate.md#subagents), wherever the host
-permits; a host that requires the request explicitly obtains it as that host's
-entry file states. The matrix grants no authorization. A run records a role that
-is unavailable or refused. The post-push review follows its host's route and is
-not delegated.
+sets out. Qualify the assignment under [Agent sessions](./docs/agent-work/delegate.md#subagents)
+and the current host’s tool conditions. Where the host requires an explicit
+request, obtain it as the host's entry file states. The matrix grants no authorization. A run records a role that
+is unavailable or refused. For post-push review, use the host route below.
 
 ## Host and delivery routing
 

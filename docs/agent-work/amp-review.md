@@ -12,13 +12,13 @@ Select the provider under [the post-push review gate](./independent-review.md#th
 
 The Amp route follows
 [Loop Engineering's review workflow](../../.claude/skills/loop-engineering/references/review-workflow.md)
-with this project's choices. Each round runs in a new Amp thread that the run
-starts and owns.
+with this project's choices. Recover a pending request or a valid current
+posted review before starting a round. Each new round uses one fresh Amp
+thread that the run starts and owns.
 
 1. Start the child with the neutral assignment that the
-   [Routes That Create a Review Child](../../.claude/skills/loop-engineering/references/review-workflow.md#routes-that-create-a-review-child)
-   section of Loop Engineering's review workflow describes. Beyond what that
-   workflow excludes, carry none of the author's claimed verdicts. Tell the
+   [post-push child brief](../../.claude/skills/multiagent-orchestration/references/review-sessions.md#post-push-routes-that-create-a-review-child)
+   specifies. Omit the author's claimed verdicts. Tell the
    child to read the actual change and surrounding code, not to edit, push,
    or delegate, to post its review itself, and to report the review's URL, the
    reviewed commit, which of those limits its host enforced, and any
@@ -49,8 +49,8 @@ When the maintainer declined the plan-gate archive confirmation, the archive fai
 failed round's child is still working when the run stops, give the maintainer
 the thread's URL, the reason it remains, and the steps: open it on ampcode.com
 and choose **Archive** in its More Actions menu, or run `amp threads archive`
-with its thread ID. Loop Engineering's
-[Review Session and Thread Cleanup](../../.claude/skills/loop-engineering/references/review-workflow.md#review-session-and-thread-cleanup)
+with its thread ID. Multiagent Orchestration's
+[Review Session and Thread Cleanup](../../.claude/skills/multiagent-orchestration/references/review-sessions.md#review-session-and-thread-cleanup)
 states what the handoff for a thread left unarchived carries, that the change may
 finish with the failed cleanup reported once that handoff and every other gate are
 complete, and what to check on the pull request and the child's state after a

@@ -103,6 +103,7 @@ function checkReminder(result) {
     "Response Approach",
     "Before planning, delegating or editing",
     "Loop Engineering",
+    "Multiagent Orchestration",
   ]) {
     assert.ok(lines[0].includes(instruction), result.stdout);
   }
