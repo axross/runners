@@ -118,7 +118,7 @@ muda = { version = "=0.20.0", optional = true, default-features = false }
 libc = { version = "0.2.191", optional = true, default-features = false }
 
 [target.'cfg(windows)'.dependencies]
-interprocess = { version = "=2.4.9", optional = true, default-features = false, features = ["tokio"] }
+interprocess = { version = "=2.4.11", optional = true, default-features = false, features = ["tokio"] }
 # Process handles are shared by both shells. The native MSI installer also needs advapi and shell.
 winsafe = { version = "0.0.29", optional = true, default-features = false, features = ["kernel"] }
 
