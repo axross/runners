@@ -46,6 +46,73 @@ a window is requested.
 The GPUI merge checks build and exercise the executable on both native hosts.
 Release installers and updates continue to use the Tauri build.
 
+### Engine for full parity
+
+Use **GPUI Pre 0.3.15** with Kit/Base 0.12.0 for the Windows x64 and Apple
+silicon parity work. This is the engine in the app lockfile, the tray prototype
+has passed build and process checks on both targets, and both dependency graphs
+have a reviewed licence policy. Keep Tauri as the packaged baseline through the
+migration. The decision rests on integration and compatibility evidence. A
+performance advantage for either shell has yet to be measured.
+
+| Concern                     | Pre in Marshal                                                                                                                                                                                                                                      | Fast 0.1.20 alternative                                                                                                                                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Windows executable          | Pre embeds a manifest with Common Controls v6, per-monitor DPI awareness and as-invoker execution. Keep a single manifest when adding Marshal's icon and version resources. Inspect the final executable and its test executables during packaging. | Kit enables `windows-manifest-provided-by-host`. Fast skips its own manifest and the host must supply the required settings.                                                                                 |
+| List redraws                | An explicitly cached entity with a definite size can reuse the rendered subtree until notification or a bounds or text style change. A new window starts a new frame cache.                                                                         | Fast retains subtrees and can reuse clean portions around dirty nested cached views. The gain depends on which rows change and which entities receive notifications.                                         |
+| Licensing and compatibility | Kit, Base and Pre declare Apache-2.0. The target-specific dependency exceptions and shader/text notices are documented. Windows and macOS CI exercise the native shell.                                                                             | Fast declares Apache-2.0. This source comparison supplies no target-specific dependency audit, native test result or timing for a Fast binary. A future trial needs a separate Fast-only build and lockfile. |
+
+Sources for the comparison are [Kit's engine features](https://docs.rs/crate/gpui-kit/0.12.0/source/Cargo.toml),
+[Pre's resource script](https://docs.rs/crate/gpui-pre/0.3.15/source/build.rs),
+[Pre's view cache](https://docs.rs/crate/gpui-pre/0.3.15/source/src/view.rs),
+[Fast's manifest switch](https://docs.rs/crate/gpui-fast/0.1.20/source/src/fast/windows_manifest.rs),
+[Fast's cached subtree reuse](https://docs.rs/crate/gpui-fast/0.1.20/source/src/fast/splice.rs),
+the [dependency policy](../security/dependency-pins.md#the-apps-dependencies)
+and [licence notices](./notices.md#licence-notices).
+
+Keep the session, latest view and ordinary draft alive in the resident GUI.
+Closing the main window destroys its native window. Reopening creates a window
+and fetches the current view. Keep token text and its undo history out of
+resident drafts. Keep the tray and menu on the native UI thread using
+`tray-icon` and `muda`. A secondary launch activates the resident GUI. Windows
+requests headless mode after the last window closes. macOS restores accessory
+activation when the main window closes.
+
+### Native comparison record
+
+The tray precursor's CI jobs passed on both supported platforms. These elapsed
+times include different build and test steps and describe CI workload only.
+
+| Hosted job                        | Windows                                                                                | macOS                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Tauri app build job               | [18m 30s](https://github.com/axross/runners/actions/runs/48222622838/job/148026506791) | [1m 57s](https://github.com/axross/runners/actions/runs/48222622838/job/148026507504) |
+| Pre shell build and process tests | [5m 17s](https://github.com/axross/runners/actions/runs/48222622838/job/148026507129)  | [3m 37s](https://github.com/axross/runners/actions/runs/48222622838/job/148026507286) |
+
+The following paired measurements are pending packaging on Windows x64 and
+Apple silicon. Build each shell from the same revision in release mode. On each
+OS use the same machine, display, resolution, scale, window size, input method
+and agent fixture. Record the OS build, GPU, fixture revision, pool count and
+build flags alongside results. Alternate shell order and retain individual
+samples for first launch and warm reopen.
+
+| Measure                  | Boundaries for both builds                                                                                                                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in readiness        | Measure from login launch to a responsive tray with the same agent state and the main window closed.                                                                                                                  |
+| First open and reopen    | Measure from tray activation to the first interactive pool row. Close the window, then measure a second activation in the same resident process.                                                                      |
+| Idle CPU, RAM and GPU    | Sample for 60 seconds after settling in tray-only, visible and closed-again states. Include the GUI, agent and attributed web content, renderer and GPU helpers. Record process IDs, memory metric and counter units. |
+| List-update latency      | Replay the same ordered pool changes. Time each update from session delivery to the frame displaying the changed row. Record fixture length, median and p95.                                                          |
+| Package size and CI time | Record MSI or DMG bytes and installed bytes per platform. Time equivalent build, test and packaging steps on the same runner image and cache state.                                                                   |
+
+Interactive native evidence for this slice is outstanding on both systems.
+On Windows use Japanese IME and Narrator. On macOS use the Japanese input
+method and VoiceOver. Compose, convert and commit text in the routing label
+and confirm that Enter commits the composition without submitting the form.
+Tab to the unavailable action, record its spoken name, state and reason, then
+try activation by keyboard, screen reader and pointer. Verify dialog focus on
+open and return. With a synthetic test token, check the accessible value, copy,
+cut, Undo and logs after accepted and rejected submissions and after hiding.
+Reopen and verify that the ordinary draft survives. Record the observed
+utterances, results and OS/AT versions with the [slice evidence](https://github.com/axross/runners/issues/265).
+
 ### The Build Script and the Test Manifest
 
 [`build.rs`](../../app/crates/app/build.rs) declares the commands and has

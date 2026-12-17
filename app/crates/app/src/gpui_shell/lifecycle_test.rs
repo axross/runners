@@ -1,18 +1,27 @@
 //! Exercise the real foreground event loop with Pre's display-free Linux windows.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::cell::Cell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use gpui_kit::{App, KeyUpEvent, Keystroke, PlatformInput, QuitMode};
+use gpui_kit::accesskit::{Action, Node};
+use gpui_kit::base::input::InputState;
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    App, Bounds, Context, Element, Entity, EntityInputHandler, KeyUpEvent, Keystroke, MouseButton,
+    MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, QuitMode, Role, Window, div, px,
+};
 use marshal_cli::{agent::Launch, instance::roots::Roots};
 use marshal_session::{
-    Act, Library, Log, NoUpdates, OwnExecutable, Present, Seams, Session, Shown, Then, WallClock,
+    Act, ConfigAnswer, Library, Log, NoUpdates, OwnExecutable, Present, Seams, Session, Shown,
+    Then, WallClock,
 };
 use marshal_view::{Clock, Confirmation, Connection, Input, build};
 
-use super::{Delivery, Effect, Resident, attach, bridge, open, question::Pending};
+use super::{Delivery, Effect, Resident, Screen, attach, bridge, open, question::Pending};
 
 struct Silent;
 impl Log for Silent {
@@ -21,7 +30,7 @@ impl Log for Silent {
 }
 
 #[test]
-fn a_closed_window_reopens_on_the_latest_view() {
+fn the_window_reopens_with_its_latest_view_and_ordinary_draft() {
     let (done, finished) = mpsc::channel();
     let foreground = std::thread::spawn(move || {
         gpui_kit::platform::headless()
@@ -78,9 +87,7 @@ fn exercise(cx: &mut App) {
     assert_eq!(cx.windows(), [standalone]);
     standalone
         .update(cx, |_, window, cx| {
-            let keystroke = Keystroke::parse("enter").unwrap();
-            window.dispatch_keystroke(keystroke.clone(), cx);
-            window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
+            press("enter", window, cx);
         })
         .unwrap();
     assert!(screen.read(cx).question.is_none());
@@ -139,7 +146,232 @@ fn exercise(cx: &mut App) {
             assert!(state.announcements.is_empty());
             assert!(state.announced.is_empty());
         });
+        cx.update(|cx| exercise_fields(&screen, cx));
         bridge.send(bridge::Effect::Shutdown);
     })
     .detach();
+}
+
+fn exercise_fields(screen: &Entity<Screen>, cx: &mut App) {
+    let snapshot =
+        serde_json::from_str(include_str!("../../../view/tests/fixtures/running.json")).unwrap();
+    let view =
+        build(&Input::new(Connection::Connected, Some(&snapshot), Clock::new(0, 0)).editor(true));
+    screen.update(cx, |screen, cx| {
+        screen.deliver(Delivery::Snapshot(Box::new(view)), cx);
+        let read = serde_json::from_value(serde_json::json!({
+            "status": "valid", "revision": "r1", "settings": {"routing_label": "initial"}
+        }))
+        .unwrap();
+        screen.routing.read(ConfigAnswer::Read(read)).unwrap();
+        screen.set_visible(true, cx);
+    });
+    let first = screen.read(cx).main.unwrap();
+    let hidden = first
+        .update(cx, |_, window, cx| {
+            window.draw(cx).clear(cx);
+            let fields = screen.read(cx);
+            let draft = fields.routing.input().unwrap().clone();
+            let token = fields.token.input().unwrap().clone();
+            draft.update(cx, |state, cx| {
+                state.replace_all("edited-label", window, cx)
+            });
+            token.update(cx, |state, cx| {
+                state.set_value("previous-unsent-entry", window, cx);
+                state.replace_all("discard-on-hide", window, cx);
+            });
+            screen.update(cx, |screen, cx| {
+                screen.visibility_changed(false, window, cx)
+            });
+            assert!(token.read(cx).value().is_empty());
+            window.remove_window();
+            token
+        })
+        .unwrap();
+    assert!(screen.read(cx).main.is_none());
+    assert!(screen.read(cx).token.input().is_none());
+    assert_cleared_history(hidden, cx);
+    open(screen, cx).unwrap();
+    screen.update(cx, |screen, cx| screen.set_visible(true, cx));
+    let reopened = screen.read(cx).main.unwrap();
+    assert_ne!(first, reopened);
+    let submitted = reopened
+        .update(cx, |_, window, cx| {
+            window.draw(cx).clear(cx);
+            let fields = screen.read(cx);
+            assert_eq!(
+                fields.routing.input().unwrap().read(cx).value(),
+                "edited-label"
+            );
+            let token = fields.token.input().unwrap().clone();
+            assert!(token.read(cx).value().is_empty());
+            token.update(cx, |input, cx| input.focus(window, cx));
+            window.draw(cx).clear(cx);
+            let field = window.focused(cx).unwrap();
+            press("tab", window, cx);
+            let save = window.focused(cx).unwrap();
+            assert_ne!(field, save);
+            for key in ["space", "enter"] {
+                press(key, window, cx);
+                assert!(save.is_focused(window));
+                assert_eq!(screen.read(cx).token.input(), Some(&token));
+                assert!(token.read(cx).value().is_empty());
+            }
+            token.update(cx, |input, cx| {
+                input.set_value("previous-entry", window, cx);
+                input.replace_all("test-entry", window, cx);
+                input.set_selected_range(0..10, cx);
+                assert!(!input.is_copyable());
+                assert_eq!(
+                    input.text_for_range(0..10, &mut None, window, cx),
+                    Some("•".repeat(10))
+                );
+            });
+            screen.update(cx, |screen, cx| {
+                screen
+                    .token
+                    .submit(screen.view.as_deref(), &screen.handle, window, cx);
+                assert!(screen.token.input().is_none());
+            });
+            assert!(token.read(cx).value().is_empty());
+            token
+        })
+        .unwrap();
+    assert_cleared_history(submitted, cx);
+    exercise_unavailable_save(cx);
+    super::routing::exercise_review_bounds(screen, cx);
+}
+
+// Keep the old input alive in a test window so Undo and Redo reach
+// the same editing history even after the production form has dropped it.
+fn assert_cleared_history(input: Entity<InputState>, cx: &mut App) {
+    let (probe, _) = gpui_kit::open_window(Default::default(), cx, |_, cx| {
+        cx.new(|_| ClearedInput(input.clone()))
+    })
+    .unwrap();
+    probe
+        .update(cx, |_, window, cx| {
+            input.update(cx, |state, cx| state.focus(window, cx));
+            window.draw(cx).clear(cx);
+            for key in ["ctrl-z", "ctrl-y"] {
+                assert!(window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx));
+                assert!(input.read(cx).value().is_empty());
+            }
+            window.remove_window();
+        })
+        .unwrap();
+}
+
+struct ClearedInput(Entity<InputState>);
+
+impl Render for ClearedInput {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.0.update(cx, |input, cx| {
+            let field = input.render(window, cx).into_element();
+            let mut node = Node::new(field.a11y_role().unwrap());
+            field.write_a11y_info(&mut node);
+            assert_eq!(node.role(), Role::PasswordInput);
+            assert_eq!(node.label(), Some("Token for owner/app"));
+            assert_eq!(node.value(), None);
+            field.into_any_element()
+        })
+    }
+}
+
+#[test]
+fn token_accessibility_names_the_field_and_suppresses_the_value() {
+    let field = super::token::accessibility("Token for owner/app".into());
+    assert_eq!(field.role(), Some(Role::PasswordInput));
+    assert_eq!(
+        field.label().map(|label| label.as_ref()),
+        Some("Token for owner/app")
+    );
+    assert!(!field.value_exposed());
+}
+
+fn press(key: &'static str, window: &mut Window, cx: &mut App) {
+    let keystroke = Keystroke::parse(key).unwrap();
+    window.dispatch_keystroke(keystroke.clone(), cx);
+    window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
+}
+
+struct EmptySave(Rc<Cell<Bounds<Pixels>>>);
+
+impl Render for EmptySave {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (_, colors) = super::panel(window);
+        let reason = "Unavailable: the field is empty.";
+        let button = super::token::unavailable_button(
+            "token-save",
+            "Save token",
+            reason,
+            &colors,
+            window,
+            cx,
+        );
+        let mut node = Node::new(button.a11y_role().unwrap());
+        button.write_a11y_info(&mut node);
+        assert_eq!(node.role(), Role::Button);
+        assert_eq!(node.description(), Some(reason));
+        assert_eq!(node.label(), Some("Save token"));
+        assert!(node.is_disabled());
+        assert!(!node.supports_action(Action::Click));
+        let bounds = self.0.clone();
+        div()
+            .child(button)
+            .on_children_prepainted(move |children, _, _| {
+                bounds.set(*children.first().unwrap());
+            })
+    }
+}
+
+fn exercise_unavailable_save(cx: &mut App) {
+    let bounds = Rc::new(Cell::new(Bounds::default()));
+    let (probe, _) = gpui_kit::open_window(Default::default(), cx, |_, cx| {
+        cx.new(|_| EmptySave(bounds.clone()))
+    })
+    .unwrap();
+    probe
+        .update(cx, |_, window, cx| {
+            window.blur(cx);
+            window.draw(cx).clear(cx);
+            assert!(window.focused(cx).is_none());
+            press("tab", window, cx);
+            let save = window
+                .focused(cx)
+                .expect("Tab reaches the unavailable button");
+            for key in ["space", "enter"] {
+                press(key, window, cx);
+                assert!(save.is_focused(window));
+            }
+            let bounds = bounds.get();
+            assert!(bounds.size.width > px(0.) && bounds.size.height > px(0.));
+            let position = bounds.center();
+            assert!(
+                window.bounds().size.width > position.x && window.bounds().size.height > position.y
+            );
+
+            window.dispatch_event(
+                PlatformInput::MouseDown(MouseDownEvent {
+                    position,
+                    button: MouseButton::Left,
+                    modifiers: Default::default(),
+                    click_count: 1,
+                    first_mouse: false,
+                }),
+                cx,
+            );
+            window.dispatch_event(
+                PlatformInput::MouseUp(MouseUpEvent {
+                    position,
+                    button: MouseButton::Left,
+                    modifiers: Default::default(),
+                    click_count: 1,
+                }),
+                cx,
+            );
+            assert!(save.is_focused(window));
+            window.remove_window();
+        })
+        .unwrap();
 }
