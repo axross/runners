@@ -3,7 +3,7 @@
   "private": true,
   "description": "The semantic-release tooling that release.yaml runs to tag and publish the CLI's releases",
   "devDependencies": {
-    "@semantic-release/commit-analyzer": "13.0.1",
+    "@semantic-release/commit-analyzer": "14.0.0",
     "@semantic-release/exec": "7.1.0",
     "@semantic-release/github": "12.0.11",
     "@semantic-release/release-notes-generator": "14.1.1",
