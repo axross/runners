@@ -828,6 +828,54 @@ svg {
   text-align: center;
 }
 
+/* ---- the image card: a block for each image, then the leftovers, in rows of at least 32 px */
+
+.image-note {
+  padding: 0 16px 8px;
+}
+
+.image-block + .image-block,
+.image-block + .image-leftovers {
+  border-top: 1px solid var(--border-neutral-subtle);
+}
+
+.image-rows {
+  margin: 0;
+  padding-bottom: 8px;
+}
+
+.image-row {
+  display: grid;
+  gap: 4px 12px;
+  align-items: baseline;
+  align-content: center;
+  min-height: var(--row-height);
+  padding: 4px 16px;
+}
+
+.image-value {
+  min-width: 0;
+  margin: 0;
+}
+
+/* a date breaks only where the page puts a space, never at a hyphen */
+.image-date {
+  white-space: nowrap;
+}
+
+.leftover-lines {
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+
+.image-line {
+  display: flex;
+  align-items: center;
+  min-height: var(--row-height);
+  padding: 4px 16px;
+}
+
 /* ---- tokens */
 
 .intro {
@@ -1075,8 +1123,10 @@ svg {
   justify-self: start;
 }
 
-/* the "Marshal" group: a term beside its value, in rows like the settings' */
-.set-fact {
+/* the "Marshal" group: a term beside its value, in rows like the settings'; the image card's
+   rows keep the same term column */
+.set-fact,
+.image-row {
   grid-template-columns: 112px minmax(0, 1fr);
 }
 

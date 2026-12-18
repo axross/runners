@@ -4,17 +4,19 @@
 //!
 //! An image that a build is on has no item: the building state message stands in for it. Any
 //! other state, a failed build included, is judged by the image's check and warnings. An item
-//! links to nothing yet, and says its step in words: the header's Build Image is where it is
-//! done.
+//! links to the image card, and says its step in words: the header's Build Image is where it
+//! is done.
 
 use marshal_cli::agent::snapshot::{GoldenVmBuild, ImageInfo, ImageWarning, WarningKind};
 use marshal_cli::image::macos_golden::IMAGE_NAME;
 
 use crate::banner::{Banner, BannerKind, Tone, banner, built_just_before_the_stop, spoken};
-use crate::footer::value;
-use crate::images::{ImageState, Kind, LatestBuild, Mismatch, checked_state};
+use crate::images::{IMAGE_CARD, ImageState, Kind, LatestBuild, Mismatch, checked_state, value};
 use crate::state::{Context, Resident, agent_state};
 use crate::text::{capitalised, plain};
+use crate::view::{MessageLink, Tab};
+
+const SHOW_THE_IMAGE: &str = "Show the image";
 
 /// the step of an image that is out of date, while the runners run.
 const STEP_OUT_OF_DATE_RUNNING: &str =
@@ -145,9 +147,15 @@ fn runners_do_not_run(context: &Context<'_>) -> bool {
     matches!(resident, Resident::Stopped(_) | Resident::Building { .. })
 }
 
+/// the link to the card's heading.
+fn show_the_image() -> MessageLink {
+    MessageLink::jump(SHOW_THE_IMAGE, Tab::Pools, IMAGE_CARD)
+}
+
 /// an item about the image `subject` names, headed "<subject> <heading>". The live region says
 /// the heading and the first line, and tells the item from another of its kind by the image
-/// alone, since the lines hold ages that grow every day.
+/// alone, since the lines hold ages that grow every day. Its link says the same of the image,
+/// so that two images' items do not share a link's key.
 fn item(
     kind: BannerKind,
     tone: Tone,
@@ -159,6 +167,8 @@ fn item(
     let announcement = spoken(&heading, lines.first().map_or("", String::as_str));
     let mut item = banner(kind, tone, &heading, lines, announcement);
     item.announce_key = Some(subject.sentence.clone());
+    item.key = Some(subject.sentence.clone());
+    item.link = Some(show_the_image());
     item
 }
 
@@ -293,13 +303,15 @@ fn stopped_build(context: &Context<'_>) -> Option<Banner> {
     let heading = "The build was stopped";
     let line = format!("Check {what}: a stopped build may already have replaced {it}.");
     let announcement = spoken(heading, &line);
-    Some(banner(
+    let mut item = banner(
         BannerKind::BuildStopped,
         Tone::Warning,
         heading,
         vec![line],
         announcement,
-    ))
+    );
+    item.link = Some(show_the_image());
+    Some(item)
 }
 
 /// the image items, then the stopped build's.

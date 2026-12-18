@@ -20,13 +20,18 @@
 //! - `--host <windows|macos>`: the words the window draws, those of a Windows or a Mac
 //!   host (default `windows`).
 //! - `--golden-macos-vm`: add the golden macOS VM to the snapshot's images, the second
-//!   image line a Mac shows.
+//!   golden VM block a Mac's image card shows.
+//! - `--golden-macos-vm-not-used`: the same, as an agent says it when no pool runs on macOS,
+//!   which the card draws as Not used.
 //! - `--golden-vms <name>=<outcome>,<name>=<outcome>`: the golden VMs the latest build names, each
 //!   with its outcome (`building`, `ready`, `failed`, `cancelled` or `not_started`), as an
 //!   agent that reports them does; the recorded snapshots predate it.
 //! - `--image-verdict <verdict>`: the first image's check verdict, as the agent words it, for
 //!   instance the Linux golden VM's `mismatch (golden VM version 1 and image contract 2, CLI
 //!   golden VM version 2 and image contract 3)`.
+//! - `--leftover <kind>=<name>`: a leftover the stop could not remove, added to the snapshot's;
+//!   `container` and `vm` are removed by the next start, and `vm_unconfigured_pool` is a VM of a
+//!   pool no longer configured, which Marshal never deletes.
 //! - `--labels <pool>=<label,label,...>`: the labels the agent reports for an always-on
 //!   pool, which the recorded snapshots predate; repeat it for each pool, and an empty
 //!   list is `<pool>=`.
@@ -169,10 +174,19 @@ fn update(name: &str) -> Result<UpdateState, Failure> {
 
 /// the image the Mac builds for macOS pools, `tests/fixtures/images/golden_macos_vm.json`,
 /// which the view's tests read too: the line a Mac shows after its Linux image's.
-fn add_golden_macos_vm(snapshot: &mut Value) -> Result<(), Failure> {
-    let image = serde_json::from_str(include_str!(
-        "../tests/fixtures/images/golden_macos_vm.json"
-    ))?;
+fn add_golden_macos_vm(snapshot: &mut Value, not_used: bool) -> Result<(), Failure> {
+    let image = if not_used {
+        // as the agent words the image when no pool runs on macOS: one line, no warning
+        serde_json::json!({
+            "name": "golden macOS VM",
+            "lines": [{"name": "golden-vm-version", "value": "not used, no macOS pool"}],
+            "warnings": []
+        })
+    } else {
+        serde_json::from_str(include_str!(
+            "../tests/fixtures/images/golden_macos_vm.json"
+        ))?
+    };
     snapshot
         .get_mut("images")
         .and_then(Value::as_array_mut)
@@ -217,6 +231,20 @@ fn set_image_verdict(snapshot: &mut Value, verdict: &str) -> Result<(), Failure>
         })
         .ok_or("the snapshot's first image has no contract line")?;
     line["value"] = verdict.into();
+    Ok(())
+}
+
+/// adds the leftover that `kind=name` says to the snapshot's, as the agent lists what a stop could
+/// not remove.
+fn add_leftover(snapshot: &mut Value, leftover: &str) -> Result<(), Failure> {
+    let (kind, name) = leftover
+        .split_once('=')
+        .ok_or("a leftover is written <kind>=<name>")?;
+    let leftovers = snapshot
+        .get_mut("leftovers")
+        .and_then(Value::as_array_mut)
+        .ok_or("the snapshot lists no leftovers")?;
+    leftovers.push(serde_json::json!({"kind": kind, "name": name}));
     Ok(())
 }
 
@@ -326,8 +354,8 @@ fn main() -> Result<(), Failure> {
             agent_offers_editor = true;
             continue;
         }
-        if flag == "--golden-macos-vm" {
-            add_golden_macos_vm(&mut snapshot)?;
+        if flag == "--golden-macos-vm" || flag == "--golden-macos-vm-not-used" {
+            add_golden_macos_vm(&mut snapshot, flag == "--golden-macos-vm-not-used")?;
             continue;
         }
         let value = arguments.next().ok_or(format!("{flag} needs a value"))?;
@@ -341,6 +369,7 @@ fn main() -> Result<(), Failure> {
             }
             "--golden-vms" => set_golden_vms(&mut snapshot, &value)?,
             "--image-verdict" => set_image_verdict(&mut snapshot, &value)?,
+            "--leftover" => add_leftover(&mut snapshot, &value)?,
             "--update" => updates = Some(update(&value)?),
             "--configuration" => set_configuration(&mut snapshot, &value)?,
             "--stop-reason" => {

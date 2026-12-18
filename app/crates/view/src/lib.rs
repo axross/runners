@@ -46,7 +46,7 @@ pub use footer::Footer;
 pub use github::{GithubNote, HIDDEN_NAMES, OpenRun, job_page};
 pub use host::{HOST, HostWords, MACOS, Platform, WINDOWS};
 pub use icon::{GlyphColour, IconState, Rgb, TaskbarMode};
-pub use images::{ImageBlock, ImageCard, ImageRow, ImageState, ImageTone};
+pub use images::{ImageBlock, ImageCard, ImageLeftovers, ImageRow, ImageState, ImageTone};
 pub use input::{
     Cause, Connection, GithubFeed, Input, LoginItemState, NotSaved, Pending, PendingKind,
     SettingResult, SettingsUi, TokenResult, TokenUi,

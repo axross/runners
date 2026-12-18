@@ -15,13 +15,23 @@ function settingsTab() {
 }
 
 /** the footer when a test does not look at it; `footer` overrides only the fields it names. */
-function footerOf(footer, imageLines = []) {
+function footerOf(footer) {
   return {
     github: [],
-    image_lines: imageLines,
     configuration: "config.toml",
     note: "",
     ...footer,
+  };
+}
+
+/** the image card when a test does not look at it: no image, no leftover and no note. */
+function imageCardOf() {
+  return {
+    title: "Runner image",
+    key: "image-card",
+    images: [],
+    leftovers: null,
+    note: null,
   };
 }
 
@@ -32,8 +42,8 @@ export function regionOf({ count = null, state = null, items = [] } = {}) {
 
 /**
  * the list window's view. `poolsNote: null` puts `pools_note` in the body as null; omitted,
- * the key is absent. `imageLines` is the footer's image lines under the helper's own name,
- * so that tests never name `image_lines`; a `footer.image_lines` override wins over it.
+ * the key is absent. `imageCard` is the card at the end of the Pools tab, with no image unless
+ * a test gives it.
  */
 export function listView({
   editor,
@@ -48,7 +58,7 @@ export function listView({
   poolsNote,
   tokens = { intro: "Tokens.", rows: [] },
   settings = settingsTab(),
-  imageLines,
+  imageCard = imageCardOf(),
   footer = {},
 }) {
   return {
@@ -60,11 +70,12 @@ export function listView({
         region,
         pools,
         ...(poolsNote === undefined ? {} : { pools_note: poolsNote }),
+        image_card: imageCard,
         stale: false,
         tokens,
         settings,
       },
-      footer: footerOf(footer, imageLines),
+      footer: footerOf(footer),
     },
   };
 }

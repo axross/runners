@@ -118,8 +118,9 @@ pub struct ListWindow {
     pub pools: Vec<PoolCard>,
     /// what stands where the pools would be when there are none.
     pub pools_note: Option<String>,
-    /// each image's state and rows, as the image card will draw them.
-    pub image_card: ImageCard,
+    /// each image's state and rows, and the leftovers, as the image card draws them. Boxed, as
+    /// the region is, so the list window stays near the size of the full window.
+    pub image_card: Box<ImageCard>,
     pub tokens: TokensTab,
     pub settings: SettingsTab,
     /// whether the list is the last one heard: its words take the low-emphasis colour.
@@ -412,7 +413,7 @@ pub fn build(input: &Input<'_>) -> View {
                 region,
                 pools_note: pools_note(&context),
                 pools,
-                image_card: images,
+                image_card: Box::new(images),
                 tokens,
                 settings,
                 stale: context.is_stale(),

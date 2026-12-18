@@ -42,6 +42,13 @@ export function bridge({ views, scenario }) {
         "image-out-of-date-stopped",
         "image-mismatch",
         "image-mismatch-backing-off",
+        "image-card-building",
+        "image-card-missing",
+        "image-card-no-configuration",
+        "image-card-leftovers",
+        "image-card-leftover-unconfigured",
+        "image-card-not-used",
+        "image-card-not-used-linux",
         "build-stopped",
         "restarting",
         "listener-not-listening",
@@ -112,6 +119,8 @@ export function bridge({ views, scenario }) {
     hold: scenario === "checking",
     stopped: scenario === "stopped",
     hasRunners: true,
+    // the view the page was last handed, which the checks compare what it draws to
+    view: () => current,
     emit(kind) {
       current = structuredClone(views[kind]);
       state.stopped = kind === "stopped";

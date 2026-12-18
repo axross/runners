@@ -2,17 +2,15 @@
 // item the design draws at once, on each host. It is built here by hand, in the view's shape
 // and with the settled headings, lines, actions and links of these messages; the listener
 // items, the update items, the image items and the configuration's item are written as the
-// view gives them, except that the image items carry a link the view does not give yet, and a
-// change that adds a kind writes its entry the same way. Imported by the render check, never
-// run on its own.
+// view gives them, and a change that adds a kind writes its entry the same way. Imported by the
+// render check, never run on its own.
 
 import { TONE_WORDS } from "./checks.mjs";
 
-// the destinations of the jump links: Show the token and Show Updates are the view's own, and
-// Show the image, which the view does not give yet, is a short name of its target. The one
-// message with an action is the configuration's item, which is the view's own shape and action
+// the destinations of the jump links, each the view's own. The one message with an action is the
+// configuration's item, which is the view's own shape and action
 const JUMPS = {
-  "Show the image": "image",
+  "Show the image": { jump: { tab: "pools", target: "image-card" } },
   "Show the token": {
     jump: { tab: "tokens", target: "row:owner/app:primary" },
   },
@@ -80,7 +78,11 @@ const imageDoesNotMatch = (mac) => {
       RUNNER_LINE.replace("%IMAGE%", mac ? "golden VM" : "image"),
       STEP,
     ],
-    { link: "Show the image", announcement: `${heading}. ${first}` },
+    {
+      link: "Show the image",
+      announcement: `${heading}. ${first}`,
+      key: mac ? "golden VM" : "image",
+    },
   );
 };
 
@@ -156,6 +158,7 @@ export function worstCaseRegion(profile) {
             ],
             {
               link: "Show the image",
+              key: "golden macOS VM",
               announcement:
                 "The golden macOS VM may be out of date. Runner 2.330.0 was released 60 days ago and never updates itself; update Marshal to get a newer runner, then build the golden macOS VM again before GitHub stops sending jobs to it.",
             },

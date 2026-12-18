@@ -12,7 +12,13 @@ import {
 } from "./editor.js";
 import { icon } from "./icons.js";
 import { DRAG_REGION } from "./platform.js";
-import { footer, messageActions, poolsPanel, region } from "./pools.js";
+import {
+  footer,
+  imageCard,
+  messageActions,
+  poolsPanel,
+  region,
+} from "./pools.js";
 import { settingsPanel } from "./settings.js";
 import { tokensPanel } from "./tokens.js";
 
@@ -129,6 +135,7 @@ function listWindow(list, ctx) {
         ctx,
         ctx.editor?.access ? editorNotice(ctx.editor) : null,
         poolsPanel(list, ctx),
+        imageCard(list.image_card),
         ctx.editor?.access ? editorReview(ctx.editor) : null,
       ),
       panel("tokens", ctx, tokensPanel(list.tokens, list.stale, ctx)),

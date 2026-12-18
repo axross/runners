@@ -6,8 +6,8 @@
 
 use marshal_cli::agent::snapshot::Snapshot;
 use marshal_view::{
-    Action, Cause, Connection, HostWords, ImageCard, ImageState, ImageTone, Input, MACOS, Pending,
-    PendingKind, View, WINDOWS, build,
+    Action, BannerKind, Cause, Connection, Destination, HostWords, ImageCard, ImageState,
+    ImageTone, Input, MACOS, Pending, PendingKind, Tab, View, WINDOWS, build,
 };
 use serde_json::{Value, json};
 
@@ -165,7 +165,7 @@ fn view_of(snapshot: &Snapshot, words: HostWords) -> View {
 }
 
 fn card_of(snapshot: &Snapshot, words: HostWords) -> ImageCard {
-    list(&view_of(snapshot, words)).image_card.clone()
+    (*list(&view_of(snapshot, words)).image_card).clone()
 }
 
 /// the blocks of the card as "label · state · Term: value | …".
@@ -318,6 +318,100 @@ fn with_no_usable_configuration_each_host_shows_its_images_not_checked_and_says_
     let card = card_of(&snapshot(agent("", &[]), &[]), WINDOWS);
     assert_eq!(shown(&card), ["Image name not known · Not checked · "]);
     assert_eq!(card.note, None);
+}
+
+#[test]
+fn the_card_has_the_key_of_its_heading_which_the_jump_to_it_names() {
+    let mut kinds = Vec::new();
+    for words in [WINDOWS, MACOS] {
+        for fixture in ["running", "build_cancelled"] {
+            let view = view_of(&load(fixture), words);
+            let card = &list(&view).image_card;
+            assert_eq!(card.key, "image-card");
+            let banners: Vec<_> = view
+                .banners()
+                .into_iter()
+                .filter(|banner| {
+                    matches!(
+                        banner.kind,
+                        BannerKind::ImageMayBeOutOfDate | BannerKind::BuildStopped
+                    )
+                })
+                .collect();
+            for banner in banners {
+                let link = banner.link.as_ref().expect("a link");
+                assert_eq!(
+                    link.opens,
+                    Destination::Jump {
+                        tab: Tab::Pools,
+                        target: card.key.to_string()
+                    }
+                );
+                kinds.push(banner.kind);
+            }
+        }
+    }
+    // each kind was met, so that the loop above checked a link of each
+    for kind in [BannerKind::ImageMayBeOutOfDate, BannerKind::BuildStopped] {
+        assert!(kinds.contains(&kind), "no {kind:?} item was met");
+    }
+}
+
+/// a snapshot of the `running` fixture with its leftovers replaced.
+fn with_leftovers(leftovers: Value) -> Snapshot {
+    patched("running", |value| value["leftovers"] = leftovers)
+}
+
+#[test]
+fn the_leftovers_list_one_line_each_under_the_hosts_words() {
+    let card = card_of(&load("leftover"), WINDOWS);
+    let leftovers = card.leftovers.expect("the leftover container");
+    assert_eq!(leftovers.heading, "Leftover containers");
+    assert_eq!(
+        leftovers.lines,
+        ["site-1-20261104033907412: the next start removes it."]
+    );
+
+    let snapshot = with_leftovers(json!([
+        {"kind": "vm_unconfigured_pool", "name": "old-1-20261103020000000"},
+        {"kind": "vm", "name": "app-1-20261104033907412"},
+    ]));
+    let leftovers = card_of(&snapshot, MACOS)
+        .leftovers
+        .expect("the leftover VMs");
+    assert_eq!(leftovers.heading, "Leftover VMs");
+    assert_eq!(
+        leftovers.lines,
+        [
+            "old-1-20261103020000000: from a pool no longer configured; macOS Runner Host says how to delete it.",
+            "app-1-20261104033907412: the next start removes it.",
+        ]
+    );
+}
+
+#[test]
+fn the_leftovers_are_on_the_card_beside_the_message_and_not_when_there_are_none() {
+    // a deliberate double: the item or the state message names them too, and the card lists them
+    let view = view_of(&load("leftover"), WINDOWS);
+    assert!(
+        view.banners()
+            .iter()
+            .any(|banner| banner.lines.iter().any(|line| line.contains("site-1-2026")))
+    );
+    assert!(list(&view).image_card.leftovers.is_some());
+    assert_eq!(card_of(&load("running"), WINDOWS).leftovers, None);
+    assert_eq!(card_of(&load("running"), MACOS).leftovers, None);
+}
+
+#[test]
+fn a_leftover_name_that_looks_like_a_token_is_shown_without_it() {
+    let secret = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+    let snapshot = with_leftovers(json!([{"kind": "container", "name": secret}]));
+    let leftovers = card_of(&snapshot, WINDOWS).leftovers.expect("a leftover");
+    assert!(
+        leftovers.lines.iter().all(|line| !line.contains(secret)),
+        "{leftovers:?}"
+    );
 }
 
 #[test]

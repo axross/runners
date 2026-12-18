@@ -3,13 +3,14 @@
 //! golden macOS VM. The state is the first of Building, Build failed, Does not match, Not
 //! built, Not used, Not checked, Out of date and Ready that applies.
 
-use marshal_cli::agent::snapshot::{BuildInfo, GoldenVmBuild, ImageInfo, WarningKind};
+use marshal_cli::agent::snapshot::{
+    BuildInfo, GoldenVmBuild, ImageInfo, ImageLine, Leftover, WarningKind,
+};
 use marshal_cli::image::macos_golden::IMAGE_NAME;
 use serde::Serialize;
 
 use crate::banner::build_started;
 use crate::clock::elapsed;
-use crate::footer::value;
 use crate::host::{HostWords, Platform};
 use crate::state::{CONTRACT_LINE, Context, Resident};
 use crate::text::plain;
@@ -18,6 +19,14 @@ use crate::text::plain;
 const VERSION_LINE: &str = "golden-vm-version";
 
 const UNNAMED_IMAGE: &str = "Image name not known";
+
+/// the key of the card's heading, which the image items' jump names and the page gives the
+/// heading.
+pub(crate) const IMAGE_CARD: &str = "image-card";
+
+/// what the next start removes of a leftover, which is what a leftover that is not of a pool
+/// no longer configured says.
+const REMOVED_AT_THE_NEXT_START: &str = "the next start removes it.";
 
 /// the card's note while no configuration can be used, which is why no image name is known.
 const NO_CONFIGURATION_NOTE_WINDOWS: &str =
@@ -87,17 +96,29 @@ pub struct ImageBlock {
     /// the image's name on Windows, "Golden VM" or "Golden macOS VM" on the Mac.
     pub label: String,
     pub state: ImageState,
-    /// the state's word and tone, as the card will draw them.
+    /// the state's word and tone, as the card draws them.
     pub word: &'static str,
     pub tone: ImageTone,
     pub rows: Vec<ImageRow>,
+}
+
+/// the containers or VMs a stop could not remove, one line each.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ImageLeftovers {
+    /// "Leftover containers" on Windows, "Leftover VMs" on the Mac.
+    pub heading: String,
+    pub lines: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ImageCard {
     /// "Runner image" on Windows, "Golden VMs" on the Mac.
     pub title: &'static str,
+    /// what the heading of the card is found by, which the image items jump to.
+    pub key: &'static str,
     pub images: Vec<ImageBlock>,
+    /// what a stop left behind, none when nothing is.
+    pub leftovers: Option<ImageLeftovers>,
     /// what says why no image name is known, while no configuration can be used.
     pub note: Option<&'static str>,
     /// whether an image is missing, does not match or is out of date by its check, or its latest
@@ -171,6 +192,14 @@ impl Kind {
             Self::Image | Self::GoldenVm => CONTRACT_LINE,
         }
     }
+}
+
+/// the value of the check line called `name`.
+pub(crate) fn value<'a>(lines: &'a [ImageLine], name: &str) -> Option<&'a str> {
+    lines
+        .iter()
+        .find(|line| line.name == name)
+        .map(|line| line.value.as_str())
 }
 
 fn row(term: &'static str, value: impl Into<String>) -> ImageRow {
@@ -502,6 +531,40 @@ fn unlisted(words: &HostWords) -> &'static [Kind] {
     }
 }
 
+/// whether a leftover is a VM of a pool no longer configured, which Marshal never deletes. The
+/// message of the leftovers and the card's lines tell it from one the next start removes by
+/// this alone, so a new kind of leftover is placed once.
+pub(crate) fn is_unconfigured_pool_vm(left: &Leftover) -> bool {
+    left.kind == "vm_unconfigured_pool"
+}
+
+/// the leftovers of a snapshot as lines of the card, in the snapshot's order: a container or a
+/// VM that the next start removes, or a VM of a pool no longer configured, which Marshal never
+/// deletes and the host's document says how to delete.
+fn leftovers(context: &Context<'_>) -> Option<ImageLeftovers> {
+    let words = &context.input.words;
+    let lines: Vec<String> = context
+        .snapshot?
+        .leftovers
+        .iter()
+        .map(|left| {
+            let rest = if is_unconfigured_pool_vm(left) {
+                format!(
+                    "from a pool no longer configured; {} says how to delete it.",
+                    words.host_document
+                )
+            } else {
+                REMOVED_AT_THE_NEXT_START.to_string()
+            };
+            format!("{}: {rest}", plain(&left.name))
+        })
+        .collect();
+    (!lines.is_empty()).then(|| ImageLeftovers {
+        heading: format!("Leftover {}", words.workloads),
+        lines,
+    })
+}
+
 /// the image card of the list.
 pub(crate) fn card(context: &Context<'_>) -> ImageCard {
     let words = &context.input.words;
@@ -551,7 +614,9 @@ pub(crate) fn card(context: &Context<'_>) -> ImageCard {
     };
     ImageCard {
         title,
+        key: IMAGE_CARD,
         images: blocks,
+        leftovers: leftovers(context),
         note: no_name_known.then_some(note),
         calls_for_a_build,
     }

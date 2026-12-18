@@ -48,11 +48,7 @@ fn markup_in_snapshot_text_comes_through_as_the_same_text() {
         r"Configuration: C:\Users\<i>user</i>\config.toml"
     );
     assert_eq!(list.tokens.rows[0].pools, "Used by pool <b>app</b>");
-    assert!(
-        view.window.footer.image_lines[0].contains("<b>1 day ago</b>"),
-        "{:?}",
-        view.window.footer.image_lines
-    );
+    assert_eq!(list.image_card.images[0].label, "<u>img</u>");
 }
 
 #[test]

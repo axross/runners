@@ -1,9 +1,9 @@
-//! the golden macOS VM's build age and its not-used entry, as the Mac's footer and the region's
-//! image items draw them: one item from 7 days of build age, and nothing else new.
+//! the golden macOS VM's build age and its not-used entry, as the Mac's image card and the
+//! region's image items draw them: one item from 7 days of build age, and nothing else new.
 
-use crate::support::{image_item_lines, load_json, now, patched};
+use crate::support::{image_item_lines, list, load_json, now, patched};
 use marshal_cli::agent::snapshot::Snapshot;
-use marshal_view::{Connection, Input, MACOS, build};
+use marshal_view::{Connection, ImageBlock, ImageState, Input, MACOS, View, build};
 use serde_json::{Value, json};
 
 /// the `running` fixture with the golden macOS VM after its Linux image, as the agent
@@ -18,13 +18,28 @@ fn with_golden_entry(extra_lines: Value, warnings: Value) -> Snapshot {
     })
 }
 
-/// the footer's image lines, and the heading and lines of each image item.
-type Drawn = (Vec<String>, Vec<(String, Vec<String>)>);
+fn view_of(snapshot: &Snapshot) -> View {
+    build(&Input::new(Connection::Connected, Some(snapshot), now()).words(MACOS))
+}
 
-fn footer_of(snapshot: &Snapshot) -> Drawn {
-    let view = build(&Input::new(Connection::Connected, Some(snapshot), now()).words(MACOS));
-    let items = image_item_lines(&view);
-    (view.window.footer.image_lines, items)
+/// the golden macOS VM's block of the image card.
+fn block_of(view: &View) -> ImageBlock {
+    list(view)
+        .image_card
+        .images
+        .iter()
+        .find(|block| block.label == "Golden macOS VM")
+        .expect("the card draws the golden macOS VM")
+        .clone()
+}
+
+/// the value of a row of a block.
+fn row<'a>(block: &'a ImageBlock, term: &str) -> Option<&'a str> {
+    block
+        .rows
+        .iter()
+        .find(|row| row.term == term)
+        .map(|row| row.value.as_str())
 }
 
 const OLD: &str = "The golden macOS VM is 7 days old and should be rebuilt.";
@@ -33,16 +48,14 @@ const STEP: &str =
 
 #[test]
 fn from_7_days_of_build_age_the_region_adds_one_item_and_under_7_nothing() {
-    let (baseline_lines, baseline) = footer_of(&with_golden_entry(json!([]), json!([])));
+    let baseline = image_item_lines(&view_of(&with_golden_entry(json!([]), json!([]))));
     let built = |days: u64| json!([{"name": "image-built", "value": format!("{days} days ago")}]);
 
-    let (lines, warnings) = footer_of(&with_golden_entry(built(6), json!([])));
+    let warnings = image_item_lines(&view_of(&with_golden_entry(built(6), json!([]))));
     assert_eq!(warnings, baseline);
-    assert_eq!(lines, baseline_lines);
 
     let old = json!([{"code": "image_old", "days": 7}]);
-    let (lines, warnings) = footer_of(&with_golden_entry(built(7), old));
-    assert_eq!(lines, baseline_lines);
+    let warnings = image_item_lines(&view_of(&with_golden_entry(built(7), old)));
     let new: Vec<_> = warnings
         .iter()
         .filter(|item| !baseline.contains(item))
@@ -58,17 +71,23 @@ fn from_7_days_of_build_age_the_region_adds_one_item_and_under_7_nothing() {
 }
 
 #[test]
-fn the_build_age_line_adds_nothing_to_the_golden_vm_image_line() {
-    let (baseline, _) = footer_of(&with_golden_entry(json!([]), json!([])));
-    for value in ["0 days ago", "3 days ago", "unknown"] {
+fn the_build_age_line_is_the_golden_macos_vms_built_row_and_adds_no_row_to_the_card() {
+    let rows_of = |block: &ImageBlock| block.rows.iter().map(|row| row.term).collect::<Vec<_>>();
+    let baseline = block_of(&view_of(&with_golden_entry(json!([]), json!([]))));
+    for (value, built) in [
+        ("0 days ago", "today"),
+        ("3 days ago", "3 days ago"),
+        ("unknown", "unknown"),
+    ] {
         let lines = json!([{"name": "image-built", "value": value}]);
-        let (image_lines, _) = footer_of(&with_golden_entry(lines, json!([])));
-        assert_eq!(image_lines, baseline, "{value}");
+        let block = block_of(&view_of(&with_golden_entry(lines, json!([]))));
+        assert_eq!(row(&block, "Built"), Some(built), "{value}");
+        assert_eq!(rows_of(&block), rows_of(&baseline), "{value}");
     }
 }
 
 #[test]
-fn a_golden_macos_vm_that_is_not_used_adds_no_image_line_and_no_item() {
+fn a_golden_macos_vm_that_is_not_used_is_a_not_used_block_and_no_item() {
     let without = patched("running", |_| {});
     let with = patched("running", |value| {
         value["images"].as_array_mut().unwrap().push(json!({
@@ -77,5 +96,11 @@ fn a_golden_macos_vm_that_is_not_used_adds_no_image_line_and_no_item() {
             "warnings": []
         }));
     });
-    assert_eq!(footer_of(&with), footer_of(&without));
+    assert_eq!(
+        image_item_lines(&view_of(&with)),
+        image_item_lines(&view_of(&without))
+    );
+    let block = block_of(&view_of(&with));
+    assert_eq!(block.state, ImageState::NotUsed);
+    assert_eq!(row(&block, "Use"), Some("No pool runs on macOS."));
 }

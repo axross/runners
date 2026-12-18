@@ -3,7 +3,7 @@
 //! ignores what it does not know, shows an unknown runner state by the runner's reason
 //! and takes an unknown stop code for a stop that is not an error.
 
-use marshal_view::{Action, BannerKind, Connection, IconState, Mark, Tone};
+use marshal_view::{Action, BannerKind, Connection, IconState, ImageState, Mark, Tone};
 
 use crate::support::*;
 
@@ -62,16 +62,26 @@ fn fields_topics_and_warnings_the_app_does_not_know_are_ignored() {
 }
 
 #[test]
-fn an_image_the_app_does_not_know_is_listed_by_its_lines() {
+fn an_image_the_app_does_not_know_is_drawn_by_the_lines_it_reads() {
     let view = view_of(&load("newer_agent"));
-    let lines = &view.window.footer.image_lines;
-    assert_eq!(lines.len(), 2);
+    let card = &list(&view).image_card;
+    assert_eq!(card.images.len(), 2);
+    let rows: Vec<_> = card.images[0]
+        .rows
+        .iter()
+        .map(|row| (row.term, row.value.as_str()))
+        .collect();
     assert_eq!(
-        lines[0],
-        "Runner image: contract 3 · built 2 days ago · runner 2.338.2, released 9 days ago"
+        rows,
+        [
+            ("Built", "2 days ago"),
+            ("Contract", "3"),
+            ("Runner", "2.338.2, released 9 days ago")
+        ]
     );
-    assert!(lines[1].contains("golden-vm"), "{}", lines[1]);
-    assert!(lines[1].contains("ready"), "{}", lines[1]);
+    // the second image has no line the app reads a verdict from
+    assert_eq!(card.images[1].label, "golden-vm");
+    assert_eq!(card.images[1].state, ImageState::NotChecked);
 }
 
 #[test]
@@ -204,7 +214,7 @@ fn a_snapshot_of_an_older_shape_with_fields_missing_still_reads() {
     let view = view_of(&snapshot);
     assert_eq!(list(&view).pools[0].runners[0].state, "Container running");
     assert_eq!(
-        view.window.footer.image_lines,
-        ["Runner image: not checked"]
+        list(&view).image_card.images[0].state,
+        ImageState::NotChecked
     );
 }

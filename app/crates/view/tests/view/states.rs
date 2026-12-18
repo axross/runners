@@ -2,8 +2,8 @@
 //! drawn and not drawn.
 
 use marshal_view::{
-    Action, BannerKind, Body, Cause, Connection, Destination, HostWords, IconState, Input, Look,
-    MACOS, Mark, Pending, PendingKind, Tone, View, WINDOWS, build,
+    Action, BannerKind, Body, Cause, Connection, Destination, HostWords, IconState, ImageState,
+    Input, Look, MACOS, Mark, Pending, PendingKind, Tone, View, WINDOWS, build,
 };
 
 use crate::support::*;
@@ -70,9 +70,22 @@ fn running_is_the_summary_the_pools_and_the_runners() {
     assert!(docs.runners.is_empty());
 
     let footer = &view.window.footer;
+    let image = &list.image_card.images[0];
     assert_eq!(
-        footer.image_lines,
-        ["Runner image: contract 3 · built 2 days ago · runner 2.338.2, released 9 days ago"]
+        (image.label.as_str(), image.word),
+        ("actions-runner:local", "Ready")
+    );
+    assert_eq!(
+        image
+            .rows
+            .iter()
+            .map(|row| (row.term, row.value.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("Built", "2 days ago"),
+            ("Contract", "3"),
+            ("Runner", "2.338.2, released 9 days ago")
+        ]
     );
     assert_eq!(
         first_banner(&view).lines,
@@ -192,9 +205,10 @@ fn no_configuration_names_the_file_and_lists_no_pools() {
         list.pools_note.as_deref(),
         Some("No pools are listed while there is no configuration.")
     );
+    let image = &list.image_card.images[0];
     assert_eq!(
-        view.window.footer.image_lines,
-        ["Runner image: not checked"]
+        (image.label.as_str(), image.state),
+        ("Image name not known", ImageState::NotChecked)
     );
 }
 
@@ -348,7 +362,7 @@ fn a_missing_image_offers_build_image_as_the_one_solid_action() {
     assert!(header_build.available);
     assert_eq!(header_build.look, Look::Tonal);
     assert_eq!(list(&view).header.controls.len(), 3);
-    assert_eq!(view.window.footer.image_lines, ["Runner image: missing"]);
+    assert_eq!(list(&view).image_card.images[0].state, ImageState::NotBuilt);
 }
 
 #[test]
@@ -359,9 +373,19 @@ fn an_image_of_another_contract_gives_the_agents_reason() {
         first_banner(&view).lines[0],
         "The image actions-runner:local has image contract 2, but Marshal needs image contract 3"
     );
+    let image = &list(&view).image_card.images[0];
+    assert_eq!(image.state, ImageState::DoesNotMatch);
     assert_eq!(
-        view.window.footer.image_lines,
-        ["Runner image: mismatch (image 2, CLI 3) · built unknown · runner unknown"]
+        image
+            .rows
+            .iter()
+            .map(|row| (row.term, row.value.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("Built", "unknown"),
+            ("Contract", "2, and Marshal needs 3"),
+            ("Runner", "unknown")
+        ]
     );
 }
 
@@ -1446,10 +1470,6 @@ fn without_a_list_the_whole_window_says_why_marshal_is_not_in_control() {
     assert!(full.action.is_none());
     assert_eq!(starting.tooltip, "Marshal: starting");
     assert_eq!(starting.icon, IconState::NotInControl);
-    assert_eq!(
-        starting.window.footer.image_lines,
-        ["Runner image: not checked"]
-    );
 
     let none = view_in(Connection::NoAgent, None);
     let full = none.full().expect("a full window");
@@ -1717,7 +1737,7 @@ fn a_fresh_install_has_the_image_banner_first_and_the_token_banner_after_it() {
         reason(header(&view, &Action::StopAll)),
         "Unavailable: the runners are already stopped."
     );
-    assert_eq!(view.window.footer.image_lines, ["Runner image: missing"]);
+    assert_eq!(list.image_card.images[0].state, ImageState::NotBuilt);
 }
 
 #[test]
@@ -1852,16 +1872,21 @@ fn a_banner_offers_open_log_folder_when_it_sends_the_reader_to_the_log_folder() 
             expected,
         } in banner_link_cases(words)
         {
-            // the image items have no link and their own tests
+            // the image items' link is a jump, which their own tests cover
             let shown: Vec<(BannerKind, bool)> = banners_but_images(&view)
                 .iter()
                 .map(|banner| (banner.kind, banner.link.is_some()))
                 .collect();
             assert_eq!(shown, expected, "{name} on {}", words.log_folder);
             for banner in view.banners() {
+                // a jump is not the log folder's link, whatever the message says
+                let log_link = banner
+                    .link
+                    .as_ref()
+                    .filter(|link| link.opens == Destination::LogFolder);
                 let names_folder = names_the_log_folder(&banner.lines, &words);
-                assert_eq!(banner.link.is_some(), names_folder, "{name}: {banner:?}");
-                if let Some(link) = &banner.link {
+                assert_eq!(log_link.is_some(), names_folder, "{name}: {banner:?}");
+                if let Some(link) = log_link {
                     assert_eq!(link.label, "Open Log Folder", "{name}");
                 }
             }

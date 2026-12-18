@@ -436,9 +436,22 @@ fn m3s_slots_say_what_they_wait_for() {
 #[test]
 fn the_golden_macos_vm_follows_the_linux_one_with_its_own_warnings() {
     let view = mac_view_of(&with_m3_items());
+    let card = &list(&view).image_card;
+    assert_eq!(card.images[1].label, "Golden macOS VM");
+    let rows: Vec<_> = card.images[1]
+        .rows
+        .iter()
+        .map(|row| (row.term, row.value.as_str()))
+        .collect();
     assert_eq!(
-        view.window.footer.image_lines[1],
-        "Golden macOS VM: marshal-golden-macos-g1-r2.338.2-20261101000000 · version 1 · runner 2.338.2 · base published 2026-09-20"
+        rows,
+        [
+            ("VM", "marshal-golden-macos-g1-r2.338.2-20261101000000"),
+            ("Built", "unknown"),
+            ("Version", "1"),
+            ("Runner", "2.338.2"),
+            ("macOS base", "published 2026-09-20"),
+        ]
     );
     let warnings = image_lines_of(&view);
     assert!(

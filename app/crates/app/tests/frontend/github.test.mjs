@@ -75,7 +75,6 @@ function shown(runners, { announce = [], notes = [], listener = null } = {}) {
         },
       ],
       poolsNote: null,
-      imageLines: ["Runner image: contract 3"],
       footer: {
         github: [
           "GitHub requests: 4,210 of 5,000 left this hour · resets 04:05 · checked every 15 s",

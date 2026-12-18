@@ -1,14 +1,14 @@
 //! the region's items about the images: one for each image that does not match Marshal, is out
 //! of date or may be, and the one after a stopped build. They are on every tab, in the image
-//! order, without a link or an action, and each is said once while it shows.
+//! order, with the link Show the image and no action, and each is said once while it shows.
 //!
 //! A case names its images by token, as the image card's tests do: `w` is Windows' runner image,
 //! `l` the Mac's Linux golden VM and `m` the golden macOS VM, with the state its check found.
 
 use marshal_cli::agent::snapshot::Snapshot;
 use marshal_view::{
-    Announcer, Banner, BannerKind, Cause, Connection, HostWords, Input, MACOS, Tone, View, WINDOWS,
-    build,
+    Announcer, Banner, BannerKind, Cause, Connection, Destination, HostWords, Input, MACOS, Tab,
+    Tone, View, WINDOWS, build,
 };
 use serde_json::{Value, json};
 
@@ -108,9 +108,25 @@ fn with_images(agent: Value, images: Vec<Value>) -> Snapshot {
     })
 }
 
+/// the link every image item has: it selects Pools and moves focus to the card's heading, whose
+/// key the card gives.
+#[track_caller]
+fn assert_shows_the_image(item: &Banner, card_key: &str) {
+    let link = item.link.as_ref().expect("a link");
+    assert_eq!(link.label, "Show the image", "{item:?}");
+    assert_eq!(
+        link.opens,
+        Destination::Jump {
+            tab: Tab::Pools,
+            target: card_key.to_string()
+        },
+        "{item:?}"
+    );
+}
+
 #[track_caller]
 fn assert_plain(item: &Banner) {
-    assert!(item.link.is_none(), "{item:?}");
+    assert_shows_the_image(item, "image-card");
     assert!(item.action.is_none(), "{item:?}");
     assert_eq!(item.tone_word, item.tone.word());
 }
@@ -865,14 +881,42 @@ fn the_items_of_the_images_do_not_stand_for_the_summary_that_changes_with_them()
 }
 
 #[test]
-fn the_footer_has_the_image_lines_and_no_warnings() {
+fn two_images_items_of_a_kind_have_links_that_differ_in_their_key_alone() {
+    let snapshot = patched("running", |value| {
+        value["images"] = json!([image("l:old"), image("m:old")]);
+    });
+    let view = view_of(&snapshot, MACOS);
+    let items = image_items(&view);
+    assert_eq!(items.len(), 2, "{items:?}");
+    assert_eq!(items[0].kind, items[1].kind);
+    assert_eq!(items[0].link, items[1].link, "one destination, the card");
+    assert!(items[0].key.is_some());
+    assert_ne!(items[0].key, items[1].key);
+}
+
+#[test]
+fn the_link_adds_nothing_to_what_an_item_says() {
+    let view = view_of(&load("packages_old"), WINDOWS);
+    let items = image_items(&view);
+    assert!(!items.is_empty(), "the fixture gives an image item");
+    for item in items {
+        assert!(!item.announcement.contains("Show the image"), "{item:?}");
+        assert!(
+            item.lines
+                .iter()
+                .all(|line| !line.contains("Show the image"))
+        );
+    }
+}
+
+#[test]
+fn the_footer_has_only_the_request_budget_the_configuration_and_the_close_note() {
     for name in ["running", "image_out_of_date", "packages_old"] {
         let view = view_of(&load(name), WINDOWS);
         let footer = serde_json::to_value(&view.window.footer).unwrap();
         let mut keys: Vec<_> = footer.as_object().unwrap().keys().cloned().collect();
         keys.sort();
-        assert_eq!(keys, ["configuration", "github", "image_lines", "note"]);
-        assert_eq!(view.window.footer.image_lines.len(), 1);
+        assert_eq!(keys, ["configuration", "github", "note"]);
     }
 }
 

@@ -322,8 +322,8 @@ fn each_item_keeps_its_heading_lines_link_and_announcement() {
         items[0].link.as_ref().map(|link| link.label.as_str()),
         Some("Open Log Folder")
     );
-    // the update items link to the Updates row, the listener's to its token on Tokens, and no
-    // other item has a link
+    // the update items link to the Updates row, the listener's to its token on Tokens, the image
+    // items and the stopped build's to the image card, and no other item has a link
     let jumps = |tab, target: &str| Destination::Jump {
         tab,
         target: target.to_string(),
@@ -338,6 +338,10 @@ fn each_item_keeps_its_heading_lines_link_and_announcement() {
                 "Show the token",
                 jumps(Tab::Tokens, "row:owner/app:primary"),
             )),
+            BannerKind::ImageDoesNotMatch
+            | BannerKind::ImageOutOfDate
+            | BannerKind::ImageMayBeOutOfDate
+            | BannerKind::BuildStopped => Some(("Show the image", jumps(Tab::Pools, "image-card"))),
             _ => None,
         };
         assert_eq!(

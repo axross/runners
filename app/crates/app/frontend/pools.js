@@ -1,5 +1,5 @@
-// the messages region, the pool cards with their runners and diagnostics, and the footer: the
-// text of every field is set as text.
+// the messages region, the pool cards with their runners and diagnostics, the image card and the
+// footer: the text of every field is set as text.
 
 import {
   controlButton,
@@ -438,19 +438,123 @@ export function poolsPanel(list, ctx) {
   ];
 }
 
+/** what the image card's mark is for a tone: a neutral state word has none. */
+function imageMark(tone) {
+  switch (tone) {
+    case "busy":
+      return mark("ring");
+    case "warning":
+      return icon("warning", 20, "mark");
+    case "error":
+      return mark("flag");
+    default:
+      return null;
+  }
+}
+
+/** a value as text, with each date kept in one piece so that it never breaks at a hyphen. */
+function withDates(text) {
+  return text
+    .split(/(\d{4}-\d{2}-\d{2})/)
+    .map((part, at) =>
+      at % 2 === 1 ? h("span", { class: "image-date", text: part }) : part,
+    );
+}
+
+function imageRow(row) {
+  return h(
+    "div",
+    { class: "image-row" },
+    h("dt", { class: "set-term", text: row.term }),
+    h("dd", { class: "image-value wrap" }, withDates(row.value)),
+  );
+}
+
+/** an image's block: its label and its state word with the tone's mark, then its rows. */
+function imageBlock(block) {
+  const labelId = nextId("image");
+  return h(
+    "div",
+    { class: "image-block", role: "group", "aria-labelledby": labelId },
+    h(
+      "div",
+      { class: "card-head" },
+      h("h3", { id: labelId, class: "row-label wrap", text: block.label }),
+      h("span", { class: "grow" }),
+      h(
+        "span",
+        { class: "caption card-state" },
+        imageMark(block.tone),
+        block.word,
+      ),
+    ),
+    block.rows.length > 0
+      ? h("dl", { class: "image-rows" }, block.rows.map(imageRow))
+      : null,
+  );
+}
+
+function imageLeftovers(leftovers) {
+  const headingId = nextId("image-leftovers");
+  return h(
+    "div",
+    { class: "image-leftovers", role: "group", "aria-labelledby": headingId },
+    h(
+      "div",
+      { class: "card-head" },
+      h("h3", {
+        id: headingId,
+        class: "row-label wrap",
+        text: leftovers.heading,
+      }),
+    ),
+    h(
+      "ul",
+      { class: "leftover-lines" },
+      leftovers.lines.map((line) =>
+        h("li", { class: "image-line description wrap", text: line }),
+      ),
+    ),
+  );
+}
+
 /**
- * the footer: GitHub's request budget, the image lines, the configuration path, and the
- * note.
+ * the image card, the last card of the Pools tab: a block for each image, then what a stop
+ * left behind. Its heading has the key the view gives it, which the image items' jump moves
+ * focus to; it shows no warning and no button.
  */
+export function imageCard(card) {
+  const headingId = nextId("image-card");
+  return h(
+    "section",
+    { class: "card image-card", "aria-labelledby": headingId },
+    h(
+      "div",
+      { class: "card-head" },
+      h("h2", {
+        id: headingId,
+        class: "row-label wrap",
+        // focus lands here only by a jump
+        tabindex: "-1",
+        "data-key": card.key,
+        text: card.title,
+      }),
+    ),
+    card.note
+      ? h("p", { class: "description low wrap image-note", text: card.note })
+      : null,
+    card.images.map(imageBlock),
+    card.leftovers ? imageLeftovers(card.leftovers) : null,
+  );
+}
+
+/** the footer: GitHub's request budget, the configuration path, and the note. */
 export function footer(model, configuration = null, expanded = false) {
   return h(
     "footer",
     { class: expanded ? "footer config-expanded" : "footer" },
     model.github.map((line) =>
       h("p", { class: "caption low wrap github-line", text: line }),
-    ),
-    model.image_lines.map((line) =>
-      h("p", { class: "caption low", text: line }),
     ),
     configuration ??
       h("p", {

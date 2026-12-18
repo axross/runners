@@ -324,8 +324,7 @@ message and 12 items on Windows, 14 on the Mac, with the settled headings, lines
 of these messages. It is a stand-in (`worst-case.mjs`) laid over the running state, because some of
 those item kinds are not in the view yet, and a change that adds a kind writes its entry as the
 view gives it; its listener items, update items, image items and configuration item mirror the
-view's words, links and action, except that its image items keep the link Show the image, which
-the view does not give yet. The overflow, row height, contrast and size scale checks have to pass on it;
+view's words, links and action. The overflow, row height, contrast and size scale checks have to pass on it;
 no height is asserted, and the run prints the region's height per profile and width.
 The image items render on both profiles, each in the same themes and widths, for the context line
 and the region's kinds that the view gives: an image that may be out of date (`running.json`, a
@@ -340,6 +339,24 @@ stopped build names the golden macOS VM that it was on, from `--golden-vms`. Eac
 is asserted to hold the kinds the view gives, in its order, and each state's context line and
 count are asserted too. The render check runs only on Linux x64, so on another machine
 `dump_view` output for each state is compared with these assertions by hand.
+The link of each of those image items, and of the stopped build's, is a jump that the check
+presses from the keyboard in the light theme at 880 px: Show the image selects Pools and moves focus
+to the image card's heading, whose whole element is in the list's view and holds the focus ring.
+The image card is checked in every rendered state that has a list, in every theme and width, before the state's measurements are filed, whichever tab shows. That covers the states `record()` files and each of the editor's own flows that files a result: the review, applied, refused, changed and unwritable scenarios, the token retry and reuse flows, settings while editing, and the saved states, with the review card shown where one is. A full window has no card and is skipped: the heading's key and
+`tabindex`, each block's label, state word and rows, the leftovers and the note are the view's, the
+card holds no button or link and is the last card of the Pools tab, and only the editor's review card follows it while it shows (a review card before it fails), and a row's term column is 112 px. A page whose fixture gives no view to compare the card with fails, and mutation controls fail a heading without its key or `tabindex`, a button in the card, a changed row value, a missing leftover line, a card that is not the last, and a missing view, while the review card after it passes.
+Its rows and leftover lines are measured as rows of at least 32 px with the other rows, and a date
+that is narrowed to nothing still takes one line. Seven states draw what the others do not: a running build (`building.json`), an image
+that is not built (`stopped_image_missing.json`), no usable configuration with the card's note
+(`stopped_no_configuration.json`), the containers or VMs a stop left (`leftover.json`), and, on the
+Mac profile only, a VM of a pool no longer configured, whose line is the longest (`--leftover`), the
+golden macOS VM that no pool uses, a configuration with Linux pools only (`--golden-macos-vm-not-used`,
+which words the image as the agent does when no pool runs on macOS), and the Linux golden VM that no
+pool uses, a configuration with macOS pools only (`--image-verdict "not used, no Linux pool"`, with
+the golden macOS VM used), each drawn as Not used with its Use row ("No pool runs on macOS." or "No
+pool runs on Linux."). The Mac draws its golden macOS VM beside its Linux golden VM in every one of
+them but the Linux-pools-only state, and with no usable configuration both read Not checked, each
+with its Check row.
 The restarting state (`restarting.json`) and recorded stops built
 with `dump_view`'s `--stop-reason` and `--resume` render the same way, each for its context line: a
 network stop with a resume armed, whose line takes two lines at 880 px and makes the header at least
@@ -359,7 +376,7 @@ not up.
 A running state with the request budget line shown and the editor offered
 renders on both profiles in the same themes and widths: on Windows from `on_demand.json`
 with the recorded GitHub topic, and on the Mac from `on_demand_mac.json` with the Mac's
-words and its second image line, the golden macOS VM, which `dump_view` builds with
+words and the golden macOS VM beside its Linux golden VM on the image card, which `dump_view` builds with
 `--host macos` and `--golden-macos-vm` so that the strings come from the view and not
 from a copy. On the Mac that state has nothing to put in the messages region, so the page has to
 draw none at 880 and 480 px and the list has to start at its tabs' panels. On Windows the
@@ -427,7 +444,8 @@ removal retries and failed read-back. They keep uneditable Host Settings inert
 with an explained reason. Pool heading expectations come from fixture names,
 including pools marked for removal, not from the headings already in the DOM.
 Deliberate overflow, low-contrast, broken-name, missing-heading,
-missing-reason, control-height, minimum-height, row-height, token-row-height,
+missing-reason, control-height, minimum-height, row-height, token-row-height, image-row-height,
+image-line-height, image-term-column, image-date-break (the Mac's macOS base date allowed to break at its hyphens), image-card (the heading's key or `tabindex` removed, a button added, a row value changed, a leftover line removed, the card no longer last, the fixture's view missing),
 target-height (the Open Log Folder link's padding among them), target-width, text-pair, hit-area (on the labels, the Open run link
 and the Open Log Folder link, on the full window and on a banner), checkbox-size, checkbox-clearance, kept-row (the labels, the Open run
 link and the Open Log Folder link alone in a banner), diagnostics-mark-size, text-size, scale-radius (a radius off the scale, and a pill, tab, tab list or
@@ -435,8 +453,8 @@ chip that is not full), scale-spacing, dialog-button-height (a lowered minimum i
 confirmation window and in the Open Log Folder dialog, a fixed height in the Stop dialog in the layer),
 dialog-fit (in the confirmation window and in the Open Log Folder dialog), Open Log Folder dialog (its role, its description,
 an inert page and a second button, and a page left inert with no dialog over it), header-and-footer-height (on
-each host), missing-footer-part (the editor's part, one of its two lines, the budget line or
-an image line removed before the bound is measured, on each host), footer-button-place (the
+each host), missing-footer-part (the editor's part, one of its two lines or the budget line
+removed, and an image line added, before the bound is measured, on each host), footer-button-place (the
 buttons forced beside the text at 480 px, and under it at 880 px), budget-line-break (a plain
 space where the no-break space is), context-line-break (plain spaces where the no-break
 spaces are), label-break (labels that may break at a hyphen: of a pair that each fit the 480 px line and

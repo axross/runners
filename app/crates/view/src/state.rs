@@ -7,7 +7,7 @@ use marshal_cli::agent::snapshot::{PoolInfo, Reason, RunnerState, Snapshot};
 use marshal_cli::agent::tokens::NO_TOKEN;
 use marshal_cli::runtime::registration::REJECTED_MARK;
 
-use crate::footer::value;
+use crate::images::value;
 use crate::input::{Cause, Connection, Input, PendingKind};
 use crate::text::plain;
 use crate::tokens::skip_cause;

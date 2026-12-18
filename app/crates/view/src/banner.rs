@@ -9,6 +9,7 @@ use crate::clock::elapsed;
 use crate::confirm::confirmation;
 use crate::control::{Action, Control, Look, control};
 use crate::host::HostWords;
+use crate::images::is_unconfigured_pool_vm;
 use crate::input::Cause;
 use crate::next_step::{NextStep, json_refused};
 use crate::state::{Context, Resident, Stop};
@@ -272,7 +273,7 @@ fn leftovers(context: &Context<'_>) -> Option<(String, Vec<String>)> {
         snapshot
             .leftovers
             .iter()
-            .filter(|left| (left.kind == "vm_unconfigured_pool") == unconfigured)
+            .filter(|left| is_unconfigured_pool_vm(left) == unconfigured)
             .map(|left| left.name.as_str())
             .collect()
     };

@@ -45,15 +45,15 @@ again. The announcement of a save names such a pool beside those skipped for wan
 token. A token save or removal the agent has not answered says so, and the row then
 follows the snapshot, since the agent may still do it.
 
-| File                                                | Holds                                                                                                                                  |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.html`, `main.js`, `revision.js`              | The page, the first `read_view`, the `marshal:view`, `marshal:confirm` and `marshal:hidden` listeners; the order views are drawn in    |
-| `render.js`, `pools.js`, `tokens.js`, `settings.js` | The header, tabs and footer; the pool cards, runner rows and diagnostics; the token rows; the settings and the "Marshal" group         |
-| `controls.js`, `tooltip.js`, `dialog.js`, `live.js` | Buttons that stay focusable when unavailable, and text links; the balloon; the two dialogs; the live region                            |
-| `dom.js`, `icons.js`                                | The element builder, which refuses `style`, `href`, `src`, `srcdoc`, `action`, `formaction` and `on*` attributes, and the inline icons |
-| `main.css`, `tokens.css`, `fonts.css`               | The window stylesheet; the colour and size tokens; the one place that names the font files                                             |
-| `confirmation.html`, `confirmation.js`              | The confirmation window's page, with Cancel focused                                                                                    |
-| `config-editor.js`, `editor.js`                     | The editor's unapplied draft and its calls to the agent; its fields, review, notice, bar and footer                                    |
+| File                                                | Holds                                                                                                                                              |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`, `main.js`, `revision.js`              | The page, the first `read_view`, the `marshal:view`, `marshal:confirm` and `marshal:hidden` listeners; the order views are drawn in                |
+| `render.js`, `pools.js`, `tokens.js`, `settings.js` | The header, tabs and footer; the pool cards, runner rows and diagnostics, and the image card; the token rows; the settings and the "Marshal" group |
+| `controls.js`, `tooltip.js`, `dialog.js`, `live.js` | Buttons that stay focusable when unavailable, and text links; the balloon; the two dialogs; the live region                                        |
+| `dom.js`, `icons.js`                                | The element builder, which refuses `style`, `href`, `src`, `srcdoc`, `action`, `formaction` and `on*` attributes, and the inline icons             |
+| `main.css`, `tokens.css`, `fonts.css`               | The window stylesheet; the colour and size tokens; the one place that names the font files                                                         |
+| `confirmation.html`, `confirmation.js`              | The confirmation window's page, with Cancel focused                                                                                                |
+| `config-editor.js`, `editor.js`                     | The editor's unapplied draft and its calls to the agent; its fields, review, notice, bar and footer                                                |
 
 A balloon opens below its control, or above it near the bottom of the window. When
 the scrolling area has room on neither side, a balloon opened by keyboard focus
@@ -109,12 +109,13 @@ the step: "Choose Build Image to build it again." while the runners are stopped 
 "It still runs jobs. To build it again, stop the runners, then choose Build Image." for an
 out-of-date image that runs jobs, and "Stop the runners, then choose Build Image." for one that
 does not match, with the agent's last state used while contact is lost or Marshal quits. An item that may be out of
-date has no step. None has a link or a button: Build Image stays in the header and the tray menu
-as before, and the announcement is the heading and the first line, once for an image whatever
+date has no step. None has a button: Build Image stays in the header and the tray menu
+as before. Each has the link Show the image, which jumps to the image card, and the link
+adds nothing to the announcement, which is the heading and the first line, once for an image whatever
 the days in its sentences say. A build that was stopped ("The build was stopped") follows the image
 items while the build the agent last ran was cancelled just before the stop, and says what to check, "a stopped
 build may already have replaced" it: the image on Windows, and on the Mac the golden VM the
-build was on when it stopped. It names the Linux golden VM where the agent does not say which
+build was on when it stopped, and it has the link Show the image too. It names the Linux golden VM where the agent does not say which
 VMs the build covered, and every golden VM the build covered where none is reported as stopped. The state message leads on a band: the destructive tint for an error,
 the neutral tint for a warning or a note, so that a warning differs from a note only by its
 mark, and no colour token is added. Each item is a row of a list under a 1 px divider, with its
@@ -154,14 +155,17 @@ key of an element on it, and the page only follows it, so a later part adds a ju
 view's link and a keyed element, not page code. Show Updates selects the Settings tab and moves
 focus to the Updates row of the "Marshal" group, which has the key the view's row gives it and
 `tabindex="-1"`. Show the token selects the Tokens tab and moves focus to the action of the pool's
-token row, `row:<repository or organisation>:primary`, the button that sets or replaces the token. Neither calls a
+token row, `row:<repository or organisation>:primary`, the button that sets or replaces the token. Show the
+image selects the Pools tab and moves focus to the heading of the image card, which has the key the
+card gives it, `image-card`, and `tabindex="-1"`. None calls a
 command. Focus is then on a keyed element, so a redraw keeps it there; a target the view does
 not draw leaves focus where it was. A link's key is its kind and its destination, and the message's own `key` where the view gives
 one: a listener's item gives its pool's name, since two pools that share a token name one
-destination. The key does not depend on the other messages, so focus on a link holds across a
+destination, and an image item gives its image's subject, since the Mac's two golden VMs name the
+card. The key does not depend on the other messages, so focus on a link holds across a
 redraw while other items appear or go.
-`tests/frontend/update-jump-page.test.mjs` and `tests/frontend/listener-jump-page.test.mjs` pin the
-tab, the focus, the redraw and the missing target.
+`tests/frontend/update-jump-page.test.mjs`, `tests/frontend/listener-jump-page.test.mjs` and
+`tests/frontend/image-card-page.test.mjs` pin the tab, the focus, the redraw and the missing target.
 
 A command that fails in a window with a header is said in the live region and drawn in the
 header's notice line, and focus stays on the link or button that was pressed. The full window has no
@@ -198,9 +202,9 @@ action, an open token form, a token result, the settled count, a recorded `githu
 value or an agent without one, the app's version (`--app-version`), an update state for the Updates row and the update items (`--update`), whether the agent offers the configuration editor
 (`--agent-offers-editor`, which decides the step the window names after a fix to
 `config.toml`), and the host whose words it draws (`--host`) with the Mac's second
-image (`--golden-macos-vm`), the golden VMs the latest build names (`--golden-vms`) and the
-first image's check verdict (`--image-verdict`), which the example's header comment lists, so the
-pages can be rendered outside the app.
+image (`--golden-macos-vm`, or `--golden-macos-vm-not-used`), the golden VMs the latest build names (`--golden-vms`) and the
+first image's check verdict (`--image-verdict`) and a leftover of a stop (`--leftover`), which the
+example's header comment lists, so the pages can be rendered outside the app.
 
 ### Labels on the Card
 
@@ -229,6 +233,60 @@ them as text with one space between labels; [CLI](../marshal-cli/agent-protocol.
 field. `app/crates/view/tests/view/labels.rs` covers the words,
 `app/crates/app/tests/frontend/labels.test.mjs` the drawing, and the render check draws each
 state in both themes, forced colours and at 880 and 480 px, and fails a label that breaks.
+
+### The Image Card
+
+The image card is the last card of the Pools tab, "Runner image" on Windows and "Golden VMs" on the Mac,
+except that the editor's review card ("Apply these changes?" and then its result) follows it while it
+shows. Its heading takes the key `image-card` and `tabindex="-1"` for the jump of the image items,
+and the card has a block for each image the view gives. It draws no warning and no button: what is
+wrong with an image is an item of the Messages region, and Build Image is in the header, which
+offers it whenever any image is missing, does not match, is out of date or failed to build, the
+golden macOS VM included. The card is part of the list, so the full window has none, and the footer
+no longer carries the image's lines: it holds the request budget, the configuration line and the
+close note. A state message or an item that names an image keeps its words, so what an image
+says is in its item and on the card, which is a deliberate double.
+
+An image's block has its label at the left, which is the image's name on Windows ("Image name
+not known" while no configuration can be used), and "Golden VM" and "Golden macOS VM" on the Mac,
+and at the right its state word with the mark of its tone, as a pool card has its state: a ring for
+Building, a flag for the errors, a warning triangle for Out of date, and no mark for the neutral
+words. The view gives the first of these states that applies, in this order, with the tone in
+brackets where it is not neutral: Building (busy), Build failed (error), Does not match (error),
+Not built, Not used, Not checked, Out of date (warning), Ready. The rows follow as terms with their
+values, each row at least 32 px high, with the 112 px term column of the Settings groups:
+
+| State              | Windows                                                                                        | The Mac's golden VM                                              | The golden macOS VM                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Ready, Out of date | Built, Contract, Runner                                                                        | VM, Built, Contract, Runner                                      | VM, Built, Version, Runner, macOS base                             |
+| Does not match     | Built, Contract "2, and Marshal needs 3", Runner                                               | VM, Built, then the Version and the Contract that differ, Runner | VM, Built, Version "0, and Marshal needs 1", Runner, macOS base    |
+| Not built          | Build "Build Image in the header builds it."                                                   | the same                                                         | the same                                                           |
+| Not checked        | Check "Marshal checks the image when the runners start."                                       | Check "Marshal checks the golden VM when the runners start."     | Check "Marshal checks the golden macOS VM when the runners start." |
+| Not used           | none                                                                                           | Use "No pool runs on Linux."                                     | Use "No pool runs on macOS."                                       |
+| Building           | Started "today 03:43", So far "9 min 0 s"                                                      | the same                                                         | the same                                                           |
+| Build failed       | Failed "today 03:45, after 2 min 41 s", Details "In the log in `%LOCALAPPDATA%\marshal\logs\`" | Details "In the log in ~/Library/Logs/marshal/"                  | the same                                                           |
+
+The Built row reads "today" on the build's own day, then "1 day ago" and "`<n>` days ago", from
+the agent's `image-built` line, which counts days, with no clock time; it reads "unknown" where the
+agent reports no age, as an agent from before the golden macOS VM's build age does. The Details row
+of a failed build names the log folder and offers no Open Log Folder: the message of the failed
+build, which says the same, offers it, and the rule that a message that names the folder offers
+the link is about messages, not this card. A date, such as "2026-09-20", is kept in one piece and
+never breaks at its hyphens. With no usable configuration the snapshot lists no image, so Windows
+draws one block, "Image name not known", Not checked and with no row, and the Mac both golden VMs,
+each Not checked, and the card says why under its title: "The image's name comes from config.toml,
+which Marshal cannot use now." on Windows, and "A golden VM's name comes from Marshal's version, the
+runner and the build time, not from config.toml." on the Mac.
+
+What a stop could not remove is listed after the last block, under "Leftover containers" on
+Windows and "Leftover VMs" on the Mac, one line each, in the snapshot's order: "`<name>`: the next
+start removes it." or "`<name>`: from a pool no longer configured; macOS Runner Host says how to
+delete it.". A name is text with a token-shaped word replaced, as everywhere. Nothing is listed
+when nothing was left, and the message or item that names the leftovers keeps them too.
+
+`app/crates/view/tests/view/images.rs` pins the states and rows, the leftovers and the card's
+key, `app/crates/app/tests/frontend/image-card-page.test.mjs` the drawing and the jump, and the
+render check compares what the page draws with the view's card in every rendered state that has a list, before each state's measurements are filed: the scenarios, the editor's review, token and settings flows, and the saved states, whichever tab shows. A full window has no card, and the check skips it.
 
 ### Fonts and Colours
 
@@ -262,12 +320,12 @@ Both windows share one scale for sizes, set as tokens in `tokens.css` and used b
 2 px offset, the 880 × 680 default size and the 480 px minimum width; the scale
 changes sizes, not structure.
 
-| Text role  | Size and line height | Taken by                                                                                          |
-| ---------- | -------------------- | ------------------------------------------------------------------------------------------------- |
-| Body       | 13/18                | The page, descriptions, buttons, tabs, fields, the diagnostics heading (semibold) and dialog text |
-| Small      | 12/16                | Captions, pills, the balloon and the editor's chips                                               |
-| Card title | 14/20, semibold      | A pool card's title, a token row's repository and a Settings group's title                        |
-| Heading    | 17/22, semibold      | The status heading, the full-window headings and a dialog's title                                 |
+| Text role  | Size and line height | Taken by                                                                                                               |
+| ---------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Body       | 13/18                | The page, descriptions, buttons, tabs, fields, the diagnostics heading (semibold) and dialog text                      |
+| Small      | 12/16                | Captions, pills, the balloon and the editor's chips                                                                    |
+| Card title | 14/20, semibold      | A pool card's title, a token row's repository, a Settings group's title, the image card's title and each image's label |
+| Heading    | 17/22, semibold      | The status heading, the full-window headings and a dialog's title                                                      |
 
 No text is smaller than 12/16. These are the only size and line-height pairs; a
 select box is the one element whose line height the page cannot set, because
@@ -277,7 +335,8 @@ Chromium computes `normal` for it, and its size is still one of the four.
   pills are 24 px, dialog buttons are 32 px, and a checkbox is 16 × 16 px. Icons and
   glyphs in these controls are 16 px.
 - **Rows.** A runner row, a Settings row, a token row, the messages region's heading
-  row and each of its messages are at least 32 px high.
+  row and each of its messages, and a row or a leftover line of the image card, are at
+  least 32 px high.
 - **Heights are minimums.** The heights of buttons, tabs, text fields, pills, dialog
   buttons and the runner row are `min-height` values, so text that wraps, or that a
   person spaces more widely, grows them and is never cut off. A Settings row and a
@@ -294,14 +353,13 @@ Chromium computes `normal` for it, and its size is still one of the four.
   text, the configuration path and then the host-wide settings, with the Reload
   config.toml and Edit Host Settings buttons beside them. At 480 px the buttons wrap under
   the text; at 880 px they stay beside it. The editor part sits below the request budget
-  line and the image lines, and above the note. The request budget line
+  line and above the note; the footer has no image line. The request budget line
   keeps its "15 s" together with a no-break space, so that it never breaks between the
   number and the unit; the announcement of the same words keeps a plain space. With the
   editor offered, the budget line shown, and nothing open, with focus where the
-  page puts it at load, the header and the footer together take at most 212 px on Windows
-  and 248 px on the Mac, at the default 880 × 680. The Mac's bound is higher because it
-  shows a second image line, the golden macOS VM, and its host settings line lists more
-  settings and wraps to two lines at that width.
+  page puts it at load, the header and the footer together take at most 192 px on Windows
+  and 208 px on the Mac, at the default 880 × 680. The Mac's bound is higher because its host
+  settings line lists more settings and wraps to two lines at that width.
 - **Targets.** A button, tab, pill, text field, link or checkbox label is at least
   24 × 24 px, which meets
   [WCAG 2.2 success criterion 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
