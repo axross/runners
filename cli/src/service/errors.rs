@@ -37,6 +37,13 @@ pub(super) fn not_a_request() -> Box<RpcError> {
     )
 }
 
+/// a request whose text `id` is past its limit.
+pub(super) fn id_too_long() -> Box<RpcError> {
+    let mut error = not_a_request();
+    error.data.place = Some("id".to_string());
+    error
+}
+
 pub(super) fn unknown_method() -> Box<RpcError> {
     with(
         code::METHOD_NOT_FOUND,

@@ -518,6 +518,7 @@ impl Session {
                 let error = match unreadable {
                     Unreadable::NotJson => errors::not_json(),
                     Unreadable::NotARequest => errors::not_a_request(),
+                    Unreadable::IdTooLong => errors::id_too_long(),
                 };
                 // what does not begin in this protocol, such as a client of version
                 // 2, gets the error and is disconnected

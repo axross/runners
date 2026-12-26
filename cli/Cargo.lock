@@ -134,6 +134,7 @@ name = "crewshed-client"
 version = "0.0.0-dev"
 dependencies = [
  "interprocess",
+ "regex",
  "schemars",
  "serde",
  "serde_json",

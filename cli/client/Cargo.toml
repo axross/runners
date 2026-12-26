@@ -24,8 +24,10 @@ tokio = { version = "1.54.1", default-features = false, features = ["rt", "time"
 interprocess = { version = "2.4.7", default-features = false, features = ["tokio"] }
 winsafe = { version = "0.0.29", default-features = false, features = ["advapi"] }
 
-# the connection's waits run on tokio's paused clock in the tests.
+# the connection's waits run on tokio's paused clock in the tests, and `regex`, which
+# crewshed-core locks already, checks a schema's `pattern` there.
 [dev-dependencies]
+regex = { version = "1.13.1", default-features = false, features = ["std"] }
 tokio = { version = "1.54.1", default-features = false, features = ["test-util"] }
 
 [lints]

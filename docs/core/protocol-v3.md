@@ -84,10 +84,12 @@ core's version, an identifier of this run of the core, and its methods and
 topics. Before it, every other request is refused. A version 2 client receives
 an error and is disconnected.
 
-`core.hello` accepts any kind of client. This version names `command_line`,
-`gui`, `login_entry` and `core`, a newer core that attaches or gives way. The
-core records the client's kind, name and version as the origin of each
-operation. This is what the client says of itself, not proof.
+`core.hello` accepts any kind of client that has the form of
+[`client.kind`](#text-fields), one that the core does not know included. This
+version names `command_line`, `gui`, `login_entry` and `core`, a newer core that
+attaches or gives way. The core records the client's kind, name and version as
+the origin of each operation. This is what the client says of itself, not
+proof.
 
 ## Methods
 
@@ -112,13 +114,13 @@ The following methods exist, by subject:
 
 Several methods take the following parameters:
 
-| Parameter            | Value                                                | Taken by                                              |
-| -------------------- | ---------------------------------------------------- | ----------------------------------------------------- |
-| `request_key`        | A string of the caller's own, at most 200 characters | Each method that starts an operation                  |
-| `mode`               | `now` (default), `after_jobs`, `if_idle`             | `runners.stop`, `runners.restart`, `core.stop`        |
-| `wait_limit_seconds` | A positive integer                                   | The same three with `after_jobs`, and `core.replace`  |
-| `preview`            | A boolean, false by default                          | [Each destructive method](#preview-and-accepted-loss) |
-| `accept`             | [The accepted loss](#preview-and-accepted-loss)      | Each destructive method                               |
+| Parameter            | Value                                             | Taken by                                              |
+| -------------------- | ------------------------------------------------- | ----------------------------------------------------- |
+| `request_key`        | A string of the caller's own, 1 to 200 characters | Each method that starts an operation                  |
+| `mode`               | `now` (default), `after_jobs`, `if_idle`          | `runners.stop`, `runners.restart`, `core.stop`        |
+| `wait_limit_seconds` | A positive integer                                | The same three with `after_jobs`, and `core.replace`  |
+| `preview`            | A boolean, false by default                       | [Each destructive method](#preview-and-accepted-loss) |
+| `accept`             | [The accepted loss](#preview-and-accepted-loss)   | Each destructive method                               |
 
 A method that starts an operation answers `{operation}`, an
 [Operation](#operations), and `config.edit`, `config.apply` and `config.reload`
@@ -647,22 +649,22 @@ nobody is subscribed.
 
 Each limit below has a value and a consequence:
 
-| Limit                                                           | Value                                  | When it is passed                                                  |
-| --------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------ |
-| Connections                                                     | 32                                     | The next one gets an error and is closed                           |
-| Subscriptions                                                   | 16 for each connection                 | The next one is refused                                            |
-| Requests that wait, `state.wait` and `operations.wait` together | 100 for each connection                | The next one is refused                                            |
-| From connecting to `core.hello`                                 | 5 seconds                              | The connection gets an error and is closed                         |
-| Writing one message                                             | 10 seconds                             | The connection is closed, with an error where it still takes one   |
-| Silence from a client                                           | 90 seconds                             | The connection is closed, and its subscriptions end                |
-| A message to the core                                           | 4 MiB                                  | The connection gets an error and is closed                         |
-| A message from the core: answer                                 | 16 MiB                                 | The answer is an error that says it does not fit                   |
-| A message from the core: event                                  | 16 MiB                                 | The subscription ends with a notice that says so                   |
-| An `id` that is a string                                        | 200 characters (Unicode scalar values) | The message is refused as an invalid request, with `id` null       |
-| A `request_key`                                                 | 200 characters (Unicode scalar values) | The request is refused as `invalid_parameter`                      |
-| Request keys kept                                               | 10,000                                 | The oldest is forgotten, and a request with it counts as a new one |
-| Finished operations kept                                        | 100                                    | The oldest is forgotten, and its id is `not_found`                 |
-| Problems of a configuration in one list                         | 100                                    | `problems_omitted` counts the rest                                 |
+| Limit                                                           | Value                                | When it is passed                                                             |
+| --------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------- |
+| Connections                                                     | 32                                   | The next one gets an error and is closed                                      |
+| Subscriptions                                                   | 16 for each connection               | The next one is refused                                                       |
+| Requests that wait, `state.wait` and `operations.wait` together | 100 for each connection              | The next one is refused                                                       |
+| From connecting to `core.hello`                                 | 5 seconds                            | The connection gets an error and is closed                                    |
+| Writing one message                                             | 10 seconds                           | The connection is closed, with an error where it still takes one              |
+| Silence from a client                                           | 90 seconds                           | The connection is closed, and its subscriptions end                           |
+| A message to the core                                           | 4 MiB                                | The connection gets an error and is closed                                    |
+| A message from the core: answer                                 | 16 MiB                               | The answer is an error that says it does not fit                              |
+| A message from the core: event                                  | 16 MiB                               | The subscription ends with a notice that says so                              |
+| An `id` that is a string                                        | As under [Text fields](#text-fields) | The message is refused as an invalid request, with `id` null and `place` `id` |
+| A `request_key`                                                 | As under [Text fields](#text-fields) | The request is refused as `invalid_parameter`                                 |
+| Request keys kept                                               | 10,000                               | The oldest is forgotten, and a request with it counts as a new one            |
+| Finished operations kept                                        | 100                                  | The oldest is forgotten, and its id is `not_found`                            |
+| Problems of a configuration in one list                         | 100                                  | `problems_omitted` counts the rest                                            |
 
 An error that answers no request has `id` null.
 
@@ -677,6 +679,83 @@ connection that the core closes while the client has not read such a message
 stays counted, among the 32 served or the 32 being refused, until the client has
 read it or has closed its end. Everything else of the connection, such as its
 subscriptions and its requests that wait, ends when the core closes it.
+
+### Text fields
+
+Each text that a client sends has a limit of its own. The table holds the fields
+that the client library's message types hold, for the methods
+[listed above](#protocol-version-3). A method's row on this page can name more
+than its type holds yet, such as `log?` of `events.subscribe`. The core answers
+a method that it does not serve yet as `unknown_method` before it reads a
+parameter, so for those the limits hold where the client library reads the
+parameters. A character is a Unicode scalar value, and both ends of a range are
+accepted. Each field below has a length and the characters that it takes:
+
+| Field            | Sent in                                                                   | Length                                                               | Characters                                                                                              |
+| ---------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `id`, as a text  | Every request                                                             | 0 to 200                                                             | Any                                                                                                     |
+| `client.kind`    | `core.hello`                                                              | 1 to 32                                                              | `a` to `z`, `0` to `9` and `_`, the first a letter                                                      |
+| `client.name`    | `core.hello`                                                              | 1 to 64                                                              | Printable ASCII, the space included                                                                     |
+| `client.version` | `core.hello`                                                              | 1 to 64                                                              | Printable ASCII without the space                                                                       |
+| `request_key`    | Each method that starts an operation                                      | 1 to 200                                                             | Any                                                                                                     |
+| `operation`      | `operations.get`, `operations.wait`, `operations.cancel`                  | 1 to 64                                                              | Any                                                                                                     |
+| `subscription`   | `events.unsubscribe`                                                      | 1 to 64                                                              | Any                                                                                                     |
+| `organization`   | `tokens.set`, `tokens.remove`, and `tokens` in `accept.loss`              | 1 to 100                                                             | ASCII letters, digits and hyphens, the first no hyphen                                                  |
+| `repository`     | As `organization`                                                         | 3 to 201: an owner of 1 to 100, `/`, a name of 1 to 100              | The owner as `organization`; the name ASCII letters, digits, `_`, `.` and `-`, and neither `.` nor `..` |
+| `token`          | `tokens.set`                                                              | 1 to 1,280 UTF-16 code units, after white space around it is removed | Any                                                                                                     |
+| `pool`           | `runners`, `running_jobs`, `unknown_jobs` and `evidence` in `accept.loss` | 1 to 64                                                              | Any                                                                                                     |
+| `name`           | `evidence` in `accept.loss`                                               | 1 to 200                                                             | Any                                                                                                     |
+
+These rules hold for all of them:
+
+- A value within its limit is taken as it was sent. The core does not trim, cut
+  or repair it, except that the [token store](./token-store.md#the-token-store)
+  removes white space around a token.
+- A parameter outside its limit is refused in the category `invalid_input`, and
+  `place` names the field, such as `params.client.name` or
+  `params.accept.loss.evidence[0].name`. The reason is `invalid_parameter`, and
+  for a token `token_invalid`.
+- An `id` outside its limit makes the message an invalid request: the category
+  `internal`, the reason `invalid_message`, `place` `id`, and an answer with `id`
+  null. Such a message closes a connection that has not said `core.hello`, and
+  leaves a later one open.
+- No refusal repeats any part of the value.
+- An unknown parameter or word is refused as `unsupported` before a parameter's
+  limit counts.
+- A refused parameter leaves the connection open. A client whose `core.hello`
+  was refused can send it again within the 5 seconds that the handshake has.
+- A text whose words are a fixed set, such as `method`, `mode` or `topic`, needs
+  no length where the core refuses any other word. A word that the core accepts
+  without knowing it, such as an image's `kind` or a `reason` between two cores,
+  is a text field like any other and needs a limit.
+- A text field that can be left out can still be `null`.
+
+The parameter schemas of [`core.describe`](#self-description) state each limit
+with `minLength`, `maxLength` and `pattern`. JSON Schema counts neither UTF-16
+code units nor a trimmed text, so the token's schema gives its limit in words,
+and no schema describes the `id`. The schemas of results, topics and errors state
+no text limits, so a client that checks answers with them still accepts a core
+whose limits were raised.
+
+These rules hold for a text parameter that is added later:
+
+- The pull request that adds it, to a new method or to one that exists, gives it
+  a row in the table. The method's schema states the same limit, and the core
+  refuses a value past it. Where a parameter takes a list, an object or a value
+  of any JSON type, this counts for each text inside it, at any depth. Where JSON
+  Schema cannot express a limit, the schema says it in words, and the field is a
+  named exception of the test that looks for missing limits, with a test of its
+  own.
+- Some texts stay in the core after its answer for no other purpose than to
+  describe the request or to recognise its repeat. A text that describes, such
+  as an origin, has at most 256 characters. Of the parameters that the core
+  compares for a request key, it keeps at most 256 characters together, the key
+  itself not counted; where they are longer, such as a whole configuration file,
+  it keeps a digest of them. What a method has to return or act on later, such
+  as the accepted loss of a replacement, is not kept for this purpose, and the
+  rule does not cover it.
+
+[Version rules](#version-rules) say which limits can change.
 
 ## Errors
 
@@ -800,6 +879,12 @@ version 3 can change.
   as `unsupported`, so that an older core never does more than a newer client
   meant. An older core that ignored a choice of pools would stop every runner.
   [Replacing a core](#core) has its own rule for what the newer core names.
+- A limit of a [text field](#text-fields) is never lowered. The limit of `id`
+  and the limits of the parameters of the methods that keep their form, listed
+  below, keep their values in every version. These include `organization` and
+  `repository`, which `accept.loss` holds, so these keep one limit in every
+  method. Any other limit can be raised within version 3: of the table, those
+  today are `subscription` and `token`.
 
 These keep their form across versions:
 

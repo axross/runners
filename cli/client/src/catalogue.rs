@@ -138,6 +138,7 @@ fn read<T: JsonSchema>() -> Value {
         .for_deserialize()
         .with_transform(RecursiveTransform(close))
         .with_transform(RecursiveTransform(bound))
+        .with_transform(RecursiveTransform(limit))
         .into_generator()
         .into_root_schema_for::<T>()
         .into()
@@ -147,13 +148,17 @@ fn read<T: JsonSchema>() -> Value {
 fn written<T: JsonSchema>() -> Value {
     SchemaSettings::draft2020_12()
         .for_serialize()
+        .with_transform(RecursiveTransform(unlimit))
         .into_generator()
         .into_root_schema_for::<T>()
         .into()
 }
 
+/// closes an object, unless its schema says what other names hold, as a map's does.
 fn close(schema: &mut Schema) {
-    if schema.get("type").and_then(Value::as_str) == Some("object") {
+    if schema.get("type").and_then(Value::as_str) == Some("object")
+        && schema.get("additionalProperties").is_none()
+    {
         schema.insert("additionalProperties".to_string(), Value::Bool(false));
     }
 }
@@ -167,4 +172,19 @@ fn bound(schema: &mut Schema) {
         _ => return,
     };
     schema.insert("maximum".to_string(), Value::from(most));
+}
+
+/// states the text limit that a field declares, which holds for what the core reads.
+fn limit(schema: &mut Schema) {
+    if let Some(Value::Object(keywords)) = schema.remove("x-limit") {
+        for (keyword, rule) in keywords {
+            schema.insert(keyword, rule);
+        }
+    }
+}
+
+/// states no text limit, so that a client that checks what the core writes still
+/// takes it from a core whose limits were raised.
+fn unlimit(schema: &mut Schema) {
+    schema.remove("x-limit");
 }

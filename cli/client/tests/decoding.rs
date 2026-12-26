@@ -276,6 +276,24 @@ fn a_wrong_or_missing_value_is_invalid_input() {
 }
 
 #[test]
+fn what_is_unknown_is_refused_before_any_limit_counts() {
+    // names are read in sorted order, so one that sorts before a field would be
+    // refused before the field is read at all.
+    const SORTS_LAST: &str = "zz_ghp_PlantedSecret0123456789";
+    assert_eq!(
+        refusal::<StartParams>(&json!({"request_key": "", SORTS_LAST: 1})),
+        is("unknown_parameter", "params")
+    );
+    assert_eq!(
+        refusal::<HelloParams>(&json!({
+            "versions": [3],
+            "client": {"kind": "", "name": "", "version": "", SORTS_LAST: 1}
+        })),
+        is("unknown_parameter", "params.client")
+    );
+}
+
+#[test]
 fn a_request_key_is_at_most_200_characters() {
     // characters, not bytes.
     let longest = "é".repeat(200);
@@ -312,7 +330,7 @@ fn good_parameters_are_read() {
             ..Loss::default()
         })
     );
-    // any kind of client is taken.
+    // a kind that the core does not know is taken.
     let hello = decode::<HelloParams>(Some(&json!({
         "versions": [3, 4],
         "client": {"kind": "something_else", "name": "x", "version": "1"}
@@ -422,8 +440,9 @@ fn an_id_holds_at_most_200_characters_of_text_or_an_integer_of_64_bits() {
     assert_eq!(taken.id, Some(Id::Text(longest.clone())));
     assert_eq!(
         read(&format!("\"{longest}\u{e9}\"")),
-        Err(Unreadable::NotARequest)
+        Err(Unreadable::IdTooLong)
     );
+    assert_eq!(read(r#""""#).unwrap().id, Some(Id::Text(String::new())));
     // a number of any more digits than 64 bits hold, however many
     for digits in [21, 400, 100_000] {
         assert_eq!(read(&"9".repeat(digits)), Err(Unreadable::NotARequest));

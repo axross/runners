@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::error::{Category, ErrorData, ReasonCode, RpcError, code};
+use crate::limits::{self, Limit};
 use crate::loss::Accept;
 use crate::strict::{self, Strict};
 use crate::token::{NotOneOwner, Owner, Token, one_owner};
@@ -60,7 +61,7 @@ impl ParamError {
         }
     }
 
-    /// `unknown_parameter`, `unknown_word` or `invalid_parameter`.
+    /// `unknown_parameter`, `unknown_word`, `invalid_parameter` or `token_invalid`.
     #[must_use]
     pub fn reason(&self) -> ReasonCode {
         self.reason
@@ -122,21 +123,74 @@ fn is_default<T: Default + PartialEq>(value: &T) -> bool {
     *value == T::default()
 }
 
-fn check_request_key(key: Option<&String>) -> Result<(), ParamError> {
-    match key {
-        Some(key) if key.chars().count() > MAX_REQUEST_KEY_CHARS => {
-            Err(ParamError::invalid("params.request_key"))
-        }
-        _ => Ok(()),
+/// refuses a text that is outside its limit, at its place.
+fn within(limit: Limit, text: &str, place: impl FnOnce() -> String) -> Result<(), ParamError> {
+    if limit.takes(text) {
+        Ok(())
+    } else {
+        Err(ParamError::invalid(&place()))
     }
 }
 
-/// who a client says it is, which is not proof. the core takes any `kind`.
+fn check_request_key(key: Option<&String>) -> Result<(), ParamError> {
+    key.map_or(Ok(()), |key| {
+        within(limits::REQUEST_KEY, key, || {
+            "params.request_key".to_string()
+        })
+    })
+}
+
+fn check_operation(id: &str) -> Result<(), ParamError> {
+    within(limits::OPERATION, id, || "params.operation".to_string())
+}
+
+/// the name of a token's owner, which `holder` holds.
+fn check_owner(owner: &Owner, holder: &str) -> Result<(), ParamError> {
+    let (limit, text, name) = match owner {
+        Owner::Repository(text) => (limits::REPOSITORY, text, "repository"),
+        Owner::Organization(text) => (limits::ORGANIZATION, text, "organization"),
+    };
+    within(limit, text, || format!("{holder}.{name}"))
+}
+
+/// the names that an accepted loss holds.
+fn check_accept(accept: &Accept) -> Result<(), ParamError> {
+    let Accept::Loss(loss) = accept else {
+        return Ok(());
+    };
+    for (list, runners) in [
+        ("runners", &loss.runners),
+        ("running_jobs", &loss.running_jobs),
+        ("unknown_jobs", &loss.unknown_jobs),
+    ] {
+        for (index, runner) in runners.iter().enumerate() {
+            within(limits::POOL, &runner.pool, || {
+                format!("params.accept.loss.{list}[{index}].pool")
+            })?;
+        }
+    }
+    for (index, owner) in loss.tokens.iter().enumerate() {
+        check_owner(owner, &format!("params.accept.loss.tokens[{index}]"))?;
+    }
+    for (index, evidence) in loss.evidence.iter().enumerate() {
+        let place = |name: &str| format!("params.accept.loss.evidence[{index}].{name}");
+        within(limits::POOL, &evidence.pool, || place("pool"))?;
+        within(limits::EVIDENCE_NAME, &evidence.name, || place("name"))?;
+    }
+    Ok(())
+}
+
+/// who a client says it is, which is not proof. sent to the core, each text is within
+/// its limit, and the core takes any `kind` of that form, one that it does not know
+/// included.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ClientInfo {
     /// such as `command_line`.
+    #[schemars(extend("x-limit" = limits::CLIENT_KIND.keywords()))]
     pub kind: String,
+    #[schemars(extend("x-limit" = limits::CLIENT_NAME.keywords()))]
     pub name: String,
+    #[schemars(extend("x-limit" = limits::CLIENT_VERSION.keywords()))]
     pub version: String,
 }
 
@@ -183,7 +237,19 @@ pub struct HelloParams {
     pub client: ClientInfo,
 }
 
-impl Params for HelloParams {}
+impl Params for HelloParams {
+    fn check(&self) -> Result<(), ParamError> {
+        let ClientInfo {
+            kind,
+            name,
+            version,
+        } = &self.client;
+        let place = |field: &str| format!("params.client.{field}");
+        within(limits::CLIENT_KIND, kind, || place("kind"))?;
+        within(limits::CLIENT_NAME, name, || place("name"))?;
+        within(limits::CLIENT_VERSION, version, || place("version"))
+    }
+}
 
 /// `core.stop`, `runners.stop` and `runners.restart`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -209,7 +275,7 @@ pub struct StopParams {
     pub accept: Accept,
     /// the caller's own: a repeat with the same one returns the first operation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(length(max = MAX_REQUEST_KEY_CHARS))]
+    #[schemars(extend("x-limit" = limits::REQUEST_KEY.keywords()))]
     pub request_key: Option<String>,
 }
 
@@ -218,6 +284,7 @@ impl Params for StopParams {
         if self.wait_limit_seconds.is_some() && self.mode != StopMode::AfterJobs {
             return Err(ParamError::invalid("params.wait_limit_seconds"));
         }
+        check_accept(&self.accept)?;
         check_request_key(self.request_key.as_ref())
     }
 }
@@ -229,7 +296,7 @@ pub struct StartParams {
     pub form: StartForm,
     /// the caller's own: a repeat with the same one returns the first operation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(length(max = MAX_REQUEST_KEY_CHARS))]
+    #[schemars(extend("x-limit" = limits::REQUEST_KEY.keywords()))]
     pub request_key: Option<String>,
 }
 
@@ -259,24 +326,37 @@ impl Params for SubscribeParams {}
 /// `events.unsubscribe`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct UnsubscribeParams {
+    #[schemars(extend("x-limit" = limits::SUBSCRIPTION.keywords()))]
     pub subscription: String,
 }
 
-impl Params for UnsubscribeParams {}
+impl Params for UnsubscribeParams {
+    fn check(&self) -> Result<(), ParamError> {
+        within(limits::SUBSCRIPTION, &self.subscription, || {
+            "params.subscription".to_string()
+        })
+    }
+}
 
 /// `operations.get` and `operations.wait`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct OperationParams {
     /// its id.
+    #[schemars(extend("x-limit" = limits::OPERATION.keywords()))]
     pub operation: String,
 }
 
-impl Params for OperationParams {}
+impl Params for OperationParams {
+    fn check(&self) -> Result<(), ParamError> {
+        check_operation(&self.operation)
+    }
+}
 
 /// `operations.cancel`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CancelParams {
     /// its id.
+    #[schemars(extend("x-limit" = limits::OPERATION.keywords()))]
     pub operation: String,
     /// answers what would be lost and changes nothing.
     #[serde(default, skip_serializing_if = "is_default")]
@@ -285,7 +365,12 @@ pub struct CancelParams {
     pub accept: Accept,
 }
 
-impl Params for CancelParams {}
+impl Params for CancelParams {
+    fn check(&self) -> Result<(), ParamError> {
+        check_operation(&self.operation)?;
+        check_accept(&self.accept)
+    }
+}
 
 /// `tokens.set`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -295,15 +380,29 @@ pub struct SetTokenParams {
     pub token: Token,
 }
 
-impl Params for SetTokenParams {}
+impl Params for SetTokenParams {
+    fn check(&self) -> Result<(), ParamError> {
+        check_owner(&self.owner, "params")?;
+        if limits::takes_token(self.token.expose()) {
+            Ok(())
+        } else {
+            Err(ParamError {
+                reason: ReasonCode::TokenInvalid,
+                place: "params.token".to_string(),
+            })
+        }
+    }
+}
 
 /// the name of the token's owner and the token.
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[schemars(extend("oneOf" = one_owner()))]
 struct SetFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-limit" = limits::REPOSITORY.keywords()))]
     repository: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-limit" = limits::ORGANIZATION.keywords()))]
     organization: Option<String>,
     token: Token,
 }
@@ -339,15 +438,22 @@ pub struct RemoveTokenParams {
     pub accept: Accept,
 }
 
-impl Params for RemoveTokenParams {}
+impl Params for RemoveTokenParams {
+    fn check(&self) -> Result<(), ParamError> {
+        check_owner(&self.owner, "params")?;
+        check_accept(&self.accept)
+    }
+}
 
 /// the name of the token's owner, and the shared parameters of a destructive method.
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[schemars(extend("oneOf" = one_owner()))]
 struct RemoveFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-limit" = limits::REPOSITORY.keywords()))]
     repository: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-limit" = limits::ORGANIZATION.keywords()))]
     organization: Option<String>,
     /// answers what would be lost and changes nothing.
     #[serde(default, skip_serializing_if = "is_default")]

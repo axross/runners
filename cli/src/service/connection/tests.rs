@@ -10,10 +10,17 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncWriteExt, DuplexStream, WriteHalf};
 use tokio::time::{Instant, advance, sleep};
 
+use crewshed_client::catalogue::describe;
 use crewshed_client::loss::Loss;
+use crewshed_client::operation::{CancelledBy, OperationState};
+use crewshed_client::params::{RemoveTokenParams, SetTokenParams};
+
+use crate::token_store::{MAX_TOKEN_UTF16_UNITS, accepted_token};
+use crate::validate::patterns::{is_owner, is_repository};
 
 use super::super::hub::ToHub;
-use super::super::testing::{Core, Driven, Peer, RUN_ID, reason};
+use super::super::operations::{KEPT_FINISHED, Outcome};
+use super::super::testing::{Core, Driven, Peer, RUN_ID, TWO_POOLS, reason, state_of};
 use super::*;
 
 fn core() -> Core {
@@ -585,15 +592,161 @@ async fn the_answers_that_a_core_gave_reach_the_client_before_the_notice() {
 #[tokio::test(start_paused = true)]
 async fn an_id_that_is_too_long_is_refused_and_not_repeated() {
     let core = core();
-    let mut peer = core.peer().await;
     let long = "x".repeat(201);
-    let request = json!({"jsonrpc": "2.0", "id": long, "method": "core.ping"});
-    peer.send_line(&request.to_string()).await;
-    let answer = peer.read().await;
-    assert_eq!(answer["id"], Value::Null, "{answer}");
-    assert_eq!(answer["error"]["code"], -32600);
-    assert!(!answer.to_string().contains(&long));
+    let request = json!({"jsonrpc": "2.0", "id": long, "method": "core.ping"}).to_string();
+    let refused = |answer: &Value| {
+        assert_eq!(answer["id"], Value::Null, "{answer}");
+        assert_eq!(answer["error"]["code"], -32600);
+        assert_eq!(answer["error"]["data"]["place"], "id");
+        assert_eq!(answer["error"]["data"]["category"], "internal");
+        assert_eq!(reason(answer), "invalid_message");
+        assert!(!answer.to_string().contains(&long));
+    };
+    let mut peer = core.peer().await;
+    peer.send_line(&request).await;
+    refused(&peer.read().await);
     peer.ask("core.ping", json!({})).await;
+    // before the handshake, it closes the connection.
+    let mut early = Peer::connect(&core.shared, 64 * 1024);
+    early.send_line(&request).await;
+    refused(&early.read().await);
+    assert_eq!(early.next().await, None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_handshake_can_be_sent_again_on_the_same_connection() {
+    let core = core();
+    let mut peer = Peer::connect(&core.shared, 64 * 1024);
+    let client = json!({"kind": "gui", "name": "Planted\n", "version": "1"});
+    let refused = peer
+        .ask("core.hello", json!({"versions": [3], "client": client}))
+        .await;
+    assert_eq!(reason(&refused), "invalid_parameter");
+    assert_eq!(refused["error"]["data"]["place"], "params.client.name");
+    assert_eq!(refused["error"]["data"]["category"], "invalid_input");
+    assert!(!refused.to_string().contains("Planted"), "{refused}");
+    let early = peer.ask("state.get", json!({})).await;
+    assert_eq!(reason(&early), "handshake_required");
+    assert!(peer.hello().await["result"].is_object());
+    assert!(peer.ask("state.get", json!({})).await["result"].is_object());
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_list_holds_every_operation_with_the_longest_texts_of_its_clients() {
+    // the characters that take two bytes each in JSON.
+    let longest = ClientInfo {
+        kind: "k".repeat(32),
+        name: "\"".repeat(64),
+        version: "\\".repeat(64),
+    };
+    let origin = longest.clone();
+    let core = Core::start_with(Limits::default(), move |hub| {
+        let now = std::time::SystemTime::now();
+        for _ in 0..KEPT_FINISHED {
+            let id = hub
+                .operations
+                .start("runners.stop", origin.clone(), None, now);
+            let outcome = Outcome {
+                state: OperationState::Cancelled,
+                result: None,
+                cancelled_by: Some(CancelledBy {
+                    method: "operations.cancel".to_string(),
+                    origin: origin.clone(),
+                }),
+                state_revision: 1,
+            };
+            hub.operations.finish(&id, outcome, now).unwrap();
+        }
+        hub.operations
+            .start("runners.stop", origin.clone(), None, now);
+    });
+    let mut peer = Peer::connect(&core.shared, 64 * 1024);
+    let hello = peer
+        .ask("core.hello", json!({"versions": [3], "client": longest}))
+        .await;
+    assert!(hello["result"].is_object(), "{hello}");
+    let answer = peer.ask("operations.list", json!({})).await;
+    let operations = answer["result"]["operations"].as_array().unwrap();
+    assert_eq!(operations.len(), KEPT_FINISHED + 1);
+    let texts: usize = operations
+        .iter()
+        .flat_map(|operation| {
+            [
+                operation.get("origin"),
+                operation.pointer("/cancelled_by/origin"),
+            ]
+        })
+        .flatten()
+        .map(|origin| origin.to_string().len())
+        .sum();
+    assert!(texts > 2 * KEPT_FINISHED * 160, "{texts}");
+    assert!(texts < 100 * 1024, "{texts}");
+}
+
+#[test]
+fn the_published_schemas_have_every_method_that_the_core_serves() {
+    let published: Vec<String> = describe()
+        .methods
+        .into_iter()
+        .map(|method| method.name)
+        .collect();
+    for method in METHODS {
+        assert!(published.iter().any(|name| name == method), "{method}");
+    }
+}
+
+/// whether the client library takes `params` for `P`.
+fn taken<P: Params>(params: &Value) -> bool {
+    decode::<P>(Some(params)).is_ok()
+}
+
+/// the client library holds a copy of four rules of the core, since a client must not
+/// carry the code that runs pools.
+#[test]
+fn the_client_librarys_copies_of_the_cores_rules_agree_with_them() {
+    let characters = (0..=0x7f).map(char::from).chain(['é']);
+    let texts = characters.flat_map(|c| [c.to_string(), format!("a{c}")]);
+    for text in texts.chain([".", "..", "...", ".a", "..a"].map(String::from)) {
+        let login = json!({"organization": text});
+        assert_eq!(
+            taken::<RemoveTokenParams>(&login),
+            is_owner(&text),
+            "{text:?}"
+        );
+        let repository = json!({"repository": format!("o/{text}")});
+        assert_eq!(
+            taken::<RemoveTokenParams>(&repository),
+            is_repository(&text),
+            "{text:?}"
+        );
+    }
+    // the white space that does not count, and the longest token.
+    let most = "a".repeat(MAX_TOKEN_UTF16_UNITS);
+    let around = ('\0'..='\u{3000}').chain(['\u{feff}']);
+    let tokens = around.flat_map(|c| [c.to_string(), format!("{c}{most}{c}")]);
+    for token in tokens.chain([
+        most.clone(),
+        format!("{most}a"),
+        "😀".repeat(MAX_TOKEN_UTF16_UNITS / 2),
+        "😀".repeat(MAX_TOKEN_UTF16_UNITS / 2 + 1),
+    ]) {
+        let params = json!({"organization": "o", "token": token});
+        assert_eq!(
+            taken::<SetTokenParams>(&params),
+            accepted_token(&token).is_ok(),
+            "{token:?}"
+        );
+    }
+    for length in [1, 64, 65] {
+        let pool = "p".repeat(length);
+        let config = TWO_POOLS.replace("name = \"r\"", &format!("name = \"{pool}\""));
+        let loss = json!({"accept": {"loss": {"runners": [{"pool": pool, "slot": 1}]}}});
+        assert_eq!(
+            taken::<StopParams>(&loss),
+            state_of(Some(&config)).configuration.status == "valid",
+            "{length}"
+        );
+    }
 }
 
 #[tokio::test(start_paused = true)]

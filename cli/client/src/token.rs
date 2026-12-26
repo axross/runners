@@ -7,8 +7,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::error::Reason;
+use crate::limits;
 
-/// a token, which is written and never read back.
+/// a token, which is written and never read back. sent to the core, it has 1 to 1,280
+/// UTF-16 code units once the white space around it is removed, which this schema
+/// cannot express.
 // `Debug` never shows it and it has no `Display`: serializing it is the one way out.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(transparent)]
@@ -55,8 +58,10 @@ pub(crate) fn one_owner() -> Value {
 #[schemars(extend("oneOf" = one_owner()))]
 struct OwnerFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-limit" = limits::REPOSITORY.keywords()))]
     repository: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-limit" = limits::ORGANIZATION.keywords()))]
     organization: Option<String>,
 }
 

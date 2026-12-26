@@ -58,6 +58,9 @@ pub enum Unreadable {
     NotJson,
     /// [`crate::error::code::INVALID_REQUEST`].
     NotARequest,
+    /// [`crate::error::code::INVALID_REQUEST`], for a text `id` past
+    /// [`MAX_ID_CHARS`].
+    IdTooLong,
 }
 
 #[derive(Deserialize)]
@@ -98,7 +101,7 @@ impl Request {
         // an answer repeats the `id` and a waiting request keeps it. a number needs no
         // bound of its own, since it is refused above past 64 bits.
         if matches!(&id, Some(Id::Text(text)) if text.chars().count() > MAX_ID_CHARS) {
-            return Err(Unreadable::NotARequest);
+            return Err(Unreadable::IdTooLong);
         }
         Ok(Self {
             jsonrpc,

@@ -3,6 +3,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::limits;
 use crate::token::Owner;
 
 /// what a request would lose: the answer to a preview, and what `accept.loss` names.
@@ -29,6 +30,7 @@ pub struct Loss {
 /// one runner of a pool.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RunnerRef {
+    #[schemars(extend("x-limit" = limits::POOL.keywords()))]
     pub pool: String,
     /// counting from 1.
     pub slot: u32,
@@ -37,7 +39,9 @@ pub struct RunnerRef {
 /// one piece of held evidence.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Evidence {
+    #[schemars(extend("x-limit" = limits::POOL.keywords()))]
     pub pool: String,
+    #[schemars(extend("x-limit" = limits::EVIDENCE_NAME.keywords()))]
     pub name: String,
 }
 

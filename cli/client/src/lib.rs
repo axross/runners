@@ -12,6 +12,7 @@ pub mod connection;
 pub mod envelope;
 pub mod error;
 pub mod event;
+mod limits;
 pub mod loss;
 pub mod operation;
 pub mod params;
